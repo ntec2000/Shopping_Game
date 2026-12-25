@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Http\ApiError;
 
 /**
@@ -14,11 +14,12 @@ use Kkb\Http\ApiError;
  */
 final class Surveys
 {
-    public const MANY = 5, ASKS = 20, OPTIONS = 10, DAYS = 30, PEOPLE = 5000;
+    public const ASKS = 20, OPTIONS = 10, DAYS = 30;
     /** 앱의 club3.ts PRIVATE와 같은 규칙 */
     private const PRIVATE = '/주민\s*(등록)?\s*번호|비밀\s*번호|계좌\s*번호|카드\s*번호|여권\s*번호|(전화|핸드폰|휴대폰|휴대\s*전화|연락처)\s*(번호)?.{0,6}(적|알려|남겨|입력|써)|(집|상세)\s*주소/u';
 
-    public function __construct(private Db $db) {}
+    public function __construct(private Db $db, private ?Config $cfg = null) {}
+    private function rule(string $k): int { return ($this->cfg ?? Config::defaults())->rule($k); }
 
     public function create(string $uid, array $b): array
     {
@@ -30,7 +31,7 @@ final class Surveys
         if (preg_match(self::PRIVATE, $all)) throw ApiError::badRequest('SURVEY_PRIVATE', '전화번호나 주소 같은 개인정보는 물을 수 없어요');
         return $this->db->tx(function () use ($uid, $title, $note, $asks, $days) {
             $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id=? FOR UPDATE', [$uid]); // 함께 눌러도 하루 한도를 넘지 않게
-            if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_surveys WHERE user_id=? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= self::MANY) throw ApiError::conflict('SURVEY_MANY', '하루에 5개까지 만들 수 있어요');
+            if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_surveys WHERE user_id=? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= $this->rule('surveysDay')) throw ApiError::conflict('SURVEY_MANY', '하루에 ' . $this->rule('surveysDay') . '개까지 만들 수 있어요');
             $id = bin2hex(random_bytes(6));
             $this->db->run('INSERT INTO kg_surveys(id,user_id,title,note,questions,salt,ends_at,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(3) + INTERVAL ? DAY,UTC_TIMESTAMP(3))', [$id, $uid, $title, $note, json_encode($asks, JSON_UNESCAPED_UNICODE), bin2hex(random_bytes(16)), $days]);
             return $this->view($uid, $id);
@@ -63,7 +64,7 @@ final class Surveys
         $this->db->tx(function () use ($uid, $id, $b) {
             $s = $this->row($id, true); if ((int) $s['ended'] || $s['salt'] === '') throw ApiError::conflict('SURVEY_ENDED', '끝난 설문이에요');
             $said = self::said(json_decode($s['questions'], true), $b['answers'] ?? null); $voter = self::voter($s['salt'], $uid);
-            if (!$this->db->one('SELECT 1 FROM kg_survey_answers WHERE survey_id=? AND voter=?', [$id, $voter]) && (int) $this->db->one('SELECT COUNT(*) n FROM kg_survey_answers WHERE survey_id=?', [$id])['n'] >= self::PEOPLE) throw ApiError::conflict('SURVEY_FULL', '답할 수 있는 인원이 다 찼어요');
+            if (!$this->db->one('SELECT 1 FROM kg_survey_answers WHERE survey_id=? AND voter=?', [$id, $voter]) && (int) $this->db->one('SELECT COUNT(*) n FROM kg_survey_answers WHERE survey_id=?', [$id])['n'] >= $this->rule('surveyPeople')) throw ApiError::conflict('SURVEY_FULL', '답할 수 있는 인원이 다 찼어요');
             $this->db->run('INSERT INTO kg_survey_answers(survey_id,voter,answers) VALUES(?,?,?) ON DUPLICATE KEY UPDATE answers=VALUES(answers)', [$id, $voter, json_encode($said, JSON_UNESCAPED_UNICODE)]);
         });
         return $this->view($uid, $id);

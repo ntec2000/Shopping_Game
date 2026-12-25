@@ -148,6 +148,7 @@ php tests/ChatAdsTest.php
 php tests/MembersTest.php
 php tests/ShopDocsTest.php
 php tests/LineAdsTest.php
+php tests/SettingsTest.php
 php tests/ReferralsTest.php
 php tests/PointsRulesTest.php
 php tests/VideoManageTest.php

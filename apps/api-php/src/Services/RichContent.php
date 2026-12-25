@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 namespace Kkb\Services;
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Http\ApiError;
 
 final class RichContent
 {
     /** @param ?callable(string):?string $storeName 동네 매장 이름(catalog.json과 등록 매장). 없으면 매장 카드는 거절 */
     /** @param ?callable(string):?string $eventName 행사 이름(Events::title). 없으면 행사 카드는 거절 */
-    public function __construct(private Db $db, private $storeName = null, private $eventName = null) { $this->storeName ??= fn (string $id): ?string => self::storeName($db, $id); }
+    public function __construct(private Db $db, private $storeName = null, private $eventName = null, private ?Config $cfg = null) { $this->storeName ??= fn (string $id): ?string => self::storeName($db, $id); }
     /** 승인된 등록 매장, 없으면 동네 매장 목록(catalog.json)에서 이름을 찾는다 */
     public static function storeName(Db $db, string $id): ?string
     {
@@ -75,18 +75,18 @@ final class RichContent
     public const ID=['shop'=>'/^[a-z0-9_-]{1,16}$/D','item'=>'/^[A-Za-z0-9]{1,20}$/D','event'=>'/^(?:sample:\d{1,4}|kopis:[A-Za-z0-9]{1,20}|tour:\d{1,20})$/D','song'=>'/^[a-z0-9]{1,8}$/D'];
     /** 글자 효과와 유튜브 영상 번호 (앱 ui/rich.ts와 같다) */
     public const FX=['shadow', 'outline', 'glow', 'lift', 'gold', 'silver', 'sunset', 'ocean'], YT='/^[A-Za-z0-9_-]{11}$/D';
-    public const PER_DAY=30, PER_USER=1000, TOTAL=50000;
+    public const TOTAL=50000;
     public function create(string $uid,array $b):array
     {
         ContextCards::only($b,['paragraphs']);
         $paragraphs=$this->names(self::clean($b['paragraphs']??null));
-        $id=bin2hex(random_bytes(16));
+        $id=bin2hex(random_bytes(16)); $cfg=$this->cfg??Config::defaults();
         // 거래 안에서 부르면 부른 쪽(App)이 확정한 뒤에 잠금을 푼다: 동시에 보내도 한도를 넘지 않게
         $own=!$this->db->pdo->inTransaction(); if ($own) self::lock($this->db);
         try {
             $mine=$this->db->one('SELECT COUNT(*) AS n, SUM(created_at>=NOW(3)-INTERVAL 1 DAY) AS d FROM kg_rich_posts WHERE user_id=?',[$uid]);
-            if ((int)($mine['d']??0)>=self::PER_DAY) throw new ApiError(429,'POST_LIMIT','글은 하루 '.self::PER_DAY.'개까지 올릴 수 있어요.');
-            if ((int)($mine['n']??0)>=self::PER_USER) throw new ApiError(429,'POST_LIMIT','글이 너무 많아요. 지난 글을 지운 뒤 올려 주세요.');
+            if ((int)($mine['d']??0)>=$cfg->rule('postsDay')) throw new ApiError(429,'POST_LIMIT','글은 하루 '.$cfg->rule('postsDay').'개까지 올릴 수 있어요.');
+            if ((int)($mine['n']??0)>=$cfg->rule('postsUser')) throw new ApiError(429,'POST_LIMIT','글이 너무 많아요. 지난 글을 지운 뒤 올려 주세요.');
             if ((int)($this->db->one('SELECT COUNT(*) AS n FROM kg_rich_posts')['n']??0)>=self::TOTAL) throw new ApiError(503,'POST_FULL','지금은 글을 더 받을 수 없어요.');
             $this->db->run('INSERT INTO kg_rich_posts(id,user_id,body) VALUES(?,?,?)',[$id,$uid,json_encode($paragraphs,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
         } finally { if ($own) self::unlock($this->db); }

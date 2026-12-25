@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Http\ApiError;
 
 /**
@@ -14,9 +14,10 @@ use Kkb\Http\ApiError;
  */
 final class OpenPolls
 {
-    public const MANY = 10, OPTIONS = 10, DAYS = 30;
+    public const OPTIONS = 10, DAYS = 30;
 
-    public function __construct(private Db $db) {}
+    public function __construct(private Db $db, private ?Config $cfg = null) {}
+    private function rule(string $k): int { return ($this->cfg ?? Config::defaults())->rule($k); }
 
     public function create(string $uid, array $b): array
     {
@@ -28,7 +29,7 @@ final class OpenPolls
         if (preg_match('#https?:|www\.#i', "$title $note " . implode(' ', $opts))) throw ApiError::badRequest('POLL_LINK', '투표에는 인터넷 주소를 넣을 수 없어요');
         return $this->db->tx(function () use ($uid, $title, $note, $opts, $days) {
             $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id=? FOR UPDATE', [$uid]); // 함께 눌러도 하루 한도를 넘지 않게
-            if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_open_polls WHERE user_id=? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= self::MANY) throw ApiError::conflict('POLL_MANY', '하루에 10개까지 만들 수 있어요');
+            if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_open_polls WHERE user_id=? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= $this->rule('pollsDay')) throw ApiError::conflict('POLL_MANY', '하루에 ' . $this->rule('pollsDay') . '개까지 만들 수 있어요');
             $id = bin2hex(random_bytes(6));
             $this->db->run('INSERT INTO kg_open_polls(id,user_id,title,note,options,salt,ends_at,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(3) + INTERVAL ? DAY,UTC_TIMESTAMP(3))', [$id, $uid, $title, $note, json_encode($opts, JSON_UNESCAPED_UNICODE), bin2hex(random_bytes(16)), $days]);
             return $this->view($uid, $id);

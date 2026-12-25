@@ -14,7 +14,6 @@ use Kkb\Http\ApiError;
 final class MallGifts
 {
     public const WAIT_MS = 14 * 86_400_000;
-    public const DAILY = 5;
     /** 선물할 수 없는 분류: 이용권과 사람이 가는 서비스 */
     public const NOT_GIFT = ['서비스·이용권', '재능과 생활 서비스'];
     private const CONTACT = '~https?://|www\.|\.(com|net|kr|io|me)\b|open\.kakao|\d{2,4}[\s.\-]?\d{3,4}[\s.\-]?\d{4}~iu';
@@ -35,7 +34,7 @@ final class MallGifts
         if ($who === $uid) throw ApiError::badRequest('GIFT_SELF', '나에게는 선물할 수 없어요.');
         if ($who === null || $this->db->one('SELECT 1 FROM kg_mall_gift_off WHERE user_id = ?', [$who])) throw ApiError::conflict('GIFT_CLOSED', '이 회원은 지금 선물을 받을 수 없어요.');
         $now = $this->db->nowMs();
-        if ($this->sentToday($uid, $now) >= self::DAILY) throw new ApiError(429, 'GIFT_LIMIT', '선물은 하루 ' . self::DAILY . '번까지 보낼 수 있어요.');
+        if ($this->sentToday($uid, $now) >= $this->cfg->rule('mallGiftsDay')) throw new ApiError(429, 'GIFT_LIMIT', '선물은 하루 ' . $this->cfg->rule('mallGiftsDay') . '번까지 보낼 수 있어요.');
         $at = $this->db->one('SELECT shop_id FROM kg_mall_items WHERE id = ?', [$item])['shop_id'] ?? throw ApiError::notFound('없는 상품이에요');
         $shop = $this->db->one("SELECT * FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED' FOR UPDATE", [$at]) ?? throw ApiError::notFound('없는 상품이에요');
         $row = $this->db->one("SELECT * FROM kg_mall_items WHERE id = ? AND status = 'open' FOR UPDATE", [$item]) ?? throw ApiError::notFound('없는 상품이에요');
@@ -58,7 +57,7 @@ final class MallGifts
     {
         $this->linked($uid); $now = $this->db->nowMs();
         $list = fn (string $side) => array_map(fn ($r) => $this->view($r, $uid), $this->db->all($this->sql("g.$side = ?") . ' ORDER BY g.created_ms DESC LIMIT 50', [$uid]));
-        return ['got' => $list('recipient'), 'sent' => $list('sender'), 'left' => max(0, self::DAILY - $this->sentToday($uid, $now)), 'off' => (bool) $this->db->one('SELECT 1 FROM kg_mall_gift_off WHERE user_id = ?', [$uid])];
+        return ['got' => $list('recipient'), 'sent' => $list('sender'), 'left' => max(0, $this->cfg->rule('mallGiftsDay') - $this->sentToday($uid, $now)), 'off' => (bool) $this->db->one('SELECT 1 FROM kg_mall_gift_off WHERE user_id = ?', [$uid])];
     }
 
     public function receiving(string $uid, array $b): array

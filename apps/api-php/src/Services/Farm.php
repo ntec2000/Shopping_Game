@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Http\ApiError;
 use Kkb\Ledger;
 
@@ -13,13 +13,13 @@ use Kkb\Ledger;
  */
 final class Farm
 {
-    public const CROPS = ['tomato' => [700, 1000, '방울토마토'], 'berry' => [1000, 1500, '딸기'], 'potato' => [1400, 2000, '고구마'], 'apple' => [2100, 3000, '사과']];
-    private const GROW = 10, DAILY = 10, STREAK_BONUS = 5;
+    public const CROPS = ['tomato' => [700, '방울토마토'], 'berry' => [1000, '딸기'], 'potato' => [1400, '고구마'], 'apple' => [2100, '사과']];
+    private const GROW = 10;
     /** 적립 기록 앞부분 → [1번당, 하루 최대] */
     private const ACTIVITY = ['attendance' => [5, 5], 'video' => [3, 9], 'quiz' => [1, 10], 'game' => [2, 4], 'live' => [2, 4], 'mini' => [1, 3],
         'roulette' => [1, 1], 'gift' => [1, 1], 'jackpot' => [1, 3], 'fortune' => [1, 1]];
 
-    public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null) {}
 
     private function row(string $uid, bool $lock = false): array
     {
@@ -84,7 +84,7 @@ final class Farm
             if (($r['last_day'] ?? null) === $day) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 물방울은 이미 받았어요');
             $prev = gmdate('Y-m-d', strtotime("$day -1 day"));
             $r['streak'] = ($r['last_day'] ?? null) === $prev ? (int) $r['streak'] + 1 : 1;
-            $got = self::DAILY + ($r['streak'] >= 3 ? self::STREAK_BONUS : 0);
+            $cfg = $this->cfg ?? Config::defaults(); $got = $cfg->rule('farmDrops') + ($r['streak'] >= 3 ? $cfg->rule('farmStreak') : 0);
             $r['drops'] = (int) $r['drops'] + $got; $r['last_day'] = $day;
             return ['got' => $got];
         });
@@ -119,7 +119,7 @@ final class Farm
     {
         $res = $this->mutate($uid, function (array &$r) use ($uid) {
             if (!$r['crop'] || (int) $r['grow'] < self::CROPS[$r['crop']][0]) throw ApiError::conflict('NOT_READY', '아직 수확할 수 없어요');
-            [, $pts, $name] = self::CROPS[$r['crop']];
+            $name = self::CROPS[$r['crop']][1]; $pts = (int) ($this->cfg ?? Config::defaults())->get('farm.' . $r['crop']);
             $n = (int) $r['harvests'] + 1;
             $got = $this->ledger->credit($uid, $pts, "텃밭 수확: $name", "farm:$n");
             $r['crop'] = null; $r['grow'] = 0; $r['harvests'] = $n;

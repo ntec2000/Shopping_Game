@@ -95,7 +95,7 @@ final class Goals
             [$name, $href, $target] = self::TASKS[$id];
             return ['id' => $id, 'name' => $name, 'href' => $href, 'target' => $target, 'count' => min($target, $values[$id]), 'done' => $values[$id] >= $target];
         }, self::todayTasks($now));
-        return ['day' => $p['day'], 'tasks' => $tasks, 'bonus' => 300, 'complete' => !in_array(false, array_column($tasks, 'done'), true), 'claimed' => $this->claimed($uid, 'daily', $p['day'])];
+        return ['day' => $p['day'], 'tasks' => $tasks, 'bonus' => $this->cfg->rule('goalDaily'), 'complete' => !in_array(false, array_column($tasks, 'done'), true), 'claimed' => $this->claimed($uid, 'daily', $p['day'])];
     }
 
     private function award(string $uid, string $kind, string $period, int $amount, int $now): array
@@ -115,7 +115,7 @@ final class Goals
     {
         $this->enabled(); ContextCards::only($body, []); $now = $this->db->nowMs(); $d = $this->daily($uid, $now);
         if (!$d['complete']) throw ApiError::conflict('NOT_DONE', '목표 4개를 모두 마쳐 주세요');
-        return $this->award($uid, 'daily', $d['day'], 300, $now);
+        return $this->award($uid, 'daily', $d['day'], $this->cfg->rule('goalDaily'), $now);
     }
 
     private function releaseOld(string $uid, string $week): void
@@ -183,7 +183,7 @@ final class Goals
         $earned = (bool) $this->db->one('SELECT 1 FROM kg_goal_members m JOIN kg_goal_teams t ON t.id = m.team_id WHERE m.user_id = ? AND t.week_start = ? AND t.completed_at IS NOT NULL AND m.contribution > 0 LIMIT 1', [$uid, $p['week']]);
         return ['canClaim' => !$claimed && ($earned || ($progress['complete'] && $mine['contribution'] > 0)),
             'team' => ['code' => $t['code'], 'week' => $p['week'], 'endsAt' => Db::iso($p['weekEnd']), 'metric' => $t['metric'],
-            ...$rule, ...$progress, 'complete' => $t['completed_at'] !== null || $progress['complete'], 'bonus' => 500, 'active' => (bool) $t['active'], 'myContribution' => $mine['contribution'],
+            ...$rule, ...$progress, 'complete' => $t['completed_at'] !== null || $progress['complete'], 'bonus' => $this->cfg->rule('goalTeam'), 'active' => (bool) $t['active'], 'myContribution' => $mine['contribution'],
             'members' => array_values(array_map(fn ($r) => ['nickname' => $r['nickname'] ?? '회원', 'contribution' => $r['contribution']], array_filter($rows, fn ($r) => (int) $r['active'] || $r['contribution'] > 0)))], 'claimed' => $claimed];
     }
 
@@ -197,7 +197,7 @@ final class Goals
         $mine = array_values(array_filter($rows, fn ($r) => $r['user_id'] === $uid))[0];
         if ((!$t['completed_at'] && !$progress['complete']) || $mine['contribution'] < 1) throw ApiError::conflict('NOT_DONE', '두 명 이상 힘을 모아 목표를 채워 주세요');
         if (!$t['completed_at']) $this->freeze($t['id'], $rows, $now);
-        return $this->award($uid, 'team', $p['week'], 500, $now);
+        return $this->award($uid, 'team', $p['week'], $this->cfg->rule('goalTeam'), $now);
     }
 
     private function freeze(string $id, array $rows, int $now): void

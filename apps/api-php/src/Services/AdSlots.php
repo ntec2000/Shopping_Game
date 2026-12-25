@@ -12,7 +12,6 @@ use Kkb\Http\ApiError;
  */
 final class AdSlots
 {
-    public const PER_DAY = 3;
     /** 고를 수 있는 나이대. 10대는 없다(만 19세 미만 제외) */
     public const AGES = ['20', '30', '40', '50', '60+'];
     /** 이보다 적은 대상은 신청·승인·내보내기를 하지 않는다(문의한 손님이 누구인지 좁혀지지 않게) */
@@ -27,7 +26,7 @@ final class AdSlots
     {
         $shop = $this->shop($uid); [$from, $to] = self::month($month);
         $taken = []; foreach ($this->db->all("SELECT day, COUNT(*) n FROM kg_ad_slots WHERE state IN " . self::LIVE . " AND day >= ? AND day < ? GROUP BY day", [$from, $to]) as $r) $taken[$r['day']] = (int) $r['n'];
-        return ['month' => substr($from, 0, 7), 'perDay' => self::PER_DAY, 'taken' => $taken, 'mine' => array_map(self::view(...), $this->db->all('SELECT * FROM kg_ad_slots WHERE shop_id = ? AND day >= ? AND day < ? ORDER BY day', [$shop, $from, $to]))];
+        return ['month' => substr($from, 0, 7), 'perDay' => $this->cfg->rule('adSlotsDay'), 'taken' => $taken, 'mine' => array_map(self::view(...), $this->db->all('SELECT * FROM kg_ad_slots WHERE shop_id = ? AND day >= ? AND day < ? ORDER BY day', [$shop, $from, $to]))];
     }
     public function book(string $uid, array $b): array
     {
@@ -42,7 +41,7 @@ final class AdSlots
         if ($this->db->one("SELECT 1 FROM kg_ad_slots WHERE shop_id = ? AND day = ? AND $live", [$shop, $day])) throw ApiError::conflict('SAME_DAY', '이 날에는 이미 신청했어요');
         $m = substr($day, 0, 7) . '-01';
         if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE shop_id = ? AND day >= ? AND day < ? AND $live", [$shop, $m, date('Y-m-d', strtotime("$m +1 month"))])['n'] >= 4) throw ApiError::conflict('MONTH_LIMIT', '한 달에 4번까지 신청할 수 있어요');
-        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE, [$day])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
+        if ((int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE, [$day])['n'] >= $this->cfg->rule('adSlotsDay')) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
         // 대상 인원은 맨 뒤에, 미리 보기와 같은 하루 30번 안에서만 답한다(다른 오류와 견줘 인원을 알아내지 못하게)
         if ($target) { $this->ask($uid); if ($this->reachOf($target) < self::MIN_REACH) throw ApiError::badRequest('FEW', '대상이 50명보다 적어요. 범위를 넓혀 주세요'); }
         $id = bin2hex(random_bytes(16));
@@ -69,7 +68,7 @@ final class AdSlots
         $r = $this->db->one("SELECT * FROM kg_ad_slots WHERE id = ? AND state = 'pending' FOR UPDATE", [$id]) ?? throw ApiError::notFound();
         $t = self::targetOf($r);
         if ($ok && $t && $this->reachOf($t, true) < self::MIN_REACH) throw ApiError::conflict('FEW', '대상이 50명보다 적어 승인할 수 없어요. 거절할 때 가게에는 인원을 알리지 마세요');
-        if ($ok && (int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE . " FOR UPDATE", [$r['day']])['n'] >= self::PER_DAY) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
+        if ($ok && (int) $this->db->one("SELECT COUNT(*) n FROM kg_ad_slots WHERE day = ? AND state IN " . self::LIVE . " FOR UPDATE", [$r['day']])['n'] >= $this->cfg->rule('adSlotsDay')) throw ApiError::conflict('FULL', '이 날은 자리가 다 찼어요');
         $this->db->run('UPDATE kg_ad_slots SET state = ? WHERE id = ?', [$ok ? ($t ? 'targeted' : 'approved') : 'rejected', $id]);
         return $this->pending($uid);
     }

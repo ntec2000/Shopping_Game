@@ -17,7 +17,6 @@ final class Owner
     public string $secret = '';
     /** 매장 사용 적립(H): 손님 쿠폰을 사용 처리하면 손님에게 소액 포인트 (기능 스위치 cashback) */
     public ?\Kkb\Ledger $ledger = null;
-    public const CASHBACK = 50;
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Market $market) {}
 
@@ -204,7 +203,7 @@ final class Owner
         $cashOn = $this->ledger && (int) ($this->cfg->get('features.cashback') ?? 0) === 1;
         $cash = $this->db->tx(function () use ($c, $code, $cashOn) { // 사용 처리와 적립을 한 번에 (둘 중 하나만 되는 일 없게)
             if ($this->db->run('UPDATE kg_prize_claims SET used_at = ? WHERE code = ? AND used_at IS NULL', [Db::msToDt($this->now()), $code])->rowCount() === 0) throw ApiError::conflict('USED', '이미 사용한 쿠폰이에요');
-            return $cashOn ? $this->ledger->credit($c['user_id'], self::CASHBACK, '매장 사용 적립', "cashback:$code") : 0;
+            return $cashOn ? $this->ledger->credit($c['user_id'], $this->cfg->rule('cashback'), '매장 사용 적립', "cashback:$code") : 0;
         });
         return ['ok' => true, 'title' => $c['title'], 'cashback' => $cash];
     }

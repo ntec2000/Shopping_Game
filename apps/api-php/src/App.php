@@ -115,8 +115,8 @@ final class App
         $this->admin->videos = $this->videos;
         $this->news = new News($db, $cfg);
         $this->admin->news = $this->news;
-        $this->farm = new Farm($db, $ledger);
-        $this->raffle = new Raffle($db, $ledger);
+        $this->farm = new Farm($db, $ledger, $cfg);
+        $this->raffle = new Raffle($db, $ledger, $cfg);
         $this->isBack = function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
             $secret = (string) $cfg->get('talk.returnSecret'); if (strlen($secret) < 32 || !function_exists('curl_init')) return null;
             $url = (string) $cfg->get('talk.returnUrl'); $host = (string) parse_url($url, PHP_URL_HOST); $ip = (string) $cfg->get('talk.returnIp');
@@ -128,7 +128,7 @@ final class App
             return is_bool($back) ? $back : null;
         };
         $this->extras = new Extras($db, $ledger, $cfg, $this->isBack);
-        $this->social = new Social($db, $ledger);
+        $this->social = new Social($db, $ledger, $cfg);
         $this->contextCards = new Services\ContextCards($db, $cfg);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
         $this->moderation = new Services\ReportSanctions($db);
@@ -144,7 +144,7 @@ final class App
         $this->market = new Market($db, $cfg);
         $this->owner = new Owner($db, $cfg, $this->market);
         $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
-        $this->perks = new Perks($db, $ledger);
+        $this->perks = new Perks($db, $ledger, $cfg);
         $this->ai = new AiDraft();
         $this->admin->perks = $this->perks;
         $this->admin->extras = $this->extras;
@@ -159,7 +159,7 @@ final class App
         $this->admin->events = $this->events;
         $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
-        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db); $this->surveys = new Services\Surveys($db);
+        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db, $cfg); $this->surveys = new Services\Surveys($db, $cfg);
     }
 
     private Services\Plans $plans;
@@ -228,7 +228,7 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(Services\AdSlots::today($this->db, $this->cfg), (int) $this->cfg->get('features.stats') === 1), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 동네 매장 카탈로그 (배포 확인용으로도 씀)
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features() + ['shown' => $this->cfg->shown()]]; // 공개: 켜진 기능 목록과 앱 글에 적히는 값
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
             if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
@@ -390,7 +390,7 @@ final class App
     {
         if ($path === '/v1/auction2' || str_starts_with($path, '/v1/auction2/')) $this->auction2->enabled();
         foreach (self::FEATURE_PATHS as $pre => $name) {
-            if ($pre === '/v1/mall' && (str_starts_with($path, '/v1/mall/review/shop-docs') || str_starts_with($path, '/v1/mall/review/lineads') || str_starts_with($path, '/v1/mall/review/referrals'))) continue; // 등록증·광고줄 관리는 쇼핑몰 스위치와 따로
+            if ($pre === '/v1/mall' && (str_starts_with($path, '/v1/mall/review/shop-docs') || str_starts_with($path, '/v1/mall/review/lineads') || str_starts_with($path, '/v1/mall/review/referrals') || $path === '/v1/mall/review/settings' || $path === '/v1/mall/review/points-policy')) continue; // 등록증·광고줄·설정 관리는 쇼핑몰 스위치와 따로
             if (str_starts_with($path, $pre) && (int) ($this->cfg->get("features.$name") ?? 1) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
         }
     }
@@ -543,6 +543,8 @@ final class App
             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
             ['GET', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall)],
             ['POST', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall, $body())],
+            ['GET', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->get($u)],
+            ['POST', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->save($u, $body())],
             ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->get($u)],
             ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
@@ -568,7 +570,7 @@ final class App
             ['POST', '#^/v1/mall/gifts/([a-f0-9]{32})/(accept|decline|cancel)$#D', fn ($u, $k, $a, $b2) => (new Services\MallGifts($this->db, $this->cfg))->act($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
             ['POST', '#^/v1/mall/orders$#D', fn ($u) => (fn (array $o) => $did($u, 'shop', $o['shopId'], 'order', $o))($this->mall->order($u, $body()))],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|wait|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
-            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db,null,fn(string $id)=>$this->events->title($id)))->create($u,$body())],
+            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db,null,fn(string $id)=>$this->events->title($id),$this->cfg))->create($u,$body())],
             ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
             ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
@@ -620,7 +622,7 @@ final class App
             ['POST', '#^/v1/profile$#', fn ($u) => $this->social->update($u, $body())],
             ['POST', '#^/v1/profile/decor/([a-z]{1,20})$#', fn ($u, $k, $a) => $this->social->buyDecor($u, $a)],
             ['GET', '#^/v1/emoticons$#D', fn ($u) => (new Services\Emoticons($this->db, new Ledger($this->db, $this->cfg), $this->social))->mine($u)],
-            ['POST', '#^/v1/emoticons/([a-z]{1,16}-[a-z]{1,16})/buy$#D', fn ($u, $k, $a) => (new Services\Emoticons($this->db, new Ledger($this->db, $this->cfg), $this->social))->buy($u, $a, $body())],
+            ['POST', '#^/v1/emoticons/([a-z]{1,16}-[a-z]{1,16})/buy$#D', fn ($u, $k, $a) => (new Services\Emoticons($this->db, new Ledger($this->db, $this->cfg), $this->social, $this->cfg))->buy($u, $a, $body())],
             ['GET', '#^/v1/gifts$#', fn ($u) => $this->social->gifts($u)],
             ['POST', '#^/v1/gifts$#', fn ($u) => $this->social->gift($u, $body())],
             ['GET', '#^/v1/rewards/earned$#D', fn ($u) => $this->rewards->earned($u)],

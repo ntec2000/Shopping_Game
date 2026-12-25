@@ -50,6 +50,6 @@ foreach(["\u{3164}","a\u{2800}","\u{115F}b"] as $nm) bad9(422,fn()=>RichContent:
 check9(MallRules::page([['t'=>'rich','paragraphs'=>[['kind'=>'card','align'=>'left','card'=>['t'=>'song','id'=>'q01','name'=>'a'],'runs'=>[['text'=>'x']]]]]])[0]['paragraphs']===[]);
 // 하루 한도: 이름 잠금 안에서 세므로 넘지 않는다 (새로 만든 시험 DB라 이 회원 글은 처음엔 없다)
 $n=0;
-for($i=0;$i<RichContent::PER_DAY+3;$i++){ try{$s->create('lim',['paragraphs'=>$sample]);$n++;}catch(ApiError $e){check9($e->status===429);} }
-check9($n===RichContent::PER_DAY);
+for($i=0;$i<Kkb\Config::defaults()->rule("postsDay")+3;$i++){ try{$s->create('lim',['paragraphs'=>$sample]);$n++;}catch(ApiError $e){check9($e->status===429);} }
+check9($n===Kkb\Config::defaults()->rule("postsDay"));
 echo "Rich OK\n";

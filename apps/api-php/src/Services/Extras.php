@@ -18,7 +18,7 @@ final class Extras
     public const MISSIONS = ['attendance' => ['출석 체크하기', '#/'], 'video' => ['영상 1개 보기', '#/videos'], 'quiz' => ['상식 퀴즈 맞히기', '#/trivia'],
         'mini' => ['1분 게임 성공하기', '#/play'], 'roulette' => ['매장 룰렛 돌리기', '#/roulette'], 'fortune' => ['오늘의 운세 보기', '#/fortune'],
         'game' => ['경매 게임 하기', '#/game'], 'live' => ['실시간 경매 입찰하기', '#/live'], 'gift' => ['선물 상자 열기', '#/fun']];
-    public const MISSION_BONUS = 300, INVITE_POINTS = 500, INVITE_MAX = 30, STAMP_GOAL = 10, STAMP_POINTS = 1000, HEALTH_POINTS = 100, HEALTH_MIN = 3;
+    public const INVITE_POINTS = 500, INVITE_MAX = 30;
     public string $secret = '';
     /** @var callable():array<int,string> 매장 id 목록 */
     public $storeIds;
@@ -39,6 +39,7 @@ final class Extras
         if ($mx === null) return false;
         return ($this->isBack)((string) $mx) ?? throw new ApiError(503, 'TRY_LATER', '지금은 확인하지 못했어요. 잠시 뒤에 다시 받을 수 있어요');
     }
+    private function rule(string $k): int { return ($this->cfg ?? Config::defaults())->rule($k); }
     private function invitePoints(): int { return max(0, min(100000, (int) ($this->cfg?->get('invite.points') ?? self::INVITE_POINTS))); }
     private function inviteMax(): int { return max(0, min(1000, (int) ($this->cfg?->get('invite.max') ?? self::INVITE_MAX))); }
 
@@ -67,7 +68,7 @@ final class Extras
         $day = $this->day();
         $done = array_column($this->db->all("SELECT DISTINCT SUBSTRING_INDEX(source_key, ':', 1) AS p FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0", [$uid, self::since($day)]), 'p');
         $list = array_map(fn ($k) => ['id' => $k, 'name' => self::MISSIONS[$k][0], 'href' => self::MISSIONS[$k][1], 'done' => in_array($k, $done, true)], self::pick($day));
-        return ['day' => $day, 'missions' => $list, 'bonus' => self::MISSION_BONUS, 'claimed' => $this->claimed($uid, 'daily3', $day)];
+        return ['day' => $day, 'missions' => $list, 'bonus' => $this->rule('missionPoints'), 'claimed' => $this->claimed($uid, 'daily3', $day)];
     }
 
     public function claimMissions(string $uid): array
@@ -77,7 +78,7 @@ final class Extras
         return $this->db->tx(function () use ($uid, $v) {
             $this->ledger->lockWallet($uid);
             if (!$this->once($uid, 'daily3', $v['day'])) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 미션 보너스는 이미 받았어요');
-            $got = $this->ledger->credit($uid, self::MISSION_BONUS, '오늘의 미션 3개 완료', "mission3:{$v['day']}");
+            $got = $this->ledger->credit($uid, $this->rule('missionPoints'), '오늘의 미션 3개 완료', "mission3:{$v['day']}");
             return ['claimed' => true, 'credited' => $got, 'balance' => $this->balance($uid)];
         });
     }
@@ -186,7 +187,7 @@ final class Extras
     public function stamps(string $uid): array
     {
         $rows = $this->db->all('SELECT store_id, stamps, rewards FROM kg_stamps WHERE user_id = ? ORDER BY updated_at DESC', [$uid]);
-        return ['goal' => self::STAMP_GOAL, 'points' => self::STAMP_POINTS, 'stampedToday' => $this->claimed($uid, 'stamp', $this->day()),
+        return ['goal' => $this->rule('stampGoal'), 'points' => $this->rule('stampPoints'), 'stampedToday' => $this->claimed($uid, 'stamp', $this->day()),
             'stores' => array_map(fn ($r) => ['storeId' => $r['store_id'], 'stamps' => (int) $r['stamps'], 'rewards' => (int) $r['rewards']], $rows)];
     }
 
@@ -201,7 +202,7 @@ final class Extras
             $this->db->run('INSERT IGNORE INTO kg_stamps (user_id, store_id) VALUES (?, ?)', [$uid, $store]);
             $r = $this->db->one('SELECT stamps, rewards FROM kg_stamps WHERE user_id = ? AND store_id = ? FOR UPDATE', [$uid, $store]);
             $s = (int) $r['stamps'] + 1; $rw = (int) $r['rewards']; $got = 0;
-            if ($s >= self::STAMP_GOAL) { $rw++; $s = 0; $got = $this->ledger->credit($uid, self::STAMP_POINTS, '단골 스탬프 10개', "stamp:$store:$rw"); }
+            if ($s >= $this->rule('stampGoal')) { $rw++; $s = 0; $got = $this->ledger->credit($uid, $this->rule('stampPoints'), '단골 스탬프', "stamp:$store:$rw"); }
             $this->db->run('UPDATE kg_stamps SET stamps = ?, rewards = ? WHERE user_id = ? AND store_id = ?', [$s, $rw, $uid, $store]);
             return ['storeId' => $store, 'stamps' => $s, 'rewards' => $rw, 'credited' => $got];
         });
@@ -211,12 +212,12 @@ final class Extras
     // ───────── 건강 미션 (기록은 기기에만, 서버는 "오늘 3개 이상 했다"만 받음) ─────────
     public function claimHealth(string $uid, mixed $done): array
     {
-        if (!is_int($done) || $done < self::HEALTH_MIN || $done > 10) throw ApiError::conflict('NOT_DONE', '건강 체크를 3개 이상 하면 받을 수 있어요');
+        if (!is_int($done) || $done < $this->rule('healthMin') || $done > 10) throw ApiError::conflict('NOT_DONE', '건강 체크를 ' . $this->rule('healthMin') . '개 이상 하면 받을 수 있어요');
         $day = $this->day();
         return $this->db->tx(function () use ($uid, $day) {
             $this->ledger->lockWallet($uid);
             if (!$this->once($uid, 'health', $day)) throw ApiError::conflict('ALREADY_CLAIMED', '오늘 건강 미션 보상은 이미 받았어요');
-            $got = $this->ledger->credit($uid, self::HEALTH_POINTS, '건강 미션', "health:$day");
+            $got = $this->ledger->credit($uid, $this->rule('healthPoints'), '건강 미션', "health:$day");
             return ['claimed' => true, 'credited' => $got, 'balance' => $this->balance($uid)];
         });
     }

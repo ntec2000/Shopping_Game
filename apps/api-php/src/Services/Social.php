@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Kkb\Services;
 
 use Kkb\Http\ApiError;
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Ledger;
 
 /**
@@ -16,24 +16,27 @@ use Kkb\Ledger;
 final class Social
 {
     /** [최소 모은 포인트, 이름, 그림] */
-    public const GRADES = [[0, '새싹', '🌱'], [3_000, '떡잎', '🌿'], [20_000, '꽃봉오리', '🌷'], [100_000, '꽃', '🌸'], [300_000, '열매', '🍎'], [1_000_000, '큰나무', '🌳']];
+    public const GRADES = [['새싹', '🌱'], ['떡잎', '🌿'], ['꽃봉오리', '🌷'], ['꽃', '🌸'], ['열매', '🍎'], ['큰나무', '🌳']];
     public const THEMES = ['plain', 'mint', 'sky', 'peach', 'night', 'forest'];
     public const AVATARS = ['🙂', '😎', '🐻', '🐰', '🦊', '🐱', '🐶', '🐼', '🐯', '🦄', '🐸', '🐧'];
-    /** 꾸미기: id => [이름, 그림, 포인트] */
+    /** 꾸미기: id => [이름, 그림]. 값은 관리자 설정 decor */
     public const DECOR = [
-        'flower' => ['꽃 화분', '🪴', 300], 'star' => ['반짝 별', '⭐', 300], 'cake' => ['조각 케이크', '🍰', 500], 'music' => ['음표', '🎵', 500],
-        'cat' => ['고양이 인형', '🐈', 800], 'balloon' => ['풍선', '🎈', 800], 'crown' => ['왕관', '👑', 2_000], 'rainbow' => ['무지개', '🌈', 2_000],
-        'castle' => ['성', '🏰', 5_000], 'rocket' => ['로켓', '🚀', 5_000],
+        'flower' => ['꽃 화분', '🪴'], 'star' => ['반짝 별', '⭐'], 'cake' => ['조각 케이크', '🍰'], 'music' => ['음표', '🎵'],
+        'cat' => ['고양이 인형', '🐈'], 'balloon' => ['풍선', '🎈'], 'crown' => ['왕관', '👑'], 'rainbow' => ['무지개', '🌈'],
+        'castle' => ['성', '🏰'], 'rocket' => ['로켓', '🚀'],
     ];
-    public const GIFT_MIN = 100, GIFT_MAX = 1_000, GIFT_DAY = 3_000, GIFT_MONTH = 10_000, RECEIVE_DAY = 5_000, AGE_DAYS = 7;
 
-    public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null) {}
+    private function rule(string $k): int { return ($this->cfg ?? Config::defaults())->rule($k); }
 
-    public static function grade(int $earned): array
+    private function decor(string $id): int { return (int) ($this->cfg ?? Config::defaults())->get("decor.$id"); }
+
+    public static function grade(int $earned, ?Config $cfg = null): array
     {
-        $g = self::GRADES[0]; $next = null;
-        foreach (self::GRADES as $i => $row) if ($earned >= $row[0]) { $g = $row; $next = self::GRADES[$i + 1] ?? null; }
-        return ['name' => $g[1], 'emoji' => $g[2], 'earned' => $earned, 'next' => $next ? ['name' => $next[1], 'emoji' => $next[2], 'at' => $next[0]] : null];
+        $at = [0] + ($cfg ?? Config::defaults())->get('grade'); $n = 0;
+        foreach ($at as $i => $need) if ($earned >= $need) $n = max($n, $i);
+        [$name, $emoji] = self::GRADES[$n]; $next = self::GRADES[$n + 1] ?? null;
+        return ['name' => $name, 'emoji' => $emoji, 'earned' => $earned, 'next' => $next ? ['name' => $next[0], 'emoji' => $next[1], 'at' => (int) $at[$n + 1]] : null];
     }
 
     private function earned(string $uid): int
@@ -50,14 +53,14 @@ final class Social
         $shown = array_values(array_filter(explode(',', (string) ($p['shown'] ?? '')), fn ($x) => isset(self::DECOR[$x])));
         $out = ['nickname' => $w['nickname'] ?? null, 'bio' => $p['bio'] ?? null, 'avatar' => $p['avatar'] ?? '🙂', 'theme' => $p['theme'] ?? 'plain',
             'shown' => array_map(fn ($id) => ['id' => $id, 'name' => self::DECOR[$id][0], 'emoji' => self::DECOR[$id][1]], $shown),
-            'grade' => self::grade($earned), 'since' => $acc ? substr((string) $acc['created_at'], 0, 7) : null];
+            'grade' => self::grade($earned, $this->cfg), 'since' => $acc ? substr((string) $acc['created_at'], 0, 7) : null];
         if (!$mine) { unset($out['grade']['earned']); return $out; }
         $owned = array_column($this->db->all('SELECT item_id FROM kg_profile_items WHERE user_id = ?', [$uid]), 'item_id');
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'] ?? 0);
         return $out + ['points' => $bal, 'owned' => $owned, 'verified' => $this->verified($uid),
             'catalog' => ['themes' => self::THEMES, 'avatars' => self::AVATARS,
-                'decor' => array_map(fn ($id, $d) => ['id' => $id, 'name' => $d[0], 'emoji' => $d[1], 'points' => $d[2]], array_keys(self::DECOR), self::DECOR)],
-            'giftRules' => ['min' => self::GIFT_MIN, 'max' => self::GIFT_MAX, 'day' => self::GIFT_DAY, 'month' => self::GIFT_MONTH, 'receiveDay' => self::RECEIVE_DAY, 'ageDays' => self::AGE_DAYS]];
+                'decor' => array_map(fn ($id, $d) => ['id' => $id, 'name' => $d[0], 'emoji' => $d[1], 'points' => $this->decor($id)], array_keys(self::DECOR), self::DECOR)],
+            'giftRules' => ['min' => $this->rule('giftMin'), 'max' => $this->rule('giftMax'), 'day' => $this->rule('giftDay'), 'month' => $this->rule('giftMonth'), 'receiveDay' => $this->rule('giftReceiveDay'), 'ageDays' => $this->rule('giftAgeDays')]];
     }
 
     public function me(string $uid): array { return $this->view($uid, true); }
@@ -96,12 +99,12 @@ final class Social
 
     public function buyDecor(string $uid, string $item): array
     {
-        $d = self::DECOR[$item] ?? throw ApiError::notFound('없는 꾸미기예요');
-        $this->db->tx(function () use ($uid, $item, $d) {
+        $d = self::DECOR[$item] ?? throw ApiError::notFound('없는 꾸미기예요'); $price = $this->decor($item);
+        $this->db->tx(function () use ($uid, $item, $d, $price) {
             $this->ledger->lockWallet($uid); // 같은 사람의 동시 구매를 한 줄로
             if ($this->db->one('SELECT 1 FROM kg_profile_items WHERE user_id = ? AND item_id = ?', [$uid, $item])) throw ApiError::conflict('ALREADY_OWNED', '이미 가진 꾸미기예요');
-            $this->ledger->credit($uid, -$d[2], "꾸미기 구매: {$d[0]}", "decor:$item"); // 포인트가 모자라면 INSUFFICIENT_POINTS
-            $this->db->run('INSERT INTO kg_profile_items (user_id, item_id, points) VALUES (?, ?, ?)', [$uid, $item, $d[2]]);
+            $this->ledger->credit($uid, -$price, "꾸미기 구매: {$d[0]}", "decor:$item"); // 포인트가 모자라면 INSUFFICIENT_POINTS
+            $this->db->run('INSERT INTO kg_profile_items (user_id, item_id, points) VALUES (?, ?, ?)', [$uid, $item, $price]);
         });
         return $this->me($uid);
     }
@@ -134,7 +137,7 @@ final class Social
     {
         if (!$this->verified($uid)) throw ApiError::conflict('VERIFY_FIRST', '회원 연결을 해야 보낼 수 있어요');
         $created = Db::dtToMs($this->db->one('SELECT created_at FROM kg_accounts WHERE user_id = ?', [$uid])['created_at'] ?? null) ?? $now;
-        if ($now - $created < self::AGE_DAYS * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 7일이 지나면 보낼 수 있어요');
+        if ($now - $created < $this->rule('giftAgeDays') * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 ' . $this->rule('giftAgeDays') . '일이 지나면 보낼 수 있어요');
     }
 
     /** 선물과 봉투 모두 지갑을 잠근 뒤 같은 한도를 검사한다. 환불로 송신 한도를 되살리지 않는다. */
@@ -142,14 +145,14 @@ final class Social
     {
         $day = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
         $month = strtotime(substr(Db::kstDay($now), 0, 7) . '-01 00:00:00 UTC') * 1000 - 9 * 3_600_000;
-        if ($this->sum('from_user', $uid, $day) + $amount > self::GIFT_DAY) throw ApiError::conflict('GIFT_DAY_LIMIT', '오늘 보낼 수 있는 선물을 다 썼어요');
-        if ($this->sum('from_user', $uid, $month) + $amount > self::GIFT_MONTH) throw ApiError::conflict('GIFT_MONTH_LIMIT', '이번 달 보낼 수 있는 선물을 다 썼어요');
+        if ($this->sum('from_user', $uid, $day) + $amount > $this->rule('giftDay')) throw ApiError::conflict('GIFT_DAY_LIMIT', '오늘 보낼 수 있는 선물을 다 썼어요');
+        if ($this->sum('from_user', $uid, $month) + $amount > $this->rule('giftMonth')) throw ApiError::conflict('GIFT_MONTH_LIMIT', '이번 달 보낼 수 있는 선물을 다 썼어요');
     }
 
     public function checkReceiveLimit(string $uid, int $amount, int $now): void
     {
         $day = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
-        if ($this->sum('to_user', $uid, $day) + $amount > self::RECEIVE_DAY) throw ApiError::conflict('RECEIVE_LIMIT', '오늘 받을 수 있는 선물을 넘어요');
+        if ($this->sum('to_user', $uid, $day) + $amount > $this->rule('giftReceiveDay')) throw ApiError::conflict('RECEIVE_LIMIT', '오늘 받을 수 있는 선물을 넘어요');
     }
 
     public function gift(string $uid, array $b): array
@@ -157,8 +160,8 @@ final class Social
         $amount = filter_var($b['amount'] ?? null, FILTER_VALIDATE_INT);
         $nick = is_string($b['to'] ?? null) ? trim($b['to']) : '';
         $memo = is_string($b['memo'] ?? null) ? mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]/u', '', $b['memo']) ?? ''), 0, 40) : '';
-        if ($amount === false || $amount < self::GIFT_MIN || $amount > self::GIFT_MAX || $amount % 100 !== 0)
-            throw ApiError::badRequest('BAD_AMOUNT', sprintf('한 번에 %s~%sP, 100P 단위로 보낼 수 있어요', number_format(self::GIFT_MIN), number_format(self::GIFT_MAX)));
+        if ($amount === false || $amount < $this->rule('giftMin') || $amount > $this->rule('giftMax') || $amount % 100 !== 0)
+            throw ApiError::badRequest('BAD_AMOUNT', sprintf('한 번에 %s~%sP, 100P 단위로 보낼 수 있어요', number_format($this->rule('giftMin')), number_format($this->rule('giftMax'))));
         if (!$this->verified($uid)) throw ApiError::conflict('VERIFY_FIRST', '까까바 앱이나 까까바톡 회원으로 연결해야 선물할 수 있어요');
         $to = $nick === '' ? null : $this->db->one('SELECT user_id FROM kg_reward_wallets WHERE nickname = ?', [$nick]);
         if (!$to) throw ApiError::notFound('받는 사람 닉네임을 찾지 못했어요');
@@ -167,7 +170,7 @@ final class Social
         if (!$this->verified($to)) throw ApiError::conflict('RECEIVER_NOT_VERIFIED', '받는 사람도 회원 연결을 해야 받을 수 있어요');
         $now = $this->db->nowMs();
         $created = Db::dtToMs((string) ($this->db->one('SELECT created_at FROM kg_accounts WHERE user_id = ?', [$uid])['created_at'] ?? Db::msToDt($now)));
-        if ($now - $created < self::AGE_DAYS * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 7일이 지나면 선물할 수 있어요');
+        if ($now - $created < $this->rule('giftAgeDays') * 86_400_000) throw ApiError::conflict('TOO_NEW', '가입하고 ' . $this->rule('giftAgeDays') . '일이 지나면 선물할 수 있어요');
         $dayStart = strtotime(Db::kstDay($now) . ' 00:00:00 UTC') * 1000 - 9 * 3_600_000;
         $id = bin2hex(random_bytes(16));
         $transfer = function () use ($uid, $to, $amount, $memo, $id, $nick) {

@@ -15,7 +15,6 @@ use Kkb\Http\ApiError;
  */
 final class ShopStamps
 {
-    public const MIN_TOTAL = 1000;
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
 
@@ -28,14 +27,14 @@ final class ShopStamps
         $rows = $this->db->all("SELECT o.shop_id id, s.data, COUNT(DISTINCT DATE(o.created_at + INTERVAL 9 HOUR)) n, MAX(o.created_at) last_at
             FROM kg_mall_orders o JOIN kg_mall_shops s ON s.id = o.shop_id AND s.status = 'APPROVED' AND s.owner_id <> o.user_id
             WHERE o.user_id = ? AND o.gift_id IS NULL AND o.status IN ('picked','delivered') AND o.total >= ?" . ($shop === null ? '' : ' AND o.shop_id = ?') . '
-            GROUP BY o.shop_id, s.data ORDER BY last_at DESC LIMIT 100', $shop === null ? [$uid, self::MIN_TOTAL] : [$uid, self::MIN_TOTAL, $shop]);
+            GROUP BY o.shop_id, s.data ORDER BY last_at DESC LIMIT 100', $shop === null ? [$uid, $this->cfg->rule('stampMinTotal')] : [$uid, $this->cfg->rule('stampMinTotal'), $shop]);
         $paid = array_column($this->db->all("SELECT SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 2), ':', -1) id, COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'shopstamp:%' GROUP BY id", [$uid]), 'n', 'id');
         $out = [];
         foreach ($rows as $r) {
             $d = json_decode($r['data'], true) ?: [];
             if ($mx !== null && in_array($mx, $d['staff'] ?? [], true)) continue;
-            $got = (int) ($paid[$r['id']] ?? 0); $left = max(0, (int) $r['n'] - $got * Extras::STAMP_GOAL); // 받은 뒤 반품하면 다음 판이 그만큼 늦게 찬다
-            $out[] = ['shopId' => $r['id'], 'name' => (string) ($d['name'] ?? ''), 'stamps' => $left % Extras::STAMP_GOAL, 'rewards' => $got, 'ready' => intdiv($left, Extras::STAMP_GOAL)];
+            $got = (int) ($paid[$r['id']] ?? 0); $left = max(0, (int) $r['n'] - $got * $this->cfg->rule('stampGoal')); // 받은 뒤 반품하면 다음 판이 그만큼 늦게 찬다
+            $out[] = ['shopId' => $r['id'], 'name' => (string) ($d['name'] ?? ''), 'stamps' => $left % $this->cfg->rule('stampGoal'), 'rewards' => $got, 'ready' => intdiv($left, $this->cfg->rule('stampGoal'))];
         }
         return $out;
     }
@@ -46,9 +45,9 @@ final class ShopStamps
         return $this->db->tx(function () use ($uid, $shop) {
             $this->ledger->lockWallet($uid); // 같은 회원의 동시 요청을 줄 세운 뒤에 센다
             $card = $this->cards($uid, $shop)[0] ?? throw ApiError::notFound('이 가게에서 끝난 주문이 없어요');
-            if ($card['ready'] < 1) throw ApiError::conflict('NOT_DONE', '도장 ' . Extras::STAMP_GOAL . '개를 모으면 받을 수 있어요');
-            $got = $this->ledger->credit($uid, Extras::STAMP_POINTS, '가게 도장 ' . Extras::STAMP_GOAL . '개', "shopstamp:$shop:" . ($card['rewards'] + 1));
-            if ($got < Extras::STAMP_POINTS) throw ApiError::conflict('DAY_LIMIT', '오늘 받을 수 있는 포인트를 다 받았어요. 내일 받아 주세요'); // 일부만 주고 끝내지 않는다(되돌림)
+            if ($card['ready'] < 1) throw ApiError::conflict('NOT_DONE', '도장 ' . $this->cfg->rule('stampGoal') . '개를 모으면 받을 수 있어요');
+            $got = $this->ledger->credit($uid, $this->cfg->rule('stampPoints'), '가게 도장 ' . $this->cfg->rule('stampGoal') . '개', "shopstamp:$shop:" . ($card['rewards'] + 1));
+            if ($got < $this->cfg->rule('stampPoints')) throw ApiError::conflict('DAY_LIMIT', '오늘 받을 수 있는 포인트를 다 받았어요. 내일 받아 주세요'); // 일부만 주고 끝내지 않는다(되돌림)
             return ['credited' => $got, 'balance' => (int) $this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance']];
         });
     }

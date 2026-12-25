@@ -69,6 +69,19 @@ final class Config
         'rateLimitPerMinute' => 120,
         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
         'bid' => ['winPoints'=>300],
+        // 예전에 코드 곳곳에 고정했던 포인트와 한도. 관리자 '모든 설정'(Services/Settings.php)에서 바꾼다
+        'rules' => [
+            'missionPoints' => 300, 'healthPoints' => 100, 'healthMin' => 3, 'stampGoal' => 10, 'stampPoints' => 1000, 'stampMinTotal' => 1000,
+            'dailyPoints' => 100, 'pollPoints' => 10, 'puzzlePoints' => 500, 'codeMaxPoints' => 1000, 'inquiryOpen' => 3, 'cashback' => 50,
+            'farmDrops' => 10, 'farmStreak' => 5, 'timeCutPoints' => 200, 'extendPoints' => 1000, 'autoPoints' => 1000, 'restartPoints' => 1000,
+            'giftMin' => 100, 'giftMax' => 1000, 'giftDay' => 3000, 'giftMonth' => 10000, 'giftReceiveDay' => 5000, 'giftAgeDays' => 7,
+            'mallGiftsDay' => 5, 'adSlotsDay' => 3, 'mallItems' => 200, 'mallPhotosDay' => 200, 'postsDay' => 30, 'postsUser' => 1000,
+            'goalDaily' => 300, 'goalTeam' => 500, 'step1' => 10, 'step5' => 30, 'step20' => 100, 'rank1' => 1000, 'rank2' => 500, 'rank3' => 300, 'emoBasic' => 200, 'emoSpecial' => 300,
+            'surveysDay' => 5, 'surveyPeople' => 5000, 'pollsDay' => 10,
+        ],
+        'farm' => ['tomato' => 1000, 'berry' => 1500, 'potato' => 2000, 'apple' => 3000], // 텃밭 작물을 수확하면 주는 포인트
+        'decor' => ['flower' => 300, 'star' => 300, 'cake' => 500, 'music' => 500, 'cat' => 800, 'balloon' => 800, 'crown' => 2000, 'rainbow' => 2000, 'castle' => 5000, 'rocket' => 5000], // 프로필 꾸미기 값
+        'grade' => [1 => 3000, 2 => 20000, 3 => 100000, 4 => 300000, 5 => 1000000], // 프로필 등급이 시작되는 누적 포인트
         'shopDocs' => ['checkedDays' => 30, 'uncheckedDays' => 90], // 등록증 사진 보관: 확인 뒤 30일, 확인 안 하면 90일
         'kkbcoupon' => ['rate' => 1000, 'dayPoints' => 50000, 'monthPoints' => 1500000, 'allDayPoints' => 5000000], // 까까바 할인권 교환: 1,000원권 한 장에 드는 포인트, 회원 하루·한 달 한도, 전체 하루 한도(포인트)
         'referralcash' => ['pct1' => 10, 'pct2' => 10, 'holdDays' => 14], // 소비 % 보상 비율(합 20%, 최대 30%)과 보류 날수. 기록만 한다
@@ -76,7 +89,7 @@ final class Config
         'rank' => ['at' => [1 => 50, 2 => 150, 3 => 300, 4 => 500, 5 => 800, 6 => 1200, 7 => 1700, 8 => 2500, 9 => 4000, 10 => 6000, 11 => 8500, 12 => 12000, 13 => 16000, 14 => 21000, 15 => 27000, 16 => 35000, 17 => 45000, 18 => 60000],
             'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
-        'member' => ['winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
+        'member' => ['price' => 9900, 'winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
         'features' => ['pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
@@ -93,6 +106,16 @@ final class Config
     }
 
     public static function defaults(): self { return new self(self::DEFAULTS); }
+
+    /** 앱 글에 적히는 값. 설정을 바꾸면 앱의 글도 따라 바뀌게 공개 기능 목록에 함께 보낸다. 비밀값은 넣지 않는다 */
+    private const SHOWN = ['daily.total', 'attendanceWeekBonus', 'fun.fortune', 'quizBank.pointsPerCorrect', 'mini.memory.pairs.10', 'mini.shoot.tiers.0.1', 'mini.quiz.reward', 'game.winReward',
+        'rules.missionPoints', 'rules.dailyPoints', 'rules.stampGoal', 'rules.stampPoints', 'rules.giftMin', 'rules.giftMax', 'rules.giftDay', 'rules.giftMonth', 'rules.rank1', 'rules.rank2', 'rules.rank3',
+        'rules.emoBasic', 'rules.emoSpecial', 'farm.tomato', 'farm.berry', 'farm.potato', 'farm.apple'];
+
+    /** @return array<string,int> */
+    public function shown(): array { $out = []; foreach (self::SHOWN as $k) $out[$k] = (int) $this->get($k); return $out; }
+
+    public function rule(string $k): int { return (int) $this->values['rules'][$k]; }
 
     public function get(string $path): mixed
     {

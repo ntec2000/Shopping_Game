@@ -16,8 +16,6 @@ final class Mall
     private const NEXT = ['placed' => ['accept' => 'accepted', 'cancel' => 'canceled'], 'accepted' => ['ready' => 'ready', 'cancel' => 'canceled'], 'ready' => ['picked' => 'picked', 'noshow' => 'noshow']];
     /** 바뀌면 관리자가 다시 확인하는 칸 */
     private const LEGAL = ['sellerType', 'name', 'owner', 'bizNo', 'mailOrderNo', 'address'];
-    private const PHOTOS_A_DAY = 200;
-    private const ITEMS = 200;
     private const ITEM = 'SELECT i.*, (SELECT COUNT(*) FROM kg_mall_reviews WHERE item_id = i.id AND hidden = 0) reviews, (SELECT AVG(stars) FROM kg_mall_reviews WHERE item_id = i.id AND hidden = 0) stars FROM kg_mall_items i';
     /** 톡 앱의 관리자 목록 파일 (talk-handles/admins.json). 비우면 아무도 입점을 승인하지 못한다 */
     public string $adminsFile = '';
@@ -365,7 +363,7 @@ final class Mall
         $save = function () use ($uid, $b, $p, $page, $status) {
             $shop = $this->own($uid, true) ?? throw ApiError::conflict('NO_SHOP', '가게를 먼저 만들어 주세요.'); $id = $b['id'] ?? '';
             if ($id === '') {
-                if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_items WHERE shop_id = ?', [$shop['id']])['n'] >= self::ITEMS) throw ApiError::conflict('ITEM_LIMIT', '상품은 ' . self::ITEMS . '개까지예요.');
+                if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_items WHERE shop_id = ?', [$shop['id']])['n'] >= $this->cfg->rule('mallItems')) throw ApiError::conflict('ITEM_LIMIT', '상품은 ' . $this->cfg->rule('mallItems') . '개까지예요.');
                 $id = self::id('i', 20);
                 $this->db->run('INSERT INTO kg_mall_items (id, shop_id, status, data, page) VALUES (?, ?, ?, ?, ?)', [$id, $shop['id'], $status, self::json($p), self::json($page)]);
             } else {
@@ -440,7 +438,7 @@ final class Mall
     {
         ContextCards::only($b, ['image']);
         $this->talkId($uid);
-        if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_photos WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= self::PHOTOS_A_DAY) throw ApiError::conflict('PHOTO_LIMIT', '사진은 하루에 ' . self::PHOTOS_A_DAY . '장까지 올릴 수 있어요.');
+        if ((int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_photos WHERE user_id = ? AND created_at > UTC_TIMESTAMP(3) - INTERVAL 1 DAY', [$uid])['n'] >= $this->cfg->rule('mallPhotosDay')) throw ApiError::conflict('PHOTO_LIMIT', '사진은 하루에 ' . $this->cfg->rule('mallPhotosDay') . '장까지 올릴 수 있어요.');
         $src = $this->stores->saveImage(ProductImage::decode($b['image'] ?? null, $this->cfg), 'm' . bin2hex(random_bytes(12)));
         $this->db->run('INSERT INTO kg_mall_photos (file, user_id) VALUES (?, ?)', [basename($src), $uid]);
         return ['src' => $src];

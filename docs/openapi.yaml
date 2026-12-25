@@ -1672,6 +1672,20 @@ paths:
       parameters: [{"$ref":"#/components/parameters/Idem"}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["banners","events"],"properties":{"banners":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","image","itemId"],"properties":{"title":{"type":"string"},"image":{"type":"string"},"itemId":{"type":"string"}},"additionalProperties":false}},"events":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","itemIds"],"properties":{"title":{"type":"string"},"itemIds":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":50}},"additionalProperties":false}}},"additionalProperties":false}}}}
       responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/features:
+    get:
+      summary: "켜진 기능과 화면에 적는 숫자"
+      parameters: []
+      responses: {"200":{"description":"기능 이름마다 true·false. shown은 앱 안내 글에 적는 설정값(이름: 정수). 옛 서버에는 shown이 없다"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/review/settings:
+    get:
+      summary: "모든 설정 보기 (톡 관리자만)"
+      parameters: []
+      responses: {"200":{"description":"묶음별 설정(이름, 값, 처음 값, 최소, 최대, 단위, 조심할 점), 바꿀 수 없는 값과 까닭, 최근 기록"},"403":{"description":"관리자가 아님"},"default":{"$ref":"#/components/responses/Error"}}
+    post:
+      summary: "모든 설정 바꾸기 (총관리자, 2단계 인증 서명표 필요)"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      responses: {"200":{"description":"ok와 새 설정 버전"},"403":{"description":"총관리자가 아니거나 서명표가 없거나 지남"},"422":{"description":"모르는 이름이거나 범위 밖"},"default":{"$ref":"#/components/responses/Error"}}
   /v1/mall/suggest:
     get:
       summary: "상품명 추천"

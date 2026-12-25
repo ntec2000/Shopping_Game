@@ -273,7 +273,7 @@ final class Payments
     {
         $on=(bool)$this->cfg->get('features.membership');
         $row=$on?$this->db->one('SELECT until_ms,quit_ms FROM kg_members WHERE uid=?',[$uid]):null; $until=$row['until_ms']??null;
-        return ['on'=>$on,'price'=>9900,'points'=>9900,'active'=>$until>$this->db->nowMs(),'until'=>$until,'status'=>MemberCare::status($row,$this->db->nowMs()),'payPermille'=>['normal'=>100,'member'=>(int)$this->cfg->get('member.winPermille')]];
+        return ['on'=>$on,'price'=>$price=(int)$this->cfg->get('member.price'),'points'=>$price,'active'=>$until>$this->db->nowMs(),'until'=>$until,'status'=>MemberCare::status($row,$this->db->nowMs()),'payPermille'=>['normal'=>100,'member'=>(int)$this->cfg->get('member.winPermille')]];
     }
     private function event(string $id,string $what,int $amount,string $actor='',string $reason=''): void
     {
@@ -285,7 +285,7 @@ final class Payments
     {
         if ($kind==='membership') {
             $this->require($ref==='' && $this->membership($uid)['on']);
-            return 9900;
+            return (int)$this->cfg->get('member.price');
         }
         if ($kind==='adcharge') {
             if (!$this->db->one("SELECT id FROM kg_mall_shops WHERE id=? AND owner_id=? AND status='APPROVED' FOR UPDATE",[$ref,$uid])) throw ApiError::notFound();

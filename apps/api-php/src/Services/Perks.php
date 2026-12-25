@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Kkb\Services;
 
-use Kkb\Db;
+use Kkb\{Config, Db};
 use Kkb\Http\ApiError;
 use Kkb\Ledger;
 
@@ -19,13 +19,13 @@ use Kkb\Ledger;
  */
 final class Perks
 {
-    public const STEPS = [1 => 10, 5 => 30, 20 => 100];
+    public const STEPS = [1, 5, 20];
     public const GAMES = ['memory' => '카드 뒤집기', 'shoot' => '상품 격파', 'quiz' => '가격 맞히기', 'hilo' => '더 비싼 상품', 'cheapest' => '최저가 찾기',
         'whichstore' => '어느 매장 상품?', 'budget' => '예산 안에 장보기', 'flash' => '순간 기억'];
-    public const POLL_POINTS = 10, PUZZLE_SIZE = 9, PUZZLE_POINTS = 500, CODE_MAX_POINTS = 1000, INQUIRY_OPEN_MAX = 3;
-    public const RANK_BONUS = [1000, 500, 300];
+    public const PUZZLE_SIZE = 9;
 
-    public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
+    public function __construct(private readonly Db $db, private readonly Ledger $ledger, private readonly ?Config $cfg = null) {}
+    private function rule(string $k): int { return ($this->cfg ?? Config::defaults())->rule($k); }
 
     private function day(): string { return Db::kstDay($this->db->nowMs()); }
     private function balance(string $uid): int { return (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'] ?? 0); }
@@ -45,21 +45,21 @@ final class Perks
         $list = [];
         foreach (self::GAMES as $k => $name) {
             $n = (int) ($plays[$k] ?? 0);
-            $list[] = ['game' => $k, 'name' => $name, 'plays' => $n, 'steps' => array_map(fn ($at, $pt) => ['at' => $at, 'points' => $pt, 'reached' => $n >= $at,
-                'claimed' => in_array("perk:step:$k:$at", $got, true)], array_keys(self::STEPS), self::STEPS)];
+            $list[] = ['game' => $k, 'name' => $name, 'plays' => $n, 'steps' => array_map(fn ($at) => ['at' => $at, 'points' => $this->rule("step$at"), 'reached' => $n >= $at,
+                'claimed' => in_array("perk:step:$k:$at", $got, true)], self::STEPS)];
         }
         return ['games' => $list];
     }
 
     public function claimStep(string $uid, string $game, int $at): array
     {
-        if (!isset(self::GAMES[$game], self::STEPS[$at])) throw ApiError::notFound('없는 단계예요');
+        if (!isset(self::GAMES[$game]) || !in_array($at, self::STEPS, true)) throw ApiError::notFound('없는 단계예요');
         $n = (int) ($this->db->one("SELECT COUNT(*) n FROM kg_minigame_sessions WHERE user_id = ? AND kind = ? AND status = 'DONE'", [$uid, $game])['n'] ?? 0);
         if ($n < $at) throw ApiError::conflict('NOT_REACHED', "{$at}판을 마치면 받을 수 있어요");
         return $this->db->tx(function () use ($uid, $game, $at) {
             $this->ledger->lockWallet($uid);
             $label = $at === 1 ? '처음 해 보는 게임 보너스' : "{$at}판 달성 보너스";
-            $got = $this->ledger->credit($uid, self::STEPS[$at], self::GAMES[$game] . " $label", "perk:step:$game:$at");
+            $got = $this->ledger->credit($uid, $this->rule("step$at"), self::GAMES[$game] . " $label", "perk:step:$game:$at");
             if ($got === 0 && $this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$uid, "perk:step:$game:$at"])) throw ApiError::conflict('ALREADY_CLAIMED', '이미 받은 보너스예요');
             return ['credited' => $got, 'balance' => $this->balance($uid)];
         });
@@ -75,7 +75,7 @@ final class Perks
     {
         $opts = json_decode($p['options_json'], true) ?: [];
         $mine = $this->db->one('SELECT choice FROM kg_poll_votes WHERE poll_id = ? AND user_id = ?', [$p['id'], $uid]);
-        $out = ['id' => (int) $p['id'], 'question' => $p['question'], 'options' => $opts, 'points' => self::POLL_POINTS, 'endsOn' => $p['ends_on'], 'voted' => $mine ? (int) $mine['choice'] : null, 'result' => null];
+        $out = ['id' => (int) $p['id'], 'question' => $p['question'], 'options' => $opts, 'points' => $this->rule('pollPoints'), 'endsOn' => $p['ends_on'], 'voted' => $mine ? (int) $mine['choice'] : null, 'result' => null];
         if ($mine) {
             $cnt = array_column($this->db->all('SELECT choice, COUNT(*) n FROM kg_poll_votes WHERE poll_id = ? GROUP BY choice', [$p['id']]), 'n', 'choice');
             $total = max(1, array_sum($cnt));
@@ -94,7 +94,7 @@ final class Perks
         return $this->db->tx(function () use ($uid, $p, $id, $choice) {
             $this->ledger->lockWallet($uid);
             if ($this->db->run('INSERT IGNORE INTO kg_poll_votes (poll_id, user_id, choice) VALUES (?, ?, ?)', [$id, $uid, $choice])->rowCount() === 0) throw ApiError::conflict('ALREADY_VOTED', '이미 답했어요');
-            $got = $this->ledger->credit($uid, self::POLL_POINTS, '오늘의 질문 참여', "perk:poll:$id");
+            $got = $this->ledger->credit($uid, $this->rule('pollPoints'), '오늘의 질문 참여', "perk:poll:$id");
             return ['credited' => $got, 'balance' => $this->balance($uid), 'poll' => $this->pollView($p, $uid)];
         });
     }
@@ -106,7 +106,7 @@ final class Perks
         $day = $this->day();
         $today = (bool) $this->db->one("SELECT 1 FROM kg_mission_claims WHERE user_id = ? AND mission_id = 'puzzle' AND period_key = ?", [$uid, $day]);
         $attended = (bool) $this->db->one('SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key = ?', [$uid, "attendance:$day"]);
-        return ['pieces' => $total % self::PUZZLE_SIZE, 'size' => self::PUZZLE_SIZE, 'completed' => intdiv($total, self::PUZZLE_SIZE), 'points' => self::PUZZLE_POINTS, 'today' => $today, 'attendedToday' => $attended];
+        return ['pieces' => $total % self::PUZZLE_SIZE, 'size' => self::PUZZLE_SIZE, 'completed' => intdiv($total, self::PUZZLE_SIZE), 'points' => $this->rule('puzzlePoints'), 'today' => $today, 'attendedToday' => $attended];
     }
 
     public function takePiece(string $uid): array
@@ -117,7 +117,7 @@ final class Perks
             $this->ledger->lockWallet($uid);
             if ($this->db->run("INSERT IGNORE INTO kg_mission_claims (user_id, mission_id, period_key) VALUES (?, 'puzzle', ?)", [$uid, $day])->rowCount() === 0) throw ApiError::conflict('ALREADY_TAKEN', '오늘 조각은 이미 받았어요');
             $total = (int) ($this->db->one("SELECT COUNT(*) n FROM kg_mission_claims WHERE user_id = ? AND mission_id = 'puzzle'", [$uid])['n'] ?? 0);
-            return $total % self::PUZZLE_SIZE === 0 ? $this->ledger->credit($uid, self::PUZZLE_POINTS, '조각 9개 완성', 'perk:puzzle:' . intdiv($total, self::PUZZLE_SIZE)) : 0;
+            return $total % self::PUZZLE_SIZE === 0 ? $this->ledger->credit($uid, $this->rule('puzzlePoints'), '조각 9개 완성', 'perk:puzzle:' . intdiv($total, self::PUZZLE_SIZE)) : 0;
         });
         return $this->puzzle($uid) + ['credited' => $got, 'balance' => $this->balance($uid)];
     }
@@ -163,7 +163,7 @@ final class Perks
         $about = self::text($b['about'] ?? null, 40, '어떤 적립인지');
         $memo = self::text($b['memo'] ?? null, 300, '설명', false);
         $open = (int) ($this->db->one("SELECT COUNT(*) n FROM kg_point_inquiries WHERE user_id = ? AND status = 'OPEN'", [$uid])['n'] ?? 0);
-        if ($open >= self::INQUIRY_OPEN_MAX) throw ApiError::conflict('TOO_MANY', '답변을 기다리는 문의가 3개 있어요. 답변 후 다시 남겨 주세요');
+        if ($open >= $this->rule('inquiryOpen')) throw ApiError::conflict('TOO_MANY', '답변을 기다리는 문의가 ' . $open . '개 있어요. 답변 후 다시 남겨 주세요');
         $this->db->run('INSERT INTO kg_point_inquiries (user_id, about, memo) VALUES (?, ?, ?)', [$uid, $about, $memo]);
         return ['ok' => true];
     }
@@ -180,7 +180,7 @@ final class Perks
         $top = $this->db->all("SELECT user_id, SUM(amount) pts FROM kg_reward_ledger WHERE created_at >= ? AND created_at < ? AND amount > 0 $skip GROUP BY user_id ORDER BY pts DESC, MIN(created_at) LIMIT 3", [$since, $until]);
         $paid = [];
         foreach ($top as $i => $r) {
-            $got = $this->db->tx(fn () => $this->ledger->credit($r['user_id'], self::RANK_BONUS[$i], "주간 랭킹 " . ($i + 1) . '위 보너스', "rankbonus:$last"));
+            $got = $this->db->tx(fn () => $this->ledger->credit($r['user_id'], $this->rule('rank' . ($i + 1)), "주간 랭킹 " . ($i + 1) . '위 보너스', "rankbonus:$last"));
             $paid[] = ['rank' => $i + 1, 'name' => Extras::mask($r['user_id']), 'credited' => $got];
         }
         return ['week' => $last, 'paid' => $paid];
@@ -199,7 +199,7 @@ final class Perks
             'inquiries' => array_map(fn ($r) => $r + ['user' => Extras::mask($r['user_id'])], $this->db->all("SELECT id, user_id, about, memo, status, answer, created_at FROM kg_point_inquiries ORDER BY status = 'OPEN' DESC, id DESC LIMIT 100")),
             'errors' => ['today' => (int) ($this->db->one('SELECT COUNT(*) n FROM kg_error_log WHERE at >= UTC_TIMESTAMP() - INTERVAL 1 DAY')['n'] ?? 0),
                 'recent' => $this->db->all('SELECT at, kind, path, message FROM kg_error_log ORDER BY id DESC LIMIT 20')],
-            'rankBonus' => self::RANK_BONUS,
+            'rankBonus' => [$this->rule('rank1'), $this->rule('rank2'), $this->rule('rank3')],
         ];
     }
 
@@ -209,7 +209,7 @@ final class Perks
         if ($code === '') { $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; for ($i = 0; $i < 8; $i++) $code .= $abc[random_int(0, 31)]; }
         if (!preg_match('/^[A-Z0-9]{4,16}$/', $code)) throw ApiError::badRequest('BAD_CODE', '코드는 영문·숫자 4~16자예요');
         $pts = $b['points'] ?? null; $max = $b['maxUses'] ?? null; $exp = $b['expiresOn'] ?? null;
-        if (!is_int($pts) || $pts < 1 || $pts > self::CODE_MAX_POINTS) throw ApiError::badRequest('BAD_POINTS', '포인트는 1~1,000P예요');
+        if (!is_int($pts) || $pts < 1 || $pts > $this->rule('codeMaxPoints')) throw ApiError::badRequest('BAD_POINTS', '포인트는 1~' . number_format($this->rule('codeMaxPoints')) . 'P예요');
         if (!is_int($max) || $max < 1 || $max > 100000) throw ApiError::badRequest('BAD_MAX', '수량은 1~100,000이에요');
         if (!is_string($exp) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp) || $exp < $this->day()) throw ApiError::badRequest('BAD_DATE', '기한을 오늘 이후로 정해 주세요');
         if ($this->db->run('INSERT IGNORE INTO kg_bonus_codes (code, points, max_uses, expires_on, memo) VALUES (?, ?, ?, ?, ?)', [$code, $pts, $max, $exp, self::text($b['memo'] ?? null, 60, '메모', false)])->rowCount() === 0) throw ApiError::conflict('DUP', '이미 있는 코드예요');

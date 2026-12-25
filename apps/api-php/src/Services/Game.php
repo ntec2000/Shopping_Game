@@ -17,7 +17,8 @@ use Kkb\Ledger;
  */
 final class Game
 {
-    private const POINTS = ['timeCut'=>200, 'extend'=>1000, 'auto'=>1000, 'restart'=>1000];
+    /** 포인트로 쓰는 아이템 값 */
+    private function points(): array { return ['timeCut'=>$this->cfg->rule('timeCutPoints'), 'extend'=>$this->cfg->rule('extendPoints'), 'auto'=>$this->cfg->rule('autoPoints'), 'restart'=>$this->cfg->rule('restartPoints')]; }
     private const ITEMS = ['timeCut' => 'item_time_cut', 'extend' => 'item_extend', 'auto' => 'item_auto', 'cap' => 'item_cap', 'shield' => 'item_shield'];
 
     /** @param callable():int|null $rate 테스트용 난수 주입. 기본은 random_int CSPRNG */
@@ -77,7 +78,7 @@ final class Game
     public function config(): array
     {
         $g = $this->cfg->get('game');
-        return ['pointCost'=>self::POINTS, 'cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost'], 'capPermille' => $g['capPermille'], 'minBidPermille' => $g['minBidPermille']];
+        return ['pointCost'=>$this->points(), 'cooldownSec' => $g['cooldownSec'], 'timeCutCooldownSec' => $g['timeCutCooldownSec'], 'extendPermille' => $g['extendPermille'], 'itemCost' => $g['itemCost'], 'capPermille' => $g['capPermille'], 'minBidPermille' => $g['minBidPermille']];
     }
 
     public function active(string $userId): ?array
@@ -135,7 +136,7 @@ final class Game
     {
         if (!is_string($item) || ($item!=='restart' && !isset(self::ITEMS[$item]))) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 아이템이에요');
         return $this->db->tx(function () use ($userId, $id, $item, $expectedPoints) {
-            $points=self::POINTS[$item] ?? null;
+            $points=$this->points()[$item] ?? null;
             if ($points!==null) {
                 if ($expectedPoints!==$points) throw ApiError::conflict('PRICE_CHANGED','아이템 포인트를 다시 확인하세요');
                 $this->ledger->lockWallet($userId);

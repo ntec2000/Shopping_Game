@@ -17,11 +17,12 @@ final class Envelopes
         if ((int) $this->cfg->get('features.envelope') !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
     }
 
-    public static function split(array $body): array
+    public static function split(array $body, ?Config $cfg = null): array
     {
+        $cfg ??= Config::defaults(); $min = $cfg->rule('giftMin'); $max = $cfg->rule('giftMax');
         ContextCards::only($body, ['total', 'count', 'memo']);
         $total = $body['total'] ?? null; $count = $body['count'] ?? null;
-        if (!is_int($total) || $total < Social::GIFT_MIN || $total > Social::GIFT_MAX) throw ApiError::badRequest('BAD_AMOUNT', '봉투는 100~1,000P예요');
+        if (!is_int($total) || $total < $min || $total > $max) throw ApiError::badRequest('BAD_AMOUNT', sprintf('봉투는 %s~%sP예요', number_format($min), number_format($max)));
         if (!is_int($count) || $count < 2 || $count > 20 || intdiv($total, $count) < 10) throw ApiError::badRequest('BAD_COUNT', '2~20명, 한 사람에게 10P 이상이어야 해요');
         if (array_key_exists('memo', $body) && !is_string($body['memo'])) throw ApiError::badRequest('BAD_MEMO', '봉투 이름을 확인해 주세요');
         $memo = $body['memo'] ?? '';
@@ -36,7 +37,7 @@ final class Envelopes
     public function create(string $uid, array $body): array
     {
         $this->enabled();
-        $d = self::split($body); $now = $this->db->nowMs();
+        $d = self::split($body, $this->cfg); $now = $this->db->nowMs();
         $this->social->requireSender($uid, $now);
         $this->social->checkSendLimits($uid, $d['total'], $now);
         $id = bin2hex(random_bytes(16));
