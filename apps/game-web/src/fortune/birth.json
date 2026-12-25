@@ -1,7 +1,8 @@
 {
   "sources": [
-    { "what": "탄생석", "name": "Geology.com, Birthstones", "url": "https://geology.com/gemstones/birthstones/" },
-    { "what": "탄생화", "name": "The Old Farmer's Almanac, Birth Month Flowers", "url": "https://www.almanac.com/content/birth-month-flowers-and-their-meanings" }
+    { "what": "탄생석", "name": "AGTA, Birthstones", "url": "https://agta.org/tag/birthstone/" },
+    { "what": "탄생화", "name": "The Old Farmer's Almanac, Birth Month Flowers", "url": "https://www.almanac.com/content/birth-month-flowers-and-their-meanings" },
+    { "what": "꽃말", "name": "The Old Farmer's Almanac, Flower Meanings", "url": "https://www.almanac.com/flower-meanings-language-flowers" }
   ],
   "months": [
     { "stone": "가넷", "about": "석류 알을 닮은 붉은 보석이에요. 이름도 석류를 뜻하는 라틴어에서 왔어요.", "stones": [], "flower": "카네이션", "means": "애정", "flowers": [["스노드롭", "희망"]] },
@@ -16,5 +17,15 @@
     { "stone": "오팔", "about": "보는 각도에 따라 여러 빛깔이 아른거리는 보석이에요.", "stones": ["토르말린"], "flower": "코스모스", "means": "조화와 평화", "flowers": [["마리골드", "기쁨"]] },
     { "stone": "토파즈", "about": "노란빛이 잘 알려졌지만 파랑, 분홍, 무색도 있는 보석이에요.", "stones": ["시트린"], "flower": "국화", "means": "우정과 기쁨", "flowers": [] },
     { "stone": "터키석", "about": "하늘빛 불투명한 보석이에요. 튀르키예를 거쳐 유럽에 전해져 이런 이름이 붙었어요.", "stones": ["탄자나이트", "지르콘"], "flower": "호랑가시나무", "means": "행운을 비는 마음", "flowers": [["흰 수선화", "희망"]] }
+  ],
+  "gifts": [
+    ["노란 튤립", "이루기 어려운 사랑"],
+    ["노란 국화", "가볍게 여긴 사랑"],
+    ["노란 카네이션", "업신여김"],
+    ["노란 장미", "질투, 요즘은 우정"],
+    ["마리골드", "슬픔"],
+    ["아네모네", "버림받음"],
+    ["수국", "차가운 마음"],
+    ["백일초", "곁에 없는 친구 생각"]
   ]
 }

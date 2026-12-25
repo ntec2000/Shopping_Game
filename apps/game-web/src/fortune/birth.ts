@@ -4,6 +4,8 @@ import { starSign } from './calc.ts';
 
 export interface BirthMonth { stone: string; about: string; stones: string[]; flower: string; means: string; flowers: string[][] }
 export const MONTHS: readonly BirthMonth[] = data.months;
+/** 선물할 때 살필 꽃: [꽃, 아쉽게 읽는 책의 뜻]. 꽃말을 단정하지 않는다 */
+export const GIFTS: readonly string[][] = data.gifts;
 export const SOURCES = data.sources;
 export const gemPic = (m: number) => `./birth/gem-${m}.svg`;
 export const flowerPic = (m: number) => `./birth/flower-${m}.svg`;

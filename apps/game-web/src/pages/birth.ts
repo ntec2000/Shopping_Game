@@ -3,7 +3,7 @@ import { h, set, tr } from '../ui/dom.ts';
 import { actBtn } from '../talk/session.ts';
 import { kstYmd } from '../fortune/calc.ts';
 import { readProfile } from '../fortune/profile.ts';
-import { flowerPic, gemPic, MONTHS, signsOf, SOURCES } from '../fortune/birth.ts';
+import { flowerPic, gemPic, GIFTS, MONTHS, signsOf, SOURCES } from '../fortune/birth.ts';
 
 const pic = (src: string, size: number) => h('img', { src, alt: '', width: size, height: size, decoding: 'async' });
 
@@ -40,7 +40,10 @@ export function birthView(seen: () => void): HTMLElement {
   paint(); if (mine) seen();
 
   return h('div', {}, card,
-    h('section', { class: 'sheet', 'aria-labelledby': 'bs-all' }, h('h2', { id: 'bs-all' }, '열두 달 한눈에 보기'), h('p', { class: 'muted' }, '태어난 달이나 궁금한 달을 누르세요.'), grid,
+    h('section', { class: 'sheet', 'aria-labelledby': 'bs-all' }, h('h2', { id: 'bs-all' }, '열두 달 한눈에 보기'), h('p', { class: 'muted' }, '태어난 달이나 궁금한 달을 누르세요.'), grid),
+    h('section', { class: 'sheet', 'aria-labelledby': 'bs-gift' }, h('h2', { id: 'bs-gift' }, '꽃을 선물할 때'),
+      h('p', { class: 'muted bs-about' }, '아쉬운 뜻으로 적은 책도 있는 꽃이에요. 같은 꽃도 색과 나라, 책마다 뜻이 달라요. 받는 분이 좋아하는 꽃이라면 걱정하지 않아도 돼요.'),
+      h('dl', { class: 'bs-more' }, ...GIFTS.map(([name, means]) => h('div', {}, h('dt', {}, name!), h('dd', {}, means!)))),
       h('p', { class: 'tr-credit bs-src' }, '재미로 보는 이야기예요. 나라와 책마다 조금씩 달라요. 고른 달은 저장하지 않아요. 그림은 직접 그렸어요.', ' ', tr('참고'), ': ',
         ...SOURCES.flatMap((s, i) => [i ? ', ' : '', h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name)]))));
 }
