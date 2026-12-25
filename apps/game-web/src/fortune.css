@@ -1,6 +1,6 @@
 /* 타로·꿈 카드: 검정 뒷면에 연두 무늬, 앞면은 흰 종이. 색은 테마 변수만 */
 html.kd .ft-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-html.kd .tr-fan button { border: 1px solid var(--lime); background: repeating-linear-gradient(45deg, var(--deep) 0 6px, color-mix(in srgb, var(--deep) 82%, var(--lime)) 6px 12px); color: var(--lime); }
+html.kd .tr-fan button { border: 1px solid var(--lime); background: repeating-linear-gradient(45deg, var(--deep) 0 6px, color-mix(in srgb, var(--deep) 82%, var(--lime)) 6px 12px); color: var(--lime-up, var(--lime)); }
 html.kd .tr-back { border-width: 2px; transition: transform .45s cubic-bezier(.77, 0, .175, 1); }
 html.kd .tr-front { grid-template-rows: minmax(0, 1fr) auto; border: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); transition: transform .45s cubic-bezier(.77, 0, .175, 1); }
 html.kd .tr-front .tr-img { min-height: 0; } html.kd .tr-front b { padding: 4px 0 2px; }

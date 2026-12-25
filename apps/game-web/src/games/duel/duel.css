@@ -9,7 +9,7 @@
 .cd-kind__art { position: relative; width: 76px; aspect-ratio: 1; margin-bottom: 4px; border-radius: 50%; background: var(--deep); }
 .cd-opt { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; gap: 8px; } .cd-opt > b { font-size: .9375rem; line-height: 44px; }
 .cd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.cd-chip { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-ctl, 14px); background: var(--surface-2); color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 600; } .cd-chip[aria-pressed=true] { background: var(--deep); color: var(--lime); }
+.cd-chip { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-ctl, 14px); background: var(--surface-2); color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 600; } .cd-chip[aria-pressed=true] { background: var(--deep); color: var(--lime-up, var(--lime)); }
 .cd-how summary { min-height: 44px; line-height: 44px; font-weight: 600; cursor: pointer; } .cd-how ol { display: grid; gap: 6px; margin: 0; padding-inline-start: 20px; color: var(--ink-2); font-size: .9375rem; line-height: 1.5; }
 /* 덱 */
 .cd-deckbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: -12px -12px 0; padding: 12px; border-radius: 20px 20px 0 0; background: var(--surface); border-bottom: 1px solid var(--line); }
