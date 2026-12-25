@@ -5,6 +5,7 @@
  */
 import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { push } from '../ui/turn.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { CATS, SVC, clean, type Cat } from '../talk/app/shop.ts';
@@ -21,7 +22,8 @@ export async function openShopEasy(c: MatrixClient) {
     back ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: back }, '이전') : null,
     skip ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: skip }, '건너뛰기') : null,
     h('button', { type: 'button', class: 'btn', onclick: (e: Event) => void withBusy(e.currentTarget as HTMLButtonElement, async () => { try { await next(); } catch (err) { toast(err instanceof Error ? err.message : String(err), 'err'); } }) }, nextLabel));
-  const step = (n: number, q: string, hint: string, ...body: (HTMLElement | null)[]) => { bar.value = n; set(box, h('h3', { class: 'so-q' }, q), hint ? h('p', { class: 'muted' }, hint) : null, ...body); box.querySelector<HTMLElement>('[data-first], input:not([type=search]), button')?.focus(); };
+  let was = 0, deep = 0; // 업종은 한 단계 안에서도 대분류 → 중분류 → 소분류로 들어간다
+  const step = (n: number, q: string, hint: string, ...body: (HTMLElement | null)[]) => { const at = n + deep / 10, by = at - was; was = at; deep = 0; bar.value = n; push(box, () => { set(box, h('h3', { class: 'so-q' }, q), hint ? h('p', { class: 'muted' }, hint) : null, ...body); box.querySelector<HTMLElement>('[data-first], input:not([type=search]), button')?.focus(); }, by); };
 
   const photo = () => {
     const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment', class: 'sr-only', id: 'so-photo' }) as HTMLInputElement, see = h('div', { class: 'so-photo' }, h('span', {}, '사진 없음'));
@@ -38,7 +40,7 @@ export async function openShopEasy(c: MatrixClient) {
     step(2, '가게 이름은 무엇인가요?', '', inp, nav(() => st.biz ? trade() : what(), () => { st.name = clean(inp.value, 40, '가게 이름을 적어 주세요.'); area(); }));
   };
   /** 목록에 없을 때만: 큰 종류 하나 */
-  const what = () => step(1, '가장 가까운 종류를 골라 주세요', '업종은 나중에 판매자센터에서 고를 수 있어요.', h('div', { class: 'so-grid' }, ...Object.entries(CATS).map(([k, n]) => h('button', { type: 'button', class: `so-pick${!st.biz && st.cat === k ? ' is-on' : ''}`, 'aria-pressed': String(!st.biz && st.cat === k), onclick: () => { st.biz = ''; st.cat = k as Cat; name(); } }, n))), h('div', { class: 'so-nav' }, h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => { st.cat = ''; trade(); } }, '업종 다시 보기')));
+  const what = () => { deep = 1; step(1, '가장 가까운 종류를 골라 주세요', '업종은 나중에 판매자센터에서 고를 수 있어요.', h('div', { class: 'so-grid' }, ...Object.entries(CATS).map(([k, n]) => h('button', { type: 'button', class: `so-pick${!st.biz && st.cat === k ? ' is-on' : ''}`, 'aria-pressed': String(!st.biz && st.cat === k), onclick: () => { st.biz = ''; st.cat = k as Cat; name(); } }, n))), h('div', { class: 'so-nav' }, h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => { st.cat = ''; trade(); } }, '업종 다시 보기'))); };
   /** 대분류 → 중분류 → 소분류를 눌러서 고른다. 낱말로 바로 찾을 수도 있다 */
   const trade = (at: string[] = []) => {
     const [a, m] = at, mids = a ? B[a]![1] : [], subs = m ? mids[Number(m)]![1] : [], done = (code: string) => { st.biz = code; st.cat = catOf(code, B); name(); };
@@ -46,7 +48,7 @@ export async function openShopEasy(c: MatrixClient) {
     const list = h('div', { class: `so-grid${a ? '' : ' so-grid--3'}` }, ...(m ? subs.map((t, i) => pick(raw(t), st.biz === `${a}.${m}.${i}`, () => done(`${a}.${m}.${i}`), !i)) : a ? mids.map(([t], i) => pick(t, st.biz.startsWith(`${a}.${i}.`), () => trade([a, String(i)]), !i)) : [...FIRST, ...Object.keys(B).filter((k) => !FIRST.includes(k))].map((k, i) => pick(B[k]![0], st.biz.startsWith(`${k}.`), () => trade([k]), !i))));
     const q = h('input', { class: 'inp', type: 'search', maxlength: 20, placeholder: '업종 찾기 (예: 김밥, 세차, 네일)', 'aria-label': '업종 찾기', autocomplete: 'off' }) as HTMLInputElement, hits = h('div', { class: 'so-hits', role: 'status' });
     q.oninput = () => { const v = q.value.trim(), got = findBiz(B, v); list.hidden = !!v; set(hits, ...(v ? got.length ? got.map((x) => h('button', { type: 'button', class: 'so-hit', onclick: () => done(x.code) }, h('b', {}, raw(x.name)), h('small', {}, h('span', {}, x.path[0]), ' › ', h('span', {}, x.path[1])))) : [h('p', { class: 'muted' }, '찾는 업종이 없어요. 다른 말로 찾거나 아래에서 골라 주세요.')] : [])); };
-    step(1, m ? '정확히 어떤 일인가요?' : a ? '조금 더 자세히 골라 주세요' : '어떤 가게인가요?', a ? '' : '가까운 것을 누르면 자세한 업종이 나와요.', a ? h('p', { class: 'so-path' }, h('b', {}, B[a]![0]), ...(m ? [' › ', h('b', {}, mids[Number(m)]![0])] : [])) : q, a ? null : hits, list,
+    deep = at.length; step(1, m ? '정확히 어떤 일인가요?' : a ? '조금 더 자세히 골라 주세요' : '어떤 가게인가요?', a ? '' : '가까운 것을 누르면 자세한 업종이 나와요.', a ? h('p', { class: 'so-path' }, h('b', {}, B[a]![0]), ...(m ? [' › ', h('b', {}, mids[Number(m)]![0])] : [])) : q, a ? null : hits, list,
       h('div', { class: 'so-nav' }, a ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => trade(m ? [a] : []) }, '이전') : null, h('button', { type: 'button', class: 'btn btn--ghost', onclick: what }, '맞는 업종이 없어요')));
   };
   const talent = () => step(4, '해 드리는 일이 있나요?', '여러 개 골라도 돼요. 없으면 건너뛰어요.', h('div', { class: 'so-grid' }, ...SVC.map((n) => { const b = h('button', { type: 'button', class: `so-pick${st.svc.has(n) ? ' is-on' : ''}`, 'aria-pressed': String(st.svc.has(n)), onclick: () => { if (st.svc.has(n)) st.svc.delete(n); else st.svc.add(n); b.classList.toggle('is-on'); b.setAttribute('aria-pressed', String(st.svc.has(n))); } }, n); return b; })), nav(area, photo, '다음', () => { st.svc.clear(); photo(); }));

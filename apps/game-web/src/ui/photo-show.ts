@@ -9,8 +9,8 @@ import { bricks, slidePct } from './bricks.ts';
 
 /** src는 주소이거나, 볼 때 받아 오는 함수 */
 export interface Pic { src: string | (() => Promise<string>); alt?: string }
-/** 라이트박스: 검은 바탕에 크게. 옆으로 밀어 넘기고, 두 손가락이나 두 번 누르기로 키우고, 아래로 내려 닫는다. 앞뒤 사진은 미리 받는다 */
-export function openPics(list: readonly Pic[], start = 0, label = '사진') {
+/** 라이트박스: 검은 바탕에 크게. 옆으로 밀어 넘기고, 두 손가락이나 두 번 누르기로 키우고, 아래로 내려 닫는다. 앞뒤 사진은 미리 받는다. thumbs는 화면의 작은 사진(이나 그 단추)들: 주면 보던 사진이 거기서 자라고 거기로 돌아간다 */
+export function openPics(list: readonly Pic[], start = 0, label = '사진', thumbs?: ArrayLike<Element>) {
   if (!list.length) return;
   let at = Math.min(list.length - 1, Math.max(0, start)); const got = new Map<number, Promise<string>>(), many = list.length > 1;
   const load = (i: number) => { let p = got.get(i); if (!p) { const s = list[i]!.src; got.set(i, p = typeof s === 'string' ? Promise.resolve(s) : s()); p.catch(() => got.delete(i)); } return p; };
@@ -23,8 +23,8 @@ export function openPics(list: readonly Pic[], start = 0, label = '사진') {
     load(at).then((s) => { img.src = s; }, () => { if (now === at) set(page.stage, h('p', { role: 'alert' }, '사진을 불러오지 못했어요')); }); ahead(at + 1); ahead(at - 1);
   }
   const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }; if (many) document.addEventListener('keydown', keys);
-  const page = zoomPage(label, many ? h('span', { class: 'zm-count' }, prev, count, next) : null, null, { swipe: go, onClose: () => document.removeEventListener('keydown', keys) });
-  draw();
+  const page = zoomPage(label, many ? h('span', { class: 'zm-count' }, prev, count, next) : null, null, { from: () => { const t = thumbs?.[at]; return t instanceof HTMLImageElement ? t : t?.querySelector('img') ?? null; }, swipe: go, onClose: () => document.removeEventListener('keydown', keys) });
+  draw(); page.come();
 }
 
 /** 메이슨리: 상자의 자식을 벽돌처럼 쌓는다. 읽는 순서는 그대로고, 사진이 오는 대로 제 높이를 찾는다 */

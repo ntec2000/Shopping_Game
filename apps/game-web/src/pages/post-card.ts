@@ -46,9 +46,9 @@ const shot = (c: MatrixClient, url: string) => {
   return img;
 };
 /** 라이트박스. 여러 장이면 옆으로 넘긴다 */
-const big = (c: MatrixClient, urls: readonly string[], i: number) => void import('../ui/photo-show.ts').then((m) => m.openPics(urls.map((u) => ({ src: () => photoUrl(c, u) })), i));
+const big = (c: MatrixClient, urls: readonly string[], i: number, thumbs: ArrayLike<Element>) => void import('../ui/photo-show.ts').then((m) => m.openPics(urls.map((u) => ({ src: () => photoUrl(c, u) })), i, '사진', thumbs));
 /** 글 사이 사진 한 장. 누르면 그 사진부터 크게 본다 */
-const photoImg = (c: MatrixClient, url: string, all: readonly string[]) => h('button', { type: 'button', class: 'rich-photo__b', 'aria-label': '사진 크게 보기', onclick: () => big(c, all, all.indexOf(url)) }, shot(c, url));
+const photoImg = (c: MatrixClient, url: string, all: readonly string[]) => h('button', { type: 'button', class: 'rich-photo__b', 'aria-label': '사진 크게 보기', onclick: (e: Event) => big(c, all, all.indexOf(url), (e.currentTarget as Element).closest('figure')!.parentElement!.querySelectorAll('.rich-photo__b')) }, shot(c, url));
 export function photoGrid(c: MatrixClient, urls: readonly string[], href?: string) {
   const list = urls.filter((x) => /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, 10), shown = list.slice(0, 4);
   if (!list.length) return null;
@@ -57,7 +57,7 @@ export function photoGrid(c: MatrixClient, urls: readonly string[], href?: strin
     const more = i === 3 && list.length > 4 ? h('i', {}, `+${list.length - 4}`) : null;
     if (href) return h('a', { href, 'aria-label': '글 보기' }, load(url), more);
     const b = h('button', { type: 'button', 'aria-label': '사진 크게 보기' }, load(url), more);
-    b.addEventListener('click', () => { big(c, list, i); });
+    b.addEventListener('click', () => { big(c, list, i, b.parentElement!.children); });
     return b;
   }));
 }

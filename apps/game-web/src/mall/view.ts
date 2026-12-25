@@ -9,7 +9,7 @@ import { guardLink } from '../talk/guard/link-ui.ts';
 export const photoSrc = (s: string) => s.startsWith('data:') ? s : `./${s}`;
 const img = (s: string, alt: string) => s ? h('img', { src: photoSrc(s), alt, loading: 'lazy', decoding: 'async' }) : null;
 /** 누르면 라이트박스로 크게 보는 사진들 */
-const openers = (list: readonly string[], alt = '') => list.map((s, i) => h('button', { type: 'button', class: 'pb-open', 'aria-label': tr('{0}번째 사진 크게 보기').replace('{0}', String(i + 1)), onclick: () => openPics(list.map((x) => ({ src: photoSrc(x), alt })), i) }, img(s, alt)));
+const openers = (list: readonly string[], alt = '') => list.map((s, i) => h('button', { type: 'button', class: 'pb-open', 'aria-label': tr('{0}번째 사진 크게 보기').replace('{0}', String(i + 1)), onclick: (e: Event) => openPics(list.map((x) => ({ src: photoSrc(x), alt })), i, '사진', (e.currentTarget as Element).parentElement!.children) }, img(s, alt)));
 export function blockView(b: Block, act: (a: 'cart' | 'ask' | 'shop' | 'coupon') => void): HTMLElement {
   switch (b.t) {
     case 'head': return h('h3', { class: `pb-${b.align}` }, raw(b.text));
