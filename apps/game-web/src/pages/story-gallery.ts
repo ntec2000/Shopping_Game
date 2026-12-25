@@ -15,10 +15,11 @@ import { storyPhotos } from './post-card.ts';
 import { filesOf } from './post-tools.ts';
 import { storyGrid, type GridPost } from './story-grid.ts';
 import { rowsSheet } from './story-head.ts';
+import { masonry } from '../ui/photo-show.ts';
 import './story-gallery.css';
 
-type View = 'grid' | 'block' | 'list';
-const KEY = 'kkb-gallery', VIEWS: [View, string][] = [['grid', '격자로 보기'], ['block', '블록으로 보기'], ['list', '목록으로 보기']];
+type View = 'grid' | 'brick' | 'block' | 'list';
+const KEY = 'kkb-gallery', VIEWS: [View, string][] = [['grid', '격자로 보기'], ['brick', '벽돌로 보기 (사진 높이 그대로)'], ['block', '블록으로 보기'], ['list', '목록으로 보기']];
 const saved = (): View => { try { return VIEWS.find(([v]) => v === localStorage.getItem(KEY))?.[0] ?? 'grid'; } catch { return 'grid'; } };
 const icAdd = icon('M7 3.500h10A3.500 3.500 0 0 1 20.500 7v10a3.500 3.500 0 0 1-3.500 3.500H7A3.500 3.500 0 0 1 3.500 17V7A3.500 3.500 0 0 1 7 3.500z', 'M12 8v8', 'M8 12h8');
 
@@ -37,7 +38,7 @@ export function openGallery(c: MatrixClient, r: Room, o: { user: string; name: s
   const thumb = (p: GridPost) => { const v = filesOf(p.e).find((f) => f.type.startsWith('video/')); if (!p.photos[0] && !v) return null; const img = h('img', { alt: '' }); void (p.photos[0] ? c.image(p.photos[0]).then(dataUrl) : coverOf(c, v!)).then((s) => { img.src = s; }, () => img.remove()); return img; };
   const draw = () => {
     const posts = galleryPosts(c, r, o.user), row = (p: GridPost) => h('button', { type: 'button', onclick: () => toPost(p.id) }, thumb(p), h('span', {}, h('b', {}, raw(bodyOf(p.e).trim().slice(0, 200) || tr('사진'))), h('small', {}, p.pinned ? tr('고정한 글') + ' · ' : '', raw(day.format(p.e.origin_server_ts)))));
-    set(body, !posts.length ? h('p', { class: 'bd-empty' }, '아직 올린 글이 없어요.') : view === 'grid' ? storyGrid(c, posts, toPost, true) : h('div', { class: view === 'block' ? 'gl__block' : 'gl__list' }, ...posts.slice(0, 200).map(row)),
+    set(body, !posts.length ? h('p', { class: 'bd-empty' }, '아직 올린 글이 없어요.') : view === 'grid' ? storyGrid(c, posts, toPost, true) : view === 'brick' ? masonry(storyGrid(c, posts, toPost, true)) : h('div', { class: view === 'block' ? 'gl__block' : 'gl__list' }, ...posts.slice(0, 200).map(row)),
       r.prev ? action('지난 글 더 불러오기', async () => { await c.older(r); draw(); }) : null);
   };
   const box = h('div', { class: 'wr gl' }, h('header', { class: 'gl__top' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), h('h2', {}, raw(o.name)),
