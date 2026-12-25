@@ -7,6 +7,7 @@ import '../talk.css';
 import '../frame.css';
 import '../guard.css';
 import '../invite.css';
+import '../glass.css'; // 로그인 유리 면. talk.css 뒤에 와야 한다
 import { h, set, toast, withBusy, locale, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
