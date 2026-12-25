@@ -10,7 +10,7 @@ import { startLiveReminders } from './ui/live-remind.ts';
 import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
-import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
+import { featureOn, loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef, joinRef, markJoinRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
@@ -270,6 +270,7 @@ async function navigate() {
     if (TALK && talk?.client) offerSetup(() => { const c = talk?.client; if (c) void import('./talk/app-setup.ts').then((x) => x.openAppSetup(c)).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')); });
   }
   window.scrollTo(0, 0); askAds(); syncPhone();
+  if (TALK && at === 'open') void loadFeatures().then(async () => { if (featureOn('surveyplus') && my === turn) await (await import('./ui/survey-card.ts')).offerSurvey(); }).catch(() => {});
 }
 window.addEventListener('hashchange', navigate);
 if (TALK) window.addEventListener('kkb-talk', () => {

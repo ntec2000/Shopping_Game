@@ -1,9 +1,10 @@
 /** 앱 전체 설문(#/survey): 주소를 받은 회원이 안내에 동의하고 이름 없이 답한다. 답은 가게 서버가 모아 세고, 글로 쓴 답은 만든 사람에게만 준다 (Surveys.php) */
 import './plus-menu.css';
 import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
+import { featureOn } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
 import type { Page } from '../ui/shell.ts';
-import { surveyMaker, surveyResult, surveyRun } from '../ui/survey.ts';
+import { saveTable, surveyMaker, surveyResult, surveyRun, surveyTable } from '../ui/survey.ts';
 import { api } from '../api/index.ts';
 import type { AskRow, Question } from './app/club3.ts';
 import { bannedWord, WAGER } from './app/safety.ts';
@@ -18,7 +19,7 @@ const guard = (all: string) => { if (bannedWord(all) || WAGER.test(all)) throw n
 
 /** room이 있으면 만든 뒤 그 방에 올린다. form: 처음부터 채워 둘 양식 */
 export function makeSurvey(c: MatrixClient | null, r?: Room, done?: (id: string) => void, form?: string) {
-  const title = h('input', { class: 'inp', maxlength: 40, placeholder: '예: 우리 동네 음식 취향' }), note = h('input', { class: 'inp', maxlength: 200, placeholder: '설명 (없어도 돼요)', 'aria-label': '설명' }), make = surveyMaker(title);
+  const title = h('input', { class: 'inp', maxlength: 40, placeholder: '예: 우리 동네 음식 취향' }), note = h('input', { class: 'inp', maxlength: 200, placeholder: '설명 (없어도 돼요)', 'aria-label': '설명' }), make = surveyMaker(title, { ifs: featureOn('surveyplus') });
   const days = h('select', { class: 'inp' }, ...[1, 3, 7, 14, 30].map((d) => h('option', { value: String(d), selected: d === 7 }, `${d}일 동안`))), txn = txnId(); let id = ''; if (form) make.use(form);
   const m = openModal(h('section', { class: 'sheet talk-ask op' }, h('h2', {}, '설문 만들기'), h('p', { class: 'muted' }, HELP), h('label', { class: 'field' }, '제목', title), note, make.el, h('label', { class: 'field' }, '기간', days),
     actBtn(r ? '만들어서 대화방에 올리기' : '설문 만들기', 'btn--block', async () => {
@@ -37,14 +38,17 @@ function box(id: string, gone?: () => void) {
     v.ended ? null : h('button', { type: 'button', class: 'btn btn--block', onclick: run }, v.mine ? '답 고치기' : '답하기'), v.rows ? null : h('p', { class: 'muted' }, '답하면 결과가 보여요.'),
     v.rows ? v.total ? surveyResult(v.own ? v.rows : v.rows.filter((x) => x.counts.length), v.total) : h('p', { class: 'muted' }, '아직 답한 사람이 없어요. 주소를 나눠 보세요.') : null,
     actBtn('주소 나누기', 'btn--ghost btn--block', () => shareLink(v.title, linkOf(id))),
+    v.own && v.rows && v.total ? actBtn('표로 저장', 'btn--ghost btn--block', () => saveTable(v.title, surveyTable(v.rows!, v.total))) : null,
     v.own && !v.ended ? actBtn('설문 끝내기', 'btn--line btn--block', async () => { if (confirm(tr('설문을 지금 끝낼까요? 다시 열 수 없어요.'))) await load('POST', '/close'); }) : null,
     v.own ? actBtn('설문 지우기', 'btn--line btn--block', async () => { if (!confirm(tr('설문과 답을 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/surveys/${id}/remove`); gone?.(); }) : null);
   void load().catch((e: unknown) => set(el, h('p', { role: 'alert' }, message(e)))); return el;
 }
+/** 지금 화면 위에 설문을 연다 (대화방 카드, 앱 안 설문 카드) */
+export function openSurvey(id: string) { const d = openModal(h('div', { class: 'sheet talk-ask' }, box(id, () => d.close())), { label: '설문' }); }
 /** 대화방에 올린 설문 */
 export function surveyCard(m: Msg): HTMLElement | null {
   const x = m.content?.[OPENSURVEY] as { id?: unknown; title?: unknown } | undefined; if (m.deleted || !x || !idOk(x.id) || typeof x.title !== 'string') return null; const id = x.id;
-  return h('section', { class: 'op-card' }, h('small', {}, '설문'), h('b', {}, raw(x.title.slice(0, 40))), h('small', {}, '이름 없이 답해요'), h('button', { type: 'button', class: 'btn btn--block', onclick: () => { const d = openModal(h('div', { class: 'sheet talk-ask' }, box(id, () => d.close())), { label: '설문' }); } }, '답하기'));
+  return h('section', { class: 'op-card' }, h('small', {}, '설문'), h('b', {}, raw(x.title.slice(0, 40))), h('small', {}, '이름 없이 답해요'), h('button', { type: 'button', class: 'btn btn--block', onclick: () => openSurvey(id) }, '답하기'));
 }
 export function surveyPage(id: string | null): Page {
   if (idOk(id)) return { title: '설문', el: h('div', { class: 'op-page' }, box(id, () => { location.hash = '#/survey'; })) };
