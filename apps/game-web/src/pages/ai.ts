@@ -4,6 +4,7 @@ import '../club.css';
 import '../ai.css';
 import { h, raw, toast } from '../ui/dom.ts';
 import { askAi, chatBody, outBox, type Turn } from '../talk/ai.ts';
+import { answerView, checkNote } from '../talk/answer-ui.ts';
 import { talkPage } from '../talk/session.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
@@ -21,7 +22,7 @@ function chat(c: MatrixClient, out: () => boolean) {
   const say = (role: Turn['role'], text: string) => { const b = h('div', { class: 'ai-say', 'data-role': role }, h('p', {}, raw(text))); log.append(b); b.scrollIntoView({ block: 'nearest' }); return b; };
   const ask = action('보내기', async () => {
     const far = out(), text = need(q.value), mine = say('user', text), wait = say('assistant', '생각하고 있어요. 길면 1분쯤 걸려요.'); q.value = '';
-    try { const r = await askAi<{ text: string }>(c, chatBody([...turns.filter((t) => !far || sent.has(t)), { role: 'user', text }]), far); void earn('ai'); const pair: Turn[] = [{ role: 'user', text }, { role: 'assistant', text: r.text }]; turns.push(...pair); if (far) for (const t of pair) sent.add(t); wait.replaceChildren(h('p', {}, raw(r.text)), copy(r.text)); }
+    try { const r = await askAi<{ text: string }>(c, chatBody([...turns.filter((t) => !far || sent.has(t)), { role: 'user', text }]), far); void earn('ai'); const pair: Turn[] = [{ role: 'user', text }, { role: 'assistant', text: r.text }]; turns.push(...pair); if (far) for (const t of pair) sent.add(t); const v = answerView(r.text, text); wait.classList.toggle('is-wide', v.wide); wait.replaceChildren(v.el, copy(v.text)); wait.scrollIntoView({ block: 'nearest' }); }
     catch (e) { mine.remove(); wait.remove(); q.value ||= text; throw e; }
   }, 'btn--primary');
   q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.click(); } };
@@ -41,7 +42,10 @@ function tool(c: MatrixClient, tab: Exclude<Tab, 'chat'>, far: () => boolean) {
   };
   return h('div', { class: 'ai-box' }, tab === 'draft' ? name : null, text, opt, action({ polish: '다듬기', translate: '번역하기', note: '요약하기', draft: '설명 쓰기' }[tab], async () => {
     const b = body(); out.replaceChildren(h('p', { class: 'bd-note' }, 'AI가 쓰고 있어요. 길면 1분쯤 걸려요.'));
-    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }, far()); void earn('ai'); out.replaceChildren(h('div', { class: 'ai-say', 'data-role': 'assistant' }, h('p', {}, raw(r.text)), copy(r.text))); } catch (e) { out.replaceChildren(); throw e; }
+    try { const r = await askAi<{ text: string }>(c, { kind: tab, ...b }, far()); void earn('ai'); 
+      // 요약만 모양을 나눈다. 다듬기·번역·상품 설명은 회원이 가져다 쓸 글이라 글자 그대로 둔다
+      const v = tab === 'note' ? answerView(r.text, text.value) : null;
+      out.replaceChildren(h('div', { class: v?.wide ? 'ai-say is-wide' : 'ai-say', 'data-role': 'assistant' }, v ? v.el : h('p', {}, raw(r.text)), v ? null : checkNote(text.value, r.text), copy(v?.text ?? r.text))); } catch (e) { out.replaceChildren(); throw e; }
   }, 'btn--primary'), out);
 }
 export function aiPage() {
