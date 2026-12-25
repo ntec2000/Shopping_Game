@@ -5,11 +5,8 @@
 .clk-list, .clk-laps { list-style: none; margin: 0; padding: 0; }
 .clk-list li { display: flex; align-items: center; gap: 8px; min-height: 76px; border-bottom: 1px solid var(--line); }
 .clk-list li > button:first-child, .clk-list li > div { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.clk-list b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .clk-list span { min-width: 0; display: grid; overflow-wrap: anywhere; } .clk-list small { color: var(--ink-3); }
-.clk-list progress { width: 100%; min-width: 60px; }
 .clk-list .is-off > button:first-child { opacity: .5; }
-.clk-list input[role='switch'] { width: 28px; height: 28px; margin: 8px; }
 .clk-laps li { padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .clk-ready { display: flex; flex-wrap: wrap; gap: 8px; }
 .clk h2 { margin: 12px 0 0; font-size: 1.0625rem; }
@@ -26,3 +23,12 @@
 .clk-faces strong { box-sizing: border-box; display: grid; place-items: center; width: calc(100% + 24px); min-height: 44px; padding: 4px 44px; background: var(--deep); color: var(--lime-up, var(--lime)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .clk-faces .cf { max-width: 168px; margin: 14px 0 8px; }
 .clk-faces b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .clk-faces small { color: var(--ink-2); } .clk-faces .icon-btn { position: absolute; top: 0; right: 0; width: 44px; height: 44px; color: white; }
 .clk-ready [aria-pressed='true'] { border-color: var(--ink); background: var(--lime); color: var(--on-lime); }
+/* 알람 카드, 큰 시각, 켜고 끄는 단추 */
+.clk-tabs--ic button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 60px; font-size: .8125rem; } .clk-tabs--ic svg { width: 22px; height: 22px; }
+.clk-alarms { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); } .clk-alarms:empty { display: none; } .clk-alarms li { padding: 14px 16px; } .clk-alarms li:last-child { border: 0; } .clk-list.clk-alarms li > button:first-child { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 0; cursor: pointer; } .clk-alarms .is-off :is(.clk-time, .clk-sub) { opacity: .62; }
+.clk-list .clk-time { display: flex; align-items: baseline; gap: 6px; } .clk-time b { font-size: 2.375rem; font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .clk-time small { font-size: .9375rem; font-weight: 600; } .clk-list .clk-time small { color: inherit; } .clk-list .clk-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.clk-week { display: flex !important; gap: 7px !important; } .clk-week i { font-style: normal; font-size: .8125rem; color: var(--ink-3); } .clk-week .is-on { color: var(--ink); font-weight: 800; box-shadow: 0 3px 0 -1px var(--lime); }
+.k .clk-alarms input[role='switch'] { flex: none; appearance: none; position: relative; width: 52px; height: 32px; margin: 0; border: 0; border-radius: 16px; background: rgb(140 140 146); cursor: pointer; } .clk-alarms input[role='switch']::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: 24px; border-radius: 50%; background: white; transition: transform .16s ease-out; } .k .clk-alarms input[role='switch']:checked { background: var(--lime); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); } .clk-alarms input[role='switch']:checked::before { transform: translateX(20px); background: rgb(16 16 16); }
+.clk-alarms input[role='switch']::after { content: ''; position: absolute; inset: -6px; }
+.clk-ring { position: relative; width: min(230px, 64vw); margin: 4px auto 12px; } .clk-ring svg { display: block; width: 100%; transform: rotate(-90deg); } .clk-track, .clk-arc { fill: none; stroke-width: 7; } .clk-track { stroke: var(--surface-2); } .clk-arc { stroke: var(--lime); stroke-linecap: round; } .clk-ring > div { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 4px; text-align: center; } .clk-ring b { font-size: 2.5rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .clk-ring small { max-width: 60%; color: var(--ink-2); overflow-wrap: anywhere; }
+.clk-timers { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; } .clk-timers:empty { display: none; } .clk-timers li { padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }

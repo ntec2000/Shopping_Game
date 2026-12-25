@@ -9,12 +9,12 @@ const ROUTES: [RegExp, Feature][] = [
   [/^#\/auction2\b/, 'auction2'],
   [/^#\/live\b/, 'live'], [/^#\/game\b/, 'auction'], [/^#\/(memory|shoot|quiz|easy)\b/, 'mini'], [/^#\/trivia\b/, 'quiz'],
   [/^#\/video(s|-ads)\b/, 'video'], [/^#\/(roulette|jackpot|fortune|lotto|farm|raffle)\b/, 'fun'], [/^#\/arcade\b/, 'arcade'], [/^#\/badges\b/, 'badges'], [/^#\/events\b/, 'events'], [/^#\/(exchange|wallet)\b/, 'exchange'],
-  [/^#\/missions\b/, 'missions'], [/^#\/ranking\b/, 'ranking'], [/^#\/invite\b/, 'invite'], [/^#\/stamps\b/, 'stamps'], [/^#\/health\b/, 'health'], [/^#\/inbox\b/, 'inbox'],
+  [/^#\/missions\b/, 'missions'], [/^#\/ranking\b/, 'ranking'], [/^#\/invite\b/, 'invite'], [/^#\/stamps\b/, 'stamps'], [/^#\/(health|steps)\b/, 'health'], [/^#\/inbox\b/, 'inbox'],
   [/^#\/deals\b/, 'deals'], [/^#\/donate\b/, 'donate'], [/^#\/ai\b/, 'aichat'], [/^#\/work\b/, 'work'], [/^#\/(club|board)\b/, 'community'], [/^#\/story\b/, 'story'], [/^#\/market-talk\b/, 'market'], [/^#\/cards\b/, 'cards'],
   [/^#\/favorites\b/, 'favorites'], [/^#\/perks\b/, 'perks'],
 ];
 /** 총괄 관리자가 "톡만 열기"를 켰을 때. 메뉴를 숨기는 용도이고, 권한은 서버가 따로 확인한다 */
-const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|theme|tools|card|calendar|clock|anniv|memo|travel|insight|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
+const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|theme|tools|card|calendar|clock|calc|weather|anniv|memo|travel|insight|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
 let only = false; try { only = TALK && localStorage.getItem(ONLY) === '1'; } catch { /* 저장소를 쓸 수 없는 환경 */ }
 export const talkOnly = () => only;
 export function setTalkOnly(on: boolean) { only = TALK && on; document.documentElement.classList.toggle('only-talk', only); try { localStorage.setItem(ONLY, on ? '1' : ''); } catch { /* 다음에 다시 받는다 */ } }

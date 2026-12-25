@@ -18,7 +18,7 @@ function read(): Store {
   return { goals: { ...DEFAULT_GOALS }, days: {} };
 }
 function write(s: Store) {
-  const keep = Object.keys(s.days).sort().slice(-14); // 최근 2주만 남김
+  const keep = Object.keys(s.days).sort().slice(-400); // 한 해 조금 넘게 남긴다
   s.days = Object.fromEntries(keep.map((k) => [k, s.days[k]!]));
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 공간 없음 */ }
 }
@@ -62,3 +62,11 @@ export function tagCompare(days: readonly { d: HealthDay; score: number | null }
 }
 /** 걸음 세기: 흔들림 크기의 봉우리를 센다(0.3초 안의 두 번은 하나로) */
 export function stepCounter(threshold = 11.5) { let last = -Infinity, up = false, n = 0; return { push(g: number, t: number) { if (!up && g > threshold && t - last > 300) { up = true; n++; last = t; } else if (g < threshold - 1) up = false; return n; }, get count() { return n; } }; }
+/* ── 걸음 수 화면: 걸음에서 어림한 값(걸음마다 0.65m, 0.04kcal, 1분에 100보) ── */
+export const MEASURES = { step: { name: '걸음', unit: '보', by: 1 }, km: { name: '거리', unit: 'km', by: .00065 }, kcal: { name: '칼로리', unit: 'kcal', by: .04 }, min: { name: '시간', unit: '분', by: .01 } } as const;
+export type Measure = keyof typeof MEASURES;
+/** 일요일에 시작하는 한 주, 또는 한 달의 날짜들. back은 몇 번 앞인지 */
+export function periodOf(span: 'week' | 'month', back: number, today: string): string[] {
+  const t = new Date(`${today}T00:00:00Z`), y = t.getUTCFullYear(), m = t.getUTCMonth(), from = span === 'week' ? Date.UTC(y, m, t.getUTCDate() - t.getUTCDay() - back * 7) : Date.UTC(y, m - back, 1), n = span === 'week' ? 7 : new Date(Date.UTC(y, m - back + 1, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => new Date(from + i * 86_400_000).toISOString().slice(0, 10));
+}

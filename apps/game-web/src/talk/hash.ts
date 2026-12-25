@@ -9,12 +9,13 @@ import { emoji3d } from '../ui/emoji3d.ts';
 import { openModal } from '../ui/modal.ts';
 import { routeOn } from '../ui/features.ts';
 import { searchMenu, type MenuItem } from '../menu/catalog.ts';
+import { calcPad } from '../ui/calc-pad.ts';
 import { datePick } from '../ui/date-pick.ts';
 import { api } from '../api/index.ts';
 import { actBtn, message, txnId } from './session.ts';
 import type { MatrixClient, Room } from './matrix.ts';
 import { blockedSearch } from './app/safety.ts';
-import { addDays, calc, conLines, daysTo, dLabel, exchange, ladder, MONEY, showMoney, showNum, SPELL, walk } from './app/hash.ts';
+import { addDays, conLines, daysTo, dLabel, exchange, ladder, MONEY, showMoney, SPELL, walk } from './app/hash.ts';
 
 export interface HashCtx { c: MatrixClient; r: Room; input: HTMLTextAreaElement; sendFiles: (f: File[]) => void }
 type Panel = (x: HashCtx, close: () => void) => (Node | null)[];
@@ -27,18 +28,9 @@ const share = (x: HashCtx, close: () => void, text: () => string) => { const b =
   await x.c.event(x.r.id, 'm.room.message', { msgtype: 'm.text', body }, txnId()); close();
 }); b.hidden = !x.r; return b; };
 
-const calculator: Panel = (x, close) => {
-  let src = ''; const out = h('div', { class: 'hs-out', role: 'status' }); let v: number | null = null;
-  const draw = () => { v = calc(src); set(out, h('small', {}, raw(src)), raw(v === null ? src ? '…' : '0' : showNum(v))); };
-  const key = (k: string, cls = '') => h('button', { type: 'button', class: cls, 'aria-label': k === '⌫' ? tr('한 글자 지우기') : k === 'C' ? tr('모두 지우기') : undefined, onclick: () => {
-    if (k === 'C') src = ''; else if (k === '⌫') src = src.replace(/(?:sin|cos|tan|ln|log|√)\($|.$/, ''); else if (k === '=') { if (v !== null) src = String(v); } else if (src.length < 120) src += /^[a-z√]/.test(k) ? `${k}(` : k; draw(); } }, raw(k));
-  draw(); return [out, h('div', { class: 'hs-keys hs-keys--fn' }, ...['sin', 'cos', 'tan', 'ln', 'log', '√'].map((k) => key(k))),
-    h('div', { class: 'hs-keys' }, ...['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '%', '⌫'].map((k) => key(k, /[÷×+\-⌫C()%]/.test(k) ? 'is-op' : ''))), key('=', 'btn btn--ghost btn--block'),
-    share(x, close, () => v === null || !src ? '' : `${src} = ${showNum(v)}`)];
-};
+const calculator: Panel = (x, close) => { const p = calcPad(); return [p.el, share(x, close, p.text)]; };
 
 /** 생활 도구 화면(#/tools)에서 대화방 없이 쓴다. 보내기 단추만 빠진다 */
-export const calcPanel = () => calculator({} as HashCtx, () => {});
 export const moneyPanel = () => money({} as HashCtx, () => {});
 
 const weather: Panel = (x, close) => {
@@ -46,7 +38,7 @@ const weather: Panel = (x, close) => {
   void (async () => { const w = (await (await import('../ui/livebar.ts')).liveFeed())?.weather; if (!w) { set(box, h('small', {}, '지금은 날씨를 불러올 수 없어요. 잠시 뒤에 다시 열어 주세요.')); return; }
     const dust = w.pm10 != null ? `${tr('미세먼지')} ${tr(w.pm10Grade ?? '')} ${w.pm10}` : '';
     say = `${tr(w.city)} ${tr(w.text)} ${Math.round(w.temp)}°${dust ? `, ${dust}` : ''}`; const { art } = await import('../ui/art.ts'); set(box, art(w.sky, 72), raw(` ${Math.round(w.temp)}°`), h('small', {}, `${tr(w.city)} ${tr(w.text)}`), dust ? h('small', {}, raw(dust)) : null); })().catch(() => set(box, h('small', {}, '지금은 날씨를 불러올 수 없어요. 잠시 뒤에 다시 열어 주세요.')));
-  return [box, h('p', { class: 'muted' }, '기상청과 에어코리아 자료예요. 지금은 서울만 보여요.'), share(x, close, () => say)];
+  return [box, h('p', { class: 'muted' }, '기상청과 에어코리아 자료예요. 지금은 서울만 보여요.'), h('a', { class: 'btn btn--ghost btn--block', href: '#/weather', onclick: close }, '시간별 날씨와 다른 도시 보기'), share(x, close, () => say)];
 };
 
 const fortune: Panel = (x, close) => {

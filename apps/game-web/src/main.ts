@@ -112,6 +112,8 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
     const tl = /^#\/tools(?:\/([a-z]+))?$/.exec(route!); if (tl) return [route!, lazy('생활 도구', () => import('./pages/tools.ts').then((x) => x.toolsPage(tl[1])))];
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
+    if (route === '#/calc') return [route, lazy('계산기', () => import('./pages/calc.ts').then((x) => x.calcPage()))];
+    if (TALK && route === '#/weather') return [route, lazy('날씨', () => import('./pages/weather.ts').then((x) => x.weatherPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
     if (TALK && /^#\/emoticons(\/mine)?$/.test(route)) return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage(route.endsWith('/mine'))))];
     if (TALK && route === '#/gift-shop') return [`${route}?${query}`, lazy('선물 가게', () => import('./pages/gift-shop.ts').then((x) => x.giftShopPage(new URLSearchParams(query).get('t') ?? '')))];
@@ -182,6 +184,7 @@ function resolve(hash: string): [string, Page] {
     case '#/donate': return [route, lazy('기부와 응원', () => import('./pages/donate.ts').then((x) => x.donatePage()))];
     case '#/ticker': return [route, lazy('흐르는 소식 고르기', () => import('./pages/ticker-set.ts').then((x) => x.tickerSetPage()))];
     case '#/wallet': return [route, lazy('쿠폰 지갑', () => import('./pages/extras.ts').then((x) => x.walletPage()))];
+    case '#/steps': return [route, lazy('걸음 수', () => import('./pages/steps.ts').then((x) => x.stepsPage()))];
     case '#/health': return [route, lazy('건강', () => import('./pages/health.ts').then((x) => x.healthPage()))];
     case '#/perks': return [route, lazy('포인트 더 받기', () => import('./pages/perks.ts').then((x) => x.perksPage()))];
     case '#/favorites': return [route, lazy('찜', () => import('./pages/market.ts').then((x) => x.favoritesPage()))];

@@ -4,17 +4,18 @@ import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { HEALTH_MIN, HEALTH_POINTS } from '../extras/extras.ts';
-import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals, updateDay, week, SLEEP_TAGS, sleepScore, stepCounter, tagCompare, type HealthDay } from '../health/health.ts';
+import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals, updateDay, week, SLEEP_TAGS, sleepScore, tagCompare, type HealthDay } from '../health/health.ts';
 
-const BED = 'kkb-sleep-bed', noop = () => {};
+const BED = 'kkb-sleep-bed';
 import { showError } from './common.ts';
+import { walkBox } from '../health/walk.ts';
 
 const TIMERS = [['stretch', '🧘 스트레칭', 3], ['meditate', '🌿 호흡·명상', 3]] as const;
 
 /** 건강 체크: 걷기(직접 입력)·물·스트레칭·명상 타이머·수면 기록. 기록은 이 기기에만 저장. 참고용, 의학적 진단 아님 */
 export function healthPage(): Page {
   const el = h('div', {});
-  let timer = 0, walkOff = noop, napT = 0;
+  let timer = 0, napT = 0;
   const day = () => kstDay(Date.now());
   const save = (fn: (d: HealthDay) => HealthDay) => { updateDay(day(), fn); render(); };
 
@@ -25,6 +26,7 @@ export function healthPage(): Page {
   }
   function bar(v: number, goal: number) { const i = h('i', {}); i.style.width = `${Math.min(100, (v / goal) * 100)}%`; return h('span', { class: 'hl-bar', 'aria-hidden': 'true' }, i); }
 
+  const walk = walkBox((n, min) => save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })), () => {});
   function timerBox(key: 'stretch' | 'meditate', label: string, min: number) {
     const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, `${min}:00`);
     const btn = h('button', { type: 'button', class: 'btn btn--mint' }, `${tr(label)} ${min}분 시작`);
@@ -37,22 +39,6 @@ export function healthPage(): Page {
         out.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
         if (!t) { clearInterval(timer); timer = 0; play('coin'); toast(`${label} 완료!`); save((d) => ({ ...d, [key]: d[key] + 1 })); }
       }, 500);
-    });
-    return h('div', { class: 'hl-timer' }, out, btn);
-  }
-
-  /** 걷기: 누른 동안만 휴대폰 흔들림으로 걸음을 어림한다(센서가 없으면 1분에 100보로 어림). 길·위치는 적지 않는다 */
-  function walkBox() {
-    const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, '0:00 · 0보'), btn = h('button', { type: 'button', class: 'btn btn--mint' }, '걷기 시작');
-    btn.addEventListener('click', async () => {
-      if (walkOff !== noop) { walkOff(); return; }
-      const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
-      if (D?.requestPermission && (await D.requestPermission().catch(() => 'denied')) !== 'granted') toast('움직임 허락이 없어 시간으로 어림해요.');
-      const c = stepCounter(), t0 = Date.now(); let sensed = false;
-      const on = (e: DeviceMotionEvent) => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; sensed = true; c.push(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0), e.timeStamp); };
-      addEventListener('devicemotion', on); btn.textContent = tr('걷기 끝');
-      const tick = window.setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), n = sensed ? c.count : Math.floor(s / 60 * 100); out.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtNum(n)}${tr('보')}${sensed ? '' : ` (${tr('어림')})`}`; }, 1000);
-      walkOff = () => { removeEventListener('devicemotion', on); clearInterval(tick); walkOff = noop; const min = Math.round((Date.now() - t0) / 60_000), n = sensed ? c.count : min * 100; if (min >= 10) void import('../talk/talk-points.ts').then((m) => m.evt('walk', `walk:${Date.now()}`)).catch(() => {}); if (min >= 1 || n > 0) { save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else render(); };
     });
     return h('div', { class: 'hl-timer' }, out, btn);
   }
@@ -123,7 +109,7 @@ export function healthPage(): Page {
           h('div', { class: 'hl-card' }, h('b', {}, `😴 수면 ${d.sleep ?? '-'}시간`), num('어젯밤 잠잔 시간', d.sleep ?? 0, 0.5, 16, '7시간 이상이면 달성', (v) => save((x) => ({ ...x, sleep: v })))),
           ...TIMERS.map(([k, label, min]) => h('div', { class: 'hl-card' }, h('b', {}, `${label} ${d[k]}회`), timerBox(k, label, min)))),
         claim),
-      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart, h('div', { class: 'hl-card' }, h('b', {}, `🚶 ${tr('걷기')} ${d.walkMin ?? 0}${tr('분')}`), walkBox()),
+      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart, h('div', { class: 'hl-card' }, h('b', {}, `🚶 ${tr('걷기')} ${d.walkMin ?? 0}${tr('분')}`), walk.el, h('a', { class: 'btn btn--line btn--sm', href: '#/steps' }, '걸음 기록 보기')),
         num('오늘 체중', d.weight ?? 0, 0.1, 300, 'kg (적고 싶을 때만)', (v) => save((x) => ({ ...x, weight: v || undefined })))),
       sleepBox(s, today, d),
       quiz(),
@@ -133,5 +119,5 @@ export function healthPage(): Page {
       h('p', { class: 'notice' }, '걸음 수는 휴대폰 건강 앱에서 보고 직접 넣어 주세요(센서 연동은 다음 후보). 서버에는 "오늘 3개 이상 달성"만 보내고, 기록 자체는 보내지 않아요.', ' ', reset)));
   }
   render();
-  return { el, title: '건강 체크', dispose: () => { clearInterval(timer); walkOff(); clearTimeout(napT); } };
+  return { el, title: '건강 체크', dispose: () => { clearInterval(timer); walk.stop(); clearTimeout(napT); } };
 }

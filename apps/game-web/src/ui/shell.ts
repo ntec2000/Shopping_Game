@@ -122,7 +122,7 @@ const newsLine = () => { const b = talkLiveBar(); b.classList.add('newsline'); r
 /** 톡 앱의 안쪽 화면: 포인트는 모으고 쓰는 화면에서만, 소리 단추는 게임에서만 보인다 */
 const PLAY = /^#\/(game|play|arcade|open|adv|live|bid|auction2|haggle|quiz|trivia|memory|shoot|yut|sing|roulette|jackpot|farm|raffle|lotto|prize|world|board-game|3d)\b/, EARN = new RegExp(`${PLAY.source}|^#\\/(history|points|missions|goals|cards|video-ads|invite|emoticons|gifts|stamps|ledger)\\b`);
 /** 내 것을 적고 고르는 화면에는 광고를 넣지 않는다 */
-const MINE = /^#\/(tools|card|anniv|later|calendar|clock|emoticons|poll|inbox|photos|notices|profile|theme|security|simple|help|ledger|namecards|interpret|music|ticker|interests|insight|ai|pc-login|health)\b/;
+const MINE = /^#\/(tools|card|anniv|later|calendar|clock|calc|weather|steps|emoticons|poll|inbox|photos|notices|profile|theme|security|simple|help|ledger|namecards|interpret|music|ticker|interests|insight|ai|pc-login|health)\b/;
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
