@@ -1,5 +1,5 @@
 /** 총괄 관리자의 '회사 · 가입 설정'(톡 서버)과 '모든 설정'(쇼핑 서버). 보기는 관리자, 바꾸기는 총관리자만이고 서버가 다시 확인하고 기록을 남긴다 */
-import '../admin-settings.css';
+import '../desk-settings.css';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { api } from '../api/index.ts';
 import { actBtn } from '../talk/session.ts';
