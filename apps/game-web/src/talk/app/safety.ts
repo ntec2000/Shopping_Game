@@ -95,6 +95,9 @@ const squash = (s: string) => s.replace(/[\s\p{P}\p{S}_]/gu, '').toLowerCase();
 const find = (list: readonly string[], text: string) => { const t = squash(text); return list.find((w) => t.includes(squash(w))) ?? null; };
 /** 금지 낱말이 있으면 그 낱말을 돌려준다 (띄어쓰기·기호로 피해 가는 것도 잡음). sale=true면 거래 금지 품목까지 */
 export const bannedWord = (text: string, sale = false): string | null => find(sale ? BANNED_SALE_WORDS : BANNED_WORDS, text);
+/** 찾기에서 막는 성인·음란·도박 낱말. 짧은 말은 다른 낱말 속에 우연히 들 수 있어(분야 동향) 낱말 첫머리만 본다 */
+const ADULT = /포르노|음란물|성인\s*(?:영상|동영상|방송|사이트|만화|웹툰|용품|게임)|조건\s*만남|성매매|원조\s*교제|몰래\s*카메라|불법\s*촬영|누드\s*(?:사진|영상)|자위|섹스|에로\s*(?:영화|영상|배우)|유흥\s*업소|오피\s*걸|(?:^|\s)(?:야동|야설|야사|19금|몰카|떡방)|\b(?:porno?|xxx|sex|hentai|nude|nsfw|av\s*배우)\b/i;
+export const blockedSearch = (q: string): boolean => { const t = q.replace(INVISIBLE, '').replace(/[#._*~!-]+/g, ' ').trim(); const w = bannedWord(t); return ADULT.test(t) || !!w && w !== '환전'; }; // 환전은 환율을 찾는 말이기도 하다
 /** 돈·포인트를 거는 내기(챌린지·대결)는 막는다 */
 export const WAGER = /(내기|걸고|판돈|배팅|베팅|돈\s*걸|포인트\s*걸)/;
 /** 대화에 계좌번호 모양이나 송금 부탁이 보이면 주의 문구를 띄운다 (막지는 않는다) */

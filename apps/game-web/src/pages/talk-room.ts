@@ -4,7 +4,7 @@ import { lineAdRow } from '../talk/line-ad.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
-import { icCall, icMore, icPlus, icSearch, icSend, icSmile, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
+import { icCall, icMore, icPlus, icSearch, icSend, icSmile, icHash, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, MAX_FILE, others, readers, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
@@ -71,6 +71,7 @@ export function roomPage(id: string): Page {
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const smile = iconBtn(icSmile, '이모티콘', () => void plus?.stickers().catch((e) => toast(message(e), 'err')));
   smile.disabled = true;
+  const hash = iconBtn(icHash, '바로가기', () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) void import('../talk/hash.ts').then((m) => m.openHash({ c, r, input, sendFiles })).catch((e: unknown) => toast(message(e), 'err')); });
   // 글 꾸미기(가벼운 판): 고른 모양은 다음 한 번 보낼 때까지 입력 칸에 미리 보인다
   let look: TalkLook = {};
   const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', 'aria-pressed': 'false' }, '가');
@@ -82,13 +83,13 @@ export function roomPage(id: string): Page {
       h('div', { class: 'k-chips' }, ...TALK_COLORS.map((c2) => h('button', { type: 'button', class: 'rich-tool is-color', style: `background:${c2}`, 'aria-label': `글자 색 ${c2}`, onclick: () => pick2({ ...look, color: c2 }) })), opt('기본 색', { ...look, color: undefined })),
       opt('꾸밈 없애기', {})), { label: '글 꾸미기' });
   };
-  const form = h('form', { class: 'talk-send' }, input, clip, pick, smile, lookBtn, btn); // 위는 글 칸, 아래는 도구 줄
+  const form = h('form', { class: 'talk-send' }, input, clip, pick, smile, hash, lookBtn, btn); // 위는 글 칸, 아래는 도구 줄
   if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); form.insertBefore(mic, btn); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
   const secret = () => !!client?.rooms.get(id)?.encrypted;
   const plusBtn = actBtn('', 'btn--ghost talk-pic', async () => { if (secret()) pick.click(); else if (plus) await plus.open(); }); plusBtn.append(icPlus());
   plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, clip);
-  void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click(), sendFiles: (f) => sendFiles(f) })).then((p) => {
+  void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click(), sendFiles: (f) => sendFiles(f), capture: () => { picked = new Map(); deleting = false; paint(); toast('담을 말풍선을 고르고 사진으로 저장을 눌러 주세요.'); } })).then((p) => {
     if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = smile.disabled = false; clip.hidden = true; paint();
   }).catch(() => { plusBtn.remove(); smile.remove(); });
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });

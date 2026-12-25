@@ -10,6 +10,7 @@ export const icMore = icon('M5 12h0', 'M12 12h0', 'M19 12h0');
 export const icSend = icon('M12 20V5', 'M5.5 11.5L12 5l6.5 6.5');
 export const icPlus = icon('M12 5v14', 'M5 12h14');
 export const icSmile = icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M8.5 14.5c1.8 2.2 5.2 2.2 7 0', 'M9 9.5h0', 'M15 9.5h0');
+export const icHash = icon('M9.5 4L7.500 20', 'M16.5 4l-2 16', 'M4.5 9h16', 'M3.5 15h16');
 export const icUserPlus = icon('M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.5 3-5.5 7-5.5 1.7 0 3.2.4 4.4 1', 'M18 14v6', 'M15 17h6');
 export const icPeople = icon('M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M2.5 19c0-3 2.5-4.5 5.5-4.5S13.5 16 13.5 19', 'M16 14.5c3 0 5.5 1.5 5.5 4.5');
 export const icStory = icon('M5 4h14v16l-7-4-7 4z', 'M9 9h6');

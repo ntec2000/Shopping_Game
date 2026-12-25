@@ -1,4 +1,5 @@
 import { APP_FONT } from '../ui/font.ts';
+import { liveOf, PACKS, type LivePack } from './emo-live-data.ts';
 /** 까까바 이모티콘: 직접 그린 캐릭터 열에 표정과 소품을 합쳐 만든다. 그림 파일도 남의 그림도 없다 */
 export const EMOTICON = 'com.kkakkabatalk.emoticon';
 export type Theme = 'day' | 'work' | 'love' | 'meal' | 'hello' | 'cheer' | 'reply' | 'school' | 'trip' | 'play' | 'weather' | 'party' | 'family' | 'deal';
@@ -6,7 +7,7 @@ export const THEME: Record<Theme, string> = { day: '매일', work: '회사', lov
 /** 포인트. 서버 Services/Emoticons.php의 WHO, PRICE와 같아야 한다. 0은 무료 */
 export const PRICE: Record<Theme, number> = { day: 0, hello: 0, cheer: 0, meal: 200, reply: 200, weather: 200, school: 200, family: 200, work: 300, love: 300, trip: 300, play: 300, party: 300, deal: 300 };
 export const WHO: Record<string, string> = { kabi: '까비', posil: '포실이', mungge: '뭉게', kkumul: '꾸물이', mallang: '말랑이', kokkok: '콕콕이', nyang: '냥냥이', tosun: '토순이', gomgom: '곰곰이', ppiyak: '삐약이' };
-export interface EmoSet { id: string; who: string; theme: Theme; name: string; price: number; tone: string }
+export interface EmoSet { id: string; who: string; theme: Theme; name: string; price: number; tone: string; live?: LivePack }
 
 const INK = '#20232b', L = `stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
 const c = (x: number, y: number, r: number, fill: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
@@ -69,10 +70,13 @@ const FIRST: readonly EmoSet[] = [
 const TONE = ['#ffe6b8', '#dcf2cb', '#ffdcea', '#ddefff', '#e8ddff'];
 /** 새로 만든 것이 앞. 먼저 만든 열두 세트는 고유한 이름을 그대로 쓴다 */
 export const SETS: readonly EmoSet[] = [...(Object.keys(THEME) as Theme[]).reverse().flatMap((t, i) => Object.keys(WHO).reverse().filter((w) => !FIRST.some((s) => s.id === `${w}-${t}`)).map((w, j) => S(w, t, `${WHO[w]}의 ${THEME[t]}`, TONE[(i + j) % TONE.length]!))), ...FIRST];
-export const setOf = (id: unknown) => SETS.find((s) => s.id === id);
+/** 움직이는 이모티콘: 캐릭터와 글자가 함께 움직인다. 모두 무료이고 그림은 emo-live.ts가 그린다 */
+export const LIVE: readonly EmoSet[] = PACKS.map((p) => ({ id: p.id, who: 'live', theme: 'hello', name: p.name, price: 0, tone: p.tone, live: p }));
+export const EVERY: readonly EmoSet[] = [...LIVE, ...SETS];
+export const setOf = (id: unknown) => EVERY.find((s) => s.id === id);
 const line = (s: EmoSet, n: number) => LINES[s.theme][n]!.split('|') as [string, string, string, string, string];
 export const EACH = 12;
-export const emoText = (s: EmoSet, n: number) => line(s, n)[0];
+export const emoText = (s: EmoSet, n: number) => s.live ? liveOf(s.live, n).text : line(s, n)[0];
 export const emoMotion = (s: EmoSet, n: number) => line(s, n)[4];
 export function emoSvg(s: EmoSet, n: number) {
   const [, eyes, lips, prop] = line(s, n), b = BODY[s.who]!, my = b.y + (s.who === 'kabi' || s.who === 'ppiyak' ? 17 : 11), cheek = s.who === 'kokkok' ? 17 : 24;
@@ -88,6 +92,14 @@ export function findEmo(q: string, sets: readonly EmoSet[], say: (t: string) => 
 export function readEmo(v: unknown): EmoRef | null {
   const x = v as { set?: unknown; n?: unknown } | null | undefined, set = setOf(x?.set); return set && Number.isInteger(x!.n) && (x!.n as number) >= 0 && (x!.n as number) < EACH ? { set, n: x!.n as number } : null;
 }
+/** 내 이모티콘: 대화방에 보일 묶음과 순서. 고른 적이 없으면 가진 것을 모두 보인다 */
+export function chosen(v: Record<string, unknown> | undefined, owned: readonly EmoSet[]): EmoSet[] {
+  if (!Array.isArray(v?.use)) return [...owned]; const use = v.use as unknown[]; return [...new Set(use)].flatMap((id) => owned.find((s) => s.id === id) ?? []);
+}
+/** 즐겨찾기: 별표한 이모티콘. 48개까지 */
+export const starOf = (v: Record<string, unknown> | undefined): EmoRef[] => (Array.isArray(v?.star) ? v.star : []).map(readEmo).filter((x) => x !== null).slice(0, 48);
+export const starred = (v: Record<string, unknown> | undefined, s: EmoSet, n: number) => starOf(v).some((x) => x.set.id === s.id && x.n === n);
+export const toggleStar = (v: Record<string, unknown> | undefined, s: EmoSet, n: number) => { const rest = starOf(v).filter((x) => x.set.id !== s.id || x.n !== n), on = !starred(v, s, n); return { ...v, star: [...(on ? [{ set: s.id, n }] : []), ...rest.map((x) => ({ set: x.set.id, n: x.n }))].slice(0, 48) }; };
 export const emoContent = (s: EmoSet, n: number) => ({ msgtype: 'm.text', body: `(이모티콘) ${emoText(s, n)}`, [EMOTICON]: { set: s.id, n } });
 /** 최근에 쓴 것이 앞으로, 24개까지 */
 export const recentOf = (v: Record<string, unknown> | undefined): EmoRef[] => (Array.isArray(v?.recent) ? v.recent : []).map(readEmo).filter((x) => x !== null).slice(0, 24);
