@@ -10,6 +10,7 @@ import { ADV } from '../games/adv.ts';
 import { CASINO } from '../games/casino.ts';
 import { HIDDEN_GAMES } from '../games/hidden.ts';
 import { BOARD } from '../games/board.ts';
+import { STRATEGY } from '../games/strategy.ts';
 import { G3D } from '../games/g3d.ts';
 import { WORLD } from '../games/world.ts';
 import { OPEN, OPEN_TAGS } from '../games/open.ts';
@@ -22,9 +23,9 @@ import { TALK } from '../talk/flag.ts';
 import { hotFirst, todayBadge } from '../ui/today.ts';
 /** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
 const gameArt = (g: GameDef, size: number) => { if (g.thumb) return h('img', { class: 'og-thumb', src: g.thumb, alt: '', width: 160, height: 160, loading: 'lazy', decoding: 'async' }); const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
-export const ALL: GameDef[] = [...G3D, ...OPEN, ...ADV, ...WORLD, ...CASINO, ...BOARD].filter((g) => !HIDDEN_GAMES.has(g.id)); // 빼 둔 게임은 games/hidden.ts
-const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', `${ALL.length}종`], ['open', '공개 게임', '그래픽 좋은'], ['3d', '3D', '고화질'], ['adv', '고급', '오래 즐기는'], ['world', '해외 인기', '세계가 즐기는'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
-const CAT_NAME: Record<Cat, string> = { open: '그래픽 좋은 공개 게임', '3d': '3D 게임', world: '해외 인기 게임', adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드' };
+export const ALL: GameDef[] = [...G3D, ...OPEN, ...ADV, ...WORLD, ...CASINO, ...STRATEGY, ...BOARD].filter((g) => !HIDDEN_GAMES.has(g.id)); // 빼 둔 게임은 games/hidden.ts
+const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', `${ALL.length}종`], ['open', '공개 게임', '그래픽 좋은'], ['3d', '3D', '고화질'], ['adv', '고급', '오래 즐기는'], ['world', '해외 인기', '세계가 즐기는'], ['strat', '전략 보드', '깊게 생각하는'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
+const CAT_NAME: Record<Cat, string> = { open: '그래픽 좋은 공개 게임', '3d': '3D 게임', world: '해외 인기 게임', adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드', strat: '전략 보드' };
 const RECENT_KEY = 'kkb-recent-games';
 function recentGames(): GameDef[] {
   try {
@@ -83,7 +84,7 @@ export function loungePage(): Page {
     search.hidden = tab === 'point';
     if (tab === 'point') { body.replaceChildren(h('p', { class: 'muted' }, '불러오는 중…')); void import('./play.ts').then((m) => { if (tab !== 'point') return; inner = m.playHubPage(); body.replaceChildren(inner.el); }); return; }
     const q = search.value.trim().toLocaleLowerCase('ko');
-    const cats = (tab === 'all' ? ['open', '3d', 'adv', 'world', 'board'] : [tab]) as Cat[];
+    const cats = (tab === 'all' ? ['open', '3d', 'adv', 'world', 'strat', 'board'] : [tab]) as Cat[];
     const sections = cats.map((ct) => {
       const games = ALL.filter((g) => g.cat === ct && (ct !== 'open' || tab !== 'open' || !tag || g.tag === tag) && (!q || `${g.name} ${g.desc}`.toLocaleLowerCase('ko').includes(q)));
       if (!games.length) return null;
@@ -128,13 +129,14 @@ export function gamePage(id: string): Page {
       g.cat === 'casino' ? null : todayBadge(`game:${g.id}`), g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
-      end(score, text) {
-        if (g.cat !== 'casino') void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
-        const nb = g.cat !== 'board' && score > 0 && saveBest(g, score); if (nb) play('win');
+      end(score, text, judged) {
+        const board = g.cat === 'board' || g.cat === 'strat';
+        if (g.cat !== 'casino' && !judged) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
+        const nb = !board && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
         const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },
-          h('p', { class: 'x-hero__k' }, 'GAME OVER'), h('p', { class: 'gx-over__score num' }, g.cat === 'board' ? text ?? '' : `${score}${g.unit}`),
-          h('p', { class: 'muted' }, g.cat === 'board' ? `통산 ${score}승` : nb ? '새 최고 기록이에요!' : text ?? `최고 기록 ${best(g.id)}${g.unit}`),
+          h('p', { class: 'x-hero__k' }, 'GAME OVER'), h('p', { class: 'gx-over__score num' }, board ? text?.split('\n')[0] ?? '' : `${score}${g.unit}`),
+          text?.includes('\n') ? h('p', {}, text.split('\n')[1]) : null, h('p', { class: 'muted' }, board ? `통산 ${score}승` : nb ? '새 최고 기록이에요!' : text ?? `최고 기록 ${best(g.id)}${g.unit}`),
           again, h('a', { class: 'btn btn--line btn--block', href: `#/play?tab=${g.cat}`, role: 'button' }, '다른 게임'));
         stage.append(over); again.focus();
       } });
