@@ -108,7 +108,7 @@ html.kd { --r-field: 14px; --r-card: 20px; --r-sheet: 24px; --h-btn: 48px; --sha
 /* 창: 휴대폰에서는 아래에서 올라오는 시트, 넓은 화면에서는 가운데 */
 @media (max-width: 767px) {
   html.kd .mdl { place-items: end center; align-content: end; padding: 0; background: rgb(16 16 16 / .5); }
-  html.kd .mdl__box { width: 100%; max-width: 560px; max-height: 92dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -12px 40px rgb(0 0 0 / .2); animation: k-sheet-up .26s cubic-bezier(.2, .8, .2, 1); }
+  html.kd .mdl__box { width: 100%; max-width: 560px; max-height: var(--sheet-max, 92dvh); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -12px 40px rgb(0 0 0 / .2); animation: k-sheet-up .26s cubic-bezier(.2, .8, .2, 1); }
   html.kd .mdl__box::before { content: ''; display: block; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--line); }
   html.kd .mdl.is-out .mdl__box { animation: k-sheet-down .18s ease-in forwards; }
 }
