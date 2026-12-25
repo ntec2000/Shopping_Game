@@ -369,8 +369,8 @@ body { background: var(--bg); color: var(--ink); }
 /* v14: 테두리 버튼은 흰 바탕 위 진한 글자, 라임 위 글자는 항상 검정 */
 .btn.btn--line, .btn--line { background: var(--surface); color: var(--ink) !important; border: 1.5px solid var(--ink-3); }
 /* v14: 라임(옛 보라) 바탕 위 흰 글자 → 검정 */
-.coin, .wallet, .day--today .day__dot, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
-.wallet .btn--line, .wallet__actions .btn--line { color: var(--on-lime) !important; border-color: var(--on-lime); background: transparent; }
+.wallet { color: var(--ink); } .coin, .day--today .day__dot, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
+.wallet .btn--line, .wallet__actions .btn--line { color: var(--ink) !important; border-color: var(--ink); background: transparent; }
 .ft-fun { background: var(--surface-2); color: var(--ink); }
 .adclock { margin: 6px 4px 0; font-size: .8125rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px; }
 .adclock b { color: var(--ink); font-weight: 600; } .adclock.is-live b:last-child { color: var(--live); }

@@ -302,7 +302,7 @@ html.kd .ft-today p { color: color-mix(in srgb, var(--surface) 86%, transparent)
 /* 주역 판·타로 뒷면도 남색 대신 짙은 색 + 연두 */
 html.kd .ic-stage { background: var(--deep); }
 html.kd .ic-ready { display: flex; align-items: end; gap: var(--s2); }
-html.kd .tr-back { background: repeating-linear-gradient(45deg, var(--deep) 0 8px, color-mix(in srgb, var(--deep) 82%, var(--lime)) 8px 16px); color: var(--lime); border-color: var(--lime); }
+html.kd .tr-back { background: repeating-linear-gradient(45deg, var(--deep) 0 8px, color-mix(in srgb, var(--deep) 82%, var(--lime)) 8px 16px); color: var(--lime-up, var(--lime)); border-color: var(--lime-up, var(--lime)); }
 /* 견적·예약: 두 칸 탭, 단계 표시, 다가오는 예약 크게, 지난 예약 접기, 그림 있는 빈 화면 */
 html.kd .sh-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); padding: var(--s1); margin: var(--s4) 0; border-radius: var(--r-pill); background: var(--surface-2); }
 html.kd .sh-tabs button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--t-tap) var(--ease); }

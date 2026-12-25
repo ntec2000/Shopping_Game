@@ -26,7 +26,7 @@
 .adsl__t { font-size: 1.0625rem; line-height: 1.35; font-weight: 700; max-width: 68%; position: relative; z-index: 1; }
 .adsl__s { font-size: .8125rem; color: #d4d4d8; max-width: 64%; position: relative; z-index: 1; }
 .adsl__art { position: absolute; right: 14px; top: 26px; z-index: 1; width: 84px; height: 84px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .35)); }
-.adsl__cta { position: absolute; right: 14px; bottom: 12px; z-index: 1; font-size: .8125rem; font-weight: 600; color: var(--lime); }
+.adsl__cta { position: absolute; right: 14px; bottom: 12px; z-index: 1; font-size: .8125rem; font-weight: 600; color: var(--lime-up, var(--lime)); }
 .adswipe__count { position: absolute; right: 12px; top: 12px; font-size: .8125rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .65); color: #fff; pointer-events: none; }
 .adswipe__dots { position: absolute; left: 18px; bottom: 12px; display: flex; gap: 5px; pointer-events: none; }
 .adswipe__dots i { width: 6px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .4); transition: width .2s; }
