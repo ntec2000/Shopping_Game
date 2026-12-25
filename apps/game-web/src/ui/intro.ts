@@ -13,7 +13,7 @@ const STEPS = [
 const TALK_STEPS: readonly (readonly [() => SVGElement, string, string])[] = [
   [icChat, '친구와 대화해요', '사진과 파일을 보내고 통화도 할 수 있어요.'],
   [icFriends, '스토리로 소식을 나눠요', '글과 사진, 짧은 영상을 올리고 1촌을 맺어요.'],
-  [icGift, '포인트를 모아요', '모은 포인트는 할인권으로 바꿔요. 현금으로는 바꿀 수 없어요.'],
+  [icGift, '포인트를 모아요', '게임과 활동으로 모아요. 할인권 교환은 준비 중이고, 현금으로는 바꿀 수 없어요.'],
 ];
 
 export function introPending(): boolean {

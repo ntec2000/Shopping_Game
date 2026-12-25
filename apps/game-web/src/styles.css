@@ -591,7 +591,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .deck.is-out { animation: deck-out .22s ease both; }
 @keyframes deck-in { from { opacity: 0; } }
 @keyframes deck-out { to { opacity: 0; } }
-.deck__scrim { position: absolute; inset: 0; background: rgb(29 24 56 / .55); }
+.deck__scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .76); }
 .deck__panel { position: relative; width: min(100%, 360px); display: grid; gap: 14px; }
 .deck__top { display: flex; justify-content: space-between; align-items: center; color: #fff; font-weight: 600; }
 .deck__x { color: #fff; }

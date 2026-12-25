@@ -167,10 +167,11 @@ export function levelBadge(): HTMLElement {
 
 /** 하단 운영사 정보 (전자상거래법 사이버몰 운영자 표시) */
 let companyCache: Promise<Company | null> | null = null;
-const DOC = { terms: '이용약관', privacy: '개인정보처리방침' } as const;
+const DOC = { terms: '이용약관', privacy: '개인정보처리방침', refund: '환불 정책', cookies: '쿠키 정책' } as const;
 /** 약관 링크. 서버에 따로 정한 주소가 없으면 앱에 든 약관을 연다 */
-const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy'] as const).map((d) => { const name = d === 'privacy' ? h('b', {}, DOC[d]) : DOC[d];
-  return k[d] ? h('a', { href: k[d], target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
+const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy', 'refund', 'cookies'] as const).map((d) => { const name = d === 'privacy' ? h('b', {}, DOC[d]) : DOC[d];
+  const own = d === 'terms' || d === 'privacy' ? k[d] : null; return own ? h('a', { href: own, target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
+  h('button', { type: 'button', onclick: () => void import('../talk/data-ask.ts').then((x) => x.openDataAsk()).catch(showError) }, '개인정보 요청'),
   h('a', { href: BIZ_PAGE, target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
 const company = () => companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null);
 const companyLine = () => h('p', {}, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['', CO.address], ['고객센터', CO.phone], ['', CO.email]].filter(([, v]) => v).flatMap(([t, v], i) => [raw(i ? ' · ' : ''), t ? h('span', {}, t) : null, raw(`${t ? ' ' : ''}${v}`)]));

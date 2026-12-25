@@ -1,4 +1,5 @@
 import { companyFooter } from '../market/widgets.ts';
+import { outsideChoice } from './outside.ts';
 import { watchScrollRows } from './scrollx.ts';
 import { burst } from './fx.ts';
 import { CO } from '../company.ts';
@@ -18,9 +19,10 @@ import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean;
   /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[] }
 
-export const pointPill = h('a', { class: 'pill num', href: '#/history', 'aria-label': '내 포인트 내역 보기', hidden: true }); // 포인트를 받아 오기 전에는 빈 알약(-)을 보이지 않는다
+const pointSay = h('span', { class: 'sr-only' }, '내 포인트 내역 보기'); // 읽어 주는 기기에 숫자와 함께 들리게
+export const pointPill = h('a', { class: 'pill num', href: '#/history', hidden: true }); // 포인트를 받아 오기 전에는 빈 알약(-)을 보이지 않는다
 const pointNum = h('span', {}, '-');
-pointPill.append(h('span', { class: 'coin', 'aria-hidden': 'true' }, 'P'), pointNum);
+pointPill.append(h('span', { class: 'coin', 'aria-hidden': 'true' }, 'P'), pointNum, pointSay);
 let shown: number | null = null;
 /** 포인트가 늘면 숫자가 올라가며 바뀐다 (줄인 움직임 설정이면 바로 바뀜) */
 export async function refreshPoints(points?: number) {
@@ -68,7 +70,7 @@ setInterval(paintClock, 1000); paintClock();
 const langCode = h('span', { class: 'lang-btn__c' }, 'KO');
 const langBtn = h('button', { class: 'icon-btn lang-btn', type: 'button', 'aria-label': '언어/Language', onclick: () => void import('../talk/lang-ui.ts').then((x) => x.openLang()).catch(() => toast('언어를 불러오지 못했어요', 'err')) }, icGlobe(), langCode);
 /** 언어를 불러온 뒤, 그 전에 만들어진 버튼의 이름을 다시 붙인다 */
-export const relabel = () => { for (const x of [promoBar, liveBar]) { retr(x); if (x.shadowRoot) retr(x.shadowRoot); } langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointPill.setAttribute('aria-label', tr('내 포인트 내역 보기')); };
+export const relabel = () => { for (const x of [promoBar, liveBar]) { retr(x); if (x.shadowRoot) retr(x.shadowRoot); } langCode.textContent = locale().slice(0, 2).toUpperCase(); paintSound(); pointSay.textContent = tr('내 포인트 내역 보기'); };
 /** 채팅 탭의 안 읽은 수. 톡 화면 묶음이 'kkb-talk' 이벤트로 알려 준다 */
 const talkCount = h('i', { class: 'tab__n num', hidden: true });
 window.addEventListener('kkb-talk', (e) => { const n = (e as CustomEvent<number>).detail; talkCount.hidden = !n; talkCount.textContent = n > 99 ? '99+' : String(n); talkCount.setAttribute('aria-label', tr(`안 읽은 메시지 ${n}개`)); void navigator.setAppBadge?.(n || 0).catch(() => {}); });
@@ -114,6 +116,11 @@ function tabHead(page: Page, route: string) {
   return [h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, back, lead, tools)), pills && !talkOnly() && !['#/', '#/talk', '#/perks', '#/bookings'].includes(route) ? h('nav', { class: 'talk-start--top headtabs', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null] as const;
 }
 
+/** 아직 고르지 않은 사람에게만 첫 화면에서 쿠키 안내를 보인다. 내용은 그때만 받는다 */
+function cookieSlot(route: string) {
+  if (outsideChoice() || !(route === '#/' || route === '#/talk')) return null;
+  const at = h('div', { hidden: true }); void import('./cookie-note.ts').then((x) => at.replaceWith(x.cookieNote())).catch(() => {}); return at;
+}
 /** 까까바 앱 받기 단추를 아래에 두는 화면: 가게와 할인권을 보는 곳 */
 const APP_ROW = ['#/', '#/me', '#/shops', '#/perks', '#/wallet', '#/bookings'];
 /** 흐르는 소식 한 줄. 모든 화면이 같은 줄을 함께 써서, 화면을 옮겨도 머리줄 바로 아래에 붙어 이어서 흐른다 */
@@ -142,7 +149,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = !TALK && (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || talkOnly() || /^#\/(talk|friends|join|settings|shop-center|shops|gifts|orders|parcels|pay|my-info|work|memo)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, cookieSlot(route), route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, pills, main, tabs));
   watchFeatures(root); watchScrollRows(root);
