@@ -128,6 +128,7 @@ php tests/ShopStampsTest.php
 php tests/GoalsTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
 KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
+KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/MiniPlayTest.php
 php tests/Auction2Test.php
 php tests/SecurityTest.php
 php tests/StatsTest.php
