@@ -34,7 +34,8 @@
 .lx-list .lx-line .lx-line__head .lx-res { flex: none; margin-left: auto; white-space: nowrap; font-weight: 600; color: var(--ink); }
 .xb.is-miss { opacity: .32; }
 .lx-stage .lx-pick { display: block; margin: 12px auto 0; }
-.lx-opts .lt-field { grid-template-columns: 1fr minmax(120px, auto); font-weight: 400; }
+.lx-opts .lt-field { font-weight: 400; }
+html.kd .lx-opts .lt-field select { width: 128px; }
 .lx-stage .lx-switches { flex-wrap: wrap; }
 .lx-stage .lx-switch { white-space: nowrap; }
 .lt-all { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
