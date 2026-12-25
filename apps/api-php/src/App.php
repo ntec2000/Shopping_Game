@@ -232,7 +232,9 @@ final class App
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/search') return [200, $this->karaoke->search($uid, (string) ($req->query['q'] ?? ''))]; // 노래방 반주 찾기
-            if (rtrim($req->path, '/') === '/v1/karaoke/book') { if ($req->method === 'GET') return [200, $this->karaoke->book()]; if ($req->method === 'POST') return [200, $this->karaoke->grow(($b = $req->json())['list'] ?? null, $b['ids'] ?? null, ($b['last'] ?? false) === true)]; } // 노래방 곡 목록
+            if (rtrim($req->path, '/') === '/v1/karaoke/book') { if ($req->method === 'GET') return [200, $this->karaoke->book($uid)]; if ($req->method === 'POST') return [200, $this->karaoke->grow(($b = $req->json())['list'] ?? null, $b['ids'] ?? null, ($b['last'] ?? false) === true)]; } // 노래방 곡 목록
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/karaoke/refresh') return [200, $this->karaoke->refresh(microtime(true) + 12)]; // 하루에 한 번만 실제로 돈다
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/karaoke/song') return [200, $this->karaoke->suggest($uid, $req->json())]; // 유튜브 주소로 곡 더하기 신청
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/video') return [200, $this->karaoke->video((string) ($req->query['id'] ?? ''))];
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/me/withdraw' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) { // 멱등 기록도 남기지 않게 따로 처리
                 $this->rateLimit($uid);
