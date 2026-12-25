@@ -162,8 +162,8 @@ audio.talk-media { width: 260px; background: none; }
 /* ── 톡 화면 모양 ──
    기억에 남는 것 하나: 안 읽은 수가 얼굴 한 귀퉁이를 '한 입' 베어 문다(까까=과자). 나머지는 조용하게 둔다. */
 .talk-av { border-radius: 38%; background: var(--t, var(--lime-wash)); color: var(--ti, var(--lime-ink)); }
-.talk-av[data-tone="0"] { --t: #dfe9c0; --ti: #3f5200; } .talk-av[data-tone="1"] { --t: #cfe3f5; --ti: #17466b; } .talk-av[data-tone="2"] { --t: #f7d9cc; --ti: #7a3013; }
-.talk-av[data-tone="3"] { --t: #e0d8f3; --ti: #47307f; } .talk-av[data-tone="4"] { --t: #c9e8df; --ti: #0f5443; } .talk-av[data-tone="5"] { --t: #f5e3b3; --ti: #664800; }
+.talk-av[data-tone="0"] { --t: #dfe9c0; --ti: #3f5200; } .talk-av[data-tone="1"] { --t: #eef7c4; --ti: #3f4d00; } .talk-av[data-tone="2"] { --t: #ececec; --ti: #101010; }
+.talk-av[data-tone="3"] { --t: #d8f34e; --ti: #101010; } .talk-av[data-tone="4"] { --t: #101010; --ti: #ffffff; } .talk-av[data-tone="5"] { --t: #e4f7a8; --ti: #3f4d00; }
 .talk-whole, .talk-bite { position: relative; flex: none; display: block; width: 52px; height: 52px; }
 :is(.talk-whole, .talk-bite) > .talk-av { width: 52px; height: 52px; }
 .talk-bite > :is(.talk-av, .talk-faces, .talk-short) { -webkit-mask: radial-gradient(circle 15px at calc(100% - 6px) 6px, #0000 97%, #000); mask: radial-gradient(circle 15px at calc(100% - 6px) 6px, #0000 97%, #000); }

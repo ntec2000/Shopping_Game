@@ -1,7 +1,7 @@
 /** 생활 도구 (#/tools): 휴대폰 기본 앱에 있는 작은 도구 모음. 적은 것은 이 기기에만 남고 서버로 보내지 않는다 */
 import '../tools.css';
 import { acts, fmtWon, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
-import { emoji3d } from '../ui/emoji3d.ts';
+import { menuIcon } from '../ui/menu-icon.ts';
 import { routeOn } from '../ui/features.ts';
 import { setWarm, warmth } from '../ui/easy.ts';
 import { canListen, canSpeak, dictate, hush, speak } from '../ui/voice.ts';
@@ -136,7 +136,7 @@ const GROUPS: [string, (Tool | [string, string, string])[]][] = [
 ];
 export function toolsPage(id?: string): Page {
   const tool = id ? GROUPS.flatMap((g) => g[1]).find((x): x is Tool => !Array.isArray(x) && x.id === id) : undefined, ends: (() => void)[] = []; let el: HTMLElement | null = null, gone = false;
-  const tile = (href: string, name: string, em: string) => routeOn(href) ? h('a', { href }, emoji3d(em, 32), h('span', {}, name)) : null;
+  const tile = (href: string, name: string, em: string) => routeOn(href) ? h('a', { href }, menuIcon(em, 26), h('span', {}, name)) : null;
   const build = () => { if (!tool) return h('div', { class: 'tl' }, ...GROUPS.map(([g, list]) => h('section', {}, h('h2', {}, g), h('div', { class: 'tl-grid' }, ...list.map((x) => Array.isArray(x) ? tile(x[0], x[1], x[2]) : tile(`#/tools/${x.id}`, x.name, x.em))))));
     const box = h('div', { class: 'tl tl-one' }, h('p', { class: 'muted', role: 'status' }, '여는 중')); void Promise.resolve(tool.run((f) => { if (gone) f(); else ends.push(f); })).then((k) => set(box, ...k), () => set(box, h('p', { role: 'status' }, '열지 못했어요. 인터넷을 확인하고 다시 열어 주세요.'))); return box; };
   const page = talkPage(tool?.name ?? '생활 도구', () => [el ??= build()]); return { ...page, dispose: () => { gone = true; page.dispose?.(); for (const f of ends) f(); } };

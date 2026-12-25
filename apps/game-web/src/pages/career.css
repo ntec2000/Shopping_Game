@@ -10,5 +10,5 @@ html.kd .ac-head { margin: 0; font-weight: 600; } html.kd .ac-long { display: -w
 .cr-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .cr-when label { min-width: 0; }
 html.kd .cr-found article { display: grid; gap: var(--s2); padding-block: var(--s4); border-top: 1px solid var(--line); }
 html.kd .cr-who { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } html.kd .cr-who > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; } html.kd .cr-who small { color: var(--ink-2); }
-html.kd .cr-who i { margin-inline-start: 6px; padding: 1px 8px; border-radius: 10px; background: var(--surface-2); font-size: .75rem; font-style: normal; font-weight: 600; }
+html.kd .cr-who i { margin-inline-start: 6px; padding: 1px 8px; border-radius: 10px; background: var(--surface-2); font-size: .8125rem; font-style: normal; font-weight: 600; }
 html.kd .cr-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; } html.kd .cr-tags span { padding: 4px 10px; border-radius: 12px; background: var(--surface-2); font-size: .8125rem; } html.kd .cr-do { display: flex; gap: var(--s2); }

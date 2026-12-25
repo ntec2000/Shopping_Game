@@ -6,7 +6,7 @@ import { adTop } from '../ui/ads.ts';
 import { featureOn, loadFeatures, routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
 import { art } from '../ui/art.ts';
-import { emoji3d } from '../ui/emoji3d.ts';
+import { menuIcon } from '../ui/menu-icon.ts';
 import { icBag, icBell, icGear, icGift, icPlay, icQrCode, icSearch, icSlip, icStore, icUser } from '../ui/icons.ts';
 import '../talk/settings.css';
 import type { Page } from '../ui/shell.ts';
@@ -64,7 +64,7 @@ export function mePage(): Page {
   }
   const TOP: [string, string, string][] = [['#/calendar', '📅', '달력'], ['#/clock', '⏰', '시계·알람'], ['#/anniv', '🎉', '기념일'], ['#/orders', '🧾', '내 주문'], ['#/favorites', '❤️', '찜'], ['#/missions', '📋', '미션'], ['#/perks', '💰', '더 받기'],
     ['#/fortune', '🔮', '운세'], ['#/trivia', '❓', '퀴즈'], ['#/invite', '🤝', '친구 초대'], ['#/menu', 'all', '전체 메뉴']];
-  const grid = () => h('nav', { class: 'k-grid', 'aria-label': '자주 쓰는 메뉴' }, ...TOP.map(([href, em, name]) => h('a', { href }, em === 'all' ? art('all', 36) : emoji3d(em, 40), h('span', {}, name))));
+  const grid = () => h('nav', { class: 'k-grid', 'aria-label': '자주 쓰는 메뉴' }, ...TOP.map(([href, em, name]) => h('a', { href }, em === 'all' ? art('all', 36) : menuIcon(em, 26), h('span', {}, name))));
   type Link = [href: string, name: string, note: string, feature?: string];
   /** 메뉴는 쓰는 목적대로 묶는다 */
   function links() {

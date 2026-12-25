@@ -5,7 +5,7 @@
  */
 import { ALL_ITEMS, MENU, findItem, pathOf, searchMenu, type MenuGroup, type MenuItem } from '../menu/catalog.ts';
 import { readRecent } from '../menu/recent.ts';
-import { emoji3d } from '../ui/emoji3d.ts';
+import { itemIcon, menuIcon } from '../ui/menu-icon.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
 import { play, setSfx, sfxOn } from '../ui/sfx.ts';
@@ -18,7 +18,7 @@ import type { Page } from '../ui/shell.ts';
 const tile = (i: MenuItem, withPath = false) => {
   const p = withPath ? pathOf(i.href) : null;
   return h('a', { class: 'mn-tile', href: i.href },
-    h('span', { class: 'mn-tile__ic' }, emoji3d(i.em, 44), i.badge ? h('em', { class: `mn-badge mn-badge--${i.badge.toLowerCase()}` }, i.badge) : null),
+    h('span', { class: 'mn-tile__ic' }, itemIcon(i.href, i.em, 28), i.badge ? h('em', { class: `mn-badge mn-badge--${i.badge.toLowerCase()}` }, i.badge) : null),
     h('span', { class: 'mn-tile__n' }, i.name), p ? h('small', { class: 'mn-tile__p' }, `${p[0]} › ${p[1]}`) : null);
 };
 
@@ -59,12 +59,12 @@ export function menuPage(): Page {
   const recent = readRecent().map(findItem).filter((i): i is MenuItem => !!i && on(i)).slice(0, 8);
   const recentRow = recent.length ? h('section', { class: 'mn-recent', 'aria-labelledby': 'mn-rc' },
     h('h2', { id: 'mn-rc', class: 'mn-recent__h' }, '최근 쓴 메뉴'),
-    h('div', { class: 'mn-recent__row' }, ...recent.map((i) => h('a', { class: 'mn-chip', href: i.href }, emoji3d(i.em, 24), i.name)))) : null;
+    h('div', { class: 'mn-recent__row' }, ...recent.map((i) => h('a', { class: 'mn-chip', href: i.href }, itemIcon(i.href, i.em, 20), i.name)))) : null;
 
   // 왼쪽 대분류 · 오른쪽 중분류/소분류
   const pane = h('div', { class: 'mn-pane', id: 'mn-pane', role: 'tabpanel' });
   const side = h('nav', { class: 'mn-side', role: 'tablist', 'aria-label': '대분류', 'aria-orientation': 'vertical' }, ...groups.map((g) => {
-    const b = h('button', { class: 'mn-side__b', type: 'button', role: 'tab', 'aria-controls': 'mn-pane', 'data-id': g.id }, emoji3d(g.em, 30), h('span', {}, g.name));
+    const b = h('button', { class: 'mn-side__b', type: 'button', role: 'tab', 'aria-controls': 'mn-pane', 'data-id': g.id }, menuIcon(g.em, 24), h('span', {}, g.name));
     b.addEventListener('click', () => { if (cur === g.id) return; cur = g.id; play('tap'); paint(); history.replaceState(null, '', `#/menu?c=${g.id}`);
       const top = browse.getBoundingClientRect().top + window.scrollY - 64; if (window.scrollY > top) window.scrollTo({ top }); });
     return b;
@@ -80,7 +80,7 @@ export function menuPage(): Page {
     const total = g.subs.reduce((a, s) => a + s.items.length, 0);
     pane.setAttribute('aria-label', g.name);
     pane.replaceChildren(
-      h('header', { class: 'mn-pane__head' }, emoji3d(g.em, 36), h('h2', {}, g.name), h('span', { class: 'num' }, `${total}개`)),
+      h('header', { class: 'mn-pane__head' }, menuIcon(g.em, 24), h('h2', {}, g.name), h('span', { class: 'num' }, `${total}개`)),
       h('nav', { class: 'mn-subnav', 'aria-label': '중분류' }, ...g.subs.map((s, i) => h('a', { href: `#mn-s${i}`, onclick: (e: Event) => { e.preventDefault(); document.getElementById(`mn-s${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, s.name))),
       ...g.subs.flatMap((s, i) => {
         const sec = h('section', { class: 'mn-sec', id: `mn-s${i}`, 'aria-labelledby': `mn-sh${i}` },

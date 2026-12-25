@@ -11,5 +11,5 @@
 .a2-proof { margin: 12px 0; min-width: 0; }
 .a2-proof summary { cursor: pointer; padding: 10px 0; color: var(--mint-ink); }
 .a2-proof code { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--ink); background: var(--surface-2); padding: 8px; }
-.a2-hold { display: grid; gap: 12px; margin-top: 8px; } .a2-hold p { margin: 0; } .a2-hold__price { font-size: 1.75rem; font-weight: 700; }
+.a2-hold { display: grid; gap: 12px; margin-top: 8px; } .a2-hold p { margin: 0; } .a2-hold__price { font-size: 1.5rem; font-weight: 700; }
 .a2-hold__steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; } .a2-hold__steps i { height: 6px; border-radius: 3px; background: var(--line); } .a2-hold__steps .is-on { background: var(--ink); }

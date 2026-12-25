@@ -14,7 +14,7 @@ import { doneCount, loadHealth } from '../health/health.ts';
 import { claimBtn, loading, retryView } from './common.ts';
 import { loadStores } from './play.ts';
 import { TALK } from '../talk/flag.ts';
-import { icChat, icFlag, icFriends, icGift, icPlay, icSlip } from '../ui/icons.ts';
+import { icChat, icFlag, icFriends, icGame, icGift, icList, icPlay, icSlip } from '../ui/icons.ts';
 
 /** 공통: 불러오기 → 그리기, 실패하면 다시 시도 */
 function page(title: string, draw: (el: HTMLElement, reload: () => void) => Promise<void>): Page {
@@ -174,8 +174,9 @@ async function myWallet(coupons: number) {
   const waiting = gifts ? gifts.rows.filter((g) => !g.sent && g.status === 'waiting').length : 0;
   return h('div', {}, h('section', { class: 'pcard pcard--w', 'aria-label': '내 지갑' }, h('div', { class: 'pcard__top' }, h('h2', {}, '까까바톡 포인트'), h('a', { class: 'pcard__all', href: '#/history' }, '내역 모두 보기')),
     h('p', { class: 'pcard__pts num' }, `${fmtNum(sum.points)}P`), h('dl', {}, h('div', {}, h('dt', {}, '바꾼 할인권'), h('dd', { class: 'num' }, `${fmtNum(coupons)}장`)))),
-  h('nav', { class: 'mw', 'aria-label': '지갑 바로 가기' }, tile('#/perks', '더 받기', icPlay), tile('#/exchange', '할인권 바꾸기', icSlip), gifts ? tile('#/gifts', '선물함', icGift, waiting ? `${fmtNum(waiting)}개` : '') : null,
-    emo ? tile('#/emoticons', '이모티콘', icChat, `${fmtNum(emo.owned.length)}세트`) : null, give ? tile('#/donate', '기부와 응원', icFriends, give.total ? `${fmtNum(give.total)}P` : '') : null, tile('#/points', '포인트 안내', icFlag)));
+  h('nav', { class: 'mw', 'aria-label': '포인트 모으기' }, h('h2', {}, '포인트 모으기'), tile('#/perks', '더 받기', icPlay), tile('#/missions', '오늘의 미션', icList), tile('#/play', '게임', icGame), tile('#/points', '포인트 안내', icFlag)),
+  h('nav', { class: 'mw', 'aria-label': '포인트 쓰기' }, h('h2', {}, '포인트 쓰기'), tile('#/exchange', '할인권 바꾸기', icSlip), gifts ? tile('#/gifts', '선물함', icGift, waiting ? `${fmtNum(waiting)}개` : '') : null,
+    emo ? tile('#/emoticons', '이모티콘', icChat, `${fmtNum(emo.owned.length)}세트`) : null, give ? tile('#/donate', '기부와 응원', icFriends, give.total ? `${fmtNum(give.total)}P` : '') : null));
 }
 
 /** 쿠폰 지갑: 바꾼 할인권 모두 보기·코드 복사 */

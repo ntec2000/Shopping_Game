@@ -1,10 +1,10 @@
 /* 초대 코드, 사람 부르기, 톡만 열기 */
 .inv-code { font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 1.0625rem; letter-spacing: .06em; text-transform: uppercase; }
 .inv-box { display: grid; gap: 12px; min-width: 0; } .inv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .inv-two .field { margin: 0; }
-.inv-join { max-width: 520px; margin: 24px auto; display: grid; gap: 14px; } .inv-join > * { margin: 0; } .inv-join h1 { font-size: 1.25rem; }
+.inv-join { max-width: 520px; margin: 24px auto; display: grid; gap: 14px; } .inv-join > * { margin: 0; } .inv-join h1 { font-size: 1.0625rem; }
 .inv-ways { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; } .inv-ways legend { padding: 0; font-weight: 600; } .inv-ways label { display: flex; align-items: center; gap: 10px; min-height: 44px; } .inv-url { overflow-wrap: anywhere; }
 .inv-steps { display: grid; gap: 10px; margin: 0; padding-left: 22px; line-height: 1.55; }
-.inv-tag { flex: none; padding: 2px 8px; border-radius: 999px; background: #fff1d6; color: #4f3300; font-size: .75rem; font-weight: 600; }
+.inv-tag { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--lime-wash); color: var(--ink); font-size: .8125rem; font-weight: 600; }
 .inv-bar { width: 100%; min-height: 44px; border: 0; text-align: left; font-family: inherit; }
 .talk-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; } .inv-quick { display: grid; gap: 8px; margin-bottom: 12px; } .inv-quick > * { margin: 0; }
 @media (max-width: 1023px) { .only-talk .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

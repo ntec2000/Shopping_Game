@@ -47,8 +47,8 @@ export function hagglePage(): Page {
         h('div', { class: 'lx-grid2' }, h('div', { class: 'lx-kpi' }, h('p', {}, '지금 가격'), h('b', { class: 'num' }, `${fmtNum(s.price)}P`)),
           s.phase === 'aim' || s.cancelled ? h('div', { class: 'lx-kpi' }, h('p', {}, `모인 참가자 (최소 ${min}명)`), h('b', { class: 'num' }, `${s.players} / ${min}명`))
             : h('div', { class: 'lx-kpi' }, h('p', {}, '남은 참가자'), h('b', { class: 'num' }, `${s.alive} / ${s.players}명`))),
-        h('div', { class: 'pchart-wrap' }, priceChart(s.history.length > 1 ? s.history : [[s.dropAt - 1, s.startPrice], [s.dropAt, s.startPrice]], { band, floor: s.floor, label: `가격 그래프: 시작 ${fmtNum(s.startPrice)}P, 지금 ${fmtNum(s.price)}P`, color: '#e5352b' }),
-          h('p', {}, h('span', {}, '빨간 선: 가격'), h('span', {}, '라임 띠: 내 범위'), h('span', {}, `점선: 최저 ${fmtNum(s.floor)}P`))),
+        h('div', { class: 'pchart-wrap' }, priceChart(s.history.length > 1 ? s.history : [[s.dropAt - 1, s.startPrice], [s.dropAt, s.startPrice]], { band, floor: s.floor, label: `가격 그래프: 시작 ${fmtNum(s.startPrice)}P, 지금 ${fmtNum(s.price)}P`, color: 'var(--ink)' }),
+          h('p', {}, h('span', {}, '실선: 가격'), h('span', {}, '연두 띠: 내 범위'), h('span', {}, `점선: 최저 ${fmtNum(s.floor)}P`))),
         result, h('p', { class: 'num' }, meLine),
         h('div', { class: 'lx-search' }, input, aimBtn), wideBtn,
         h('p', { class: 'lx-fine' }, `아이템 남은 개수 ${s.itemsLeft}/${HG.itemsPerDay} (오늘, 무료)`)),

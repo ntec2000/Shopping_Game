@@ -1,4 +1,5 @@
 // v11 적립 편의 화면 (#/perks): 오늘의 질문·조각 모으기·게임 단계 보상·보너스 코드·내 포인트 한눈에·누락 문의
+import { menuIcon } from '../ui/menu-icon.ts';
 import { api } from '../api/index.ts';
 import { fmtNum, h, locale, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icPlay, icQrCode } from '../ui/icons.ts';
@@ -130,7 +131,7 @@ export function perksPage(): Page {
     ['💌', '친구 초대', '초대한 친구가 가입하면', '#/invite', '초대'], ['📺', '영상 광고 보기', '까까바 공식 영상 보기', '#/video-ads', '보기'], ['📰', '카드 뉴스 끝까지 보기', '오늘의 소식', '#/cards', '보기'],
     ['🤖', 'AI 비서에게 묻기', '궁금한 것을 물어보세요', '#/ai', '묻기'], ['✅', '오늘의 미션 모두 보기', '활동별 진행 상황', '#/missions', '보기']];
   const ways = () => h('section', { class: 'sheet dm', 'aria-label': '데일리 미션' }, h('div', { class: 'd-h' }, h('h2', {}, '데일리 미션'), h('small', {}, '할수록 포인트가 쌓여요')),
-    h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));
+    h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, menuIcon(ic, 24)), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));
   const load = () => {
     const opt = <T,>(on: boolean, path: string) => (on ? api.raw<T>('GET', path).catch(() => null) : Promise.resolve(null));
     const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), wel = welcomeCard(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, wel, adVideoCard(), dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
