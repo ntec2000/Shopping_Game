@@ -14,13 +14,13 @@ test('대분류 → 중분류 → 소분류 3단계, 빈 칸 없음', () => {
 });
 test('메뉴 주소는 모두 실제 화면으로 이어짐', () => {
   const main = src('main.ts');
-  const games = ['games/adv.ts', 'games/casino.ts', 'games/board.ts', 'games/g3d.ts', 'games/world.ts'].map(src).join('\n');
+  const games = ['games/adv.ts', 'games/casino.ts', 'games/board.ts', 'games/g3d.ts', 'games/world.ts', 'games/gostop.ts', 'games/strategy.ts'].map(src).join('\n');
   const arcade = src('pages/arcade.ts');
   const quiz = JSON.parse(readFileSync(new URL('../../../data/quiz.json', import.meta.url), 'utf8')) as { categories: { id: string }[] };
   for (const i of ALL_ITEMS) {
     const [r] = i.href.split('?') as [string];
     let m: RegExpExecArray | null;
-    if ((m = /^#\/g\/(.+)$/.exec(r))) assert.ok(games.includes(`G('${m[1]}'`), `게임 ${m[1]}`);
+    if ((m = /^#\/g\/(.+)$/.exec(r))) assert.ok(games.includes(`G('${m[1]}'`) || games.includes(`{ id: '${m[1]}'`), `게임 ${m[1]}`);
     else if ((m = /^#\/trivia\/(.+)$/.exec(r))) { assert.ok(quiz.categories.some((c) => c.id === m![1]), `퀴즈 ${m[1]}`); assert.match(r, /^#\/trivia\/([a-z0-9]{2,20})$/); }
     else if ((m = /^#\/arcade\/(.+)$/.exec(r))) assert.ok(arcade.includes(`id: '${m[1]}'`), `무료 게임 ${m[1]}`);
     else if ((m = /^#\/easy\/(.+)$/.exec(r))) assert.ok(main.includes(m[1]!), r);

@@ -68,3 +68,9 @@ test('묶어 둔 수는 팔 수 있는 재고에서 뺀다, 장소 값 거르기
 });
 
 test('20% 할인이 19%로 보이지 않는다', () => { const p = cleanProduct({ id: 'a', name: '가', price: 4500, sale: 3600, stock: 1 }); assert.equal(percentOff(p, 0), 20); });
+test('굿즈: 확인 항목, 못 파는 것, 신고 사유가 서버와 같다', async () => {
+  const goods = (o: object = {}) => cleanProduct({ ...make(), name: '시험 앨범', category: '굿즈', categoryPath: ['굿즈', '앨범'], goods: { ok: true, used: true, proof: '영수증 있음' }, ...o });
+  assert.deepEqual(checkProduct(goods()), checkProduct(make())); assert.deepEqual(goods().goods, { ok: true, used: true, proof: '영수증 있음' }); assert.equal(make().goods, undefined);
+  for (const bad of [{ goods: { ok: 'true' } }, { categoryPath: ['굿즈'] }, { name: '콘서트 티켓' }, { keywords: ['랜덤 박스'] }, { goods: { ok: true, proof: '응모권 포함' } }]) assert.equal(checkProduct(goods(bad)).length, checkProduct(make()).length + 1, JSON.stringify(bad));
+  assert.equal(checkProduct(goods({ name: '짭짤한 인형' })).length, checkProduct(make()).length);
+});

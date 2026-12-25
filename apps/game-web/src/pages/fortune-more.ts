@@ -1,7 +1,8 @@
+import '../fortune.css';
 import { emoji3d } from '../ui/emoji3d.ts';
-import { play } from '../ui/sfx.ts';
-/** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로 (모두 기기 안에서 계산, 재미로 보는 풀이) */
-import { h, set, toast, tr } from '../ui/dom.ts';
+import { flipCards } from '../ui/flip-cards.ts';
+/** 운세 메뉴: 사주·토정비결·궁합·성명학·주역·별자리·타로·꿈해몽 (모두 기기 안에서 계산, 재미로 보는 풀이) */
+import { h, prefersReducedMotion, set, toast, tr } from '../ui/dom.ts';
 import { play as sfx } from '../ui/sfx.ts';
 import { adviceFor, GUA_EASY, GUA_TEXT, LINE_MEANING, lineName, TOPICS, trigrams, type Topic } from '../fortune/iching.ts';
 import type { Page } from '../ui/shell.ts';
@@ -11,6 +12,8 @@ import { birthForm, birthText, KEY2, readProfile, saveProfile, toLunar, type Pro
 import { candidates, flow, soundEl, suri, yinYang } from '../fortune/name.ts';
 import { savedDay, shuffle, SPREADS, yesNo, type Pick } from '../fortune/cards.ts';
 import { SIGN_INFO, STAR_DAY, STAR_ITEM, TAROT } from '../fortune/tarot.ts';
+import { actBtn } from '../talk/session.ts';
+import { dreamView } from './dream.ts';
 import { claimFortune, FORTUNE_MENU, fortuneMenu } from './fortune.ts';
 
 const ELS: El[] = ['목', '화', '토', '금', '수'];
@@ -21,7 +24,7 @@ export function fortuneSubPage(kind: string): Page {
   const item = FORTUNE_MENU.find((x) => x[0] === kind)!;
   const el = h('div', { class: 'ft' });
   const head = () => h('section', { class: 'ft-today ft-today--sub' }, h('span', { class: 'ft-fun' }, '재미로 보는 운세'),
-    h('h2', {}, `${item[1]} ${item[2]}`), h('p', {}, item[3]));
+    h('h2', {}, item[2]), h('p', {}, item[3]));
   const need = (title: string, then: () => void) => {
     const p = readProfile();
     if (p) return null;
@@ -31,9 +34,9 @@ export function fortuneSubPage(kind: string): Page {
     h('button', { class: 'link', type: 'button', onclick: () => { saveProfile(null); redo(); } }, '바꾸기'));
 
   function render() {
-    const body = ({ saju, tojeong: tj, match, name, iching, star, tarot } as Record<string, () => Node>)[kind]!();
-    el.replaceChildren(head(), fortuneMenu(kind), body,
-      h('p', { class: 'notice' }, '간지·절기·괘·별자리는 달력으로 계산하고, 풀이는 재미로 쓴 문장이에요. 생일과 이름은 이 기기에만 저장되고 서버로 보내지 않아요.'));
+    const body = ({ saju, tojeong: tj, match, name, iching, star, tarot, dream: () => dreamView(rand, () => void claimFortune()) } as Record<string, () => Node>)[kind]!();
+    el.replaceChildren(head(), body, fortuneMenu(kind), // 고른 운세를 바로 하도록 메뉴는 아래에 둔다
+      kind === 'dream' ? '' : h('p', { class: 'notice' }, '간지·절기·괘·별자리는 달력으로 계산하고, 풀이는 재미로 쓴 문장이에요. 생일과 이름은 이 기기에만 저장되고 서버로 보내지 않아요.'));
   }
 
   function saju(): Node {
@@ -210,24 +213,44 @@ export function fortuneSubPage(kind: string): Page {
 
   function tarot(): Node {
     const KEY = 'kkb-tarot-day', today = kstYmd(new Date()).join('-'), tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '펼치기 방식' }), box = h('div', {}); let now: (typeof SPREADS)[number] = SPREADS[0];
-    const face = (p: Pick, slot: string) => { const c = TAROT[p.i]!; return h('div', { class: 'tr-slot' }, h('div', { class: 'tr-card is-deal' }, h('span', { class: 'tr-back', 'aria-hidden': 'true' }, '✦'),
-      h('span', { class: `tr-front${p.rev ? ' is-rev' : ''}` }, h('img', { class: 'tr-img', src: `./tarot/tarot-${String(p.i).padStart(2, '0')}.webp`, alt: `${c[1]} (${c[2]}) 카드 그림`, decoding: 'async' }), h('b', {}, c[1]))), h('small', {}, slot)); };
-    const note = (p: Pick, slot: string) => { const c = TAROT[p.i]!; return h('li', { class: p.rev ? 'is-low' : '' }, h('b', {}, `${slot} · ${c[1]}${p.rev ? ' (역)' : ''}`), h('span', {}, p.rev ? c[5] : c[4])); };
-    const done = (got: Pick[]) => {
-      const again = now.id === 'day' ? h('p', { class: 'muted' }, '내일 새 카드를 뽑을 수 있어요.') : h('button', { class: 'btn btn--block', type: 'button', onclick: deal }, '다시 뽑기');
-      box.replaceChildren(h('div', { class: 'tr-row', 'data-n': got.length }, ...got.map((p, k) => face(p, now.slots[k]!))), ...(now.id === 'yes' ? [h('p', { class: 'tr-answer', role: 'status' }, yesNo(got[0]!))] : []), h('ul', { class: 'gh-notes' }, ...got.map((p, k) => note(p, now.slots[k]!))), again);
-      void claimFortune();
+    const src = (p: Pick) => `./tarot/tarot-${String(p.i).padStart(2, '0')}.webp`;
+    const nameOf = (p: Pick) => `${TAROT[p.i]![1]}${p.rev ? ' (역)' : ''}`, textOf = (p: Pick) => TAROT[p.i]![p.rev ? 5 : 4]!;
+    /** 고른 카드를 뒷면으로 놓고 하나씩 눌러 뒤집는다. open이면 오늘 이미 본 카드 */
+    const lay = (got: Pick[], open = false) => {
+      const kind = now, notes = got.map((p, k) => h('li', { class: p.rev ? 'is-low' : '', hidden: !open }, h('b', {}, `${kind.slots[k]!} · ${nameOf(p)}`), h('span', {}, textOf(p)))), end = h('div', { class: 'rc-end' });
+      const say = h('p', { role: 'status', class: 'rc-say' }, '카드를 눌러 뒤집어 보세요.');
+      const row = flipCards(got.map((p, k) => ({ slot: kind.slots[k]!, name: nameOf(p), cls: p.rev ? 'is-rev' : '', front: [h('img', { class: 'tr-img', src: src(p), alt: '', decoding: 'async' }), h('b', {}, TAROT[p.i]![1])] })), {
+        open, onOpen: (k) => { notes[k]!.hidden = false; },
+        onAll: () => {
+          if (kind.id === 'yes') say.replaceWith(h('p', { class: 'tr-answer', role: 'status' }, yesNo(got[0]!))); else say.remove();
+          end.append(actBtn('결과 카드 만들기', 'btn--block', async () => (await import('../fortune/result-card.ts')).openResult({ kind: `타로 · ${kind.name}`, title: kind.id === 'yes' ? yesNo(got[0]!) : got.length === 1 ? textOf(got[0]!) : got.map((p) => tr(TAROT[p.i]![1])).join(', '),
+            cards: got.map((p, k) => ({ src: src(p), rev: p.rev, name: got.length === 1 ? nameOf(p) : `${kind.slots[k]!} · ${nameOf(p)}`, text: textOf(p) })) })),
+            kind.id === 'day' ? h('p', { class: 'muted' }, '내일 새 카드를 뽑을 수 있어요.') : h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: deal }, '다시 뽑기'));
+          void claimFortune();
+        } });
+      box.replaceChildren(row, say, h('ul', { class: 'gh-notes' }, ...notes), end);
+      if (!open) row.querySelector('button')!.focus({ preventScroll: true });
     };
     function deal() {
-      const old = now.id === 'day' ? savedDay(localStorage.getItem(KEY), today) : null; if (old) { done([old]); return; }
-      const deck = shuffle(rand), got: Pick[] = [], say = h('p', { role: 'status' }, `${now.slots.length}장을 고르세요.`);
-      const fan = h('div', { class: 'tr-fan', role: 'group', 'aria-label': '뒤집힌 카드 22장' }, ...deck.map((p, k) => { const b = h('button', { type: 'button', 'aria-label': `${k + 1}번째 카드`, style: `--k:${(k % 11) - 5}` }, '✦'); b.addEventListener('click', () => {
-        if (b.disabled) return; b.disabled = true; play('flip'); got.push(p); say.textContent = tr(`${now.slots.length - got.length}장 남았어요.`);
-        if (got.length < now.slots.length) return;
-        if (now.id === 'day') try { localStorage.setItem(KEY, JSON.stringify({ day: today, ...p })); } catch { /* 저장을 못 하면 다시 뽑을 수 있다 */ }
-        done(got);
-      }); return b; }));
-      box.replaceChildren(h('p', { class: 'muted' }, now.ask), fan, say);
+      const old = now.id === 'day' ? savedDay(localStorage.getItem(KEY), today) : null; if (old) { lay([old], true); return; }
+      const got: Pick[] = [], say = h('p', { role: 'status', class: 'rc-say' }, `${now.slots.length}장을 고르세요.`), fan = h('div', { class: 'tr-fan', role: 'group', 'aria-label': '뒤집힌 카드 22장' });
+      const mix = h('button', { class: 'btn btn--line btn--block', type: 'button', onclick: () => spread() }, '카드 섞기');
+      const spread = () => {
+        fan.replaceChildren(...shuffle(rand).map((p, k) => { const b = h('button', { type: 'button', 'aria-label': `${k + 1}번째 카드`, style: `--k:${(k % 11) - 5}` }, '✦'); b.addEventListener('click', () => {
+          if (b.disabled || got.length >= now.slots.length) return; b.disabled = true; mix.disabled = true; sfx('flip'); got.push(p); say.textContent = tr(`${now.slots.length - got.length}장 남았어요.`);
+          if (got.length < now.slots.length) return;
+          if (now.id === 'day') try { localStorage.setItem(KEY, JSON.stringify({ day: today, ...p })); } catch { /* 저장을 못 하면 다시 뽑을 수 있다 */ }
+          lay(got);
+        }); return b; }));
+        gather();
+      };
+      /** 가운데로 모였다가 다시 펼쳐진다 */
+      const gather = () => {
+        if (!fan.isConnected || prefersReducedMotion()) return; sfx('whoosh');
+        const f = fan.getBoundingClientRect(); [...fan.children].forEach((b, k) => { const r = b.getBoundingClientRect(), x = f.x + f.width / 2 - r.x - r.width / 2, y = f.y + f.height / 2 - r.y - r.height / 2;
+          b.animate([{ transform: `translate(${x}px, ${y}px) rotate(${(k % 5) * 3 - 6}deg)` }, { transform: getComputedStyle(b).transform }], { duration: 420, delay: 80 + k * 14, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' }); });
+      };
+      box.replaceChildren(h('p', { class: 'muted' }, now.ask), fan, say, mix); spread();
     }
     const paint = () => { tabs.replaceChildren(...SPREADS.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === now), onclick: () => { now = x; paint(); } }, x.name))); deal(); };
     paint();

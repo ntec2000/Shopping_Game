@@ -4,7 +4,7 @@
  */
 import { h, raw, set, tr, locale } from '../ui/dom.ts';
 import { CLAP } from './app/blog.ts';
-import { kindOf, stateOf, isChat, type MatrixClient, type Room } from './matrix.ts';
+import { kindOf, stateOf, isTalk, type MatrixClient, type Room } from './matrix.ts';
 const roomHref = (id: string) => `#/talk/r/${encodeURIComponent(id)}`; // session.ts와 같은 주소(시험에서 화면 꾸밈을 불러오지 않게 따로 둔다)
 
 export const KINDS = { comment: '댓글', like: '좋아요', chon: '1촌 신청', guest: '방명록', ask: '문의', msg: '메시지' } as const;
@@ -24,7 +24,7 @@ export function collect(c: MatrixClient, now = Date.now()): Alert[] {
   const guestRooms = new Set([...c.rooms.values()].filter((r) => !r.invite && story(r) && owner(r) === me).map((r) => String(stateOf(r, 'com.kkakkabatalk.guestbook').roomId ?? '')));
   for (const r of c.rooms.values()) {
     if (r.invite) { if (kindOf(r) === 'chon') { const who = owner(r); out.push({ id: `chon:${r.id}`, kind: 'chon', who: nameIn(r, who), uid: who, text: String(stateOf(r, 'm.room.topic').topic ?? '') || tr('1촌을 신청했어요.'), ts: r.state.get('m.room.create|')?.origin_server_ts || now, href: '#/story' }); } continue; }
-    const kind: Kind | null = guestRooms.has(r.id) ? 'guest' : story(r) && owner(r) === me ? 'comment' : kindOf(r) === 'shop' && owner(r) === me ? 'ask' : isChat(r) && r.unread > 0 ? 'msg' : null;
+    const kind: Kind | null = guestRooms.has(r.id) ? 'guest' : story(r) && owner(r) === me ? 'comment' : kindOf(r) === 'shop' && owner(r) === me ? 'ask' : isTalk(r) && r.unread > 0 ? 'msg' : null;
     if (!kind) continue;
     if (kind === 'msg') { const last = r.msgs.at(-1); if (last && last.sender !== me) out.push({ id: `msg:${r.id}:${last.id}`, kind, who: nameIn(r, last.sender), uid: last.sender, text: tr('새 메시지 {0}개').replace('{0}', String(r.unread)), ts: last.ts, href: roomHref(r.id) }); continue; }
     if (kind === 'comment') { // 좋아요는 여러 번 누를 수 있어 글마다 한 사람에 한 줄, 마지막 것만

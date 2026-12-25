@@ -19,6 +19,16 @@ const either = async <T>(make: (delegate: 'GPU' | 'CPU') => Promise<T>) => make(
 const getFace = () => faceTool ??= tools().then(({ k, files }) => either((delegate) => k.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${HOME}face_landmarker.task`, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }))).catch((e) => { faceTool = null; throw e; });
 const getCut = () => cutTool ??= tools().then(({ k, files }) => either((delegate) => k.ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: `${HOME}selfie_segmenter.tflite`, delegate }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true }))).catch((e) => { cutTool = null; throw e; });
 
+/** 사진에서 사람만 남긴다. 기기 안에서만 돈다. 사람이 거의 없으면 null */
+export async function cutPerson(src: HTMLCanvasElement): Promise<HTMLCanvasElement | null> {
+  const tool = await getCut(), r = tool.segmentForVideo(src, last = Math.max(last + 1, Math.round(performance.now()))), m = r.confidenceMasks?.at(-1); if (!m) { r.close(); return null; }
+  const a = m.getAsFloat32Array(), W = m.width, H = m.height, mask = document.createElement('canvas'); mask.width = W; mask.height = H; const mg = mask.getContext('2d')!, d = mg.createImageData(W, H); let x0 = W, y0 = H, x1 = 0, y1 = 0, n = 0;
+  for (let i = 0; i < a.length; i++) { const v = Math.max(0, Math.min(1, (a[i]! - .35) / .4)); d.data[i * 4 + 3] = v * 255; if (v > .5) { const x = i % W, y = Math.floor(i / W); n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  r.close(); if (n < a.length * .02) return null; mg.putImageData(d, 0, 0);
+  const kx = src.width / W, ky = src.height / H, out = document.createElement('canvas'); out.width = Math.round((x1 - x0 + 1) * kx); out.height = Math.round((y1 - y0 + 1) * ky); const g = out.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.filter = `blur(${Math.max(1, kx * .9).toFixed(1)}px)`;
+  g.drawImage(mask, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, out.width, out.height); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.drawImage(src, -x0 * kx, -y0 * ky); return out;
+}
+
 let last = 0; // 얼굴 도구는 함께 쓰므로 시각도 함께 센다
 /** 영상 한 장면의 표정 값(웃음·눈 감기 등 0~1). 얼굴이 없으면 null. 표정 놀이방이 쓴다 */
 export async function faceScores(v: HTMLVideoElement): Promise<Record<string, number> | null> {

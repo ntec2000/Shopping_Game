@@ -29,3 +29,7 @@ test('물건 문제: 하자는 3개월까지 버튼, 가게 답 기한은 토·�
   assert.equal(day(answerBy(kst('2026-12-24T10:00:00'))), '2026-12-29'); // 목 → 성탄절·주말 빼고 다음 주 화
   assert.equal(day(answerBy(kst('2026-12-26T10:00:00'))), '2026-12-29'); // 토 → 화
 });
+test('아직 못 받았어요: 서버가 기한을 준 주문에만 보인다', () => {
+  const ship = { zip: '08507', zone: 'basic' as const, base: 0, surcharge: 0, total: 0 };
+  assert.deepEqual(shipActions('user', { status: 'shipped', shipping: ship }, 1), ['receive']); assert.deepEqual(shipActions('user', { status: 'shipped', shipping: { ...ship, autoAt: 9 } }, 1), ['receive', 'wait']); assert.deepEqual(shipActions('shop', { status: 'shipped', shipping: { ...ship, autoAt: 9 } }, 1), []);
+});

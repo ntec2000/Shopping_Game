@@ -9,3 +9,4 @@
 .gift-page { display: grid; gap: 12px; padding-block: 4px 40px; } .gift-page ul { list-style: none; margin: 0; padding: 0; } .gift-page li button { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 72px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .gift-page li span:first-child { font-size: 1.75rem; text-align: center; } .gift-page li div { display: grid; min-width: 0; overflow-wrap: anywhere; } .gift-page small { color: var(--ink-3); }
 .talk-tips { align-self: flex-start; margin: 4px 12px; min-height: 40px; } .talk-advice { display: grid; gap: 8px; }
+.gf-list { margin-top: 16px; } .ml > .pc-pills + div > .muted:first-child { margin-top: 4px; }

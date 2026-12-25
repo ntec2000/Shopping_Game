@@ -311,7 +311,7 @@ html.kd .ft-today::before { content: ''; position: absolute; inset: 0; z-index: 
   radial-gradient(1px 1px at 70% 40%, var(--surface) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 90% 70%, var(--surface) 50%, transparent 51%),
   radial-gradient(1px 1px at 36% 44%, var(--surface) 50%, transparent 51%), radial-gradient(1px 1px at 80% 18%, var(--surface) 50%, transparent 51%); }
 html.kd .ft-today::after { content: ''; position: absolute; z-index: -1; top: 18px; right: 22px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); box-shadow: -9px 6px 0 0 color-mix(in srgb, var(--surface) 82%, transparent); }
-html.kd .ft-today .ft-fun { background: var(--lime); color: var(--on-lime); }
+html.kd .ft-today .ft-fun { background: var(--lime); color: var(--on-lime); margin: 8px 0; }
 html.kd .ft-today p { color: color-mix(in srgb, var(--surface) 86%, transparent); }
 @media (prefers-reduced-motion: no-preference) { html.kd .ft-today::before { animation: ft-twinkle 4.8s ease-in-out infinite alternate; } }
 @keyframes ft-twinkle { from { opacity: .35; } to { opacity: .7; } }
@@ -625,3 +625,4 @@ body:has(> .offline.newver:not([hidden])) .toast { translate: 0 -72px; }
 html.kd input:is([type=checkbox], [type=radio]) { accent-color: var(--ink); }
 html.kd .ai-hero::after { display: none; } /* 달은 운세에만 */
 html.kd .k .main .sheet__head > h2 { flex: none; max-width: 100%; } html.kd .k .main .sheet__head { flex-wrap: wrap; } html.kd .k .main .sheet__head > * { white-space: nowrap; } html.kd .k .main .sheet__head > .muted { white-space: normal; }
+.ad-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; } .ad-when .inp { width: 100%; } .st-tiles.ad-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; } .ad-sum ~ .btn { margin-bottom: 12px; } .ad-when ~ .btn--block { margin-top: 12px; }

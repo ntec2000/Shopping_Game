@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'widgets' => [], 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'widgets' => [], 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => [], 'support' => null];
 
     public static function read(string $dir): array
     {
@@ -22,7 +22,16 @@ final class Desk
     public static function open(string $dir): array
     {
         $x = self::read($dir); $of = fn (string $s) => array_map('strval', array_keys($x['shops'], $s, true));
-        return ['ai' => $x['ai'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'widgets' => (object) $x['widgets'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse(array_map(fn (array $n) => array_diff_key($n, ['pushed' => 1]), $x['notices'])), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+        return ['ai' => $x['ai'], 'support' => $x['support'], 'talkOnly' => $x['talkOnly'], 'square' => $x['square'], 'widgets' => (object) $x['widgets'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words'], 'notices' => array_reverse(array_map(fn (array $n) => array_diff_key($n, ['pushed' => 1]), $x['notices'])), 'shops' => ['review' => $x['review'], 'hold' => $of('hold'), 'ok' => $x['review'] ? $of('ok') : []]];
+    }
+
+    /** 상담 톡을 받을 계정과 답하는 시간, 글을 지우는 날수. 빈 아이디는 끄기 @return array{0:?array}|null 틀리면 null */
+    public static function support(array $q, array $all): ?array
+    {
+        $user = $q['user'] ?? null; $hours = $q['hours'] ?? ''; $days = $q['days'] ?? 180;
+        if ($user === '') return [null];
+        if (!is_string($user) || $user !== $all['owner'] && !isset($all['admins'][$user]) || !LocalHttp::text($hours, 40, 0) || !is_int($days) || $days < 1 || $days > 365) return null;
+        return [['user' => $user, 'days' => $days, 'hours' => trim(LocalHttp::clean($hours, 40))]];
     }
 
     /** @return ?array 틀리면 null */

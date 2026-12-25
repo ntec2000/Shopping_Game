@@ -1,21 +1,23 @@
-/** 글에 붙이는 도구 화면: 투표, 설문, 할 일, 나눠 내기, 미션, 같이해요, 파일 (세는 규칙은 club3.ts) */
+/** 글에 붙이는 도구 화면: 투표, 날짜 맞추기, 설문, 신청서, 할 일, 나눠 내기, 미션, 같이해요, 파일 (세는 규칙은 club3.ts) */
 import { isMedia, mediaName, shownName } from '../talk/media-name.ts';
 import { inlineVideo } from '../ui/inline-video.ts';
 import { runsByName, scanFile } from '../talk/guard/scan.ts';
-import { h, raw, set, toast, locale } from '../ui/dom.ts';
+import { h, raw, set, toast, locale, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { saveTable, surveyMaker, surveyResult, surveyRun, surveyTable } from '../ui/survey.ts';
+import { datesBox, datesPicker } from './post-dates.ts';
 import { roomHref, time, txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ANSWER, answer, bookState, FILES, gatherState, isPost, makeTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
+import { ANSWER, answer, applyState, bookState, FILES, gatherState, isPost, makeTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
 import { nameOf, photoGrid, who } from './post-card.ts';
 import { action, confirmAction, dialog, field, isAdult, myAge, photoInput, safeText, uploadPhotos } from './club.ts';
 
-const KINDS = { '': '붙이지 않음', vote: '투표', survey: '설문', book: '예약 받기', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
+const KINDS = { '': '붙이지 않음', vote: '투표', dates: '날짜 맞추기', survey: '설문', apply: '신청서 받기', book: '예약 받기', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const check = (label: string) => { const el = h('input', { type: 'checkbox', 'aria-label': label }); return { el, row: h('label', {}, el, label) }; };
-const clock = (label: string) => { const el = h('input', { type: 'datetime-local', 'aria-label': label }); return { el, row: h('label', {}, label, el) }; };
+const clock = (label: string) => { const el = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': label }); return { el, row: h('label', {}, label, el) }; };
 const number = (label: string, max: number) => { const el = field(label, max); el.inputMode = 'numeric'; return el; };
 const split = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 const amount = (s: string) => Number(s.replace(/[,\s원]/g, '') || 0);
@@ -30,9 +32,15 @@ export function toolPicker(c: MatrixClient) {
       set(box, o, multi.row, names.row, add.row, end.row); read = () => ({ t: 'vote', options: [...new Set(split(o.value))], multi: multi.el.checked, names: names.el.checked, add: add.el.checked, until: Date.parse(end.el.value) || 0 });
     },
     survey: () => {
-      const q = field('질문 (한 줄에 하나, 보기는 질문 뒤에 / 로 나눠 적기)', 3000, true), end = clock('마감 (선택)');
-      set(box, q, h('p', {}, '예: 옷 크기는? / M / L / XL. 보기를 적지 않으면 글로 답해요. 맨 앞에 *를 붙이면 여러 개를 고르고, 보기에 ★만 적으면 별 다섯 개로 답해요. 결과에는 이름을 보이지 않아요.'), end.row);
-      read = () => ({ t: 'survey', questions: split(q.value).map((x) => { const [a = '', ...b] = x.split('/').map((y) => y.trim()); const o = b.filter(Boolean), star = o.length === 1 && /^(★|별점)$/.test(o[0]!); return { q: a.replace(/^\*\s*/, ''), options: star ? [] : o, ...(star ? { kind: 'star' as const } : a.startsWith('*') && o.length ? { kind: 'multi' as const } : {}) }; }), until: Date.parse(end.el.value) || 0 });
+      const make = surveyMaker(), end = clock('마감 (선택)'); set(box, make.el, h('p', {}, '결과에는 이름을 보이지 않아요. 글로 쓴 답은 회원 모두에게 보여요.'), end.row);
+      read = () => ({ t: 'survey', questions: make.read(), until: Date.parse(end.el.value) || 0 });
+    },
+    dates: () => { const d = datesPicker(), end = clock('마감 (선택)'); set(box, ...d.els, end.row); read = () => ({ t: 'dates', slots: d.read(), until: Date.parse(end.el.value) || 0 });
+    },
+    apply: () => {
+      const make = surveyMaker(undefined, { apply: true }), cap = number('정원 (없으면 비워 두세요)', 3), end = clock('마감 (선택)');
+      set(box, make.el, cap, end.row, h('p', {}, '누가 신청했는지 글쓴이가 보고 확정하거나 거절해요. 전화번호는 묻지 말고, 할 말은 톡으로 보내세요.'));
+      read = () => ({ t: 'apply', questions: make.read(), cap: amount(cap.value), until: Date.parse(end.el.value) || 0 });
     },
     book: () => { const o = field('예약할 때나 자리 (한 줄에 하나, 40개까지)', 1640, true), cap = number('한 칸에 몇 명? (1~100)', 3); cap.value = '1'; set(box, o, cap, h('p', {}, '예: 12월 24일 오후 2시. 먼저 누른 순서대로 자리가 정해지고, 차면 대기로 들어가요. 돈은 앱이 받지 않아요.')); read = () => ({ t: 'book', slots: [...new Set(split(o.value))], cap: amount(cap.value) }); },
     todo: () => { const o = field('할 일이나 준비물 (한 줄에 하나, 20개까지)', 1300, true); set(box, o); read = () => ({ t: 'todo', items: split(o.value) }); },
@@ -61,6 +69,19 @@ const names = (r: Room, users: readonly string[]) => users.map((u) => nameOf(r, 
 const people = (r: Room, title: string, users: readonly string[]) => { openModal(h('div', { class: 'sheet club' }, h('h2', {}, title), h('ul', { class: 'bd-members' }, ...(users.length ? users.map((u) => h('li', {}, who(r, u))) : [h('li', {}, '아직 없어요.')]))), { label: title }); };
 const closes = (until: number, closed: boolean) => closed ? h('small', {}, '마감됐어요') : until ? h('small', {}, '마감 ', raw(new Date(until).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))) : null;
 
+/** 글쓴이가 보는 신청서: 한 사람씩 읽고 확정하거나 거절한다 */
+function applicants(r: Room, t: Tool & { t: 'apply' }, read: () => ReturnType<typeof applyState>, say: (v: Record<string, unknown>) => Promise<unknown>) {
+  const s = read(), STATE = { yes: '확정', no: '거절', '': '확인 전' } as const, list = h('ul', { class: 'su-apply' }), head = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const draw = () => {
+    const yes = s.rows.filter((x) => x.ok === 'yes').length, full = t.cap > 0 && yes >= t.cap; head.textContent = tr(t.cap ? `확정 ${yes}/${t.cap}명` : `확정 ${yes}명`);
+    set(list, ...s.rows.map((x) => {
+      const pick = (ok: 'yes' | 'no', label: string) => { const on = x.ok === ok, b = action(label, async () => { if (ok === 'yes' && !on && full) throw new KitError('limit', '정원이 찼어요. 확정한 사람을 먼저 풀어 주세요.'); await say({ pick: { user: x.user, ok: on ? '' : ok } }); x.ok = on ? '' : ok; draw(); }, on ? '' : 'btn--ghost'); b.setAttribute('aria-pressed', String(on)); return b; };
+      return h('li', {}, h('div', { class: 'su-apply__top' }, who(r, x.user, time(x.ts)), h('b', {}, STATE[x.ok])), h('dl', {}, ...t.questions.flatMap((q, i) => x.said[i] ? [h('dt', {}, raw(q.q)), h('dd', {}, q.kind === 'star' || q.kind === 'scale' ? `${x.said[i]}점` : raw(x.said[i]!.replaceAll(' / ', ', ')))] : [])), h('div', { class: 'su-apply__do' }, pick('yes', '확정'), pick('no', '거절')));
+    }), s.rows.length ? null : h('li', {}, '아직 신청한 사람이 없어요.'));
+  };
+  draw();
+  openModal(h('div', { class: 'sheet club' }, h('h2', {}, '신청한 사람'), head, list, s.rows.length ? action('표로 저장', () => saveTable('신청한 사람', [['이름', '상태', '낸 때', ...t.questions.map((q) => q.q)], ...s.rows.map((x) => [nameOf(r, x.user), STATE[x.ok], new Date(x.ts).toLocaleString('sv-SE').slice(0, 16), ...x.said])])) : null), { label: '신청한 사람' });
+}
 /** 글 카드 안에 그리는 도구. 붙은 것이 없으면 null */
 export function toolBox(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[]): HTMLElement | null {
   const t = readTool(e.content[TOOL]); if (!t || !isPost(e)) return null;
@@ -78,15 +99,21 @@ export function toolBox(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEven
     const s = surveyState(evs, id, t, me, now);
     return h('div', { class: 'pt-box' }, h('b', {}, `설문 ${t.questions.length}문항`), h('small', {}, `${s.total}명이 답했어요`), closes(t.until, s.closed), h('div', { class: 'club-row' },
       s.closed ? null : action(s.mine ? '답 고치기' : '답하기', async () => {
-        const inputs = t.questions.map((q, i) => {
-          if (q.kind === 'multi') { const had = (s.mine?.[i] ?? '').split(' / '), boxes = q.options.map((o) => { const x = h('input', { type: 'checkbox', 'aria-label': o, checked: had.includes(o) }); return { o, x, row: h('label', {}, x, raw(o)) }; }); return { row: h('fieldset', { class: 'pt-q' }, h('legend', {}, raw(q.q), ' (여러 개)'), ...boxes.map((b) => b.row)), get: () => boxes.filter((b) => b.x.checked).map((b) => b.o).join(' / ') }; }
-          const el = q.options.length ? h('select', { 'aria-label': q.q }, h('option', { value: '' }, '골라 주세요'), ...q.options.map((o) => h('option', { value: o }, q.kind === 'star' ? `${'★'.repeat(Number(o))} ${o}점` : raw(o)))) : field('답', 200); el.value = s.mine?.[i] ?? ''; return { row: h('label', { class: 'pt-q' }, raw(q.q), el), get: () => el instanceof HTMLSelectElement || !el.value.trim() ? el.value : safeText(r, me, el.value) };
-        });
-        dialog('설문', [...inputs.map((x) => x.row), h('p', {}, '전화번호나 주소 같은 개인정보는 적지 마세요.')], async () => {
-          const said = inputs.map((x) => x.get()); if (said.some((x) => !x)) throw new KitError('required', '질문에 모두 답해 주세요'); await say({ answers: said }); toast('답을 보냈어요.');
-        });
-      }), action('결과 보기', async () => { openModal(h('div', { class: 'sheet club pc-poll' }, h('h2', {}, '설문 결과'), ...s.rows.map((q) => h('section', {}, h('h3', {}, raw(q.q)), q.mean ? h('p', { class: 'pt-sum' }, '평균 ', h('strong', {}, `★ ${q.mean.toFixed(1)}`)) : null, ...q.counts.map((o) => h('p', { class: 'pt-line' }, q.mean === undefined ? raw(o.text) : `${o.text}점`, h('small', {}, `${o.n}명 · ${s.total ? Math.round(o.n / s.total * 100) : 0}%`), bar(o.n, s.total))), ...q.texts.map((x) => h('p', { class: 'pt-said' }, raw(x)))))), { label: '설문 결과' }); })));
+        surveyRun({ title: '설문', questions: t.questions, had: s.mine, send: async (said) => { await say({ answers: said.map((x, i) => x && !t.questions[i]!.options.length ? safeText(r, me, x) : x) }); toast('답을 보냈어요.'); } });
+      }), action('결과 보기', async () => { openModal(h('div', { class: 'sheet club' }, h('h2', {}, '설문 결과'), surveyResult(s.rows, s.total), e.sender === me && s.total ? action('표로 저장', () => saveTable('설문 결과', surveyTable(s.rows, s.total))) : null), { label: '설문 결과' }); })));
   }
+  if (t.t === 'apply') {
+    const s = applyState(evs, id, e.sender, t, me, now), host = e.sender === me, OK = { yes: '확정됐어요', no: '이번에는 함께하지 못해요', '': '글쓴이의 확인을 기다려요' } as const;
+    const send = action(s.mine ? '신청서 고치기' : '신청하기', async () => {
+      surveyRun({ title: '신청서', label: '신청하기', questions: t.questions, had: s.mine?.said ?? null, first: [h('p', {}, '내 이름과 답을 글쓴이가 봐요. 답은 모임 게시판에 저장돼 다른 회원이 볼 수도 있으니 전화번호나 주소는 적지 마세요.'), ...(s.mine ? [h('p', {}, '고쳐서 다시 내면 처음부터 다시 확인받아요.')] : [])],
+        send: async (said) => { await say({ answers: said.map((x, i) => x && !t.questions[i]!.options.length ? safeText(r, me, x) : x) }); toast('신청서를 냈어요.'); } });
+    }, 'btn--primary');
+    return h('div', { class: 'pt-box' }, h('b', {}, '신청서'), h('small', {}, t.cap ? `확정 ${s.yes}/${t.cap}명` : `확정 ${s.yes}명`, ' · ', `신청 ${s.rows.length}명`), closes(t.until, s.closed), !host && s.mine ? h('p', {}, OK[s.mine.ok]) : null,
+      !host && !s.mine && s.full && !s.closed ? h('small', {}, '정원이 찼어요. 자리가 나면 확정될 수 있어요.') : null,
+      h('div', { class: 'club-row' }, host ? action(`신청한 사람 ${s.rows.length}`, async () => applicants(r, t, () => applyState(evs, id, e.sender, t, me, now), say)) : s.closed ? null : send,
+        !host && s.mine ? action('신청 취소', async () => confirmAction('신청을 취소할까요?', async () => { await say({ cancel: true }); })) : null));
+  }
+  if (t.t === 'dates') return datesBox(c, r, e, evs, t, (closed) => closes(t.until, closed));
   if (t.t === 'todo') {
     const s = todoState(evs, id, t, me), done = s.filter((x) => x.users.length).length;
     return h('div', { class: 'pt-box' }, h('b', {}, `할 일 ${done}/${s.length}`), ...s.map((x, i) => {

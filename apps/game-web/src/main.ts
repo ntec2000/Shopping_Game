@@ -10,7 +10,7 @@ import { startLiveReminders } from './ui/live-remind.ts';
 import { startBidReminders } from './ui/bid-remind.ts';
 import { startStoreAds } from './ui/storeads.ts';
 import type { EasyKind } from './api/index.ts';
-import { loadFeatures, routeOn, talkOnly } from './ui/features.ts';
+import { featureOn, loadFeatures, routeOn, talkOnly } from './ui/features.ts';
 import { h, prefersReducedMotion, toast, tr } from './ui/dom.ts';
 import { adCheckDue, CONSENT, gate, heldInvite, holdAdd, holdInvite, inviteIn, markNamed, named, stageOf, TERMS_V, type Stage, refIn, holdRef, heldRef, joinRef, markJoinRef } from './ui/access-gate.ts';
 import { startPwa } from './ui/pwa.ts';
@@ -64,7 +64,7 @@ function resolve(hash: string): [string, Page] {
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
   const cn = /^#\/cards\/([a-z]{1,20})$/.exec(route!);
   if (cn) return [route!, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage(cn[1])))];
-  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
+  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot|dream)$/.exec(route!);
   const ty = /^#\/type16\/([EI][SN][TF][JP])$/.exec(route!);
   if (ty) return [route!, lazy('16가지 성격 유형', () => import('./pages/type16.ts').then((x) => x.type16Page(ty[1]!)))];
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
@@ -110,11 +110,13 @@ function resolve(hash: string): [string, Page] {
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
     if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
+    const tl = /^#\/tools(?:\/([a-z]+))?$/.exec(route!); if (tl) return [route!, lazy('생활 도구', () => import('./pages/tools.ts').then((x) => x.toolsPage(tl[1])))];
     if (route === '#/calendar') return [route, lazy('달력', () => import('./pages/calendar.ts').then((x) => x.calendarPage()))];
     if (route === '#/calc') return [route, lazy('계산기', () => import('./pages/calc.ts').then((x) => x.calcPage()))];
     if (TALK && route === '#/weather') return [route, lazy('날씨', () => import('./pages/weather.ts').then((x) => x.weatherPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
     if (TALK && /^#\/emoticons(\/mine)?$/.test(route)) return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage(route.endsWith('/mine'))))];
+    if (TALK && route === '#/gift-shop') return [`${route}?${query}`, lazy('선물 가게', () => import('./pages/gift-shop.ts').then((x) => x.giftShopPage(new URLSearchParams(query).get('t') ?? '')))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/theme') return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
@@ -136,6 +138,7 @@ function resolve(hash: string): [string, Page] {
   if (mi) return [route!, lazy('상품', () => import('./pages/mall.ts').then((x) => x.mallItemPage(decodeURIComponent(mi[1]!))))];
   switch (route) {
     case '#/mall': return [`${route}?${query ?? ''}`, lazy('쇼핑몰', () => import('./pages/mall.ts').then((x) => x.mallPage()))];
+    case '#/goods': return [route, lazy('굿즈 샵', () => import('./pages/goods.ts').then((x) => x.goodsPage()))];
     case '#/mall/cart': return [route, lazy('장바구니', () => import('./pages/mall.ts').then((x) => x.mallCartPage()))];
     case '#/mall/my': return [route, lazy('내 가게', () => import('./pages/mall-seller.ts').then((x) => x.mallSellerPage()))];
     case '#/mall/staff': return [route, lazy('직원으로 일하는 가게', () => import('./mall/staff-ui.ts').then((x) => x.staffPage()))];
@@ -148,7 +151,9 @@ function resolve(hash: string): [string, Page] {
     case '#/game': return [route, lazy('경매 게임', () => import('./pages/game-list.ts').then((x) => x.gameListPage()))];
     case '#/fraud': return [route, lazy('내 신고', () => import('./talk/fraud.ts').then((x) => x.fraudPage()))];
     case '#/quote-doc': return [route, lazy('견적서 만들기', () => import('./talk/quote-doc.ts').then((x) => x.quoteDocPage()))];
+    case '#/card': return [route, lazy('카드·포스터 만들기', () => import('./pages/card-maker.ts').then((x) => x.cardPage()))];
     case '#/poll': return [route, lazy('오픈 투표', () => import('./talk/open-poll.ts').then((x) => x.pollPage(new URLSearchParams(query).get('id'))))];
+    case '#/survey': return [route, lazy('설문', () => import('./talk/open-survey.ts').then((x) => x.surveyPage(new URLSearchParams(query).get('id'))))];
     case '#/sing': { const q = new URLSearchParams(query); return [route, !TALK || q.get('k') === 'score' ? lazy('노래 점수', () => import('./pages/sing.ts').then((x) => x.singPage())) : q.get('k') === 'mr' ? lazy('노래방', () => import('./pages/mr.ts').then((x) => x.mrPage(q.get('id') ?? ''))) : lazy('노래방', () => import('./pages/karaoke.ts').then((x) => x.karaokePage(q.get('room') ?? '')))]; }
     case '#/yut': return [route, lazy('윷놀이', () => import('./pages/yut.ts').then((x) => x.yutPage()))];
     case '#/face-play': return [route, lazy('표정 놀이방', () => import('./pages/face-play.ts').then((x) => x.facePlayPage()))];
@@ -171,6 +176,7 @@ function resolve(hash: string): [string, Page] {
     case '#/events': return [route, lazy('공연·행사', () => import('./pages/events.ts').then((x) => x.eventsPage()))];
     case '#/missions': return [route, lazy('오늘의 미션', () => import('./pages/extras.ts').then((x) => x.missionsPage()))];
     case '#/ranking': return [route, lazy('랭킹', () => import('./pages/extras.ts').then((x) => x.rankingPage()))];
+    case '#/ranking/board': return [route, lazy('커뮤니티 순위', () => import('./pages/board-rank.ts').then((x) => x.boardRankPage()))];
     case '#/invite': return [route, lazy('친구 초대', () => import('./pages/extras.ts').then((x) => x.invitePage()))];
     case '#/stamp': { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 80); return [route, lazy('매장 도장', () => import('./pages/extras.ts').then((x) => x.stampQrPage(code)))]; }
     case '#/stamps': return [route, lazy('단골 스탬프', () => import('./pages/extras.ts').then((x) => x.stampsPage()))];
@@ -265,6 +271,7 @@ async function navigate() {
     if (TALK && talk?.client) offerSetup(() => { const c = talk?.client; if (c) void import('./talk/app-setup.ts').then((x) => x.openAppSetup(c)).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')); });
   }
   window.scrollTo(0, 0); askAds(); syncPhone();
+  if (TALK && at === 'open') void loadFeatures().then(async () => { if (featureOn('surveyplus') && my === turn) await (await import('./ui/survey-card.ts')).offerSurvey(); }).catch(() => {});
 }
 window.addEventListener('hashchange', navigate);
 if (TALK) window.addEventListener('kkb-talk', () => {

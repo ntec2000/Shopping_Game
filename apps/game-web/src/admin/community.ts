@@ -18,8 +18,8 @@ export interface Ctx {
   isStatus: (e: unknown, s: number) => boolean;
 }
 
-const REASON: Record<string, string> = { spam: '도배·광고', abuse: '욕설·괴롭힘', sexual: '음란', scam: '사기', illegal: '불법 거래', minor: '청소년 위험', privacy: '개인정보 노출', other: '기타' };
-const KIND: Record<string, string> = { user: '회원', message: '톡 메시지', room: '톡 방', post: '동네 글', listing: '중고 거래', review: '리뷰', live: '라이브 경매', groupbuy: '공동구매' };
+const REASON: Record<string, string> = { spam: '도배·광고', abuse: '욕설·괴롭힘', sexual: '음란', scam: '사기', illegal: '불법 거래', minor: '청소년 위험', privacy: '개인정보 노출', other: '기타', fake: '가짜 의심', brand: '상표·로고 무단', likeness: '초상 무단', unofficial: '비공식을 공식처럼' };
+const KIND: Record<string, string> = { user: '회원', message: '톡 메시지', room: '톡 방', post: '동네 글', listing: '중고 거래', review: '리뷰', live: '라이브 경매', groupbuy: '공동구매', goods: '굿즈 상품' };
 const SANCTION: Record<string, string> = { warn: '경고', mute: '말 막기', suspend: '이용 정지', ban: '영구 정지' };
 const ORDER: Record<string, string> = { placed: '새 주문', accepted: '접수', ready: '준비 완료', picked: '수령', canceled: '취소', noshow: '안 옴' };
 const NEXT: Record<string, [string, string][]> = { placed: [['accept', '접수'], ['cancel', '취소']], accepted: [['ready', '준비 완료'], ['cancel', '취소']], ready: [['picked', '수령 확인'], ['noshow', '안 옴']] };
@@ -155,11 +155,15 @@ export function orders(c: Ctx) {
 
 /** 기능 스위치 이름 (서버가 목록을 주면 보인다) */
 export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
+  surveyplus: ['설문 조건 질문·앱 안 설문', '앱 전체 설문에서 앞의 답에 따라 묻기, 관리자가 고른 설문을 화면 아래 카드로 하루 한 번 보이기 (기본 꺼짐)'],
   stats: ['통계', '광고·가게·게시판·스토리를 본 수를 합계로만 셈. 누가 봤는지는 남기지 않음 (기본 꺼짐)'],
   regulars: ['단골·생일 할인권', '가게가 조건을 정하면 맞는 회원에게 서버가 할인권을 넣어 줌. 가게에는 받은 사람을 알리지 않음 (기본 꺼짐)'],
   shoporders: ['톡 가게 주문 남기기', '톡 가게의 주문을 서버에도 남김. 아래 다섯 가지를 쓰려면 먼저 켜야 함 (기본 꺼짐)'], shopdeals: ['특가·공동구매 수량', '남은 수량과 참여자를 서버가 셈 (기본 꺼짐)'], shopqr: ['2분짜리 예약 QR', '화면을 찍어 둔 QR은 쓸 수 없음 (기본 꺼짐)'], slots: ['예약 자리', '날짜와 시간마다 받을 자리 수 (기본 꺼짐)'], shopreviews: ['주문 별점', '이용을 마친 주문마다 한 번 (기본 꺼짐)'], mehome: ['마이 요약', '이번 달 절약과 기다리는 선물 (기본 꺼짐)'],
   shopdashboard: ['판매자 실적 셈', '서버가 센 7일 매출과 할 일 (기본 꺼짐)'], designadmin: ['관리자 7일 현황', '광고 적립·주문 비율·할인권 발급 내역과 시청 포인트 정하기 (기본 꺼짐)'],
   shopmall: ['입점 쇼핑몰', '가게를 열고 상품을 파는 화면 (기본 꺼짐)'], talkgift: ['톡으로 선물하기', '포인트와 할인권 보내기 (기본 꺼짐)'], envelope: ['나눠 받는 봉투', '여러 명이 나눠 받는 포인트 (기본 꺼짐)'],
+  shopstamps: ['쇼핑몰 주문 도장', '받아 간 주문을 가게마다 하루 1개씩 도장으로 셈. 10개면 1,000P, 까까바 할인권으로는 못 바꿈. 단골 스탬프도 켜야 함 (기본 꺼짐)'],
+  giftshop: ['선물 가게', '회원이 가게 상품을 다른 회원에게 택배로 선물. 입점 쇼핑몰도 켜야 함. 돈은 보낸 사람이 가게와 직접 셈함 (기본 꺼짐)'],
+  goodsshop: ['굿즈 샵', '회원이 연예인 굿즈를 파는 곳. 입점 쇼핑몰도 켜야 함. 법률 확인 뒤 켜기 (기본 꺼짐)'],
   emoticon: ['이모티콘 샵', '포인트로 받는 이모티콘 (기본 꺼짐)'], donate: ['기부와 응원', '회사가 대신 기부 (기본 꺼짐)'], deals: ['가격 제안·견적', '즉시 구매와 역경매 (기본 꺼짐)'],
   aichat: ['AI 비서', '묻기·다듬기·번역·요약'], work: ['업무 공간', '할 일·결재·출퇴근'], community: ['커뮤니티', '모임과 게시판'], story: ['스토리', '사진과 짧은 글'], cards: ['카드 뉴스', '넘겨 보는 생활 정보'],
   profile: ['프로필·등급', '대표 그림·꾸미기·새싹 등급'], gift: ['포인트 선물 [확인 필요]', '한도 있음. 법률 확인 전 끄는 것도 고려'],
@@ -169,8 +173,10 @@ export const COMMUNITY_FEATURES: Record<string, [string, string]> = {
   challenge: ['친구 챌린지', '내기 없음'], assistant: ['AI 쇼핑 도우미', '톡 서버 Ollama'], mall: ['쇼핑몰', '매장 결제(픽업)만'], auction2: ['이색 경매', '무료 연습 · 하루 한 번 낙찰 포인트'],
   adagency: ['광고 대행 신청', '가게가 광고 대행을 신청하면 관리자가 확인·진행·끝으로 상태를 바꿈. 돈 받지 않음 (기본 꺼짐)'],
   actevents: ['활동 포인트(좋아요·댓글 등)', '활동마다 포인트. 초대·받은 좋아요 묶음은 서버가 확인 못 해 0P, 하루 횟수는 설정값 (기본 꺼짐)'],
+  boardrank: ['커뮤니티 순위와 배지', '글과 댓글로 매기는 순위와 배지. 상금이나 포인트는 없음. 활동 포인트가 켜져 있어야 숫자가 쌓임 (기본 꺼짐)'],
   talkpoints: ['톡 글 포인트', '보낸 글 수로 포인트, 1분에 20개까지 (기본 꺼짐)'],
   adpoints: ['광고 보기 포인트', '대화 속 광고가 보이거나 끝까지 보면 포인트 (기본 꺼짐)'],
+  cardduel: ['카드 대전 포인트', '서버가 판을 다시 돌려 확인한 뒤에만 포인트를 줌. 끄면 다른 게임처럼 줌 (기본 꺼짐)'],
   todaygames: ['오늘의 게임', '게임 3~30P, 날마다 고른 게임은 최대값, 홀덤 0P (기본 꺼짐)'],
   malljobs: ['일 줄(큰 표 나눠 처리)', '상품·송장 표를 2,000줄까지 받아 50줄씩 처리하고 진행과 실패한 줄을 보여 줌 (기본 꺼짐)'],
   placestock: ['장소별 재고·묶어 두기', '옵션 없는 상품의 재고를 장소(매장·창고 등)별로 적고, 진열·예약분을 묶어 둠 (기본 꺼짐)'],

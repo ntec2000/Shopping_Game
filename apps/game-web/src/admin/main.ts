@@ -94,7 +94,7 @@ const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][
   ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons], ['appsends', '까까바로 보낸 포인트', appSends]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
   ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['sing', '노래방 곡', (b) => sing(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['spots', '앱 안 설문', spots], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -206,6 +206,8 @@ const FEATURE_LABEL: Record<string, [string, string]> = {
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
   quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·상품 맞추기', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
+  surveyplus: ['앱 안 설문 카드', '고른 설문을 홈·쇼핑몰·게임에서 한 번 묻기 (기본 꺼짐)'], cardduel: ['카드 대전', '컴퓨터와 겨루는 카드 게임 (기본 꺼짐)'], boardplay: ['전략 보드 5종', '서버가 끝까지 둔 판만 적립 (기본 꺼짐)'],
+  boardrank: ['커뮤니티 순위', '글·댓글 활동 순위와 배지 (기본 꺼짐)'], shopstamps: ['쇼핑 도장판', '끝난 주문을 세는 가게 도장 (기본 꺼짐)'],
   arcade: ['무료 게임', '포인트 없는 게임 15종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
   events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
   missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
@@ -485,13 +487,14 @@ async function auctions(box: HTMLElement) {
 // ───────── 광고 ─────────
 const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };
 async function ads(box: HTMLElement) {
-  const r = await req('GET', 'ads');
+  const r = await req('GET', 'ads'), caps = r.caps === true; // 새 서버부터: 하루 횟수·전체 노출 제한과 배너마다 센 수(docs/API-AD-BANNERS.md)
   const f = {
     id: inp({ type: 'hidden' }), slot: h('select', { class: 'ad-input' }, ...Object.entries(SLOT).map(([v, t]) => h('option', { value: v }, t))),
     label: inp({ maxlength: 12, placeholder: '예: 광고, 이벤트' }), title: inp({ maxlength: 60 }), body: inp({ maxlength: 160 }),
     href: inp({ placeholder: '#/live 또는 https://...' }), cta: inp({ maxlength: 16, placeholder: '예: 보러 가기' }),
     tone: h('select', { class: 'ad-input' }, ...[['purple', '보라'], ['mint', '민트'], ['ink', '진한 남색']].map(([v, t]) => h('option', { value: v }, t))),
     startsAt: inp({ type: 'datetime-local' }), endsAt: inp({ type: 'datetime-local' }), sort: inp({ type: 'number', value: 0 }),
+    perDay: inp({ type: 'number', min: 1, max: 100, placeholder: '비우면 제한 없음' }), maxShow: inp({ type: 'number', min: 1, max: 100000000, placeholder: '비우면 제한 없음' }),
     active: h('input', { type: 'checkbox', checked: true }),
   };
   const toLocal = (utc: string | null) => { if (!utc) return ''; const d = new Date(utc.replace(' ', 'T') + 'Z'); return new Date(+d + 9 * 3600e3).toISOString().slice(0, 16); };
@@ -499,28 +502,54 @@ async function ads(box: HTMLElement) {
     f.id.value = a?.id ?? ''; f.slot.value = a?.slot ?? 'top'; f.label.value = a?.label ?? ''; f.title.value = a?.title ?? ''; f.body.value = a?.body ?? '';
     f.href.value = a?.href ?? ''; f.cta.value = a?.cta ?? ''; f.tone.value = a?.tone ?? 'purple'; f.startsAt.value = toLocal(a?.starts_at ?? null);
     f.endsAt.value = toLocal(a?.ends_at ?? null); f.sort.value = String(a?.sort_order ?? 0); f.active.checked = a ? Number(a.active) === 1 : true;
+    f.perDay.value = String(a?.per_day ?? ''); f.maxShow.value = String(a?.max_show ?? '');
     save.textContent = a ? '광고 고치기' : '광고 추가';
   };
   const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '광고 추가');
   const reset = h('button', { class: 'ad-btn ad-btn--ghost', type: 'button', onclick: () => fill(null) }, '새로 쓰기');
   act(save, async () => {
     await req('POST', 'ads', { id: f.id.value || undefined, slot: f.slot.value, label: f.label.value, title: f.title.value, body: f.body.value, href: f.href.value, cta: f.cta.value, tone: f.tone.value,
-      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked });
+      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked,
+      ...(caps && { perDay: Number(f.perDay.value) || null, maxShow: Number(f.maxShow.value) || null }) });
     toast('저장했어요'); await reload(box, ads);
   });
+  const at = (utc: string | null) => utc ? Date.parse(`${utc.replace(' ', 'T')}Z`) : NaN, now = Date.now();
+  const phase = (a: J) => !Number(a.active) ? '꺼짐' : at(a.ends_at) <= now ? '끝남' : at(a.starts_at) > now ? '예정' : caps && Number(a.max_show) && Number(a.show_n) >= Number(a.max_show) ? '횟수 다 참' : '나가는 중';
   box.append(
     h('p', { class: 'ad-sub' }, '여기에 광고를 하나라도 넣으면 기본 광고(파일) 대신 이 목록이 나가요. 기간은 한국 시간이에요.'),
-    table(['자리', '제목', '링크', '기간', '노출', ''], (r.ads as J[]).map((a) => {
+    table(['자리', '제목', '링크', '기간', '상태', ...(caps ? ['본 수', '누른 수', '누른 비율'] : []), ''], (r.ads as J[]).map((a) => {
       const edit = h('button', { class: 'ad-btn ad-btn--small', type: 'button', onclick: () => { fill(a); f.title.focus(); } }, '고치기');
       const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
       act(del, async () => { if (!confirm(`"${a.title}" 광고를 지울까요?`)) return; await req('POST', `ads/${a.id}/delete`, {}); await reload(box, ads); });
-      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, Number(a.active) ? '켜짐' : '꺼짐', h('span', { class: 'ad-row' }, edit, del)];
+      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, phase(a), ...(caps ? [`${Number(a.show_n ?? 0).toLocaleString()}${a.max_show ? ` / ${Number(a.max_show).toLocaleString()}` : ''}`, Number(a.click_n ?? 0).toLocaleString(), Number(a.show_n) >= 30 ? `${Math.round(Number(a.click_n ?? 0) / Number(a.show_n) * 1000) / 10}%` : '-'] : []), h('span', { class: 'ad-row' }, edit, del)];
     }), '등록한 광고가 없어요. 지금은 기본 광고가 나가고 있어요.'),
     h('h3', { class: 'ad-h3' }, '광고 쓰기'),
     h('div', { class: 'ad-grid' }, field('자리', f.slot), field('작은 표시', f.label), field('제목', f.title), field('내용', f.body), field('링크', f.href, '#/로 시작하는 앱 안 주소나 https:// 주소만'),
       field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
+      ...(caps ? [field('한 사람 하루 횟수', f.perDay, '같은 사람에게 하루에 보일 횟수'), field('전체 노출 수', f.maxShow, '이만큼 보이면 저절로 멈춰요. 하루에 한 사람을 한 번으로 세요')] : []),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 앱 안 설문 카드 ─────────
+const SPOT: Record<string, string> = { home: '홈', mall: '쇼핑몰', game: '게임' };
+async function spots(box: HTMLElement) {
+  const r = await req('GET', 'survey-spots'), id = inp({ placeholder: '설문 주소나 12자리 번호' }), days = inp({ type: 'number', min: 1, max: 30, value: 7 });
+  const spot = h('select', { class: 'ad-input' }, ...Object.entries(SPOT).map(([v, t]) => h('option', { value: v }, t))), save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '이 자리에 보이기');
+  act(save, async () => {
+    const surveyId = /[0-9a-f]{12}/.exec(id.value)?.[0]; if (!surveyId) return toast('설문 주소를 확인해 주세요');
+    const startsAt = Date.now(); await req('POST', 'survey-spots', { spot: spot.value, surveyId, startsAt, endsAt: startsAt + Math.min(30, Math.max(1, Number(days.value) || 7)) * 864e5 });
+    toast('저장했어요'); await reload(box, spots);
+  });
+  const day = (ms: number) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+  box.append(
+    h('p', { class: 'ad-sub' }, '톡에서 만든 앱 전체 설문을 골라 두면 아직 답하지 않은 회원에게 하루 한 번만 물어요. 기능 관리에서 설문 카드를 켜야 보여요.'),
+    table(['자리', '설문', '끝', '상태', '답한 수', ''], (r.items as J[]).map((s) => {
+      const off = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '내리기');
+      act(off, async () => { await req('POST', 'survey-spots/remove', { spot: s.spot, surveyId: s.surveyId }); await reload(box, spots); });
+      return [SPOT[s.spot] ?? s.spot, s.title, day(s.endsAt), s.live ? '보이는 중' : '끝남', Number(s.total).toLocaleString(), off];
+    }), '고른 설문이 없어요.'),
+    h('div', { class: 'ad-grid' }, field('설문', id), field('자리', spot), field('며칠 동안', days)), h('div', { class: 'ad-actions' }, save));
 }
 
 // ───────── 광고 영상 ─────────

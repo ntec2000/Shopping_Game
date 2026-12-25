@@ -18,7 +18,7 @@ import { watchReminders } from './remind.ts';
 import { leaveShop, rememberTalk } from '../api/talk-shop.ts';
 import { isQuiet, readQuiet, readSet, W_QUIET, W_SET } from './work-data.ts';
 import { browserId, deviceLabel, LOGINS, readLogins } from './kit/secure.ts';
-import { isChat, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
+import { isTalk, kindOf, MatrixClient, MatrixError, PIN_KEY, roomTitle, safeTransport, stateOf, twins, type Msg, type Room, type Session } from './matrix.ts';
 import { KitError } from './kit/errors.ts';
 import { askNicks, forgetNicks, keepPerson, nickOf } from './nick.ts';
 import { SUMMON } from './summon-data.ts';
@@ -33,7 +33,7 @@ export let client: MatrixClient | null = null; // 가져다 쓰는 쪽에서도 
 const views = new Set<() => void>();
 export const paint = () => {
   views.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); // 이상한 글 하나 때문에 새 소식 받기가 멈추지 않게
-  const n = client ? [...client.rooms.values()].filter((r) => isChat(r) && !roomHidden(client!, r)).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread || Number(markedUnread(r))), 0) : 0;
+  const n = client ? [...client.rooms.values()].filter((r) => isTalk(r) && !roomHidden(client!, r)).reduce((s, r) => s + (r.invite ? 1 : client!.muted.has(r.id) ? 0 : r.unread || Number(markedUnread(r))), 0) : 0;
   window.dispatchEvent(new CustomEvent('kkb-talk', { detail: n }));
 };
 

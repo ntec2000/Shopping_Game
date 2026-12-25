@@ -119,3 +119,5 @@
 .ml-pic .ml-rank { left: 0; top: 0; min-width: 28px; padding: 4px 8px; border-radius: 0 0 12px 0; background: var(--lime); color: var(--on-lime); font-size: .8125rem; text-align: center; }
 .ml-over { position: absolute; inset: 0 0 auto; aspect-ratio: 1; pointer-events: none; } .ml-lay-gallery .ml-over { aspect-ratio: 4 / 5; } :is(.ml-lay-menu, .ml-lay-list) .ml-over { display: none; }
 .ml-put { position: absolute; right: 6px; bottom: 6px; pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent); cursor: pointer; } .ml-put svg { width: 22px; height: 22px; }
+/* 굿즈 샵 */
+.gd-note p { margin: 4px 0 0; } .gd-why { display: grid; gap: 8px; margin-top: 12px; }

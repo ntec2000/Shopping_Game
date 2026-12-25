@@ -28,7 +28,7 @@ import { liveFeedSample } from './live-feed-sample.ts';
 import { prizeMock } from './prize-mock.ts';
 import { haggleMock } from './haggle-mock.ts';
 import { bidMock } from './bid-mock.ts';
-import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
+import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, ShopStampCard, StampResult } from './types.ts';
 import { perksMock, type PerkCtx } from '../perks/mock.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
@@ -156,6 +156,7 @@ export class MockApi implements Api {
       try { return emoticonMock(method, p, (body ?? {}) as Record<string, unknown>, { points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p.startsWith('/v1/talk-gifts') || p.startsWith('/v1/envelopes')) { await delay(); const { giftMock } = await import('./gift-mock.ts');
       try { return giftMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as { code: string; status: number; message: string }); } }
+    if (p.startsWith('/v1/stamps/shop/')) return await this.shopStampClaim(p.slice(16)) as T;
     if (p === '/v1/me/withdraw') { await delay(); return { ok: true } as T; }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
@@ -176,6 +177,7 @@ export class MockApi implements Api {
           method, path, (body ?? {}) as Record<string, unknown>) as T;
       } catch (e) { const z = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: z.code, status: z.status, message: z.message }); }
     }
+    if (p === '/v1/ranking/board') { await delay(); return (await import('./activity-mock.ts')).boardRankMock(/period=(day|month)/.exec(path)?.[1], kstDay(this.now())) as T; }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();
@@ -476,7 +478,20 @@ export class MockApi implements Api {
   async stamps(): Promise<StampsView> {
     await delay();
     const x = this.ex();
-    return { goal: STAMP_GOAL, points: STAMP_POINTS, stampedToday: x.claims.includes(`stamp:${kstDay(this.now())}`), stores: Object.entries(x.stamps).map(([storeId, v]) => ({ storeId, ...v })) };
+    return { goal: STAMP_GOAL, points: STAMP_POINTS, stampedToday: x.claims.includes(`stamp:${kstDay(this.now())}`), stores: Object.entries(x.stamps).map(([storeId, v]) => ({ storeId, ...v })), shops: await this.shopStamps() };
+  }
+  /** 쇼핑몰 가게 도장 (서버 ShopStamps.php와 같은 규칙: 끝난 주문만, 가게마다 하루 1개, 1,000원부터) */
+  private async shopStamps(): Promise<ShopStampCard[]> {
+    const days = new Map<string, { name: string; days: Set<string> }>();
+    for (const o of (await import('../mall/mock.ts')).mallOrders()) if (['picked', 'delivered'].includes(o.status) && o.total >= 1000) {
+      const v = days.get(o.shopId) ?? { name: o.storeName, days: new Set<string>() }; v.days.add(kstDay(Date.parse(o.createdAt))); days.set(o.shopId, v);
+    }
+    return [...days].map(([shopId, v]) => { const rewards = this.s.ledger.filter((e) => e.id.startsWith(`shopstamp:${shopId}:`)).length, left = Math.max(0, v.days.size - rewards * STAMP_GOAL); return { shopId, name: v.name, stamps: left % STAMP_GOAL, rewards, ready: Math.floor(left / STAMP_GOAL) }; });
+  }
+  private async shopStampClaim(id: string) {
+    await delay(); const c = (await this.shopStamps()).find((x) => x.shopId === id) ?? fail(404, 'NOT_FOUND', '이 가게에서 끝난 주문이 없어요');
+    if (!c.ready) fail(409, 'NOT_DONE', '도장 10개를 모으면 받을 수 있어요');
+    return this.pts(this.credit(STAMP_POINTS, '가게 도장 10개', `shopstamp:${id}:${c.rewards + 1}`));
   }
   async stamp(storeId: string): Promise<StampResult> {
     await delay();
@@ -572,6 +587,8 @@ export class MockApi implements Api {
       quizCategories: st.filter((x) => x.answered > 0).length, quizPerfect: 0,
       auctionWins: Object.values(this.s.rounds).filter((r) => r.status === 'WON').length,
       liveEntries: Object.keys(this.s.live ?? {}).length, liveWins: 0, videos: cnt(/^video:done:/), miniGames: cnt(/^mini:/),
+      orders: (await import('../mall/mock.ts')).mallOrders().filter((o) => ['picked', 'delivered'].includes(o.status)).length, shops: (await this.shopStamps()).length, stampCards: cnt(/^(stamp|shopstamp):/), streak: cnt(/^attendance:/),
+      posts: 24, comments: 61, photoPosts: 7, longPosts: 2, boardDays: 12,
     } };
   }
   async triviaReport(runId: string, n: number, _reason: TriviaReportReason) {
@@ -583,7 +600,7 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return { goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopmall: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
+  async features() { return { boardrank: true, goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopstamps: true, shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
   auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
   auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */

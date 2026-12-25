@@ -3,7 +3,7 @@
  * 서버 POST /v1/me/nickname 이 중복·금칙어를 최종 확인하고, 서버가 없으면 이 기기에만 저장한다.
  */
 import { api } from '../api/index.ts';
-import { h, tr } from './dom.ts';
+import { h, raw, tr } from './dom.ts';
 
 const KEY = 'kkb-nick';
 const BANNED = ['관리자', '운영자', '까까바', 'admin', '씨발', '시발', '병신', '개새', '좆', 'fuck', 'shit'];
@@ -27,7 +27,7 @@ export async function saveNick(v: string): Promise<string> {
 /** 닉네임 첫 글자 동그라미 (색은 닉네임으로 정함) */
 export function avatar(nick: string, size = 32) {
   const hue = [...nick].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 11);
-  const el = h('span', { class: 'nk-av', 'aria-hidden': 'true' }, nick.slice(0, 1));
+  const el = h('span', { class: 'nk-av', 'aria-hidden': 'true' }, raw(nick.slice(0, 1)));
   el.style.setProperty('--hue', String(hue)); el.style.setProperty('--sz', `${size}px`);
   return el;
 }

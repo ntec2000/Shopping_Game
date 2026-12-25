@@ -62,7 +62,9 @@ export function openPlusMenu(c: MatrixClient, r: Room, x: PlusRun, more: { send:
     tile('vote', '투표', () => choose('투표', [
       { icon: 'vote', label: '이 방에서 투표', sub: '방 사람만 골라요', go: async () => (await import('./room-tools.ts')).openPoll(c, r.id) },
       { icon: 'list-checks', label: '오픈 투표 만들기', sub: '주소를 받은 회원이 이름 없이 한 표씩', go: async () => (await import('./open-poll.ts')).makePoll(c, r) },
-      { icon: 'history', label: '내 오픈 투표', sub: '결과 보기, 끝내기', go: () => { location.hash = '#/poll'; } }])),
+      { icon: 'history', label: '내 오픈 투표', sub: '결과 보기, 끝내기', go: () => { location.hash = '#/poll'; } },
+      { icon: 'square-pen', label: '설문 만들기', sub: '여러 질문을 묻고 막대 그래프로 봐요', go: async () => (await import('./open-survey.ts')).makeSurvey(c, r) },
+      { icon: 'history', label: '내 설문', sub: '양식 고르기, 결과 보기', go: () => { location.hash = '#/survey'; } }])),
     tile('gift', '선물', async () => (await import('./gift.ts')).openGift(c, r)),
     tile('alarm-clock', '예약', async () => { if (!await c.supportsSchedule()) { toast('예약 메시지는 업데이트 중이에요.'); return; } await (await import('../pages/later.ts')).writeLater(c, { room: r.id, text: x.text }); }),
     tile('calendar-check', '일정·할 일', () => choose('일정과 할 일', [

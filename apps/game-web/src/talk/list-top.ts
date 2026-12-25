@@ -5,7 +5,7 @@ import { friendsOf } from './friends.ts';
 import { toggleBookmark, BOOKMARKS } from './kit/extras.ts';
 import { openMarks as openNameMarks } from './marks.ts';
 import { markedUnread } from './list-settings.ts';
-import { isChat, type MatrixClient } from './matrix.ts';
+import { isTalk, type MatrixClient } from './matrix.ts';
 import { menuRow } from './menu-ui.ts';
 import { contacts, openNewChat } from './new-chat.ts';
 import { savedBookmarks } from './room-plus.ts';
@@ -19,7 +19,7 @@ export function openTop(c: MatrixClient) {
     menuRow('모두 읽음', async () => { await readAll(c); m.close(); }), menuRow('일정', go('#/calendar')), menuRow('기념일', go('#/anniv')), menuRow('이름 옆 표시', then(() => openNameMarks(c))), menuRow('로그인한 기기', go('#/security')), menuRow('설정', go('#/settings'))), { label: '채팅 메뉴' });
 }
 export async function readAll(c: MatrixClient) {
-  const list = [...c.rooms.values()].filter((x) => isChat(x) && !x.invite && (x.unread || markedUnread(x))), done = await Promise.allSettled(list.map((x) => c.read(x, !!strangerOf(c, x))));
+  const list = [...c.rooms.values()].filter((x) => isTalk(x) && !x.invite && (x.unread || markedUnread(x))), done = await Promise.allSettled(list.map((x) => c.read(x, !!strangerOf(c, x))));
   if (done.some((x) => x.status === 'rejected')) throw new Error('일부 대화는 읽음으로 바꾸지 못했어요.'); toast('모두 읽음으로 바꿨어요.');
 }
 function openMarks(c: MatrixClient) {

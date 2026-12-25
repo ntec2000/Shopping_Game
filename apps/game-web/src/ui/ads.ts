@@ -8,6 +8,7 @@ import { emoji3d } from './emoji3d.ts';
 const AD_ART: Record<string, string> = { '#/lotto': '🍀', '#/ad-info': '📣', '#/exchange': '🎟️', '#/live': '🔨', '#/videos': '📺', '#/me': '💰', '#/': '📅', '#/play': '🎮', '#/prize': '🎁' };
 import { cardDeck } from './deck.ts';
 import { featureOn, loadFeatures, routeOn } from './features.ts';
+import { adLeft, watchCap } from './ad-cap.ts';
 import { kstClock, liveNow, mmss, nextAuctionMs } from './live-time.ts';
 
 /** 광고 목록은 한 번만 받아 둔다 (공개 목록, 실패하면 광고 자리를 비운다) */
@@ -17,9 +18,16 @@ let mine: Promise<Ad[]> | null = null;
 if (typeof window !== 'undefined') window.addEventListener('kkb-talk', () => { mine = null; }); // 로그인·로그아웃하면 다시 받는다
 /** 내 정보에 맞춘 광고(스위치 adtarget): 로그인한 회원만, 서버가 골라 준다. 동의를 거두면 다음에 받을 때 빠진다 */
 const loadMine = () => featureOn('adtarget') ? (mine ??= api.raw<{ ads: Ad[] }>('GET', '/v1/ads/mine').then((r) => r.ads, () => { mine = null; return []; })) : Promise.resolve([] as Ad[]);
-export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; })).then(async (ads) => { await Promise.resolve().then(loadFeatures).catch(() => {}); return [...await loadMine(), ...ads].filter((x) => !x.href?.startsWith('#/') || routeOn(x.href)); });
+export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; return []; })).then(async (ads) => { await Promise.resolve().then(loadFeatures).catch(() => {}); return [...await loadMine(), ...ads].filter((x) => (!x.href?.startsWith('#/') || routeOn(x.href)) && adLeft(x)); }); // 오늘 볼 만큼 본 광고는 쉰다
 /** 맞춤 광고를 다시 받게 한다(동의를 바꾼 뒤) */
 export const forgetMine = () => { mine = null; };
+
+/** 노출·누름 세기: 가게가 예약한 광고는 늘, 관리자 배너는 서버가 센다고 할 때만. 하루 횟수 제한은 이 기기에서 센다 */
+function watch(el: HTMLElement, ad: Ad) {
+  watchCap(el, ad);
+  const id = ad.id.startsWith('slot-') ? ad.id : ad.track ? `b-${ad.id}` : null;
+  if (id) void import('../stats/seen.ts').then((x) => x.watchAd(el, id, !!ad.why)).catch(() => {});
+}
 
 const safeHref = (href?: string) => (href && /^(#\/|https:\/\/)/.test(href) ? href : undefined);
 
@@ -31,10 +39,11 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
     if (!ad) { box.remove(); return; }
     const href = safeHref(ad.href);
     const ext = href?.startsWith('https://');
-    box.append(h(href ? 'a' : 'div', { class: `adban adban--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
+    const card = h(href ? 'a' : 'div', { class: `adban adban--${ad.tone ?? 'purple'}`, href, target: ext ? '_blank' : undefined, rel: ext ? 'noopener noreferrer' : undefined },
       h('span', { class: 'adban__label' }, ad.label ?? '광고'),
       h('span', { class: 'adban__text' }, h('b', {}, ad.title), ad.body ? h('small', {}, ad.body) : null),
-      ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null));
+      ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null);
+    box.append(card); watch(card, ad);
     const w = whyLink(ad); if (w) box.append(w);
     if (href === '#/live') box.append(liveClockLine(box)); // 경매 광고: 지금 시각 + 다음 경매까지
   });
@@ -51,7 +60,7 @@ function adCard(ad: Ad, cls: string): HTMLElement {
     h('span', { class: `${cls}__label` }, ad.why ? tr('맞춤 광고') : ad.label ?? '광고'),
     h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
     ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
-  if (ad.id.startsWith('slot-')) void import('../stats/seen.ts').then((x) => x.watchAd(el, ad.id, !!ad.why)).catch(() => {}); // 가게가 예약한 광고만 노출·누름을 센다
+  watch(el, ad);
   return el;
 }
 

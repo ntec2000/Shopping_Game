@@ -1,8 +1,13 @@
 /** 쇼핑몰 규칙: 상품 검사, 값 계산, 찾기, 할인권, 장바구니. 서버도 같은 규칙으로 다시 검사한다 (docs/API-MALL.md) */
 import { cleanPage, type Block } from './blocks.ts';
 
-export const CATEGORIES = ['식품', '패션', '뷰티', '생활', '주방', '가전·디지털', '가구·인테리어', '유아·아동', '스포츠·레저', '반려동물', '문구·취미', '꽃·선물', '서비스·이용권'] as const;
+export const CATEGORIES = ['식품', '패션', '뷰티', '생활', '주방', '가전·디지털', '가구·인테리어', '유아·아동', '스포츠·레저', '반려동물', '문구·취미', '꽃·선물', '서비스·이용권', '굿즈'] as const;
 export type Category = (typeof CATEGORIES)[number];
+/** 연예인 굿즈(스위치 goodsshop). 서버 MallRules와 같은 이름 */
+export const GOODS: Category = '굿즈';
+export const GOODS_KINDS = ['앨범', '포토카드', '응원봉', '의류·잡화', '인형', '문구', '기타'] as const;
+/** ok 세 가지 확인에 동의함, used 중고, proof 판매자가 적은 정품 근거(까까바톡이 보증하지 않는다) */
+export interface GoodsInfo { ok: boolean; used: boolean; proof: string }
 export const UNITS = ['g', 'ml', '개', '매', 'm'] as const;
 export interface Variant { key: string; add: number; stock: number }
 export interface Deal { price: number; from: number; until: number }
@@ -10,7 +15,7 @@ export interface Product {
   id: string; shopId: string; name: string; category: Category; /** 대·중·소. 한 단계뿐이면 없다 */ categoryPath?: string[]; price: number; sale: number; photos: string[];
   options: { name: string; values: string[] }[]; variants: Variant[]; stock: number; keywords: string[];
   unit: { amount: number; unit: (typeof UNITS)[number] } | null; page: Block[]; facts: [string, string][];
-  status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; /** 많이 사면 한 개에 덜 받기: from개부터 off원 */ bulk?: { from: number; off: number }[]; /** 장소별 재고(앞 장소부터 판다) */ places?: { name: string; qty: number }[]; /** 묶어 둔 수(팔지 않음) */ hold?: number; at: number; sold: number; stars: number; reviews: number;
+  status: 'draft' | 'review' | 'open' | 'hidden'; prep: number; deal: Deal | null; /** 많이 사면 한 개에 덜 받기: from개부터 off원 */ bulk?: { from: number; off: number }[]; /** 장소별 재고(앞 장소부터 판다) */ places?: { name: string; qty: number }[]; /** 묶어 둔 수(팔지 않음) */ hold?: number; at: number; sold: number; stars: number; reviews: number; goods?: GoodsInfo; /** 선물할 수 있음 */ gift?: boolean; /** 신고가 모여 관리자가 확인하는 중(가게 주인에게만 옴) */ held?: boolean;
 }
 export interface Coupon { id: string; title: string; off: number; pct: number; max: number; min: number; until: number; /** 없으면 regular. first 첫 주문, shipping 배송비 전부, tier 이 가게에서 산 금액이 spendFrom 이상 */ kind?: 'regular' | 'first' | 'shipping' | 'tier' | 'partner' | 'again' | 'birthday' | 'member'; spendFrom?: number; /** again: 최근 90일에 물건을 받은 횟수(2~50) */ visits?: number; /** partner: 이 가게에서 받아 간 손님만 */ partner?: string }
 /** 이 가게에서의 첫 주문인지, 지금까지 산 금액 */
@@ -26,6 +31,7 @@ const PHOTO = /^(uploads\/[\w.-]{1,100}|data:image\/(webp|jpeg|png);base64,[A-Za
 /** 상품 이름에 넣지 못하는 홍보 문구 */
 const HYPE = /최저가|무료\s*배송|공짜|1위|최고|대박|파격|특가|세일|할인|사은품|이벤트|당일\s*발송|100\s*%|★|☆|♥|❤|!{2,}/;
 const ILLEGAL = /담배|전자\s*담배|니코틴|주류|소주|맥주|와인|위스키|의약품|처방약|도검|총기|모의\s*총포|상품권|기프티콘\s*매입|성인용품|짝퉁|레플리카/;
+const GOODS_BAN = /콘서트\s*(표|티켓)|공연\s*(표|티켓)|입장권|티켓\s*(양도|판매|팝|팔)|응모권|(팬\s*사인회|팬\s*미팅|영상\s*통화|팬싸)\s*(당첨|응모|참가|참여|입장)|당첨권|랜덤\s*(박스|상자|뽑기)|럭키\s*(박스|백)|미개봉\s*럭키|이미테이션|짭(?!짤)/;
 
 /** 고른 값의 조합마다 재고와 추가 금액을 한 줄씩 */
 export function variantKeys(options: Product['options']): string[] {
@@ -35,12 +41,13 @@ export function variantKeys(options: Product['options']): string[] {
 export type Tree = Record<string, Record<string, string[]>>;
 /** 고른 상품들에 실제로 있는 다음 단계 이름 */
 export const nextSteps = (list: readonly Product[], path: readonly string[]) => [...new Set(list.flatMap((p) => { const c = p.categoryPath; return c && c.length > path.length && path.every((x, i) => c[i] === x) ? c[path.length]! : []; }))];
+const goodsOf = (v: unknown): GoodsInfo => { const g = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { ok: g.ok === true, used: g.used === true, proof: line(g.proof, 200) }; };
 export function cleanProduct(v: unknown): Product {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const options = (Array.isArray(o.options) ? o.options : []).slice(0, 2).flatMap((x: Record<string, unknown>) => { const name = line(x?.name, 20), values = [...new Set((Array.isArray(x?.values) ? x.values : []).map((y) => line(y, 30).replaceAll(' / ', '/')).filter(Boolean))].slice(0, 20); return name && values.length ? [{ name, values }] : []; });
   const given = new Map((Array.isArray(o.variants) ? o.variants : []).map((x: Record<string, unknown>) => [String(x?.key), x]));
   const unit = o.unit as Product['unit'], deal = o.deal as Deal | null, price = int(o.price, 0, WON, 0);
-  return { id: line(o.id, 40), shopId: line(o.shopId, 40), name: line(o.name, 200), category: CATEGORIES.includes(o.category as Category) ? o.category as Category : '생활', ...(Array.isArray(o.categoryPath) && o.categoryPath.length > 1 && o.categoryPath[0] === o.category ? { categoryPath: o.categoryPath.slice(0, 3).map((x) => line(x, 20)) } : {}), price, sale: int(o.sale, 0, WON, 0),
+  return { id: line(o.id, 40), shopId: line(o.shopId, 40), name: line(o.name, 200), category: CATEGORIES.includes(o.category as Category) ? o.category as Category : '생활', ...(Array.isArray(o.categoryPath) && o.categoryPath.length > 1 && o.categoryPath[0] === o.category ? { categoryPath: o.categoryPath.slice(0, 3).map((x) => line(x, 20)) } : {}), ...(o.category === GOODS ? { goods: goodsOf(o.goods) } : {}), ...(o.gift === true ? { gift: true } : {}), ...(o.held === true ? { held: true } : {}), price, sale: int(o.sale, 0, WON, 0),
     photos: (Array.isArray(o.photos) ? o.photos : []).filter((x): x is string => typeof x === 'string' && PHOTO.test(x)).slice(0, 10), options,
     variants: variantKeys(options).slice(0, 100).map((key) => { const x = given.get(key); return { key, add: int(x?.add, -WON, WON, 0), stock: int(x?.stock, 0, 99_999, 0) }; }),
     stock: int(o.stock, 0, 99_999, 0), keywords: [...new Set((Array.isArray(o.keywords) ? o.keywords : []).map((x) => line(x, 20)).filter(Boolean))].slice(0, 20),
@@ -61,6 +68,11 @@ export function checkProduct(p: Product): string[] {
   if ([...p.name].length < 2 || [...p.name].length > 120) out.push('상품 이름은 2자부터 120자까지예요.');
   if (HYPE.test(p.name)) out.push('상품 이름에는 홍보 문구(최저가, 할인, 무료배송 등)를 넣을 수 없어요.');
   if (ILLEGAL.test(text)) out.push('팔 수 없는 물건(술, 담배, 의약품, 상품권 등)이 들어 있어요.');
+  if (p.category === GOODS) {
+    if (GOODS_BAN.test(`${text} ${p.facts.flat().join(' ')} ${p.goods?.proof ?? ''}`)) out.push('굿즈 샵에서는 공연 표, 응모권, 당첨권, 랜덤 박스, 가짜를 팔 수 없어요.');
+    if ((p.categoryPath ?? []).length < 2) out.push('굿즈 종류(앨범, 포토카드 등)를 골라 주세요.');
+    if (!p.goods?.ok) out.push('굿즈는 확인 항목에 동의해야 팔 수 있어요.');
+  }
   if (!p.photos.length) out.push('대표 사진을 한 장 이상 올려 주세요.');
   if (p.price < 100 || p.price % 10) out.push('가격은 100원부터, 10원 단위로 적어 주세요.');
   if (p.sale && p.sale >= p.price) out.push('할인가는 정상가보다 낮아야 해요.');

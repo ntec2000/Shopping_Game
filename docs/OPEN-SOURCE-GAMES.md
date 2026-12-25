@@ -8,12 +8,13 @@
 |---|---|---|---|---|---|
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
 | 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
-| 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
+| 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고, 고스톱, 코이코이. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
 | 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |
 | 2048 | `src/games/world.ts` | Gabriele Cirulli 2048 규칙 참고 | 원작 MIT | 가능 | 코드는 새로 작성 |
 | 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
 | 3D 그림 145개 (메뉴·게임·퀴즈·운세·홈 아이콘) | `apps/game-web/public/3d/` | Microsoft Fluent Emoji 3D (microsoft/fluentui-emoji) | MIT | 가능 | 128px WebP로 줄임. 저작권 표시 `public/3d/LICENSE.txt`, 받기 스크립트 `apps/game-web/scripts/emoji3d.py` |
 | 솔리테어·프리셀·요트 주사위·해전·네모 로직 | `src/games/world.ts` | 전통·공공 규칙, 직접 제작 | 우리 코드 | 가능 | 다른 회사 상표 이름(Yahtzee·Battleship 등)은 쓰지 않음 |
+| 카드 대전 (부하·마법 그림, 움직임) | `public/duel/`, 규칙·화면은 `src/games/duel/` | [OpenDuelyst](https://github.com/open-duelyst/duelyst) (Counterplay Games) | **CC0 1.0** | 가능 | 그림 40종과 아이콘 12개만 받아 줄여 씀(`scripts/duel/art.py`). 규칙·카드 이름·코드는 우리가 새로 만듦. 원작 이름은 출처에만 적고, 다른 회사 캐릭터(Penny Arcade)는 뺌 |
 
 ## 넣지 않은 것과 이유
 
@@ -27,6 +28,9 @@
 | Vector Playing Cards (Byron Knoll, 공공 도메인)·Kenney 카드 | 라이선스는 문제없음 | 같은 품질의 CC0 카드(Adrian Kennard)를 대신 씀 |
 | SVG-cards (David Bellot) | LGPL 2.1 — 그림에 적용하기 애매함 | 제외 (CC0 카드로 충분) |
 | cardsJS·deck-of-cards | 코드 MIT. cardsJS 안의 카드 그림은 Chris Aguilar 카드(LGPL 3.0) | 제외. 카드 움직임은 우리 CSS로 처리 |
+| Godot Card Game Framework | AGPL 3.0 | 제외 (앱 코드 전체 공개 의무) |
+| Nexus TCG·TCGEngine·The Deck | 코드 MIT. 각각 Phaser, Node·MySQL, Flutter가 필요 | 제외. 규칙을 표(JSON)로 적는 생각만 참고하고 새 부품 없이 만듦 |
+| Colyseus 카드 예제 | 코드 MIT. 실시간 대전용 Node.js 서버가 필요 | **보류.** 사람끼리 하는 대전을 만들 때 다시 검토 |
 | Poki·CrazyGames·GameDistribution·GamePix | 약관상 그대로 넣기 불가, 광고 붙음, 포인트 연결은 따로 허락 필요 | 제외 |
 | Mistplay·Freecash·Swagbucks | 다른 회사 앱 설치형 | 제외 |
 | Hextris 등 GPL 게임 | GPL 3.0은 우리 앱 코드 전체 공개 의무가 생길 수 있음 | 제외 |
@@ -64,3 +68,43 @@ AddCharset utf-8 .txt
 ```
 - 로그인 쿠키를 `SameSite=None`으로 만들면 이 보호를 지나갈 수 있으니 만들지 않아요.
 - mod_headers가 꺼진 서버에서는 이 규칙이 조용히 빠져요. 옮긴 뒤 `curl -I https://주소/open-games/아무게임.html`로 `Content-Security-Policy: sandbox allow-scripts…` 머리글이 실제로 오는지 꼭 확인해요.
+
+## 화투 공개 저장소 확인 (12-25)
+
+규칙과 컴퓨터 상대는 모두 직접 만들었고, 아래 저장소의 코드와 그림은 하나도 넣지 않았습니다.
+
+| 저장소 | 라이선스 | 쓴 곳 |
+|---|---|---|
+| itsent-lab/hwatu | MIT (그림은 따로) | 전적에 무엇을 셀지 참고. 그림은 우리가 이미 쓰는 위키미디어 Hwatu와 같은 원작 |
+| reidlindsay/gostop | MIT | 고스톱 차례 진행 참고 |
+| fudapop/hanafuda-js | MIT | 코이코이 차례 진행 참고 |
+| guansanghai/KoiKoi-AI | MIT | 안 씀. 학습 모델이라 휴대폰에 무거움 |
+| cocoburger/hwatu | 확인하지 않음 | 안 씀 |
+| domin200/Fioretro | README는 MIT, package.json은 ISC, 라이선스 파일 없음 | 안 씀 |
+| nightsky30/koikoi | GPL-2.0 | 안 씀. 섞으면 우리 코드도 공개해야 함 |
+
+화투는 재미로만 합니다. 활동 포인트, 할인권, 돈과 연결하지 않습니다.
+## 전략 보드게임 5종 (12-25)
+
+사용자가 준 공개 프로젝트 목록을 보고 다섯 갈래에서 하나씩 **직접 만들었습니다.** 다른 저장소의 코드, 그림, 카드 문구, 판 모양은 하나도 넣지 않았습니다. 판과 말은 우리 SVG이고, 유명 게임의 이름도 쓰지 않습니다.
+
+| 갈래 | 게임 | 폴더 |
+|---|---|---|
+| 전략 | 영토 넓히기 | `src/games/strat/land.ts` |
+| 유로(경제) | 시장 골목 | `market.ts` |
+| 워게임 | 고지 점령 | `war.ts` |
+| 비대칭 정보 | 그림자 추적 | `shadow.ts` |
+| 자원 교역 | 섬 개척 | `isle.ts` |
+
+라이선스는 12-25에 각 저장소의 LICENSE 파일을 열어 확인했습니다.
+
+| 후보 | 라이선스 | 결정 |
+|---|---|---|
+| boardgame.io | MIT | 코드는 넣지 않음. 여럿이 두려면 Node 서버가 필요한데 우리 서버는 PHP다. 상태를 순수한 값으로 두고 상대에게 숨길 것을 가리는 생각(`hide`)만 따름 |
+| Viral-Doshi/catan | MIT | 살펴볼 후보였지만 코드를 넣지 않음. React와 Socket.io 서버에 묶여 있음 |
+| VASSAL | LGPL-2.1 | 자바 데스크톱 프로그램이라 넣지 않음 |
+| Ludii | CC BY-NC-ND 4.0 | 제외. 상업 사용과 고치기가 안 됨 |
+| lila, FreeBoardGames.org, imperial | AGPL-3.0 | 제외. 서버 소스 공개 의무 |
+| TripleA, Rails 18xx, catanatron | GPL | 제외. 앱 코드 공개 의무가 생길 수 있음 |
+| 18xx (tobymao) | 틀은 MIT, 게임마다 작가·출판사 허가 | 제외 |
+| JSettlers2 | 파일을 열지 못해 확인하지 못함 | 쓰지 않음 |
