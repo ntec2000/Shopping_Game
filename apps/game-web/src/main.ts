@@ -27,6 +27,8 @@ import './v15.css';
 import './system.css';
 import './alive.css';
 import './scene.css';
+import './bg.css';
+import { startBg } from './ui/bg.ts';
 import { fileKit } from './ui/filekit.ts';
 fileKit();
 try { const css = TALK && localStorage.getItem('kkb-css'); if (css) document.documentElement.style.cssText = css; } catch { /* 기본색 */ } // 고른 테마를 첫 화면부터(own-data.ts useTheme이 저장한다)
@@ -35,7 +37,7 @@ try { const css = TALK && localStorage.getItem('kkb-css'); if (css) document.doc
  * 화면 나눠 불러오기: 홈·영상(전체 화면)만 첫 파일에 넣고, 나머지 화면은 들어갈 때 불러온다.
  * 불러오는 동안은 뼈대(skeleton)를 보여 주고, 실패하면 "다시 시도".
  */
-if (TALK) document.documentElement.classList.add('kd');
+if (TALK) { document.documentElement.classList.add('kd'); startBg(); }
 function lazy(title: string, load: () => Promise<Page>): Page {
   const el = h('div', {}, loading(2));
   let inner: Page | null = null, gone = false;
