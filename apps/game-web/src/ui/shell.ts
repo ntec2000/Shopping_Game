@@ -9,7 +9,7 @@ import { api } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { appRow } from './kkakkaba-app.ts';
 import { fmtNum, h, locale, prefersReducedMotion, raw, retr, toast, tr } from './dom.ts';
-import { icBack, icBell, icChat, icGame, icGavel, icGear, icGift, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSlip, icSound, icFriends, icUser } from './icons.ts';
+import { icBack, icBell, icChat, icGame, icGavel, icGift, icGlobe, icHome, icMenu, icMute, icPlay, icSearch, icSlip, icSound, icFriends, icUser } from './icons.ts';
 import { TALK } from '../talk/flag.ts';
 import { fullBtn } from './fullscreen.ts';
 import { adCarousel, adSlot } from './ads.ts';
@@ -94,12 +94,15 @@ const HEADS: Record<string, { title: string; pills?: Pill[] }> = { '#/me': { tit
   ...Object.fromEntries(([['홈', HOME], ['톡', CHAT], ['리워드', GIFT], ['예약', BOOK]] as const).flatMap(([title, pills]) => pills.map(([href]) => [href, { title, pills }]))) };
 const lead = h('h1', { class: 'tabhead__t' }), tools = h('div', { class: 'tabhead__i' });
 const toolLink = (href: string, label: string, ic: () => SVGElement) => h('a', { class: 'icon-btn', href, 'aria-label': label }, ic());
-/** 화면이 준 제목과 아이콘을 위쪽 줄에 넣는다. 설정은 어느 탭에서나 맨 오른쪽 */
+/** 옆 메뉴 단추(☰). 톡 앱의 모든 화면에서 맨 오른쪽. 앱 설정도 이 안에 있다 */
+const menuBtn = () => { const b = h('button', { class: 'icon-btn menu-btn', type: 'button', 'aria-label': '전체 메뉴', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+  onclick: () => void import('./drawer.ts').then((x) => x.openDrawer(b)).catch(() => { location.hash = '#/menu'; }) }, icMenu()); return b; };
+/** 화면이 준 제목과 아이콘을 위쪽 줄에 넣는다 */
 export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
     ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
-    ...[fullBtn()].filter((x) => !!x), guideBtn(), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '앱 설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
+    ...[fullBtn()].filter((x) => !!x), guideBtn(), menuBtn());
 }
 /** 오른쪽 위 이용 가이드. 아직 한 번도 열지 않았으면 점을 찍는다 (내용은 누를 때 받는다) */
 const guideBtn = () => { let s: string[] = []; try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
@@ -131,7 +134,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const tab = TALK && !!HEADS[route];
   const [top, pills] = tab ? tabHead(page, route) : [h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, TALK && !EARN.test(route) ? null : pointPill, TALK && !PLAY.test(route) ? null : soundBtn, TALK ? null : langBtn, guideBtn(), h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu())), null];
+    title, TALK && !EARN.test(route) ? null : pointPill, TALK && !PLAY.test(route) ? null : soundBtn, TALK ? null : langBtn, guideBtn(), TALK ? menuBtn() : h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu())), null];
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }),
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {

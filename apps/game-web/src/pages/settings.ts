@@ -6,6 +6,7 @@ import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { lucide } from '../ui/lucide.ts';
 import { icBell, icGear, icGlobe, icon, icSearch, icUser } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
+import { fold, foldFind } from '../ui/fold.ts';
 import { inApp } from '../ui/app-shell.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
@@ -81,14 +82,18 @@ export function settingsPage() {
     const safe = () => sheet('안전 가이드', h('ul', { class: 'set-ul' }, ...['가족이나 친구가 돈을 보내 달라고 하면 꼭 전화로 목소리를 확인하세요.', '모르는 사람이 보낸 주소와 파일은 누르지 마세요.', '인증번호와 비밀번호는 운영자도 묻지 않아요.', '불편한 사람은 프로필에서 차단하고, 메시지를 길게 눌러 신고하세요.', '중고 거래는 사람 많은 곳에서 만나거나 물건을 확인한 뒤에 돈을 보내세요.', '돈을 보냈다면 바로 은행과 경찰(112)에 알리세요.'].map((t) => h('li', {}, t))), menuRow('보안 점검', go('#/security')));
     const app = () => sheet('앱 관리', h('p', {}, '지금 쓰는 판 ', h('b', {}, raw(build0()))), actBtn('새 판 확인하고 다시 열기', 'btn--block', async () => { await (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {}); location.reload(); }), menuRow('그림·음악 출처', () => import('../talk/song-pick.ts').then((x) => x.openCredits())), menuRow('바탕화면에 아이콘 만들기', async () => (await import('../ui/install.ts')).openInstall()));
     type Row = [ic: () => SVGElement, name: string, run: () => unknown, small?: string];
-    const rows: Row[][] = [[[icBrush, '테마와 색', go('#/theme'), '어두운 화면, 색과 모양 바꾸기'], [icUser, '계정', account, '아이디, 멀티프로필, 로그아웃'], [icLock, '개인정보', () => sheet('개인정보', menuRow('개인정보와 약관', go('#/my-info')), menuRow('PIN 잠금', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)), menuRow('보안 점검', go('#/security')), menuRow('관심사와 맞춤 광고', go('#/interests')))], [icPeople, '친구', () => openFriendSettings(c), '연락처 동기화, 숨김과 차단'], [icBell, '알림', alarms], [icNewChat, '채팅', chats], [icCloud, '백업', backup], [icDisk, '데이터와 저장 공간', data], [icSun, '화면', look], [icSun, 'D-Day', async () => { const ph = await import('../talk/profile-home.ts'), dd = await import('../talk/ddays.ts'), { readLook } = await import('../talk/look-data.ts'); dd.openDays(c, (m) => ph.saveDays(c, m), readLook((c.me.extra as { look?: unknown } | undefined)?.look).day); }, '생일, 결혼기념일, 직접 정한 날'], [icSmile, '이모티콘', go('#/emoticons')], [icCall, '통화', calls],
-      [icGlobe, '언어', async () => (await import('../talk/lang-ui.ts')).openLang(), new Intl.DisplayNames([locale()], { type: 'language' }).of(locale().slice(0, 2))], [icAi, 'AI 비서', go('#/ai')], [icFlask, '실험실', lab]],
-    [[icMega, '까까바톡 소식', go('#/notices')], [icHand, '안전 가이드', safe], [icHelp, '이용 가이드', () => void import('../ui/guide.ts').then((x) => x.openAllGuides())], [icHelp, '고객센터/운영정책', () => sheet('고객센터/운영정책', menuRow('운영자에게 도움 요청', go('#/help')), menuRow('이용약관과 개인정보 처리방침', go('#/my-info')))], [icInfo, '앱 관리', app, build0()]]];
+    const rows: [string, Row[]][] = [
+      ['내 계정', [[icUser, '계정', account, '아이디, 멀티프로필, 로그아웃'], [icLock, '개인정보', () => sheet('개인정보', menuRow('개인정보와 약관', go('#/my-info')), menuRow('PIN 잠금', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, paint)), menuRow('보안 점검', go('#/security')), menuRow('관심사와 맞춤 광고', go('#/interests')))], [icPeople, '친구', () => openFriendSettings(c), '연락처 동기화, 숨김과 차단']]],
+      ['알림과 대화', [[icBell, '알림', alarms], [icNewChat, '채팅', chats], [icCall, '통화', calls], [icSmile, '이모티콘', go('#/emoticons')], [icSun, 'D-Day', async () => { const ph = await import('../talk/profile-home.ts'), dd = await import('../talk/ddays.ts'), { readLook } = await import('../talk/look-data.ts'); dd.openDays(c, (m) => ph.saveDays(c, m), readLook((c.me.extra as { look?: unknown } | undefined)?.look).day); }, '생일, 결혼기념일, 직접 정한 날']]],
+      ['화면과 언어', [[icBrush, '테마와 색', go('#/theme'), '어두운 화면, 색과 모양 바꾸기'], [icSun, '화면', look], [icGlobe, '언어', async () => (await import('../talk/lang-ui.ts')).openLang(), new Intl.DisplayNames([locale()], { type: 'language' }).of(locale().slice(0, 2))]]],
+      ['데이터와 AI', [[icCloud, '백업', backup], [icDisk, '데이터와 저장 공간', data], [icAi, 'AI 비서', go('#/ai')], [icFlask, '실험실', lab]]],
+      ['도움말과 앱 정보', [[icMega, '까까바톡 소식', go('#/notices')], [icHand, '안전 가이드', safe], [icHelp, '이용 가이드', () => void import('../ui/guide.ts').then((x) => x.openAllGuides())], [icHelp, '고객센터/운영정책', () => sheet('고객센터/운영정책', menuRow('운영자에게 도움 요청', go('#/help')), menuRow('이용약관과 개인정보 처리방침', go('#/my-info')))], [icInfo, '앱 관리', app, build0()]]],
+    ];
     const make = ([ic, name, run, small]: Row) => { const b = h('button', { class: 'set-row', type: 'button', onclick: () => void Promise.resolve().then(run).catch((e) => toast(message(e), 'err')) }, ic(), h('span', {}, h('b', {}, name), small ? h('small', {}, small) : null)); b.dataset.t = `${name} ${tr(name)} ${small ?? ''}`.toLowerCase(); return b; };
     const admin = make([icGear, '총괄 관리자', go('#/talk-admin')]); admin.hidden = true; void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 막는 일은 서버가 한다
-    const all = rows.map((l) => l.map(make)), find = h('input', { class: 'inp', type: 'search', placeholder: '설정 찾기', 'aria-label': '설정 찾기', autocomplete: 'off' });
-    find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const b of all.flat()) b.hidden = !!q && !b.dataset.t!.includes(q); };
-    return h('div', { class: 'set' }, me, h('label', { class: 'set-find' }, icSearch(), find), admin, ...all.map((l) => h('div', { class: 'set-list' }, ...l)));
+    const all = rows.map(([title, l], i) => { const list = l.map(make); return { list, el: fold(title, raw(l.map((x) => tr(x[1])).join(', ')), list, { id: `set:${title}`, open: !i }) }; }), find = h('input', { class: 'inp', type: 'search', placeholder: '설정 찾기', 'aria-label': '설정 찾기', autocomplete: 'off' });
+    find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const x of all) { for (const b of x.list) b.hidden = !!q && !b.dataset.t!.includes(q); foldFind(x.el, !!q, x.list.some((b) => !b.hidden)); } };
+    return h('div', { class: 'set' }, me, h('label', { class: 'set-find' }, icSearch(), find), admin, h('div', { class: 'set-list' }, ...all.map((x) => x.el)));
   };
   return talkPage('앱 설정', (c) => [root ??= build(c)]);
 }
