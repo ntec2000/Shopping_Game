@@ -10,8 +10,11 @@ import { actBtn, message, txnId } from './session.ts';
 
 export const OPENPOLL = 'com.kkakkabatalk.openpoll';
 interface View { id: string; title: string; note: string; options: string[]; endsAt: number; ended: boolean; own: boolean; mine: number | null; total: number; votes: number[] | null }
-const linkOf = (id: string) => `${location.origin}${location.pathname}#/poll?id=${id}`, ok = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id);
-const day = (t: number) => new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(t);
+const linkOf = (id: string) => `${location.origin}${location.pathname}#/poll?id=${id}`;
+export const idOk = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id);
+export const day = (t: number) => new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(t);
+
+export async function shareLink(title: string, url: string) { try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('주소를 복사했어요.'); } } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }
 
 /** room이 있으면 만든 뒤 그 방에 올린다 */
 export function makePoll(c: MatrixClient | null, r?: Room, done?: (id: string) => void) {
@@ -34,17 +37,17 @@ function box(id: string, gone?: () => void) {
     set(el, h('h2', {}, raw(v.title)), v.note ? h('p', {}, raw(v.note)) : null, h('div', { class: 'op-opts', role: 'group', 'aria-label': '투표 항목' }, ...v.options.map((o, i) => { const n = v.votes?.[i] ?? 0, pc = v.total ? Math.round(n / v.total * 100) : 0;
       const b = h('button', { type: 'button', class: 'op-pick', 'aria-pressed': String(v.mine === i), disabled: v.ended, onclick: () => void load('POST', '/vote', { pick: i }).then(() => toast('투표했어요. 끝나기 전에는 바꿀 수 있어요.')).catch((e: unknown) => toast(message(e), 'err')) }, v.votes ? h('i', { 'aria-hidden': 'true' }) : null, h('span', {}, raw(`${v.ended && most > 0 && n === most ? '🏆 ' : ''}${o}`)), v.votes ? h('small', { class: 'num' }, `${n}표 · ${pc}%`) : null); b.style.setProperty('--w', `${pc}%`); return b; })),
       h('p', { class: 'muted' }, v.ended ? `${v.total}명이 골랐어요. 끝난 투표예요.` : `${v.total}명이 골랐어요. ${day(v.endsAt)}에 끝나요.`), v.votes ? null : h('p', { class: 'muted' }, '하나를 고르면 결과가 보여요. 이름은 남지 않아요.'),
-      actBtn('주소 나누기', 'btn--ghost btn--block', async () => { const url = linkOf(id); try { if (navigator.share) await navigator.share({ title: v.title, url }); else { await navigator.clipboard.writeText(url); toast('주소를 복사했어요.'); } } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }),
+      actBtn('주소 나누기', 'btn--ghost btn--block', () => shareLink(v.title, linkOf(id))),
       v.own && !v.ended ? actBtn('투표 끝내기', 'btn--line btn--block', () => load('POST', '/close')) : null, v.own ? actBtn('투표 지우기', 'btn--line btn--block', async () => { if (!confirm(tr('투표와 결과를 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/open-polls/${id}/remove`); gone?.(); }) : null); };
   void load().catch((e: unknown) => set(el, h('p', { role: 'alert' }, message(e)))); return el;
 }
 /** 대화방에 올린 오픈 투표 */
 export function pollCard(m: Msg): HTMLElement | null {
-  const x = m.content?.[OPENPOLL] as { id?: unknown; title?: unknown } | undefined; if (m.deleted || !x || !ok(x.id) || typeof x.title !== 'string') return null; const id = x.id;
+  const x = m.content?.[OPENPOLL] as { id?: unknown; title?: unknown } | undefined; if (m.deleted || !x || !idOk(x.id) || typeof x.title !== 'string') return null; const id = x.id;
   return h('section', { class: 'op-card' }, h('small', {}, '오픈 투표'), h('b', {}, raw(x.title.slice(0, 40))), h('small', {}, '이름 없이 한 사람 한 표'), h('button', { type: 'button', class: 'btn btn--block', onclick: () => { const d = openModal(h('div', { class: 'sheet talk-ask' }, box(id, () => d.close())), { label: '오픈 투표' }); } }, '투표하기'));
 }
 export function pollPage(id: string | null): Page {
-  if (ok(id)) return { title: '오픈 투표', el: h('div', { class: 'op-page' }, box(id, () => { location.hash = '#/poll'; })) };
+  if (idOk(id)) return { title: '오픈 투표', el: h('div', { class: 'op-page' }, box(id, () => { location.hash = '#/poll'; })) };
   const list = h('ul', { class: 'op-list' }, h('li', {}, '불러오는 중이에요.'));
   void api.raw<{ items: { id: string; title: string; ended: boolean; total: number }[] }>('GET', '/v1/open-polls').then((x) => set(list, ...x.items.map((p) => h('li', {}, h('a', { href: `#/poll?id=${p.id}` }, h('b', {}, raw(p.title)), h('small', {}, `${p.ended ? '끝난 투표' : '진행 중'} · ${p.total}명 참여`)))), x.items.length ? null : h('li', { class: 'muted' }, '아직 만든 투표가 없어요.')), (e: unknown) => set(list, h('li', { role: 'alert' }, message(e))));
   return { title: '오픈 투표', el: h('div', { class: 'op op-page' }, h('p', { class: 'muted' }, '주소 하나로 여러 사람의 생각을 물어보세요. 이름은 남지 않고 한 사람이 한 표만 골라요.'), h('button', { type: 'button', class: 'btn btn--block', onclick: () => makePoll(null, undefined, (x) => { location.hash = `#/poll?id=${x}`; }) }, '오픈 투표 만들기'), h('h2', {}, '내 투표'), list) };

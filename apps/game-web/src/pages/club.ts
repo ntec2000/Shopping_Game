@@ -66,7 +66,7 @@ export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, r
 /** 쓰던 글 임시 저장: 이 기기에만 7일. 글자만 남기고(꾸미기는 빠진다) 올리면 지운다. 사진·파일은 남기지 않는다 */
 function draftOf(id: string, box: HTMLElement) {
   const key = `kkb-draft:${id}`, WEEK = 7 * 86_400_000;
-  const fields = () => [...box.querySelectorAll<HTMLElement>('.wr__body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=datetime-local]), .wr__body textarea, .wr__body [contenteditable="true"]')];
+  const fields = () => [...box.querySelectorAll<HTMLElement>('.wr__body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=datetime-local]), .wr__body textarea, .wr__body [contenteditable="true"]')].filter((el) => !el.closest('.pt-form'));
   const read = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerText;
   let t = 0;
   const save = () => { clearTimeout(t); t = window.setTimeout(() => { try { const v = fields().map(read); if (v.some((x) => x.trim())) localStorage.setItem(key, JSON.stringify({ at: Date.now(), v })); else localStorage.removeItem(key); } catch { /* 저장소가 차면 임시 저장만 쉰다 */ } }, 800); };

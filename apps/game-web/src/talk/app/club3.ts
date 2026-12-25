@@ -44,20 +44,45 @@ export const TOOL = 'com.kkakkabatalk.tool', ANSWER = 'com.kkakkabatalk.toolansw
 export type Tool =
   | { t: 'vote'; options: string[]; multi: boolean; names: boolean; add: boolean; until: number }
   | { t: 'survey'; questions: Question[]; until: number }
+  | { t: 'dates'; slots: string[]; until: number }
   | { t: 'book'; slots: string[]; cap: number }
   | { t: 'todo'; items: string[] }
   | { t: 'split'; total: number; people: number; memo: string }
   | { t: 'mission'; title: string; days: number; start: number }
   | { t: 'gather'; kind: 'do' | 'buy'; at: number; place: string; cap: number; price: number };
-export interface Question { q: string; options: string[]; kind?: 'multi' | 'star' }
-const STARS = ['1', '2', '3', '4', '5'], mean = (n: number[]) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
+/** kind가 없으면 보기에서 하나 고르기, 보기도 없으면 글로 답하기. opt: 건너뛰어도 되는 질문, ends: 점수 양 끝의 뜻 */
+export interface Question { q: string; options: string[]; kind?: 'multi' | 'star' | 'scale'; ends?: [string, string]; opt?: true }
+export const ASKS = 20;
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1)), STARS = upTo(5);
+/** 개인정보를 묻는 질문은 만들 수 없다 (서버 Surveys.php와 같은 규칙) */
+const PRIVATE = /주민\s*(등록)?\s*번호|비밀\s*번호|계좌\s*번호|카드\s*번호|여권\s*번호|(전화|핸드폰|휴대폰|휴대\s*전화|연락처)\s*(번호)?.{0,6}(적|알려|남겨|입력|써)|(집|상세)\s*주소/;
+export const asksPrivate = (s: string) => PRIVATE.test(s);
+export function readQuestions(v: unknown): Question[] | null {
+  const list = (Array.isArray(v) ? v : []).slice(0, ASKS).map(obj).map((q): Question => {
+    const ends = Array.isArray(q.ends) ? [line(q.ends[0], 20), line(q.ends[1], 20)] as [string, string] : null, scale = q.kind === 'scale';
+    return { q: line(q.q, 100), options: q.kind === 'star' ? STARS : scale ? upTo(Array.isArray(q.options) && q.options.length === 7 ? 7 : 5) : lines(q.options, 10, 40), ...(q.kind === 'star' || q.kind === 'multi' || q.kind === 'scale' ? { kind: q.kind } : {}), ...(scale && ends?.some(Boolean) ? { ends } : {}), ...(q.opt === true ? { opt: true as const } : {}) };
+  });
+  return list.length && list.every((q) => q.q && q.options.length !== 1) ? list : null;
+}
+export interface AskRow { q: string; kind?: Question['kind']; ends?: [string, string]; texts: string[]; counts: { text: string; n: number }[]; mean?: number; n: number }
+/** 질문마다 센 결과. said는 사람마다 한 벌의 답 */
+export const tallyAsks = (questions: readonly Question[], all: readonly (readonly string[])[]): AskRow[] => questions.map((q, i) => {
+  const said = all.map((x) => x[i] ?? '').filter(Boolean), num = q.kind === 'star' || q.kind === 'scale', ok = num ? said.filter((x) => q.options.includes(x)) : said;
+  return { q: q.q, ...(q.kind ? { kind: q.kind } : {}), ...(q.ends ? { ends: q.ends } : {}), texts: q.options.length ? [] : said, counts: q.options.map((text) => ({ text, n: ok.filter((x) => q.kind === 'multi' ? x.split(' / ').includes(text) : x === text).length })), ...(num ? { mean: mean(ok.map(Number)) } : {}), n: ok.length };
+});
+/** 날짜 맞추기 칸: 만나는 곳의 달력 날짜, 시각까지 정하면 뒤에 T와 시각 */
+export const SLOTS = 20;
+const SLOT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/;
+export const slotAt = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s);
+const slotOk = (s: string) => { if (!SLOT.test(s)) return false; const d = slotAt(s); return Number.isFinite(+d) && d.getDate() === Number(s.slice(8, 10)); };
+const mean = (n: number[]) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
 export function readTool(v: unknown): Tool | null {
   const x = obj(v), until = when(x.until);
   if (x.t === 'vote') { const options = lines(x.options, 10, 40); return options.length > 1 ? { t: 'vote', options, multi: x.multi === true, names: x.names === true, add: x.add === true, until } : null; }
   if (x.t === 'survey') {
-    const questions = (Array.isArray(x.questions) ? x.questions : []).slice(0, 10).map(obj).map((q): Question => ({ q: line(q.q, 100), options: q.kind === 'star' ? STARS : lines(q.options, 10, 40), ...(q.kind === 'star' || q.kind === 'multi' ? { kind: q.kind } : {}) }));
-    return questions.length && questions.every((q) => q.q && q.options.length !== 1) ? { t: 'survey', questions, until } : null;
+    const questions = readQuestions(x.questions); return questions ? { t: 'survey', questions, until } : null;
   }
+  if (x.t === 'dates') { const slots = lines(x.slots, SLOTS, 16).filter(slotOk).sort(); return slots.length > 1 ? { t: 'dates', slots, until } : null; }
   if (x.t === 'book') { const slots = lines(x.slots, 40, 40), cap = int(x.cap, 1, 100); return slots.length && cap ? { t: 'book', slots, cap } : null; }
   if (x.t === 'todo') { const items = lines(x.items, 20, 60); return items.length ? { t: 'todo', items } : null; }
   if (x.t === 'split') { const total = int(x.total, 1, 1e8), people = int(x.people, 2, 500); return total && people ? { t: 'split', total, people, memo: line(x.memo, 60) } : null; }
@@ -69,10 +94,12 @@ export function readTool(v: unknown): Tool | null {
 export function makeTool(x: Tool, now: number): Tool {
   if (x.t === 'vote' && (x.options.length < 2 || x.options.length > 10)) throw kitError('invalid', '투표 보기는 2개부터 10개까지 넣어 주세요.');
   if (x.t === 'survey' && x.questions.some((q) => q.options.length === 1)) throw kitError('invalid', '설문 보기는 2개 이상 넣거나 비워 주세요.');
-  if ((x.t === 'vote' || x.t === 'survey') && x.until && x.until < now + 60_000) throw kitError('invalid', '마감 시각은 지금보다 뒤로 정해 주세요.');
+  if (x.t === 'survey' && x.questions.some((q) => asksPrivate(q.q))) throw kitError('invalid', '전화번호나 주소 같은 개인정보는 물을 수 없어요.');
+  if (x.t === 'dates' && new Set(x.slots).size < 2) throw kitError('invalid', '날짜를 2개 이상 골라 주세요.');
+  if ((x.t === 'vote' || x.t === 'survey' || x.t === 'dates') && x.until && x.until < now + 60_000) throw kitError('invalid', '마감 시각은 지금보다 뒤로 정해 주세요.');
   if (x.t === 'gather' && x.at < now) throw kitError('invalid', '만나는 시각은 지금보다 뒤로 정해 주세요.');
   const t = readTool(x); if (!t) throw kitError('invalid', '붙일 내용을 빠짐없이 넣어 주세요.');
-  return JSON.parse(JSON.stringify(t), (k, v: unknown) => typeof v === 'string' && k !== 't' && k !== 'kind' ? safe(v) : v) as Tool;
+  return JSON.parse(JSON.stringify(t), (k, v: unknown) => typeof v === 'string' && k !== 't' && k !== 'kind' && !SLOT.test(v) ? safe(v) : v) as Tool;
 }
 /** 글 하나에 온 답 (오래된 순). 마감 뒤에 온 답은 세지 않는다 */
 const answers = (evs: readonly TEvent[], post: string, until = 0) => evs.filter((e) => e.type === ANSWER && !e.redacted && obj(e.content[ANSWER]).post === post && (!until || e.origin_server_ts <= until))
@@ -89,8 +116,18 @@ export function voteState(evs: readonly TEvent[], post: string, v: Tool & { t: '
 export function surveyState(evs: readonly TEvent[], post: string, s: Tool & { t: 'survey' }, me: string, now: number) {
   const last = new Map<string, string[]>();
   for (const a of answers(evs, post, s.until)) if (Array.isArray(a.v.answers)) last.set(a.user, s.questions.map((_, i) => line((a.v.answers as unknown[])[i], 450)));
-  const rows = s.questions.map((q, i) => { const said = [...last.values()].map((x) => x[i]!).filter(Boolean); return { q: q.q, texts: q.options.length ? [] : said, counts: q.options.map((text) => ({ text, n: said.filter((x) => q.kind === 'multi' ? x.split(' / ').includes(text) : x === text).length })), ...(q.kind === 'star' ? { mean: mean(said.filter((x) => STARS.includes(x)).map(Number)) } : {}) }; });
-  return { rows, total: last.size, mine: last.get(me) ?? null, closed: s.until > 0 && now > s.until };
+  return { rows: tallyAsks(s.questions, [...last.values()]), total: last.size, mine: last.get(me) ?? null, closed: s.until > 0 && now > s.until };
+}
+export const MARKS = ['yes', 'maybe', 'no'] as const;
+export type Mark = (typeof MARKS)[number];
+/** 날짜마다 되는 사람. best는 되는 사람이 가장 많은 날(같으면 애매한 사람까지), fixed는 글쓴이가 정한 날 */
+export function datesState(evs: readonly TEvent[], post: string, t: Tool & { t: 'dates' }, me: string, author: string, now: number) {
+  const last = new Map<string, (Mark | '')[]>(); let fixed = '';
+  for (const a of answers(evs, post, t.until)) if (Array.isArray(a.v.marks)) { const m = a.v.marks as unknown[]; last.set(a.user, t.slots.map((_, i) => MARKS.find((x) => x === m[i]) ?? '')); }
+  for (const a of answers(evs, post)) if (a.user === author && typeof a.v.fix === 'string') fixed = t.slots.includes(a.v.fix) ? a.v.fix : '';
+  const people = [...last].filter(([, m]) => m.some(Boolean)), rows = t.slots.map((slot, i) => { const of = (k: Mark) => people.filter(([, m]) => m[i] === k).map(([u]) => u); return { slot, yes: of('yes'), maybe: of('maybe'), no: of('no') }; });
+  const score = (r: { yes: string[]; maybe: string[] }) => r.yes.length * 1000 + r.maybe.length, top = Math.max(...rows.map(score));
+  return { rows, people: people.map(([user, marks]) => ({ user, marks })), best: rows.filter((r) => r.yes.length && score(r) === top).map((r) => r.slot), mine: last.get(me) ?? null, fixed, closed: !!fixed || t.until > 0 && now > t.until };
 }
 export function todoState(evs: readonly TEvent[], post: string, t: Tool & { t: 'todo' }, me: string) {
   const last = new Map<string, boolean>();

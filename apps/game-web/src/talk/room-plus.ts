@@ -101,7 +101,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   await import('./room-plus.css');
   const world = await import('./world-ui.ts');
   const wire = await import('./world-wire.ts');
-  const [polls, menu] = await Promise.all([import('./open-poll.ts'), import('./plus-menu.ts')]);
+  const [polls, surveys, menu] = await Promise.all([import('./open-poll.ts'), import('./open-survey.ts'), import('./plus-menu.ts')]);
   const { actBtn, dataUrl, jpegBlob, txnId, roomHref } = await import('./session.ts');
   const { shrinkKeep } = await import('../ui/image.ts');
   const { phoneCard } = await import('./phone-share.ts');
@@ -257,7 +257,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const card = (c: MatrixClient, r: Room, m: Msg): HTMLElement | null => {
     if (r.encrypted || m.deleted) return null;
-    const extra = polls.pollCard(m) ?? menu.songCard(m) ?? phoneCard(m); if (extra) return extra;
+    const extra = polls.pollCard(m) ?? surveys.surveyCard(m) ?? menu.songCard(m) ?? phoneCard(m); if (extra) return extra;
     if (wire.isOnce(m)) return world.onceCard(c, r, m);
     if (m.content?.msgtype === 'com.kkakkabatalk.mini' || 'com.kkakkabatalk.mini' in (m.content ?? {})) return world.miniCard(r, m);
     const e = asEvent(m), content = e.content;

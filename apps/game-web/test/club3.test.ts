@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeNotices, bookState, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { activeNotices, bookState, datesState, readQuestions, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
 import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
 import { moneyCaution } from '../src/talk/app/safety.ts';
 import type { TEvent } from '../src/talk/kit/event.ts';
@@ -79,6 +79,24 @@ test('설문: 여러 개 고르기와 별점 평균', () => {
   const s = tool({ t: 'survey', questions: [{ q: '가고 싶은 곳', options: ['산', '바다', '강'], kind: 'multi' }, { q: '맛', options: [], kind: 'star' }], until: 0 });
   const r = surveyState([ev('@a', { answers: ['산 / 바다', '5'] }), ev('@b', { answers: ['바다', '2'] }), ev('@c', { answers: ['바다', '99'] })], '$p', s, '@a', T0);
   assert.deepEqual(r.rows[0]!.counts.map((x) => x.n), [1, 3, 0]); assert.equal(r.rows[1]!.mean, 3.5);
+});
+test('설문: 점수, 건너뛰는 질문, 개인정보를 묻는 질문은 막기', () => {
+  const s = tool({ t: 'survey', questions: [{ q: '얼마나 좋았나요?', options: ['1', '2', '3', '4', '5', '6', '7'], kind: 'scale', ends: ['별로예요', '아주 좋아요'] }, { q: '더 하고 싶은 말', options: [], opt: true }], until: 0 });
+  assert.equal(s.questions[0]!.options.length, 7); assert.deepEqual([s.questions[0]!.ends, s.questions[1]!.opt], [['별로예요', '아주 좋아요'], true]);
+  const r = surveyState([ev('@a', { answers: ['7', ''] }), ev('@b', { answers: ['4', '또 해요'] }), ev('@c', { answers: ['8', ''] })], '$p', s, '@a', T0);
+  assert.deepEqual([r.rows[0]!.mean, r.rows[0]!.n, r.rows[1]!.texts, r.total], [5.5, 2, ['또 해요'], 3]);
+  for (const q of ['주민등록번호를 적어 주세요', '연락처를 남겨 주세요', '집 주소는?', '비밀번호는?']) assert.throws(() => tool({ t: 'survey', questions: [{ q, options: [] }], until: 0 }), /개인정보/);
+  tool({ t: 'survey', questions: [{ q: '전화와 문자 중 뭐가 편해요?', options: ['전화', '문자'] }], until: 0 });
+  assert.equal(readQuestions([{ q: '', options: [] }]), null); assert.equal(readQuestions(Array.from({ length: 30 }, () => ({ q: 'a' })))!.length, 20);
+});
+test('날짜 맞추기: 가장 많이 되는 날, 글쓴이만 정하기', () => {
+  const t = tool({ t: 'dates', slots: ['2026-12-28T19:00', '2026-12-27', '2026-12-28T19:00', '2026-02-31', '내일', '2026-12-30'], until: T0 + DAY });
+  assert.deepEqual(t.slots, ['2026-12-27', '2026-12-28T19:00', '2026-12-30']);
+  const list = [ev('@a', { marks: ['yes', 'yes', 'no'] }), ev('@b', { marks: ['maybe', 'yes', 'x'] }), ev('@b', { marks: ['maybe', 'yes', 'no'] }), ev('@c', { marks: ['yes', 'maybe', ''] }), ev('@d', { marks: ['yes', 'no', 'no'] }, T0 + 2 * DAY)];
+  const s = datesState(list, '$p', t, '@b', '@a', T0); assert.deepEqual([s.best, s.mine, s.people.length, s.closed], [['2026-12-27', '2026-12-28T19:00'], ['maybe', 'yes', 'no'], 3, false]);
+  assert.equal(datesState([...list, ev('@b', { fix: '2026-12-30' })], '$p', t, '@b', '@a', T0).fixed, '');
+  const f = datesState([...list, ev('@a', { fix: '2026-12-30' }, T0 + 3 * DAY)], '$p', t, '@b', '@a', T0); assert.deepEqual([f.fixed, f.closed], ['2026-12-30', true]);
+  assert.throws(() => tool({ t: 'dates', slots: ['2026-12-27'], until: 0 }), /2개/); assert.equal(readTool({ t: 'dates', slots: [1, null] }), null);
 });
 test('예약: 먼저 누른 사람이 자리, 취소하면 다음 사람', () => {
   const t = tool({ t: 'book', slots: ['10시', '11시'], cap: 1 }), list = [ev('@a', { slot: '10시', on: true }), ev('@b', { slot: '10시', on: true }), ev('@b', { slot: '없는 때', on: true })];
