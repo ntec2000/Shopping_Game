@@ -4,9 +4,10 @@
  * mock 없음: 서버가 꺼져 있거나 관리자 설정이 없으면 그 내용을 그대로 보여 준다.
  */
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import { h } from '../ui/dom.ts';
+import { answer, h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
+import '../alive.css';
 import { COMMUNITY_FEATURES, orders, reports, sanctions, sing, talk, type Ctx, ctxCards } from './community.ts';
 import { week } from './week.ts';
 
@@ -34,7 +35,9 @@ async function req<T = J>(method: 'GET' | 'POST', path: string, body?: unknown):
 
 const root = document.getElementById('admin')!;
 const toastEl = h('div', { class: 'ad-toast', role: 'status' });
+let said = ''; // act가 읽는다: 알린 말이 있을 때만 단추에 체크나 흔들림
 function toast(msg: string, bad = false) {
+  said = bad ? 'fail' : 'done';
   toastEl.textContent = msg; toastEl.classList.toggle('is-bad', bad); toastEl.classList.add('is-on');
   clearTimeout((toast as any).t); (toast as any).t = setTimeout(() => toastEl.classList.remove('is-on'), 3200);
 }
@@ -48,9 +51,9 @@ const kst = (utc: string | null) => {
 function act(btn: HTMLButtonElement, fn: () => Promise<unknown>) {
   btn.addEventListener('click', async () => {
     if (btn.disabled) return;
-    btn.disabled = true;
-    try { await fn(); } catch (e) { if (!(e instanceof HttpErr && e.status === 401)) toast((e as Error).message, true); }
-    finally { btn.disabled = false; }
+    btn.disabled = true; btn.dataset.st = 'busy'; said = '';
+    try { await fn(); } catch (e) { said = 'fail'; if (!(e instanceof HttpErr && e.status === 401)) toast((e as Error).message, true); }
+    finally { btn.disabled = false; if (said) answer(btn, said); else delete btn.dataset.st; }
   });
 }
 function field(label: string, input: HTMLElement, hint?: string) {

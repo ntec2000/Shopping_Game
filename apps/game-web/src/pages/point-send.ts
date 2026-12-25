@@ -6,8 +6,9 @@ import { featureOn, loadFeatures } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
-import { claimBtn, loading, retryView } from './common.ts';
+import { claimBtn, loading, retryView, showError } from './common.ts';
 import { linkBox } from './exchange.ts';
+import { slideBtn } from '../ui/alive.ts';
 
 const status = (i: PointSend) => i.status === 'done' ? '할인권으로 받았어요' : i.status === 'returned' ? '돌려받았어요' : i.cancelling ? '취소를 부탁했어요' : '까까바 앱이 받는 중이에요';
 export function pointSendPage(): Page {
@@ -32,7 +33,7 @@ export function pointSendPage(): Page {
         const m = openModal(h('section', { class: 'sheet' }, h('h2', {}, '까까바 앱으로 보내기'),
           h('p', {}, `${fmtNum(n * x.rate)}P를 ${fmtNum(x.faceValueWon)}원 할인권 ${n}장으로 보낼까요?`),
           h('p', { class: 'muted' }, '까까바 앱이 받기 전에는 취소할 수 있어요. 할인권은 까까바 앱에서 쓰고, 현금으로는 바꿀 수 없어요.'),
-          claimBtn('보내기', false, async () => { await post('/v1/points/app', { vouchers: n }); m.close(); toast('보냈어요. 까까바 앱에서 할인권을 확인해 주세요.'); })), { label: '할인권으로 보내기' });
+          slideBtn('밀어서 보내기', async () => { try { await post('/v1/points/app', { vouchers: n }); m.close(); toast('보냈어요. 까까바 앱에서 할인권을 확인해 주세요.'); } catch (e) { showError(e); } }, { what: '보내기' })), { label: '할인권으로 보내기' });
       });
       if (max >= 1) show();
       body = h('section', { class: 'sheet' }, h('h2', {}, '할인권으로 바꾸기'),

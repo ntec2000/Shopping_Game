@@ -13,7 +13,8 @@ import { fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { askAi, outBox } from '../talk/ai.ts';
 import { memo } from '../talk/memo-data.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
-import { action, confirmAction, dialog, link } from './club.ts';
+import { action, dialog, link } from './club.ts';
+import { undo } from '../ui/alive.ts';
 
 const row = (k: string, el: HTMLElement) => h('label', { class: 'field sh-field' }, k, el);
 const span = (t: Trip) => t.kind === 'car' ? `${spanOf(t)}일 동안` : t.kind === 'stay' ? `${spanOf(t)}박` : '';
@@ -56,7 +57,7 @@ export function travelPage() {
   const card = (c: MatrixClient, t: Trip) => h('li', { class: 'sh-deal' }, h('div', { class: 'sh-deal__h' }, h('b', {}, TRIP[t.kind]), h('span', {}, raw(whenText(t.start)))), h('b', {}, raw([t.place, t.name].filter(Boolean).join(' · '))), h('p', {}, span(t), span(t) ? ' · ' : '', `${t.people}명`, t.price ? h('b', {}, ' ', fmtWon(costOf(t))) : null), t.memo ? h('p', {}, raw(t.memo)) : null,
     t.start > Date.now() && routeOn('#/shops') ? action('가게에 견적 요청', async () => ask(t), '') : null,
     h('div', { class: 'sh-faq' }, action('친구와 나누기', async () => share(c, t), 'btn--ghost btn--sm'), action('내 달력에 넣기', async () => { const e: CalEvent = { id: `trip-${t.id}`, kind: 'personal', title: titleOf(t), start: t.start, end: t.kind === 'food' ? undefined : t.end, place: t.place, remind: [1440, 60] }, was = c.account.get(CAL)?.events; await c.setAccount(CAL, { events: upsert(Array.isArray(was) ? was as CalEvent[] : [], e) }); toast('달력에 넣었어요.'); }, 'btn--ghost btn--sm'),
-      action('고치기', async () => form(c, t.kind, t), 'btn--ghost btn--sm'), action('지우기', async () => confirmAction('이 계획을 지울까요?', async () => save(c, all(c).filter((x) => x.id !== t.id))), 'btn--ghost btn--sm')));
+      action('고치기', async () => form(c, t.kind, t), 'btn--ghost btn--sm'), action('지우기', async () => { await save(c, all(c).filter((x) => x.id !== t.id)); undo('계획을 지웠어요.', () => save(c, [...all(c), t])); }, 'btn--ghost btn--sm')));
   return talkPage('여행 계획', (c) => {
     const list = all(c), s = JSON.stringify(list); if (s !== sig || !box.firstChild) { sig = s; const total = list.filter((t) => t.start > Date.now()).reduce((a, t) => a + costOf(t), 0);
       set(box, h('div', { class: 'sh-top sh-top--3' }, ...(Object.keys(TRIP) as TripKind[]).map((k) => action(TRIP[k], async () => form(c, k)))), featureOn('aichat') ? action('AI에게 일정 부탁하기', async () => plan(c), 'btn--primary') : null, total ? h('p', {}, h('span', {}, '앞으로의 예상 금액'), ' ', h('b', {}, fmtWon(total))) : null,

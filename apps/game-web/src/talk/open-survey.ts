@@ -11,6 +11,7 @@ import { bannedWord, WAGER } from './app/safety.ts';
 import type { MatrixClient, Msg, Room } from './matrix.ts';
 import { day, idOk, shareLink } from './open-poll.ts';
 import { actBtn, message, txnId } from './session.ts';
+import { sure } from '../ui/sure.ts';
 
 export const OPENSURVEY = 'com.kkakkabatalk.opensurvey';
 interface View { id: string; title: string; note: string; questions: Question[]; endsAt: number; ended: boolean; own: boolean; mine: string[] | null; total: number; rows: AskRow[] | null }
@@ -39,8 +40,8 @@ function box(id: string, gone?: () => void) {
     v.rows ? v.total ? surveyResult(v.own ? v.rows : v.rows.filter((x) => x.counts.length), v.total) : h('p', { class: 'muted' }, '아직 답한 사람이 없어요. 주소를 나눠 보세요.') : null,
     actBtn('주소 나누기', 'btn--ghost btn--block', () => shareLink(v.title, linkOf(id))),
     v.own && v.rows && v.total ? actBtn('표로 저장', 'btn--ghost btn--block', () => saveTable(v.title, surveyTable(v.rows!, v.total))) : null,
-    v.own && !v.ended ? actBtn('설문 끝내기', 'btn--line btn--block', async () => { if (confirm(tr('설문을 지금 끝낼까요? 다시 열 수 없어요.'))) await load('POST', '/close'); }) : null,
-    v.own ? actBtn('설문 지우기', 'btn--line btn--block', async () => { if (!confirm(tr('설문과 답을 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/surveys/${id}/remove`); gone?.(); }) : null);
+    v.own && !v.ended ? actBtn('설문 끝내기', 'btn--line btn--block', async () => { if (await sure(tr('설문을 지금 끝낼까요? 다시 열 수 없어요.'))) await load('POST', '/close'); }) : null,
+    v.own ? actBtn('설문 지우기', 'btn--line btn--block', async () => { if (!await sure(tr('설문과 답을 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/surveys/${id}/remove`); gone?.(); }) : null);
   void load().catch((e: unknown) => set(el, h('p', { role: 'alert' }, message(e)))); return el;
 }
 /** 지금 화면 위에 설문을 연다 (대화방 카드, 앱 안 설문 카드) */

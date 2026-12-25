@@ -15,6 +15,7 @@ import { isSquare, newest } from './forum.ts';
 import { lucide, type LucideName } from '../ui/lucide.ts';
 import { ageBand, ageOn, allowed, bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
 import { PROFILE2 } from '../talk/kit/profile2.ts';
+import { FINAL, sure } from '../ui/sure.ts';
 
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export const str = (v: unknown, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';
@@ -85,7 +86,7 @@ function draftOf(id: string, box: HTMLElement) {
     clear() { clearTimeout(t); try { localStorage.removeItem(key); } catch { /* 없음 */ } },
   };
 }
-export function confirmAction(text: string, run: () => Promise<unknown>) { dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
+export function confirmAction(text: string, run: () => Promise<unknown>) { if (FINAL.test(text)) void sure(text, run); else dialog('다시 확인해 주세요', [h('p', {}, text)], run); }
 /** 프로필에 적은 생년월일로 센 나이. 없거나 틀리면 null (본인 인증은 아니다) */
 export function myAge(c: MatrixClient) {
   const birth = record(c.account.get(PROFILE2)?.birthday), y = Number(birth.y), m = Number(birth.m), d = Number(birth.d);

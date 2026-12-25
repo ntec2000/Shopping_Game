@@ -13,6 +13,7 @@ import type { MatrixClient } from '../talk/matrix.ts';
 import { ALARMS, clockText, nextRing, setAlarm, type Alarm } from '../talk/app/alarm.ts';
 import { alarmsOf, eventTone, readTimers, saveTimers, setEventTone } from '../talk/ring.ts';
 import { isTone, playTone, TONES, type ToneId } from '../ui/tones.ts';
+import { undo } from '../ui/alive.ts';
 
 type Tab = 'alarm' | 'timer' | 'watch' | 'world';
 const TABS: [Tab, string, LucideName][] = [['alarm', '알람', 'alarm-clock'], ['world', '세계 시계', 'globe'], ['watch', '스톱워치', 'timer'], ['timer', '타이머', 'hourglass']], DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -41,7 +42,7 @@ function editAlarm(c: MatrixClient, old: Partial<Alarm>) {
       const [hh = NaN, mm = NaN] = at.value.split(':').map(Number);
       const list = setAlarm(alarmsOf(c), { id: old.id ?? crypto.randomUUID(), label: label.value, on: true, h: hh, m: mm, days: [...days], every: many.checked ? Number(every.value) : 0, until: minOf(until.value), tone: tone.value, volume: Number(volume.value) / 100, gentle: gentle.checked, buzz: buzz.checked, snooze: Number(snooze.value) }, Date.now());
       await c.setAccount(ALARMS, { items: list }); m.close(); toast('알람을 저장했어요.');
-    }), old.id ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ALARMS, { items: alarmsOf(c).filter((x) => x.id !== old.id) }); m.close(); }) : null)), { label: '알람', onClose: () => tone.stop() });
+    }), old.id ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ALARMS, { items: alarmsOf(c).filter((x) => x.id !== old.id) }); m.close(); undo('알람을 지웠어요.', () => c.setAccount(ALARMS, { items: [...alarmsOf(c), old] })); }) : null)), { label: '알람', onClose: () => tone.stop() });
 }
 const daysText = (a: Alarm) => a.days.length === 7 ? tr('매일') : a.days.join() === '1,2,3,4,5' ? tr('평일') : a.days.join() === '0,6' ? tr('주말') : a.days.length ? a.days.map((d) => tr(DAYS[d]!)).join(' ') : a.every ? tr('매일') : tr('한 번');
 

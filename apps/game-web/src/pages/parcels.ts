@@ -6,7 +6,8 @@ import { kitError } from '../talk/kit/errors.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { talkPage, txnId } from '../talk/session.ts';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
-import { action, confirmAction, dialog } from './club.ts';
+import { action, dialog } from './club.ts';
+import { undo } from '../ui/alive.ts';
 
 const row = (k: string, el: HTMLElement) => h('label', { class: 'field sh-field' }, k, el);
 const pick = (list: [string, string][]) => h('select', { class: 'inp' }, ...list.map(([v, t]) => h('option', { value: v }, t)));
@@ -29,7 +30,7 @@ export function parcelsPage() {
   const card = (c: MatrixClient, p: Parcel) => h('li', { class: 'sh-deal' }, h('div', { class: 'sh-deal__h' }, h('b', {}, COURIERS[p.courier][0]), h('span', {}, raw(day.format(p.at)))), h('b', {}, p.name ? raw(p.name) : '이름 없는 택배'), h('span', { class: 'num' }, raw(p.no)),
     p.got || p.back ? h('small', {}, p.got ? '받았어요' : '', p.back ? ` ${REASONS[p.back]}` : '') : null,
     h('a', { class: 'btn', href: trackUrl(p.courier, p.no), target: '_blank', rel: 'noopener noreferrer' }, '배송 조회'),
-    h('div', { class: 'sh-faq' }, action('번호 복사', () => copy(p.no), 'btn--ghost btn--sm'), action(p.got ? '안 받음으로 바꾸기' : '받았어요', async () => change(c, p.id, { got: !p.got }), 'btn--ghost btn--sm'), action('반품·교환', async () => back(c, p), 'btn--ghost btn--sm'), action('지우기', async () => confirmAction('이 송장을 지울까요?', async () => save(c, all(c).filter((x) => x.id !== p.id))), 'btn--ghost btn--sm')));
+    h('div', { class: 'sh-faq' }, action('번호 복사', () => copy(p.no), 'btn--ghost btn--sm'), action(p.got ? '안 받음으로 바꾸기' : '받았어요', async () => change(c, p.id, { got: !p.got }), 'btn--ghost btn--sm'), action('반품·교환', async () => back(c, p), 'btn--ghost btn--sm'), action('지우기', async () => { await save(c, all(c).filter((x) => x.id !== p.id)); undo('송장을 지웠어요.', () => save(c, [...all(c), p])); }, 'btn--ghost btn--sm')));
   return talkPage('택배 보관함', (c) => {
     const list = all(c), s = JSON.stringify(list); if (s !== sig || !box.firstChild) { sig = s;
       const on = list.filter((p) => !p.got), off = list.filter((p) => p.got);

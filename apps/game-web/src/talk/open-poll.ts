@@ -7,6 +7,7 @@ import { api } from '../api/index.ts';
 import type { MatrixClient, Msg, Room } from './matrix.ts';
 import { bannedWord, WAGER } from './app/safety.ts';
 import { actBtn, message, txnId } from './session.ts';
+import { sure } from '../ui/sure.ts';
 
 export const OPENPOLL = 'com.kkakkabatalk.openpoll';
 interface View { id: string; title: string; note: string; options: string[]; endsAt: number; ended: boolean; own: boolean; mine: number | null; total: number; votes: number[] | null }
@@ -38,7 +39,7 @@ function box(id: string, gone?: () => void) {
       const b = h('button', { type: 'button', class: 'op-pick', 'aria-pressed': String(v.mine === i), disabled: v.ended, onclick: () => void load('POST', '/vote', { pick: i }).then(() => toast('투표했어요. 끝나기 전에는 바꿀 수 있어요.')).catch((e: unknown) => toast(message(e), 'err')) }, v.votes ? h('i', { 'aria-hidden': 'true' }) : null, h('span', {}, raw(`${v.ended && most > 0 && n === most ? '🏆 ' : ''}${o}`)), v.votes ? h('small', { class: 'num' }, `${n}표 · ${pc}%`) : null); b.style.setProperty('--w', `${pc}%`); return b; })),
       h('p', { class: 'muted' }, v.ended ? `${v.total}명이 골랐어요. 끝난 투표예요.` : `${v.total}명이 골랐어요. ${day(v.endsAt)}에 끝나요.`), v.votes ? null : h('p', { class: 'muted' }, '하나를 고르면 결과가 보여요. 이름은 남지 않아요.'),
       actBtn('주소 나누기', 'btn--ghost btn--block', () => shareLink(v.title, linkOf(id))),
-      v.own && !v.ended ? actBtn('투표 끝내기', 'btn--line btn--block', () => load('POST', '/close')) : null, v.own ? actBtn('투표 지우기', 'btn--line btn--block', async () => { if (!confirm(tr('투표와 결과를 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/open-polls/${id}/remove`); gone?.(); }) : null); };
+      v.own && !v.ended ? actBtn('투표 끝내기', 'btn--line btn--block', () => load('POST', '/close')) : null, v.own ? actBtn('투표 지우기', 'btn--line btn--block', async () => { if (!await sure(tr('투표와 결과를 모두 지울까요? 되돌릴 수 없어요.'))) return; await api.raw('POST', `/v1/open-polls/${id}/remove`); gone?.(); }) : null); };
   void load().catch((e: unknown) => set(el, h('p', { role: 'alert' }, message(e)))); return el;
 }
 /** 대화방에 올린 오픈 투표 */

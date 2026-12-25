@@ -3,7 +3,7 @@
  * 서버 POST /v1/me/nickname 이 중복·금칙어를 최종 확인하고, 서버가 없으면 이 기기에만 저장한다.
  */
 import { api } from '../api/index.ts';
-import { h, raw, tr } from './dom.ts';
+import { h, raw, tr, withBusy } from './dom.ts';
 
 const KEY = 'kkb-nick';
 const BANNED = ['관리자', '운영자', '까까바', 'admin', '씨발', '시발', '병신', '개새', '좆', 'fuck', 'shit'];
@@ -40,11 +40,9 @@ export function nickCard(onDone?: (n: string) => void): HTMLElement {
   const btn = h('button', { class: 'btn', type: 'button' }, cur ? '바꾸기' : '정하기');
   const face = h('span', {}, avatar(cur ?? '?', 44));
   input.addEventListener('input', () => { const e = checkNick(input.value); msg.textContent = tr(input.value ? e ?? '쓸 수 있는 닉네임이에요' : NICK_RULE); face.replaceChildren(avatar(input.value || '?', 44)); });
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
+  btn.addEventListener('click', () => void withBusy(btn, async () => {
     try { const n = await saveNick(input.value); msg.textContent = tr(`"${n}"(으)로 정했어요`); onDone?.(n); }
     catch (e) { msg.textContent = (e as Error).message; }
-    finally { btn.disabled = false; }
-  });
+  }));
   return h('section', { class: 'sheet nk', 'aria-label': '닉네임' }, h('div', { class: 'nk__row' }, face, h('div', { class: 'nk__in' }, h('b', {}, '내 닉네임'), h('div', { class: 'lx-search' }, input, btn))), msg);
 }

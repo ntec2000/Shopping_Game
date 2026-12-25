@@ -7,6 +7,7 @@ import type { Page } from '../ui/shell.ts';
 import { canPay, offRate, type PayInfo } from '../pay/pay.ts';
 import { btn } from '../mall/ui.ts';
 import { bars, note, say } from '../stats/view.ts';
+import { sure } from '../ui/sure.ts';
 
 interface Perks { status: 'none' | 'active' | 'ending' | 'ended'; until: number | null; quitAt: number | null; periods: { from: number; to: number; paid: number }[]; count: number; saved: number; perks: { kind: 'win' | 'coupon'; title: string; saved: number; at: number }[] }
 const STATUS: Record<Perks['status'], string> = { none: '아직 회원이 아니에요', active: '이용 중', ending: '해지했어요', ended: '기간이 끝났어요' };
@@ -28,7 +29,7 @@ export function membershipPage(): Page {
       p.perks.length ? h('ul', { class: 'st-ads' }, ...p.perks.map((x) => h('li', { class: 'st-row' }, h('span', {}, h('b', {}, raw(x.title)), h('br'), h('small', {}, x.kind === 'win' ? '낙찰 할인' : '할인권', raw(` · ${day(x.at)}`))), h('b', { class: 'num' }, raw(`-${fmtWon(x.saved)}`))))) : note('혜택을 쓰면 얼마를 아꼈는지 여기에 쌓여요.')),
     p.periods.length ? sheet('이용 기간', h('ul', { class: 'st-ads' }, ...p.periods.map((x) => h('li', { class: 'st-row' }, h('span', { class: 'num' }, raw(`${day(x.from)} ~ ${day(x.to)}`)), h('b', { class: 'num' }, fmtWon(x.paid))))), featureOn('pay') ? h('a', { class: 'btn btn--ghost btn--block', href: '#/pay' }, '결제 내역') : null) : null,
     on ? sheet(p.status === 'ending' ? '해지를 되돌릴까요?' : '해지', note(p.status === 'ending' ? '되돌리면 끝나기 전에 다시 알려 드려요. 돈이 저절로 빠져나가지는 않아요.' : '저절로 다시 결제되지 않아요. 해지하면 끝나는 날까지 혜택을 쓰고, 이어 쓰라는 알림을 받지 않아요.'),
-      btn(p.status === 'ending' ? '해지 되돌리기' : '해지하기', 'btn--ghost btn--block', async () => { const quit = p.status === 'active'; if (quit && !confirm(tr('월정액을 해지할까요? 끝나는 날까지는 그대로 쓸 수 있어요.'))) return; await api.raw('POST', `/v1/membership/${quit ? 'quit' : 'resume'}`, {}); toast(quit ? '해지했어요.' : '해지를 되돌렸어요.'); await load(); })) : null);
+      btn(p.status === 'ending' ? '해지 되돌리기' : '해지하기', 'btn--ghost btn--block', async () => { const quit = p.status === 'active'; if (quit && !await sure(tr('월정액을 해지할까요? 끝나는 날까지는 그대로 쓸 수 있어요.'))) return; await api.raw('POST', `/v1/membership/${quit ? 'quit' : 'resume'}`, {}); toast(quit ? '해지했어요.' : '해지를 되돌렸어요.'); await load(); })) : null);
   };
   void load().catch(() => set(el, h('section', { class: 'sheet st-empty' }, h('b', {}, '업데이트 중이에요'), h('p', {}, '조금 뒤에 다시 이용해 주세요.'))));
   return { el, title: '월정액 회원' };

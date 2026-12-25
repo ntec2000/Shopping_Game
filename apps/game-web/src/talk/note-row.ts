@@ -2,7 +2,7 @@
  * 채팅 목록 맨 위의 한 줄 메모: 내 얼굴 위에 짧은 글을 하루 동안 띄우고, 친구의 메모를 눌러 바로 답한다.
  * 메모는 내 전체 공개 스토리 방의 상태로 두어, 스토리를 함께 보는 친구에게 저절로 전해진다. 24시간이 지나면 보이지 않는다.
  */
-import { h, raw, toast, tr } from '../ui/dom.ts';
+import { h, raw, toast, tr, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, draftKeyOf, message, roomHref, time } from './session.ts';
 import { kindOf, stateOf, type MatrixClient, type Room } from './matrix.ts';
@@ -20,7 +20,7 @@ function edit(c: MatrixClient, mine: Room | undefined, now: string) {
     const id = mine?.id ?? await (await import('../pages/story.ts')).makeStory(c), r = c.rooms.get(id) ?? await c.seen(id); if (!r) throw new Error('잠시 뒤에 다시 눌러 주세요.');
     await c.setState(id, NOTE, v ? noteContent(safeText(r, c.session.userId, v), Date.now()) : {}); m.close(); toast(v ? '메모를 올렸어요. 24시간 동안 보여요.' : '메모를 지웠어요.');
   };
-  const go = (label: string, look: string, fn: () => Promise<void>) => { const b = h('button', { type: 'button', class: `btn ${look}`, onclick: () => { b.disabled = true; void fn().catch(fail).finally(() => { b.disabled = false; }); } }, label); return b; };
+  const go = (label: string, look: string, fn: () => Promise<void>) => { const b = h('button', { type: 'button', class: `btn ${look}`, onclick: () => void withBusy(b, () => fn().catch(fail)) }, label); return b; };
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '한 줄 메모'), h('p', {}, '내 스토리를 볼 수 있는 까까바톡 회원에게 24시간 동안 보여요. 연락처 같은 개인정보는 적지 마세요.'), text, go('올리기', 'btn--block', async () => { const v = text.value.trim(); if (!v) throw new Error('메모를 적어 주세요.'); await put(v); }), now ? go('메모 지우기', 'btn--ghost btn--block', () => put('')) : null), { label: '한 줄 메모' });
   text.focus();
 }

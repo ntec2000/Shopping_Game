@@ -3,13 +3,14 @@
  * 처음 여는 사람만 쓴다. 고칠 때와 자세한 칸(영업시간·메뉴·판매자 정보)은 shops.ts shopForm에서 한다.
  * 사업자등록번호는 묻지 않는다. 저장은 shopForm과 같은 saveShop을 쓴다.
  */
-import { h, raw, set, toast, tr } from '../ui/dom.ts';
+import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { CATS, SVC, clean, type Cat } from '../talk/app/shop.ts';
 import { catOf, findBiz, FIRST } from '../talk/app/biz-find.ts';
 import { biz, bizPath, needAdult, saveShop } from './shops.ts';
+import { celebrate } from '../ui/alive.ts';
 
 export async function openShopEasy(c: MatrixClient) {
   needAdult(c, '가게는 19세 이상만 열 수 있어요.');
@@ -19,7 +20,7 @@ export async function openShopEasy(c: MatrixClient) {
   const nav = (back: (() => void) | null, next: () => void | Promise<void>, nextLabel = '다음', skip?: () => void) => h('div', { class: 'so-nav' },
     back ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: back }, '이전') : null,
     skip ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: skip }, '건너뛰기') : null,
-    h('button', { type: 'button', class: 'btn', onclick: async (e: Event) => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; try { await next(); } catch (err) { toast(err instanceof Error ? err.message : String(err), 'err'); } finally { b.disabled = false; } } }, nextLabel));
+    h('button', { type: 'button', class: 'btn', onclick: (e: Event) => void withBusy(e.currentTarget as HTMLButtonElement, async () => { try { await next(); } catch (err) { toast(err instanceof Error ? err.message : String(err), 'err'); } }) }, nextLabel));
   const step = (n: number, q: string, hint: string, ...body: (HTMLElement | null)[]) => { bar.value = n; set(box, h('h3', { class: 'so-q' }, q), hint ? h('p', { class: 'muted' }, hint) : null, ...body); box.querySelector<HTMLElement>('[data-first], input:not([type=search]), button')?.focus(); };
 
   const photo = () => {
@@ -63,7 +64,7 @@ export async function openShopEasy(c: MatrixClient) {
     nav(video, async () => {
       if (!st.cat) throw new KitError('required', '가게 종류를 골라 주세요.');
       const v = { cat: st.cat, biz: st.biz, area: st.area, about: st.about, hours: '', quote: st.svc.size > 0, goods: [], faq: [], deals: [], closed: false, dlv: null, time: null, seller: null, ...(st.svc.size && { svc: [...st.svc] }), ...(st.intro && { intro: st.intro }) };
-      await saveShop(c, B, st.name, v, undefined, st.photo); m.close();
+      await saveShop(c, B, st.name, v, undefined, st.photo); celebrate(box); m.close();
     }, '가게 열기'));
   trade();
 }

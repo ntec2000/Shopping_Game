@@ -16,6 +16,7 @@ import { kitError } from './kit/errors.ts';
 import { isChat, kindOf, others, sharedOf, stateOf, type MatrixClient, type Msg, type Room } from './matrix.ts';
 import { canMeet, staleMeets } from './meet-data.ts';
 import { actBtn, dataUrl, txnId } from './session.ts';
+import { sure } from '../ui/sure.ts';
 const REVIEW_ASKED = 'com.kkakkabatalk.review-asked';
 
 const server = () => import('./shop-server.ts');
@@ -191,7 +192,7 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
     const s = f?.state === 'yes' ? { b: f.mine as Book, who: f.who } : b1.gift ? null : { b: b1, who };
     if (s && ownShop(c, s.b.shop)) await editSales(c, monthOf(Date.now()), (m) => addSale(m, { shop: s.b.shop, ch: channelOf(s.b), won: s.b.price, who: s.who }, Date.now())).catch(() => toast('이용은 끝냈지만 매출 장부에 적지 못했어요.', 'err')); };
   const btns: (HTMLElement | null)[] = [];
-  const cancel = () => actBtn(inquiry ? '문의 지우기' : x.order === 'ask' ? '요청 취소' : '예약 취소', 'btn--ghost btn--sm', async () => { still('asked', 'told', 'quoted', 'wait', 'yes'); if (!confirm(tr('취소할까요? 가게에도 알려요.'))) return; await putOrder(c, r, id, null); await say(`❌ ${x.title} · ${tr('취소했어요')}`); });
+  const cancel = () => actBtn(inquiry ? '문의 지우기' : x.order === 'ask' ? '요청 취소' : '예약 취소', 'btn--ghost btn--sm', async () => { still('asked', 'told', 'quoted', 'wait', 'yes'); if (!await sure(tr('취소할까요? 가게에도 알려요.'))) return; await putOrder(c, r, id, null); await say(`❌ ${x.title} · ${tr('취소했어요')}`); });
   if (canMeet(c, r) && customer) {
     if (st === 'quoted') btns.push(actBtn('이 견적으로 예약', 'btn--sm', async () => {
       const n = still('quoted'), t = n.theirs as Quote, a = n.mine as Ask; if (t.start < Date.now()) throw kitError('expired', '방문 날짜가 지난 견적이에요. 가게에 다시 물어봐 주세요.'); if (t.until && t.until < Date.now()) throw kitError('expired', '유효 기간이 지난 견적이에요. 가게에 다시 물어봐 주세요.');
@@ -215,12 +216,12 @@ export function orderBox(c: MatrixClient, r: Room, id: string, who: string): HTM
     if (drop && st === 'out' && ans?.courier) btns.push(actBtn('송장 바꾸기', 'btn--ghost btn--sm', async () => shipForm(post, (more) => reply('out', ['out'], { courier: undefined, no: undefined, ...more }).then(() => say(`📦 ${x.title} · ${tr('송장을 바꿨어요')}`)), ans)));
     if (st === 'yes' && b1 && !drop && !gift) btns.push(actBtn('일정 변경 메모', 'btn--ghost btn--sm', async () => memoForm(ans?.memo ?? '', async (memo) => { await reply('yes', ['yes'], { memo }); await say(`📝 ${x.title} · ${memo || tr('일정 메모를 지웠어요')}`); })));
     if (st === 'done' && b1?.back && !ans?.back) for (const [k, t] of [['ok', '승인'], ['no', '반려']] as const) btns.push(actBtn(t, k === 'ok' ? 'btn--sm' : 'btn--ghost btn--sm', async () => {
-      const b = b1.back!; if (!confirm(tr(k === 'ok' ? b.swap ? '교환을 승인할까요? 새 상품은 손님과 정해서 보내 주세요.' : '반품을 승인할까요? 돈은 손님에게 직접 돌려주세요.' : '요청을 반려할까요? 손님에게 알려요.'))) return;
+      const b = b1.back!; if (!await sure(tr(k === 'ok' ? b.swap ? '교환을 승인할까요? 새 상품은 손님과 정해서 보내 주세요.' : '반품을 승인할까요? 돈은 손님에게 직접 돌려주세요.' : '요청을 반려할까요? 손님에게 알려요.'))) return;
       await reply('done', ['done'], { back: k }); await say(`📦 ${x.title} · ${tr(k === 'ok' ? b.swap ? '교환을 승인했어요' : '반품을 승인했어요' : '요청을 받아들이기 어려워요')}`);
       if (k === 'ok' && !b.swap && ownShop(c, x.shop)) { await editSales(c, monthOf(Date.now()), (m) => addBack(m, { shop: x.shop, ch: channelOf(b1), won: b1.price }, Date.now())); await stock(c, b1, 1); }
     }));
     if (drop ? st === 'out' : st === 'yes' && !gift) btns.push(actBtn(drop ? '배달 완료' : '이용 완료', 'btn--sm', async () => { await finish('yes', 'out'); if (drop) await say(`🏠 ${x.title} · ${tr('배달을 마쳤어요')}`); toast('이용 완료로 바꿨어요.'); }));
-    if (!inquiry && ['asked', 'quoted', 'wait', 'yes', 'cook'].includes(st)) btns.push(actBtn(q?.order === 'quote' && q.offer && st === 'quoted' ? '견적서 거두기' : '어려워요', 'btn--ghost btn--sm', async () => { const taken = st === 'yes' || st === 'cook'; still('asked', 'quoted', 'wait', 'yes', 'cook'); if (taken && !confirm(tr('확정한 예약을 취소할까요? 손님에게도 알려요.'))) return; await reply('no', ['asked', 'quoted', 'wait', 'yes', 'cook']); if (taken && b1) await stock(c, b1, 1).catch(() => {}); await say(`🙏 ${x.title} · ${tr('이번에는 어려워요')}`); }));
+    if (!inquiry && ['asked', 'quoted', 'wait', 'yes', 'cook'].includes(st)) btns.push(actBtn(q?.order === 'quote' && q.offer && st === 'quoted' ? '견적서 거두기' : '어려워요', 'btn--ghost btn--sm', async () => { const taken = st === 'yes' || st === 'cook'; still('asked', 'quoted', 'wait', 'yes', 'cook'); if (taken && !await sure(tr('확정한 예약을 취소할까요? 손님에게도 알려요.'))) return; await reply('no', ['asked', 'quoted', 'wait', 'yes', 'cook']); if (taken && b1) await stock(c, b1, 1).catch(() => {}); await say(`🙏 ${x.title} · ${tr('이번에는 어려워요')}`); }));
   }
   if (b1 && (customer ? ['yes', 'cook', 'out', 'done'].includes(st) : b1.back)) btns.push(actBtn('운영자에게 도움 요청', 'btn--ghost btn--sm', async () => { helpFor.v = { shop: x.shopName.slice(0, 60) || '-', title: x.title.slice(0, 100), price: b1.price, state: LABEL[st].slice(0, 20) }; location.hash = '#/help'; }));
   const quote = q?.order === 'quote' && x.order === 'ask' ? q : null, steps = post ? POST : STEPS, name = r.members[who]?.name ?? '', shopName = quote?.offer ? `${x.shopName} · ${r.members[others(r, who)[0] ?? '']?.name ?? ''}` : x.shopName, stay = b1?.stay;
