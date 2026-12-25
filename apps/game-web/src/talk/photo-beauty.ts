@@ -12,10 +12,13 @@ import { actBtn, dataUrl, jpegBlob } from './session.ts';
 
 /** 항목별 막대와 입술 색. 사진과 영상 꾸미기가 같이 쓴다. 움직이는 동안 바로 보인다 */
 export function knobs(now: () => Beauty, change: (b: Beauty) => void): { el: HTMLElement; sync: () => void } {
-  const rows = KNOBS.map(([key, label, max]) => { const r = h('input', { type: 'range', min: 0, max: Math.round(max * 100), 'aria-label': label }); r.oninput = () => change({ ...now(), [key]: Number(r.value) / 100 }); return { key, max, r, el: h('label', { class: 'bt-row' }, h('span', {}, label), r) }; });
+  // 고칠 곳을 하나 고르고 막대 하나로 조절한다. 고친 곳에는 점이 붙는다
+  let at = 0; const r = h('input', { type: 'range', min: 0 }), v = h('b', { class: 'num' }); r.oninput = () => { change({ ...now(), [KNOBS[at]![0]]: Number(r.value) / 100 }); sync(); };
+  const parts = KNOBS.map(([, label], i) => h('button', { type: 'button', onclick: () => { at = i; sync(); } }, label));
   const dots = LIPS.map(([color, name]) => { const b = h('button', { type: 'button', 'aria-label': name, onclick: () => { change({ ...now(), lipColor: color, lip: now().lip || .3 }); sync(); } }); b.style.background = color; return [color, b] as const; });
-  const sync = () => { const b = now(); for (const x of rows) x.r.value = String(Math.round(Math.min(x.max, b[x.key]) * 100)); for (const [c, el] of dots) el.setAttribute('aria-pressed', String(c === b.lipColor)); }; sync();
-  return { el: h('div', { class: 'bt-knobs' }, ...rows.map((x) => x.el), h('div', { class: 'bt-dots', role: 'group', 'aria-label': '입술 색' }, ...dots.map((x) => x[1]))), sync };
+  const lips = h('div', { class: 'bt-dots', role: 'group', 'aria-label': '입술 색' }, ...dots.map((x) => x[1]));
+  const sync = () => { const b = now(), [key, label, max] = KNOBS[at]!; r.max = String(Math.round(max * 100)); r.value = String(Math.round(Math.min(max, b[key]) * 100)); r.setAttribute('aria-label', label); v.textContent = String(Math.round(Number(r.value) / max)); lips.hidden = key !== 'lip'; parts.forEach((x, i) => { x.setAttribute('aria-pressed', String(i === at)); x.classList.toggle('is-set', b[KNOBS[i]![0]] > 0); }); for (const [c, el] of dots) el.setAttribute('aria-pressed', String(c === b.lipColor)); }; sync();
+  return { el: h('div', { class: 'bt-knobs' }, h('div', { class: 'bt-parts', role: 'group', 'aria-label': '고칠 곳' }, ...parts), h('div', { class: 'bt-one' }, r, v), lips), sync };
 }
 
 export function openBeauty(done: (jpeg: Blob) => Promise<void>) {
