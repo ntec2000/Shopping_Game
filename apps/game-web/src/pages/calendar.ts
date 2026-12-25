@@ -3,6 +3,7 @@ import { saveFile } from '../ui/app-shell.ts';
 import '../calendar.css';
 import { acts, h, set, toast, raw, locale, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { lucide } from '../ui/lucide.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, roomHref, talkPage } from '../talk/session.ts';
 import { roomTitle, type MatrixClient } from '../talk/matrix.ts';
@@ -45,16 +46,17 @@ export function calendarPage(): Page {
       const mine = myEvents(c), all = [...mine, ...roomEvents(c)], grid = monthGrid(y, mo), occ = expand(all, grid[0]!.ms, grid[41]!.ms + DAY);
       const on = (ms: number) => { const next = new Date(new Date(ms).setDate(new Date(ms).getDate() + 1)).getTime(); return occ.filter((o) => o.start < next && Math.max(o.end, o.start + 1) > ms); };
       const today = new Date().setHours(0, 0, 0, 0), rows = on(picked);
-      const nav = (label: string, text: string, by: number) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, 'data-cal': label, onclick: () => move(by) }, text);
+      const nav = (label: string, ic: 'chevron-left' | 'chevron-right', by: number) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, 'data-cal': label, onclick: () => move(by) }, lucide(ic)), here = new Date(today);
       const ics = () => void saveFile('kkakkabatalk.ics', new Blob([toIcs(mine)], { type: 'text/calendar' })).catch((e: Error) => toast(e.message, 'err'));
-      set(box, h('section', { class: 'sheet' },
-        h('div', { class: 'cal-head' }, nav('지난달', '‹', -1), h('h2', { 'aria-live': 'polite' }, `${y}년 ${mo + 1}월`), nav('다음 달', '›', 1)),
+      set(box, h('section', { class: 'cal' },
+        h('div', { class: 'cal-head' }, h('h2', { 'aria-live': 'polite' }, h('b', {}, raw(new Intl.DateTimeFormat(locale(), { month: 'long' }).format(new Date(y, mo, 1)))), h('small', { class: 'num' }, raw(String(y)))),
+          y === here.getFullYear() && mo === here.getMonth() ? null : h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'data-cal': 'today', onclick: () => { y = here.getFullYear(); mo = here.getMonth(); picked = today; redraw(); } }, '오늘'), nav('지난달', 'chevron-left', -1), nav('다음 달', 'chevron-right', 1)),
         h('div', { class: 'cal-grid' }, ...[1, 2, 3, 4, 5, 6, 7].map((d) => h('span', { class: 'cal-w', 'aria-hidden': 'true' }, raw(new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(new Date(2023, 0, d))))),
-          ...grid.map((g) => { const n = on(g.ms).length; return h('button', { type: 'button', class: `cal-d${g.inMonth ? '' : ' is-out'}${g.ms === today ? ' is-today' : ''}`, 'data-cal': String(g.ms), 'aria-pressed': String(g.ms === picked), 'aria-label': `${g.m + 1}월 ${g.d}일${n ? `, 일정 ${n}개` : ''}`, onclick: () => { picked = g.ms; redraw(); } }, String(g.d), n ? h('i', { 'aria-hidden': 'true' }) : null); }))),
+          ...grid.map((g) => { const day = on(g.ms), n = day.length; return h('button', { type: 'button', class: `cal-d${g.inMonth ? '' : ' is-out'}${g.ms === today ? ' is-today' : ''}`, 'data-cal': String(g.ms), 'aria-pressed': String(g.ms === picked), 'aria-label': `${g.m + 1}월 ${g.d}일${n ? `, 일정 ${n}개` : ''}`, onclick: () => { picked = g.ms; redraw(); } }, h('span', {}, raw(String(g.d))), ...day.slice(0, 2).map((o) => h('i', { class: o.ev.roomId ? 'is-room' : '', 'aria-hidden': 'true' }, raw(o.ev.title))), n > 2 ? h('small', { 'aria-hidden': 'true' }, raw(`+${n - 2}`)) : null); }))),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, dayText.format(picked)), h('button', { type: 'button', class: 'btn btn--sm', 'data-cal': 'add', onclick: () => edit(c, picked) }, '일정 추가')),
-        rows.length ? h('ul', { class: 'talk-list' }, ...rows.map((o) => {
-          const room = o.ev.roomId ? c.rooms.get(o.ev.roomId) : undefined, text = h('span', { class: 'talk-row__t' }, h('b', {}, raw(o.ev.title)), h('small', {}, [clock.format(o.start), o.ev.place, room ? roomTitle(room, c.session.userId) : '', o.ev.repeat ? '반복' : ''].filter(Boolean).join(' · ')));
-          return h('li', {}, room ? h('a', { class: 'talk-row', href: roomHref(room.id) }, text) : h('button', { type: 'button', class: 'talk-row cal-row', onclick: () => edit(c, picked, o.ev) }, text));
+        rows.length ? h('ul', { class: 'cal-list' }, ...rows.map((o) => {
+          const room = o.ev.roomId ? c.rooms.get(o.ev.roomId) : undefined, text = h('span', { class: `cal-ev${room ? ' is-room' : ''}` }, h('span', { class: 'num' }, raw(clock.format(o.start))), h('b', {}, raw(o.ev.title)), h('small', {}, [o.ev.place, room ? roomTitle(room, c.session.userId) : '', o.ev.repeat ? '반복' : ''].filter(Boolean).join(' · ')));
+          return h('li', {}, room ? h('a', { class: 'cal-row', href: roomHref(room.id) }, text) : h('button', { type: 'button', class: 'cal-row', onclick: () => edit(c, picked, o.ev) }, text));
         })) : h('p', { class: 'muted' }, '이날은 일정이 없어요.')),
       mine.length ? h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: ics }, '다른 달력 앱으로 내보내기') : null);
       if (focus) box.querySelector<HTMLElement>(`[data-cal="${CSS.escape(focus)}"]`)?.focus();

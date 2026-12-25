@@ -19,6 +19,8 @@ export function calc(src: string): number | null {
   const sum = (): number => { let v = mul(); for (;;) { if (s[i] === '+') { i++; v += mul(); } else if (s[i] === '-') { i++; v -= mul(); } else return v; } };
   try { const v = sum(); return i === s.length && Number.isFinite(v) ? Number(v.toPrecision(12)) : null; } catch { return null; }
 }
+/** 괄호 하나로 열고 닫기: 열린 것이 있고 앞이 수나 닫는 괄호면 닫는다 */
+export const nextParen = (s: string) => [...s].filter((c) => c === '(').length > [...s].filter((c) => c === ')').length && /[\d.)%π]$/.test(s) ? ')' : '(';
 export const showNum = (v: number) => Math.abs(v) >= 1e15 || (v !== 0 && Math.abs(v) < 1e-9) ? v.toExponential(6) : v.toLocaleString('en-US', { maximumFractionDigits: 10 });
 
 const DAY = 86_400_000, utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);

@@ -70,10 +70,11 @@ final class NewsFeed
     {
         $d = self::xml($raw)?->channel->item->description->body->data[0] ?? null;
         if ($d === null || !is_numeric($t = (string) $d->temp) || $t < -50 || $t > 60) return null;
-        $sky = match ((int) $d->pty) { 0 => (int) $d->sky === 1 ? 'sun' : 'cloud', 2, 3 => 'snow', default => 'rain' };
+        $sky = self::sky($d);
         return ['city' => '서울', 'temp' => (float) $t, 'sky' => $sky, 'text' => LocalHttp::clean((string) $d->wfKor, 10)];
     }
-    private static function xml(string $raw): ?\SimpleXMLElement
+    public static function sky(\SimpleXMLElement $d): string { return match ((int) $d->pty) { 0 => (int) $d->sky === 1 ? 'sun' : 'cloud', 2, 3 => 'snow', default => 'rain' }; }
+    public static function xml(string $raw): ?\SimpleXMLElement
     {
         if ($raw === '' || stripos($raw, '<!DOCTYPE') !== false || stripos($raw, '<!ENTITY') !== false) return null; // 외부 파일을 읽게 하는 XML은 받지 않는다
         $was = libxml_use_internal_errors(true);
@@ -83,7 +84,7 @@ final class NewsFeed
     }
 
     /** 한꺼번에 받는다. 다른 주소로 넘기는 응답과 4MB가 넘는 응답은 버린다 */
-    private static function download(array $urls): array
+    public static function download(array $urls): array
     {
         $m = curl_multi_init(); $all = []; $out = [];
         foreach ($urls as $k => $url) {

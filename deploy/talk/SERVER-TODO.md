@@ -83,6 +83,7 @@
 
 설정할 것이 없습니다. 앱 묶음을 덮어쓰면 `talk-api/news.php`가 문체부, 복지부, 식약처, 행안부, 서울시의 새 소식 제목과 기상청 날씨를 10분마다 받아 옵니다.
 - 확인: `curl.exe -s https://kkakkabatalk.com/talk-api/news.php`에 `news`와 `weather`가 나옴
+- 도시 날씨 확인: `curl.exe -s "https://kkakkabatalk.com/talk-api/city-weather.php?city=busan"`에 `hours`와 `days`가 나옴. 같은 기상청 주소만 쓰므로 새로 열 것은 없음
 - `news`가 비어 있으면 PHP의 `curl`, `simplexml`이 켜져 있는지, 서버 PC에서 밖으로 나가는 443이 열려 있는지 보고 `logs\error.log`의 `[talk-api] news` 줄을 기록에 적습니다.
 
 ## 5-5. 로그인할 때 나오는 matrix 화면 없애기 (12-20 추가)

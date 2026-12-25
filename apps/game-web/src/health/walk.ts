@@ -1,0 +1,24 @@
+/** 걷기 단추: 누른 동안만 휴대폰 흔들림으로 걸음을 어림한다(센서가 없으면 1분에 100보로 어림). 길과 위치는 적지 않는다 */
+import { fmtNum, h, toast, tr } from '../ui/dom.ts';
+import { stepCounter } from './health.ts';
+
+/** save: 끝났을 때 걸음과 분을 돌려준다. again: 적을 것이 없을 때 */
+export function walkBox(save: (steps: number, min: number) => void, again: () => void, live: (steps: number) => void = () => {}): { el: HTMLElement; stop: () => void } {
+  let off: (() => void) | null = null, busy = false;
+  const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, '0:00 · 0보'), btn = h('button', { type: 'button', class: 'btn btn--mint' }, '걷기 시작');
+  btn.addEventListener('click', async () => {
+    if (off) { off(); return; } if (busy) return; busy = true;
+    const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
+    if (D?.requestPermission && (await D.requestPermission().catch(() => 'denied')) !== 'granted') toast('움직임 허락이 없어 시간으로 어림해요.');
+    busy = false; const c = stepCounter(), t0 = Date.now(); let sensed = false;
+    const on = (e: DeviceMotionEvent) => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; sensed = true; c.push(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0), e.timeStamp); };
+    addEventListener('devicemotion', on); btn.textContent = tr('걷기 끝');
+    const tick = window.setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), n = sensed ? c.count : Math.floor(s / 60 * 100); live(n); out.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtNum(n)}${tr('보')}${sensed ? '' : ` (${tr('어림')})`}`; }, 1000);
+    off = () => {
+      removeEventListener('devicemotion', on); clearInterval(tick); off = null; btn.textContent = tr('걷기 시작'); const min = Math.round((Date.now() - t0) / 60_000), n = sensed ? c.count : min * 100;
+      if (min >= 10) void import('../talk/talk-points.ts').then((m) => m.evt('walk', `walk:${Date.now()}`)).catch(() => {});
+      if (min >= 1 || n > 0) { save(n, min); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else again();
+    };
+  });
+  return { el: h('div', { class: 'hl-timer' }, out, btn), stop: () => off?.() };
+}
