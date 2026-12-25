@@ -3,7 +3,7 @@ import { today } from '../ui/today.ts';
 import { EFFORT, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
-import { api, type Coupon, type InviteView, type MissionsView, type StampsView } from '../api/index.ts';
+import { api, type Coupon, type InviteView, type MissionsView, type ShopStampCard, type StampsView } from '../api/index.ts';
 import { raw, fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import type { Act } from '../talk/earn-data.ts';
@@ -136,10 +136,19 @@ function referralBox(reload: () => void): HTMLElement {
 }
 
 /** 매장 단골 스탬프: 하루 1개, 10개 모으면 포인트 */
+const stampRow = (n: number, goal: number) => h('div', { class: 'stp__row', role: 'img', 'aria-label': `스탬프 ${n}/${goal}개` }, ...Array.from({ length: goal }, (_, i) => h('span', { class: `stp__dot${i < n ? ' is-on' : ''}`, 'aria-hidden': 'true' }, i < n ? '★' : '')));
+/** 쇼핑몰 가게 도장판 하나. 다 찬 판은 포인트 받기 단추가 나온다 */
+export function shopCard(s: ShopStampCard, v: StampsView, reload: () => void) {
+  return h('li', { class: 'stp-card' }, h('div', { class: 'stp-card__h' }, h('a', { href: `#/mall?shop=${encodeURIComponent(s.shopId)}` }, raw(s.name)), h('span', { class: 'num' }, `${s.ready ? v.goal : s.stamps}/${v.goal}`)),
+    stampRow(s.ready ? v.goal : s.stamps, v.goal), s.rewards ? h('p', { class: 'muted num' }, `완성 ${s.rewards}번`) : null,
+    s.ready ? claimBtn(`도장판 완성! ${fmtNum(v.points)}P 받기`, false, async () => {
+      const r = await api.raw<{ credited: number; balance: number }>('POST', `/v1/stamps/shop/${encodeURIComponent(s.shopId)}`); play('coin'); toast(`가게 도장 +${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
+    }) : null);
+}
 export function stampBox(storeId: string, v: StampsView, reload: () => void) {
   const mine = v.stores.find((x) => x.storeId === storeId) ?? { stamps: 0, rewards: 0 };
   return h('div', { class: 'stp', 'data-feature': 'stamps' },
-    h('div', { class: 'stp__row', role: 'img', 'aria-label': `스탬프 ${mine.stamps}/${v.goal}개` }, ...Array.from({ length: v.goal }, (_, i) => h('span', { class: `stp__dot${i < mine.stamps ? ' is-on' : ''}`, 'aria-hidden': 'true' }, i < mine.stamps ? '★' : ''))),
+    stampRow(mine.stamps, v.goal),
     h('p', { class: 'muted num' }, `${mine.stamps}/${v.goal}개 · 다 모으면 ${fmtNum(v.points)}P${mine.rewards ? ` · 완성 ${mine.rewards}번` : ''}`),
     v.qr && !v.stampedToday ? h('p', {}, '매장 계산대의 도장 QR을 휴대폰 카메라로 찍으면 하루 1개 받아요.')
       : claimBtn(v.stampedToday ? '오늘 스탬프는 찍었어요' : '오늘 스탬프 찍기', v.stampedToday, () => stampNow(storeId, undefined, reload)));
@@ -154,12 +163,16 @@ export const stampQrPage = (code: string) => page('매장 도장', async (el) =>
   el.replaceChildren(sheet('sq-h', store.name, null, h('p', {}, '방문 도장을 하루 1개 받을 수 있어요.'),
     claimBtn('도장 받기', false, () => stampNow(store.id, code, () => { location.hash = '#/stamps'; }))));
 });
-export const stampsPage = () => page('단골 스탬프', async (el) => {
+export const stampsPage = () => page('단골 스탬프', async (el, reload) => {
   const [v, cat] = await Promise.all([api.stamps(), loadStores()]);
   const name = (id: string) => cat.stores.find((s) => s.id === id)?.name ?? id;
   el.replaceChildren(
+    v.shops ? sheet('sp-m', '쇼핑몰 가게 도장', v.shops.length ? h('span', { class: 'muted num' }, `가게 ${v.shops.length}곳`) : null,
+      v.shops.length ? h('ul', { class: 'stp-cards' }, ...v.shops.map((s) => shopCard(s, v, reload))) : h('p', { class: 'muted' }, '아직 도장이 없어요. 쇼핑몰에서 주문하고 상품을 받으면 저절로 찍혀요.'),
+      h('p', { class: 'muted' }, `가게마다 하루 1개, 1,000원부터 세요. ${v.goal}개를 모으면 누구나 ${fmtNum(v.points)}P를 받아요. 취소하거나 반품하면 도장도 빠져요.`),
+      v.shops.length ? null : h('a', { class: 'btn btn--ghost btn--block', href: '#/mall' }, '쇼핑몰 둘러보기')) : '',
     sheet('sp-h', '내 단골 매장', h('span', { class: 'muted' }, v.stampedToday ? '오늘 찍음' : '오늘 1개 가능'),
-      v.stores.length ? h('ul', { class: 'stp-list' }, ...v.stores.map((s) => h('li', {}, h('a', { href: `#/store/${s.storeId}` }, name(s.storeId)), h('span', { class: 'num' }, `★ ${s.stamps}/${v.goal}`))))
+      v.stores.length ? h('ul', { class: 'stp-list' }, ...v.stores.map((s) => h('li', {}, h('a', { href: `#/store/${s.storeId}` }, name(s.storeId)), h('span', { class: 'num' }, `${s.stamps}/${v.goal}`), stampRow(s.stamps, v.goal))))
         : h('p', { class: 'muted' }, v.qr ? '매장 계산대의 도장 QR을 찍으면 하루 1개 받아요.' : '매장 화면에서 하루 1번 스탬프를 찍을 수 있어요.')),
     sheet('sp-a', '스탬프 찍을 매장 고르기', null, h('div', { class: 'strip' }, ...cat.stores.slice(0, 20).map((s) => h('a', { class: 'chip', href: `#/store/${s.id}` }, s.name)))),
     h('p', { class: 'notice' }, `동네 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));

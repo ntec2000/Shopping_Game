@@ -1,6 +1,7 @@
 /**
  * 경품 돌림판 (칸 크기가 서로 다름). 상품 칸에는 사진과 이름이 들어간다.
  * - 평소에는 천천히 돈다. spinTo(i): 서버가 정한 칸이 위쪽 바늘(또는 화살이 꽂히는 곳)에 오도록 감속해 멈춘다.
+ * - onFlick(run): 손으로 옆으로 밀거나 돌려도 시작한다. 얼마나 세게 돌리든 멈출 칸은 서버가 정한다.
  * - shoot(i): 아래에서 화살이 날아가 위쪽 칸에 꽂힌다 (활쏘기 연출). 결과는 이미 정해져 있다.
  */
 import { h, prefersReducedMotion, svg, tr } from './dom.ts';
@@ -40,8 +41,22 @@ export function prizeWheel(slices: PrizeSlice[]) {
   const el = h('div', { class: 'pw' }, h('span', { class: 'pw__pin', 'aria-hidden': 'true' }), board, arrow);
   let angle = 0, speed = 0.12, raf = 0, last = 0, stopped = false;
   const apply = () => disc.setAttribute('transform', `rotate(${angle % 360} ${R} ${R})`);
-  const idle = (t: number) => { if (stopped) return; if (last) angle += speed * (t - last); last = t; apply(); raf = requestAnimationFrame(idle); };
-  if (!prefersReducedMotion()) raf = requestAnimationFrame(idle);
+  let seen = false;
+  const idle = (t: number) => { if (stopped || (seen && !el.isConnected)) return; seen ||= el.isConnected; // 화면을 나가면 멈춘다
+    if (last) angle += speed * (t - last); last = t; apply(); raf = requestAnimationFrame(idle); };
+  const rest = () => { stopped = false; last = 0; if (!prefersReducedMotion()) raf = requestAnimationFrame(idle); };
+  rest();
+  function onFlick(run: () => void) {
+    let at: number | null = null, moved = 0, spinning = false;
+    const deg = (e: PointerEvent) => { const b = board.getBoundingClientRect(); return (Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180) / Math.PI; };
+    const end = (go: boolean) => { if (at === null) return; at = null; if (go && Math.abs(moved) > 12) { spinning = true; run(); } else rest(); };
+    el.classList.add('pw--flick');
+    el.addEventListener('pointerdown', (e) => { if (spinning || !e.isPrimary || el.classList.contains('is-off')) return; at = deg(e); moved = 0; stopped = true; cancelAnimationFrame(raf); el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => { if (at === null) return; const now = deg(e), d = ((now - at + 540) % 360) - 180; at = now; moved += d; angle += d; apply(); });
+    el.addEventListener('pointerup', () => end(true)); el.addEventListener('pointercancel', () => end(false));
+    /** 요청이 실패했을 때 다시 돌릴 수 있게 */
+    return () => { spinning = false; rest(); };
+  }
   /** i번 칸 가운데쯤이 위쪽(0도)에 오는 각도 */
   const targetFor = (i: number) => { const s = slices[i]!, a0 = starts[i]!, w = (s.weight / total) * 360; return 360 - (a0 + w * (0.25 + Math.random() * 0.5)); };
   function spinTo(i: number, ms = 3600): Promise<void> {
@@ -60,5 +75,5 @@ export function prizeWheel(slices: PrizeSlice[]) {
     await spin; el.classList.add('is-hit');
   }
   const dispose = () => { stopped = true; cancelAnimationFrame(raf); };
-  return { el, spinTo, shoot, dispose };
+  return { el, spinTo, shoot, dispose, onFlick };
 }

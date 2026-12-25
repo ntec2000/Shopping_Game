@@ -1,0 +1,24 @@
+import type { BadgeStats } from '../api/types.ts';
+
+/** 수집 배지: 포인트 없이 기록만 모은다. 숫자는 서버가 센다. 단계마다 색이 짙어진다(동·은·금·보라). */
+export const BADGES: { key: keyof BadgeStats; icon: string; name: string; unit: string; tiers: number[] }[] = [
+  { key: 'attendance', icon: '📅', name: '꾸준한 출석', unit: '일 출석', tiers: [1, 7, 30, 100] },
+  { key: 'quizAnswered', icon: '🧠', name: '퀴즈 탐험가', unit: '문제 풀이', tiers: [10, 100, 1000, 5000] },
+  { key: 'quizCorrect', icon: '✅', name: '척척박사', unit: '문제 정답', tiers: [10, 100, 1000, 3000] },
+  { key: 'quizCategories', icon: '🗺️', name: '두루 아는 사람', unit: '분야 도전', tiers: [3, 10, 25, 45] },
+  { key: 'quizPerfect', icon: '💯', name: '만점왕', unit: '번 만점', tiers: [1, 5, 20, 50] },
+  { key: 'auctionWins', icon: '🔨', name: '깎기 고수', unit: '번 낙찰', tiers: [1, 5, 20, 50] },
+  { key: 'liveEntries', icon: '⏰', name: '실시간 경매 단골', unit: '번 참여', tiers: [1, 10, 30, 100] },
+  { key: 'liveWins', icon: '🏆', name: '실시간 경매 승자', unit: '번 낙찰', tiers: [1, 3, 10, 30] },
+  { key: 'streak', icon: '🔥', name: '빠짐없는 발걸음', unit: '일 연속 출석', tiers: [3, 7, 30, 100] },
+  { key: 'orders', icon: '🛍️', name: '동네 단골손님', unit: '번 주문 완료', tiers: [1, 5, 20, 50] },
+  { key: 'shops', icon: '🏪', name: '가게 탐방가', unit: '곳에서 주문', tiers: [1, 3, 10, 30] },
+  { key: 'stampCards', icon: '💮', name: '도장판 수집가', unit: '판 완성', tiers: [1, 3, 10, 30] },
+  { key: 'videos', icon: '🎬', name: '영상 감상가', unit: '편 시청', tiers: [1, 30, 100, 300] },
+  { key: 'miniGames', icon: '🎮', name: '미니게임 마니아', unit: '판 완료', tiers: [10, 50, 200, 500] },
+];
+
+export const badgeLevel = (v: number, tiers: number[]) => tiers.filter((t) => v >= t).length;
+
+/** 서버가 세어 준 배지만 보인다(옛 서버에는 쇼핑 배지가 없다) */
+export const shownBadges = (stats: BadgeStats) => BADGES.filter((b) => stats[b.key] !== undefined);

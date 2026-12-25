@@ -5,7 +5,7 @@ import { PROFILE2, STATUS_TTL, setStatus, setLinks, setBirthday, statusNow } fro
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import type { MatrixClient } from './matrix.ts';
 import { api } from '../api/index.ts';
-import { BADGES, badgeLevel } from '../pages/badges.ts';
+import { BADGES, badgeLevel } from '../pages/badge-data.ts';
 import './world-ui.css';
 
 const badgeText = (id: string, lv: number) => { const b = BADGES.find((x) => x.key === id); return b ? `${b.icon} ${tr(b.name)} ${tr(['동', '은', '금', '보라'][lv - 1] ?? '')}` : ''; };
@@ -23,7 +23,7 @@ export async function editProfileExtra(c: MatrixClient) {
   const day = h('input', { class: 'inp', type: 'number', min: 1, max: 31, 'aria-label': '생일 일', value: p.birthday?.d ?? own.birthday?.d ?? '' });
   const shelf = h('div', {}, h('p', {}, '배지를 불러오고 있어요.')); let picks: { id: string; lv: number; el: HTMLInputElement }[] | undefined;
   void api.badges().then(({ stats }) => {
-    picks = BADGES.map((b) => ({ b, lv: badgeLevel(stats[b.key], b.tiers) })).filter((x) => x.lv > 0).map(({ b, lv }) => ({ id: b.key, lv, el: h('input', { type: 'checkbox', 'aria-label': b.name, checked: p.showcase.some((x) => x.id === b.key) }) }));
+    picks = BADGES.map((b) => ({ b, lv: badgeLevel(stats[b.key] ?? 0, b.tiers) })).filter((x) => x.lv > 0).map(({ b, lv }) => ({ id: b.key, lv, el: h('input', { type: 'checkbox', 'aria-label': b.name, checked: p.showcase.some((x) => x.id === b.key) }) }));
     set(shelf, ...(picks.length ? picks.map((x) => h('label', {}, x.el, badgeText(x.id, x.lv))) : [h('p', {}, '아직 얻은 배지가 없어요.')]));
   }, () => set(shelf, h('p', {}, '배지를 불러오지 못했어요.')));
   const m = openModal(h('div', { class: 'sheet talk-world' }, h('h2', {}, '상태·링크·생일'), h('p', {}, '공개한 항목은 내 아이디를 아는 사람이 볼 수 있어요. 상태는 시간이 지나면 이 앱에서 숨겨져요. 서버 원본의 자동 삭제는 아니에요.'),
