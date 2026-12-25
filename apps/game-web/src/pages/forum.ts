@@ -121,6 +121,7 @@ export function forum(onView?: (v: 'gallery' | 'days') => void) {
     const build = (): HTMLElement[] => {
       const nav = h('nav', { class: 'fm-nav', 'aria-label': '게시판' }), home = space ? href('club', space.id) : '#/club', tab = (label: string | Text, on: boolean, run: () => void) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: run }, label);
       if (here) nav.append(h('a', { href: home, onclick: () => { hitNext = true; } }, 'HIT'), h('a', { href: home }, '전체')); else nav.append(tab('HIT', hit, () => { hit = true; redraw(); }), tab('전체', !hit, () => { hit = false; redraw(); }));
+      if (isSquare(space?.id) && featureOn('boardrank')) nav.append(h('a', { href: '#/ranking/board' }, '커뮤니티 순위'));
       nav.append(...siblings.map((r) => h('a', { href: href('board', r.id), ...(r.id === here ? { 'aria-current': 'page' } : {}) }, raw(str(r.title, 20)))));
       const order = h('select', { 'aria-label': '정렬' }, ...ORDERS.filter(([k]) => k !== 'view' || all.some((x) => x.views !== undefined)).map(([k, t]) => h('option', { value: k }, t))) as HTMLSelectElement; order.value = s.order; order.onchange = () => { s = { ...s, order: order.value as Order }; shown = 30; body(); };
       const on = [s.photo, s.video, s.mine, s.unread, s.hideNotice, s.t16].filter(Boolean).length; body();

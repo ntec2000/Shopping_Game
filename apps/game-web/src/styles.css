@@ -1065,8 +1065,8 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 .lv-1 .bdg__icon { background: var(--lime-wash); box-shadow: 0 0 0 3px var(--ink); }
 .lv-2 .bdg__icon { background: #eef0f4; box-shadow: 0 0 0 3px var(--line); }
 .lv-3 .bdg__icon { background: var(--lime-wash); box-shadow: 0 0 0 3px var(--line); }
-.lv-4 .bdg__icon { background: var(--purple-wash); box-shadow: 0 0 0 3px var(--purple); }
-.lv-4 { border-color: var(--purple); }
+.lv-4 .bdg__icon { background: var(--lime); box-shadow: 0 0 0 3px var(--ink); }
+.lv-4 { border-color: var(--ink); }
 .bdg__text { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .bdg__text b { display: flex; gap: 6px; align-items: center; }
 .bdg__tier { font-size: .8125rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--purple-wash); color: var(--purple-ink); }

@@ -1,10 +1,8 @@
 import { api } from '../api/index.ts';
-import { badgeLevel, shownBadges } from './badge-data.ts';
 import { fmtNum, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
+import { BADGES, badgeLevel, TIER } from './badges-data.ts';
 import { loading, retryView } from './common.ts';
-
-const TIER = ['동', '은', '금', '보라'];
 
 export function badgesPage(): Page {
   const el = h('div', {});
@@ -12,13 +10,13 @@ export function badgesPage(): Page {
     set(el, loading(3));
     try {
       const { stats } = await api.badges();
-      const list = shownBadges(stats), got = list.reduce((a, b) => a + badgeLevel(stats[b.key] ?? 0, b.tiers), 0), all = list.length * 4;
+      const list = BADGES.filter((b) => stats[b.key] !== undefined), got = list.reduce((a, b) => a + badgeLevel(stats[b.key]!, b.tiers), 0), all = list.length * 4;
       set(el,
         h('section', { class: 'sheet' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '내 배지'), h('span', { class: 'muted num' }, `${got} / ${all}단계`)),
           h('p', { class: 'muted' }, '놀면서 쌓인 기록으로 배지가 자라요. 배지는 포인트를 주지 않는 기념품이에요.')),
         h('ul', { class: 'bdg' }, ...list.map((b) => {
-          const v = stats[b.key] ?? 0, lv = badgeLevel(v, b.tiers), next = b.tiers[lv];
+          const v = stats[b.key]!, lv = badgeLevel(v, b.tiers), next = b.tiers[lv];
           const prev = lv ? b.tiers[lv - 1]! : 0;
           const p = next === undefined ? 1 : (v - prev) / (next - prev);
           return h('li', { class: `bdg__item lv-${lv}` },

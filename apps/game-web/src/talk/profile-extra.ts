@@ -5,10 +5,10 @@ import { PROFILE2, STATUS_TTL, setStatus, setLinks, setBirthday, statusNow } fro
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import type { MatrixClient } from './matrix.ts';
 import { api } from '../api/index.ts';
-import { BADGES, badgeLevel } from '../pages/badge-data.ts';
+import { BADGES, badgeLevel } from '../pages/badges-data.ts';
 import './world-ui.css';
 
-const badgeText = (id: string, lv: number) => { const b = BADGES.find((x) => x.key === id); return b ? `${b.icon} ${tr(b.name)} ${tr(['동', '은', '금', '보라'][lv - 1] ?? '')}` : ''; };
+const badgeText = (id: string, lv: number) => { const b = BADGES.find((x) => x.key === id); return b ? `${b.icon} ${tr(b.name)} ${tr(['동', '은', '금', '검정'][lv - 1] ?? '')}` : ''; };
 
 const button = (label: string, run: () => Promise<unknown>) => actBtn(label, 'btn--ghost', run);
 export async function editProfileExtra(c: MatrixClient) {

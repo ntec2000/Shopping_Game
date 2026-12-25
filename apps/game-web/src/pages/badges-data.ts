@@ -1,6 +1,6 @@
-import type { BadgeStats } from '../api/types.ts';
+import type { BadgeStats } from '../api/index.ts';
 
-/** 수집 배지: 포인트 없이 기록만 모은다. 숫자는 서버가 센다. 단계마다 색이 짙어진다(동·은·금·보라). */
+/** 수집 배지: 포인트 없이 기록만 모은다. 숫자는 서버가 센다. 단계마다 색이 짙어진다(동·은·금·검정). */
 export const BADGES: { key: keyof BadgeStats; icon: string; name: string; unit: string; tiers: number[] }[] = [
   { key: 'attendance', icon: '📅', name: '꾸준한 출석', unit: '일 출석', tiers: [1, 7, 30, 100] },
   { key: 'quizAnswered', icon: '🧠', name: '퀴즈 탐험가', unit: '문제 풀이', tiers: [10, 100, 1000, 5000] },
@@ -16,9 +16,18 @@ export const BADGES: { key: keyof BadgeStats; icon: string; name: string; unit: 
   { key: 'stampCards', icon: '💮', name: '도장판 수집가', unit: '판 완성', tiers: [1, 3, 10, 30] },
   { key: 'videos', icon: '🎬', name: '영상 감상가', unit: '편 시청', tiers: [1, 30, 100, 300] },
   { key: 'miniGames', icon: '🎮', name: '미니게임 마니아', unit: '판 완료', tiers: [10, 50, 200, 500] },
+  // 커뮤니티: 게시판·모임·스토리에 쓴 것. 서버가 하루 인정 횟수까지 센다
+  { key: 'posts', icon: '✏️', name: '이야기꾼', unit: '개 글', tiers: [1, 20, 100, 300] },
+  { key: 'comments', icon: '💬', name: '댓글 단짝', unit: '개 댓글', tiers: [10, 100, 500, 2000] },
+  { key: 'photoPosts', icon: '📷', name: '사진 기록가', unit: '개 사진·영상 글', tiers: [1, 10, 50, 200] },
+  { key: 'longPosts', icon: '📖', name: '긴 글 작가', unit: '개 긴 글', tiers: [1, 10, 30, 100] },
+  { key: 'boardDays', icon: '🔥', name: '커뮤니티 단골', unit: '일 활동', tiers: [1, 7, 30, 100] },
 ];
+export const TIER = ['동', '은', '금', '검정'];
+/** 방금 이 숫자가 되어 새로 얻은 배지. 글과 댓글은 하나씩 늘어서 단계에 닿는 순간이 한 번뿐이다. 날 수는 하루 내내 같아서 뺀다 */
+export function justEarned(kind: string, counts: Partial<BadgeStats>) {
+  const keys: (keyof BadgeStats)[] = kind === 'comment' ? ['comments'] : kind === 'media' ? ['posts', 'photoPosts'] : kind === 'blog' ? ['posts', 'longPosts'] : kind === 'post' ? ['posts'] : [];
+  return BADGES.flatMap((b) => { const i = keys.includes(b.key) ? b.tiers.indexOf(counts[b.key] ?? -1) : -1; return i < 0 ? [] : [{ badge: b, tier: TIER[i]! }]; });
+}
 
 export const badgeLevel = (v: number, tiers: number[]) => tiers.filter((t) => v >= t).length;
-
-/** 서버가 세어 준 배지만 보인다(옛 서버에는 쇼핑 배지가 없다) */
-export const shownBadges = (stats: BadgeStats) => BADGES.filter((b) => stats[b.key] !== undefined);
