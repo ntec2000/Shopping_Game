@@ -29,12 +29,12 @@ $put = function (int $daysAgo, int $amt, string $key) use ($db, $led, $uid, $now
     $kstNoon = strtotime(gmdate('Y-m-d', intdiv($now, 1000) + 9 * 3600) . ' 12:00:00 UTC') - 9 * 3600 - $daysAgo * 86400;
     $db->run('UPDATE kg_reward_ledger SET created_at = ? WHERE user_id = ? AND source_key = ?', [Db::msToDt($kstNoon * 1000), $uid, $key]);
 };
-$put(2, 300, 'test:s1');
-$put(2, 200, 'test:s2');
-$put(1, -100, 'test:s3');
-$put(0, 50, 'test:s4');
+$put(2, 300, 'zz:s1');
+$put(2, 200, 'zz:s2');
+$put(1, -100, 'zz:s3');
+$put(0, 50, 'zz:s4');
 $put(0, 400, 'merge:x');
-$put(40, 70, 'test:old');
+$put(40, 70, 'zz:old');
 
 [$c, $s] = $app->handle(new Request('GET', '/v1/rewards/stats', $ck, '', ['days' => '7']));
 $check($c === 200 && count($s['days']) === 7 && $s['range']['days'] === 7, '7일');
