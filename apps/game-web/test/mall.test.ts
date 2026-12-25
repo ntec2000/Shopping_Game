@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, splitFacts, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
+import { bestCoupon, bizNoOk, cartTotals, checkProduct, chosung, cleanProduct, splitFacts, findProducts, matches, percentOff, pickupFrom, priceOf, putLine, roomFor, stockOf, unitPrice, variantKeys, type Product } from '../src/mall/product.ts';
 import { blank, cleanBlock, cleanPage, draftPage, goHref, moveBlock, newBlock, KINDS, type Kind, type Template, TEMPLATES } from '../src/mall/blocks.ts';
 const now = Date.parse('2026-12-21T10:00:00+09:00'); // 월요일
 const make = (o: Partial<Product> = {}) => cleanProduct({ id: 'p1', shopId: 's1', name: '수제 딸기잼 300g', category: '식품', price: 12000, sale: 9000, photos: ['uploads/a.webp'], stock: 5, keywords: ['잼'], unit: { amount: 300, unit: 'g' }, page: [{ t: 'text', text: '달아요' }], status: 'open', ...o });
@@ -22,6 +22,11 @@ test('찾기: 초성, 여러 낱말, 거르기와 순서', () => {
 test('찾아가는 시각은 문 여는 시간 안에서', () => {
   const s = { open: 600, close: 1200, offDays: [2] }, at = (iso: string) => Date.parse(`${iso}:00+09:00`);
   assert.equal(pickupFrom(s, 60, now), at('2026-12-21T11:00')); assert.equal(pickupFrom(s, 60, at('2026-12-21T19:30')), at('2026-12-23T10:30'), '화요일은 쉰다'); assert.equal(pickupFrom({ ...s, offDays: [0, 1, 2, 3, 4, 5, 6] }, 60, now), null);
+});
+test('이미 담은 것까지 합쳐 남은 수량만큼만 담는다', () => {
+  const p = make(), at = (qty: number) => roomFor(qty ? [{ id: 'p1', key: '', qty }] : [], p); assert.deepEqual([at(0), at(3), at(5), at(7)], [{ had: 0, room: 5 }, { had: 3, room: 2 }, { had: 5, room: 0 }, { had: 7, room: 0 }]);
+  const v = make({ options: [{ name: '크기', values: ['S', 'M'] }], variants: [{ key: 'S', add: 0, stock: 2 }, { key: 'M', add: 0, stock: 4 }] }), cart = [{ id: 'p1', key: 'S', qty: 2 }]; assert.equal(roomFor(cart, v, 'S').room, 0); assert.equal(roomFor(cart, v, 'M').room, 4, '옵션마다 따로 센다');
+  assert.equal(roomFor([], make({ stock: 500 })).room, 99);
 });
 test('장바구니와 할인권', () => {
   const p = make(), map = new Map([[p.id, p]]); let cart = putLine([], { id: 'p1', key: '', qty: 2 }); cart = putLine(cart, { id: 'p1', key: '', qty: 1 }); assert.equal(cart[0]!.qty, 3);

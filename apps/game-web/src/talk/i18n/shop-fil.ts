@@ -6023,6 +6023,8 @@ export const shopFil: Record<string, string> = {
   "옵션을 먼저 골라 주세요.": "Pumili muna ng option.",
   "남은 수량보다 많아요.": "Higit sa natitira.",
   "장바구니에 담았어요.": "Naidagdag sa cart.",
+  "장바구니에 이미 {0}개 있어서 {1}개만 더 담을 수 있어요.": "May {0} na sa cart mo, kaya {1} na lang ang maidaragdag.",
+  "장바구니에 이미 {0}개 있어서 더 담을 수 없어요.": "May {0} na sa cart mo, kaya hindi ka na makakapagdagdag.",
   "궁금한 점": "Tanong mo",
   "가게 주인만 보기": "Para sa may-ari lang",
   "궁금한 점을 적어 주세요.": "Ilagay ang tanong.",
