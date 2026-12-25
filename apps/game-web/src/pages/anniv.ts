@@ -12,6 +12,7 @@ import { celebrate, writeCard } from '../talk/cheer.ts';
 import { friendsOf } from '../talk/friends.ts';
 import { morning } from '../talk/app/later.ts';
 import { kindTpl } from '../talk/app/greet.ts';
+import { undo } from '../ui/alive.ts';
 
 const ART: Record<AnnivKind, Design> = { couple: 'heart', wedding: 'ring', baby: 'baby', birthday: 'cake', join: 'trophy', club: 'balloon', home: 'clover', friend: 'flower', memorial: 'candle', etc: 'star' };
 const two = (n: number) => String(n).padStart(2, '0');
@@ -23,7 +24,7 @@ function edit(c: MatrixClient, old?: Anniv) {
   const mine = () => readAnnivs(c.account.get(ANNIV)?.items);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, old ? '기념일 고치기' : '기념일 만들기'), kind, title, date, people.length ? who : null, h('p', { class: 'muted' }, '나만 볼 수 있어요. 일주일 전, 하루 전, 그날 알려 드려요. 친구를 고르면 친구 이름 옆에 디데이가 보여요.'),
     acts(actBtn('저장', 'btn--block', async () => { if (!pick.value()) throw new Error('날짜를 골라 주세요.'); const [y, mo, d] = pick.value().split('-').map(Number); await c.setAccount(ANNIV, { items: putAnniv(mine(), { id: old?.id ?? crypto.randomUUID(), title: title.value, kind: kind.value, y, m: mo, d, ...(who.value && { who: who.value }) }) }); m.close(); toast('기념일을 저장했어요.'); }),
-    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); }) : null)), { label: '기념일' });
+    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await c.setAccount(ANNIV, { items: mine().filter((x) => x.id !== old.id) }); m.close(); undo('기념일을 지웠어요.', () => c.setAccount(ANNIV, { items: [...mine(), old] })); }) : null)), { label: '기념일' });
 }
 export function annivPage(): Page {
   const page = talkPage('기념일', (c) => {

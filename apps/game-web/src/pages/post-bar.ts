@@ -4,7 +4,7 @@
  * 그래서 리포스트한 사람이 남의 글을 고칠 수 없고, 원작자가 고치거나 지우면 여기에도 그대로 나타난다.
  */
 import { h, raw, toast, tr } from '../ui/dom.ts';
-import { icChat, icon } from '../ui/icons.ts';
+import { icChat, icHeart, icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, client, dataUrl, message, paint, time, txnId } from '../talk/session.ts';
 import { kindOf, stateOf, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
@@ -19,7 +19,8 @@ import { action, dialog, events, field, href, ownerOf, photoInput, record, safeT
 import { fileRow, filesOf } from './post-tools.ts';
 import { boardCard, COMMENT_PHOTO, commentList, commentsOf, commentsOff, feel, nameOf, photoGrid, REPLY_TO, storyPhotos, who } from './post-card.ts';
 
-export const icHeart = icon('M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.3C20.5 14.8 12 20 12 20z'), icRepost = icon('M7 4L4 7l3 3', 'M4 7h12a3 3 0 0 1 3 3v2', 'M17 20l3-3-3-3', 'M20 17H8a3 3 0 0 1-3-3v-2'), icSend = icon('M4 5h16l-7 15-2.5-7.5z', 'M10.5 12.5L20 5'), icPhoto = icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'), icPen = icon('M4 20l1-4L16 5l3 3L8 19z');
+export { icHeart };
+export const icRepost = icon('M7 4L4 7l3 3', 'M4 7h12a3 3 0 0 1 3 3v2', 'M17 20l3-3-3-3', 'M20 17H8a3 3 0 0 1-3-3v-2'), icSend = icon('M4 5h16l-7 15-2.5-7.5z', 'M10.5 12.5L20 5'), icPhoto = icon('M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'), icPen = icon('M4 20l1-4L16 5l3 3L8 19z');
 const fail = (e: unknown) => toast(message(e), 'err');
 
 /** 이 글의 리포스트: 한 사람 한 번 */

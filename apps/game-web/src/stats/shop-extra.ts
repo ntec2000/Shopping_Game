@@ -4,6 +4,7 @@ import { fmtNum, h, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import { btn } from '../mall/ui.ts';
 import { rate, type AdRow, type Stat } from './calc.ts';
 import { bars, delta, note, say } from './view.ts';
+import { sure } from '../ui/sure.ts';
 
 export const adHref = (id: string) => `#/insight?k=ad&s=${encodeURIComponent(id)}`;
 
@@ -65,7 +66,7 @@ export function pairBox(): HTMLElement {
     const side = (x: Side, best: boolean) => { const r = rate(x.click, x.show); return h('div', { class: best ? 'is-best' : undefined }, h('span', {}, raw(x.title)), h('b', { class: 'num' }, raw(r === null ? '-' : `${r}%`)), h('small', { class: 'num' }, raw(say('노출 {0}, 누름 {1}', fmtNum(x.show), fmtNum(x.click)))), best ? h('small', {}, '더 많이 눌렀어요') : null); };
     const word = p.verdict === 'early' ? (p.ended ? '자료가 적어서 알 수 없었어요.' : '아직 알 수 없어요. 조금 더 모아 볼게요.') : p.verdict === 'same' ? '뚜렷한 차이가 없어요. 마음에 드는 쪽을 쓰면 돼요.' : null;
     return h('div', { class: 'st-pair' }, h('p', { class: 'muted num' }, raw(say('{0}부터 {1}일', p.from, p.days)), p.ended ? ' · 끝남' : null), h('div', { class: 'st-two' }, side(p.a, p.verdict === 'a'), side(p.b, p.verdict === 'b')), word ? h('p', {}, word) : null,
-      p.ended ? null : btn('비교 끝내기', 'btn--ghost btn--sm', async () => { if (!confirm(tr('비교를 끝낼까요? 두 광고는 그대로 나가요.'))) return; await api.raw('POST', `/v1/stats/pairs/${p.id}/end`, {}); await load(); }));
+      p.ended ? null : btn('비교 끝내기', 'btn--ghost btn--sm', async () => { if (!await sure(tr('비교를 끝낼까요? 두 광고는 그대로 나가요.'))) return; await api.raw('POST', `/v1/stats/pairs/${p.id}/end`, {}); await load(); }));
   };
   void load().catch(() => box.remove()); return box;
 }

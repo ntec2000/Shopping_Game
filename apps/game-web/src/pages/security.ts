@@ -17,6 +17,7 @@ import { clearFiles, readFiles } from '../talk/guard/log.ts';
 import { MatrixError, type MatrixClient } from '../talk/matrix.ts';
 import { askNicks, idField, myId, nickOf } from '../talk/nick.ts';
 import { social } from '../ui/access-gate.ts';
+import { sure } from '../ui/sure.ts';
 
 function dropOthers(c: MatrixClient, done: () => void, only?: { id: string; name: string }) {
   const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': '비밀번호', placeholder: '비밀번호' });
@@ -66,7 +67,7 @@ export function securityPage(): Page {
       set(list, row(safe && !framed, safe && !framed ? '연결이 안전해요' : '연결이 안전하지 않아요', framed ? '다른 사이트 안에서 열렸어요. 주소를 직접 넣어 다시 여세요.' : safe ? '서버와 주고받는 내용이 암호로 보호돼요.' : 'https로 시작하는 주소로 다시 여세요.'),
         row(pin, pin ? 'PIN 잠금을 쓰고 있어요' : 'PIN 잠금이 꺼져 있어요', '남이 휴대폰을 열어도 대화를 볼 수 없게 해요.', actBtn(pin ? '바꾸기' : '켜기', 'btn--ghost btn--sm', async () => (await import('../talk/pin.ts')).openPinSetup(c.session, () => { paint(); draw(); }))),
         row(others === null ? null : others === 0, others === null ? '로그인한 기기를 확인하지 못했어요' : others ? `다른 기기 ${others}대에 로그인되어 있어요` : '이 기기에서만 로그인되어 있어요', '새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요.', others ? actBtn('모두 로그아웃', 'btn--ghost btn--sm', async () => { const n = await onlyHere(c.session.token).catch(() => null); if (n === null) { dropOthers(c, () => void load()); return; } toast(tr(`${n}대를 로그아웃시켰어요.`)); void load(); }) : undefined),
-        row(!loose, loose ? '모르는 사람의 실행 파일도 받아요' : '모르는 사람의 실행 파일을 막아요', 'APK, EXE처럼 기기에서 실행되는 파일이에요. 친구가 보낸 것도 검사하고 물어봐요.', actBtn(loose ? '막기' : '풀기', 'btn--ghost btn--sm', async () => { if (!loose && !confirm(tr('보이스피싱 앱이 들어올 수 있어요. 그래도 풀까요?'))) return; setRiskyOk(!loose); draw(); })),
+        row(!loose, loose ? '모르는 사람의 실행 파일도 받아요' : '모르는 사람의 실행 파일을 막아요', 'APK, EXE처럼 기기에서 실행되는 파일이에요. 친구가 보낸 것도 검사하고 물어봐요.', actBtn(loose ? '막기' : '풀기', 'btn--ghost btn--sm', async () => { if (!loose && !await sure(tr('보이스피싱 앱이 들어올 수 있어요. 그래도 풀까요?'))) return; setRiskyOk(!loose); draw(); })),
         row(!direct, direct ? '중계 없이 바로 연결하고 있어요' : '바로 연결할 때마다 물어봐요', '바로 연결하면 상대가 내 인터넷 주소를 알 수 있어요.', direct ? actBtn('매번 묻기', 'btn--ghost btn--sm', async () => { setDirect(false); draw(); }) : undefined),
         row(null, p2pOnly() ? '통화를 기기끼리 바로 연결만 해요' : '통화가 어려우면 중계 서버를 거쳐요', p2pOnly() ? '국외 통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.' : '와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리도 통화가 되게 해요. 중계 서버는 암호로 잠긴 소리와 화면만 전해서 내용을 볼 수 없어요.',
           actBtn(p2pOnly() ? '중계 다시 쓰기' : '바로 연결만', 'btn--ghost btn--sm', async () => { setP2pOnly(!p2pOnly()); draw(); })),

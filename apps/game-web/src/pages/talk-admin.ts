@@ -29,6 +29,7 @@ import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
 import { memberSheets, openMember } from './admin-members.ts';
+import { sure } from '../ui/sure.ts';
 
 const icNext = icon('M9 5l7 7-7 7'), icDown = icon('M6 9l6 6 6-6');
 type Role = 'owner' | 'admin' | null;
@@ -72,9 +73,9 @@ export function talkAdminPage(): Page {
     const open = () => (st.reports ?? []).filter((r) => r.state === 'open').length, owner = () => view.role === 'owner';
     const idInput = () => h('input', { class: 'inp', maxlength: 255, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
     const target = async (i: HTMLInputElement) => { const u = i.value.trim() ? await findId(c, i.value) : null; if (!u) throw new Error('아이디를 다시 확인해 주세요'); return u; };
-    const sure = (t: string, u: string) => confirm(tr(t).replace('{0}', () => id(u)));
+    const really = (t: string, u: string) => sure(tr(t).replace('{0}', () => id(u)));
     const limit = async (d: 'suspend' | 'lift', u: string) => {
-      if (!sure(d === 'suspend' ? '{0}님의 이용을 멈출까요? 글을 보내거나 새 방에 들어갈 수 없게 돼요.' : '{0}님의 이용 정지를 풀까요?', u)) return false;
+      if (!await really(d === 'suspend' ? '{0}님의 이용을 멈출까요? 글을 보내거나 새 방에 들어갈 수 없게 돼요.' : '{0}님의 이용 정지를 풀까요?', u)) return false;
       await ask(c, { do: d, user: u }); toast(d === 'suspend' ? '이용을 멈췄어요.' : '이용 정지를 풀었어요.'); return true;
     };
     const load = async () => { [view, st] = await Promise.all([ask<View>(c, { do: 'list' }), ask<Status>(c, { do: 'status' })]); await askNicks([...view.admins.map((a) => a.user), ...view.log.flatMap((x) => [x.by, x.user]), ...(st.reports ?? []).flatMap((x) => [x.sender, x.reporter])].filter((x): x is string => !!x && x.startsWith('@'))); };
@@ -103,11 +104,11 @@ export function talkAdminPage(): Page {
       const state = (u: Members['users'][number]) => u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok');
       const row = (u: Members['users'][number], no: number) => ({ cells: [bcell(raw(num(no))), bcell(h('b', {}, raw(u.name || id(u.user)))), bcell(raw(id(u.user)), true), bcell(raw(short(u.at)), true), bcell(raw(short(u.seen))), state(u)], more: [bfacts([['이름', raw(u.name || '-')], ['아이디', raw(id(u.user))], ['가입', raw(u.at ? when(u.at) : '-')], ['최근 사용', raw(u.seen ? when(u.seen) : '-')]]),
         acts(u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
-        u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!sure('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
+        u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!await really('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('임시 번호', 'btn--ghost btn--sm', async () => { (await import('../talk/temp-pass-ui.ts')).adminTempPass((q) => ask(c, q), u.user, u.name || id(u.user)); }) : null, // 서버 스위치가 꺼져 있으면 만들 때 '꺼져 있어요'가 나온다
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
-        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!confirm(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null)] });
+        owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!await sure(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null)] });
       const get = async (from = 0) => {
         const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
         try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;
@@ -118,7 +119,7 @@ export function talkAdminPage(): Page {
       return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
-          if (!confirm(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
+          if (!await sure(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
           const { user } = await ask<{ user: string }>(c, { do: 'release', name: name.value, phone: phone.value }); name.value = phone.value = ''; await askNicks([user]);
           toast(tr('풀었어요. 쓰고 있던 계정은 {0}예요.').replace('{0}', () => id(user)));
         }))];
@@ -138,7 +139,7 @@ export function talkAdminPage(): Page {
           s?.user === me ? list.length ? h('ul', { class: 'talk-list' }, ...list.map((r) => { const k = deskState(r), last = r.msgs.at(-1), who = r.members[asker(r)], name = who?.name ?? id(asker(r)); return h('li', { class: 'talk-list-entry' }, h('a', { class: 'talk-row', href: roomHref(r.id) }, avatar(name, who?.avatar, asker(r)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), h('span', { class: 'talk-kind', 'data-k': k === 'wait' ? 'shop' : 'one' }, STATES[k])), h('small', {}, raw(last?.body.slice(0, 80) ?? ''))), last ? h('span', { class: 'talk-row__m num' }, time(last.ts)) : null)); })) : note('들어온 상담이 없어요.') : null),
         owner() ? sheet('상담 톡 설정', h('label', { class: 'field' }, '답할 계정의 아이디 (관리자만)', user), h('label', { class: 'field' }, '답하는 시간 (선택)', hours), h('label', { class: 'field' }, '상담 글을 지우는 때', days), note('답할 계정의 이름과 아이디는 회원에게 보여요. 개인 계정보다 상담용 계정을 따로 만들어 쓰는 것이 좋아요.'),
           actBtn(s ? '저장' : '상담 톡 켜기', 'btn--block', async () => save({ user: await target(user), hours: hours.value.trim(), days: Number(days.value) }, '상담 톡 설정을 저장했어요.')),
-          s ? actBtn('상담 톡 끄기', 'btn--ghost btn--block', async () => { if (confirm(tr('상담 톡을 끌까요? 회원은 도움 요청으로만 물어볼 수 있어요.'))) await save({ user: '' }, '상담 톡을 껐어요.'); }) : null) : null];
+          s ? actBtn('상담 톡 끄기', 'btn--ghost btn--block', async () => { if (await sure(tr('상담 톡을 끌까요? 회원은 도움 요청으로만 물어볼 수 있어요.'))) await save({ user: '' }, '상담 톡을 껐어요.'); }) : null) : null];
     };
     const helps = () => {
       const out = h('div', {}, note('불러오는 중')), t = turn;
@@ -345,8 +346,8 @@ export function talkAdminPage(): Page {
     const admins = () => {
       const who = idInput(), change = async (d: 'add' | 'remove', u: string, done: string) => { const v = await ask<View>(c, { do: d, user: u }); toast(done); if (!v.role) { view = v; await draw(); } else await again(); };
       return [sheet('관리자', h('ul', { class: 'gd-devices' }, ...view.admins.map((a) => h('li', { class: 'talk-admin__row' }, h('b', {}, raw(id(a.user))), h('small', {}, ROLE[a.role]),
-        a.role === 'admin' && (owner() || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (sure('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
-        ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (sure('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.'), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
+        a.role === 'admin' && (owner() || a.user === me) ? actBtn(a.user === me ? '그만두기' : '해제', 'btn--ghost btn--sm', async () => { if (await really('{0}님을 관리자에서 해제할까요?', a.user!)) await change('remove', a.user!, '관리자에서 해제했어요.'); }) : null))),
+        ...(owner() ? [h('label', { class: 'field' }, '관리자로 지정할 아이디', who), actBtn('관리자로 지정', 'btn--block', async () => { const u = await target(who); if (await really('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.', u)) await change('add', u, '관리자로 지정했어요.'); }), note('아이디를 모르면 ‘회원’ 화면에서 이름으로 찾아 ‘관리자로 지정’을 눌러요.'), note('관리자는 회원, 신고, 가게, 공지를 맡아요. 정책을 바꾸고 관리자를 지정하는 일은 총관리자만 할 수 있어요.')] : [])),
         view.two === undefined ? null : twoStep(),
         owner() ? guard() : null,
         sheet('관리 기록', view.log.length ? h('ul', { class: 'gd-devices' }, ...view.log.map((x) => brow(h('b', {}, DID[x.do] ?? raw(x.do)), h('small', {}, raw(`${x.by === 'server' ? tr('서버 PC') : id(x.by)}${x.user ? ` → ${id(x.user)}` : ''}${x.what ? ` · ${x.what}` : ''} · ${when(x.at * 1000)}`))))) : note('아직 기록이 없어요.'))];

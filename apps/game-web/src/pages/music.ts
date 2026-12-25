@@ -7,6 +7,8 @@ import type { Page } from '../ui/shell.ts';
 import { now, play, repeatMode, setQueue, setVolume, stop, volume, type Repeat } from '../ui/music.ts';
 import { licName, SONGS } from '../ui/songs.ts';
 import { NATURE, natureVolume, playingNature, setNatureVolume, sleepIn, sleepLeft, stopNature, toggleNature, type Nature } from '../ui/nature.ts';
+import { playIcon } from '../ui/alive.ts';
+import { icHeart } from '../ui/icons.ts';
 
 const LIKES = 'kkb-music-likes';
 const likes = (): string[] => { try { const v = JSON.parse(localStorage.getItem(LIKES) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
@@ -32,8 +34,8 @@ export function musicPage(): Page {
       const liked = likes();
       body = h('div', { class: 'mr' }, h('div', { class: 'mu-cats' }, ...cats.map((c) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(c === cat), onclick: () => { cat = c; draw(); } }, c))),
         h('ul', { class: 'mu' }, ...shown().map((id) => { const x = SONGS[id]!, mine = liked.includes(id); return h('li', { class: 'mu-song' },
-          h('button', { type: 'button', 'aria-pressed': String(now() === id), onclick: () => now() === id ? stop() : start(id) }, h('i', { 'aria-hidden': 'true' }, now() === id ? '■' : '▶'), h('span', {}, h('b', {}, x.n), h('small', {}, `${x.by} · ${tr(x.cat)} · ${tr(licName(x))}`))),
-          h('button', { type: 'button', class: 'icon-btn', 'aria-pressed': String(mine), 'aria-label': tr(mine ? '좋아요 취소' : '좋아요'), onclick: () => { localStorage.setItem(LIKES, JSON.stringify(mine ? liked.filter((y) => y !== id) : [...liked, id])); draw(); } }, mine ? '♥' : '♡'),
+          h('button', { type: 'button', 'aria-pressed': String(now() === id), onclick: () => now() === id ? stop() : start(id) }, h('i', { 'aria-hidden': 'true' }, playIcon(now() === id, `mu${id}`)), h('span', {}, h('b', {}, x.n), h('small', {}, `${x.by} · ${tr(x.cat)} · ${tr(licName(x))}`))),
+          h('button', { type: 'button', class: 'icon-btn mu-like', 'aria-pressed': String(mine), 'aria-label': tr(mine ? '좋아요 취소' : '좋아요'), onclick: () => { localStorage.setItem(LIKES, JSON.stringify(mine ? liked.filter((y) => y !== id) : [...liked, id])); draw(); } }, icHeart()),
           h('a', { class: 'mu-src', href: x.src, target: '_blank', rel: 'noopener noreferrer' }, '출처')); })),
         shown().length ? null : h('p', { class: 'muted' }, '좋아요 한 곡이 없어요.'));
     } else {

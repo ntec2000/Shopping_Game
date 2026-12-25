@@ -8,6 +8,7 @@ import { KitError } from './kit/errors.ts';
 import { openModal } from '../ui/modal.ts';
 import { asking, roomTitle, type MatrixClient, type Room } from './matrix.ts';
 import { actBtn, client, message, roomHref, shortId, talkPage } from './session.ts';
+import { sure } from '../ui/sure.ts';
 
 interface Code { code: string; by: string; room: string | null; max: number; used: number; until: number; joins: boolean }
 interface Used { from: string | null; room: string | null; missed?: boolean; name?: string }
@@ -76,7 +77,7 @@ export function codeBox(c: MatrixClient, rooms: readonly Room[], admin: boolean)
       x.joins ? null : h('small', {}, '이미 가입한 사람만 쓸 수 있어요'),
       h('div', { class: 'adm-acts' }, actBtn('링크 복사', 'btn--sm', async () => { await navigator.clipboard.writeText(url); toast('링크를 복사했어요.'); }),
         typeof navigator.share === 'function' ? actBtn('보내기', 'btn--ghost btn--sm', async () => { try { await navigator.share({ title: tr('까까바톡 초대'), url }); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; } }) : null,
-        actBtn('지우기', 'btn--ghost btn--sm', async () => { if (!confirm(tr('이 코드를 지울까요? 이미 들어온 사람은 그대로 있어요.'))) return; await invite(c, { do: 'stop', code: x.code }); await load(); })));
+        actBtn('지우기', 'btn--ghost btn--sm', async () => { if (!await sure(tr('이 코드를 지울까요? 이미 들어온 사람은 그대로 있어요.'))) return; await invite(c, { do: 'stop', code: x.code }); await load(); })));
   };
   const load = async () => {
     try { const { codes } = await invite<{ codes: Code[] }>(c, { do: 'list', ...(only && { room: only.id }) }); set(list, ...codes.map(row)); }

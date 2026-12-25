@@ -9,6 +9,8 @@ import { actBtn, roomHref, talkPage } from '../talk/session.ts';
 import { roomTitle, type MatrixClient } from '../talk/matrix.ts';
 import { CAL, expand, monthGrid, toIcs, upsert, type CalEvent, type Freq } from '../talk/app/calendar.ts';
 import { myEvents, roomEvents } from '../talk/remind.ts';
+import { undo } from '../ui/alive.ts';
+import { sure } from '../ui/sure.ts';
 
 const DAY = 86_400_000, two = (n: number) => String(n).padStart(2, '0');
 const localInput = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -29,10 +31,10 @@ function edit(c: MatrixClient, day: number, old?: CalEvent) {
       if (!Number.isFinite(e.start)) throw new Error('언제인지 골라 주세요.');
       // 같은 시간(앞뒤 1시간 안)에 다른 일정이 있으면 한 번 묻는다
       const clash = expand([...myEvents(c), ...roomEvents(c)].filter((x) => x.id !== e.id), e.start - 3_600_000, e.start + 3_600_000).filter((o) => Math.abs(o.start - e.start) < 3_600_000);
-      if (clash.length && !confirm(`${tr('같은 시간에 일정이 있어요')}: ${clash.map((o) => o.ev.title).slice(0, 3).join(', ')}. ${tr('그래도 저장할까요?')}`)) return;
+      if (clash.length && !await sure(`${tr('같은 시간에 일정이 있어요')}: ${clash.map((o) => o.ev.title).slice(0, 3).join(', ')}. ${tr('그래도 저장할까요?')}`)) return;
       await save(c, upsert(myEvents(c), e)); m.close(); toast('일정을 저장했어요');
     }),
-    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await save(c, myEvents(c).filter((x) => x.id !== old.id)); m.close(); toast('일정을 지웠어요'); }) : null)), { label: '일정' });
+    old ? actBtn('지우기', 'btn--ghost btn--block', async () => { await save(c, myEvents(c).filter((x) => x.id !== old.id)); m.close(); undo('일정을 지웠어요.', () => c.setAccount(CAL, { events: [...myEvents(c), old] })); }) : null)), { label: '일정' });
 }
 
 export function calendarPage(): Page {

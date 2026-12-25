@@ -13,6 +13,7 @@ import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { play } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
+import { icHeart } from '../ui/icons.ts';
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -66,7 +67,7 @@ export function bidPage(): Page {
     const maxIn = h('input', { class: 'input', type: 'number', inputmode: 'numeric', step: String(r.step), min: String(min), placeholder: `최대 ${fmtNum(min * 2)}`, 'aria-label': '자동 입찰 최대가', value: r.myMax ? String(r.myMax) : '' }) as HTMLInputElement;
     const autoBtn = h('button', { class: 'btn btn--line', type: 'button', disabled: r.status !== 'live' || !nick }, r.myMax ? '자동 입찰 끄기' : '자동 입찰 켜기');
     autoBtn.addEventListener('click', () => void send(r, { max: r.myMax ? null : Number(maxIn.value) || null }, r.myMax ? '자동 입찰을 껐어요' : '최대가까지 대신 입찰해 드려요'));
-    const watch = h('button', { class: 'icon-btn bd__watch', type: 'button', 'aria-pressed': String(r.watching), 'aria-label': r.watching ? '관심 해제' : '관심 경매로' }, r.watching ? '♥' : '♡');
+    const watch = h('button', { class: 'icon-btn bd__watch', type: 'button', 'aria-pressed': String(r.watching), 'aria-label': r.watching ? '관심 해제' : '관심 경매로' }, icHeart());
     watch.addEventListener('click', () => void send(r, { watch: !r.watching }));
     const pic = h('div', { class: 'bd__pic' }, r.item.img ? h('img', { src: r.item.img, alt: '', loading: 'lazy' }) : h('span', {}, r.item.emoji), h('span', { class: 'bd__live' }, r.status === 'live' ? 'LIVE' : '마감'), watch);
 
