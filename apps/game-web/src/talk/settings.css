@@ -14,6 +14,5 @@
 .set-flip input:checked { background: var(--purple-ink, #6b45d6); } .set-flip input:checked::after { translate: 20px 0; } .set-flip input:disabled { opacity: .5; }
 .set-flip input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .set-bar { position: sticky; bottom: -1px; display: flex; gap: 6px; padding: 10px 0; background: var(--bg); } .set-bar .btn { flex: 1; min-width: 0; padding-inline: 4px; }
-.set-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; } .set-colors button { width: 46px; height: 46px; border: 2px solid var(--line); border-radius: 50%; cursor: pointer; } .set-colors [aria-checked=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
-.set-bubble { width: fit-content; margin-inline-start: auto; padding: 9px 13px; border-radius: 18px 4px 18px 18px; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
+
 .set-ul { display: grid; gap: 10px; padding-inline-start: 18px; line-height: 1.5; }

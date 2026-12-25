@@ -35,8 +35,8 @@ export function annivPage(): Page {
       const cheer = () => user ? writeCard(c, { user, to: x.a.title, tpl: 'cake', at: morning(now, x.left) }) : celebrate(ART[x.a.kind], x.a.title, tr(x.label));
       return h('li', {}, own ? h('button', { type: 'button', onclick: () => edit(c, x.a) }, ...body) : h('div', { class: 'talk-row__t' }, ...body), h('span', { class: `ann-d${x.left ? '' : ' ann-today'}` }, x.left ? raw(`D-${x.left}`) : '오늘'), x.left === 0 || user ? h('button', { type: 'button', class: 'btn btn--sm', onclick: cheer }, user ? '카드 쓰기' : '축하하기') : x.a.who ? h('button', { type: 'button', class: 'btn btn--sm', onclick: () => writeCard(c, { user: x.a.who, to: friendsOf(c).friends[x.a.who!]?.name ?? '', tpl: kindTpl[x.a.kind], at: morning(now, x.left) }) }, '카드 쓰기') : null);
     };
-    return [h('div', { class: 'ann' }, h('button', { type: 'button', class: 'btn btn--block', onclick: () => writeCard(c) }, '축하 카드 보내기'), h('a', { class: 'btn btn--ghost btn--block', href: '#/later' }, '예약함 보기'),
-      list.length ? h('ul', { class: 'ann-list' }, ...list.map(row)) : h('div', { class: 'talk-hello' }, h('p', {}, '소중한 날을 적어 두면 미리 알려 드려요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => edit(c) }, '기념일 만들기')),
+    return [h('div', { class: 'ann' }, list.length ? h('ul', { class: 'ann-list' }, ...list.map(row)) : h('div', { class: 'talk-hello' }, h('p', {}, '소중한 날을 적어 두면 미리 알려 드려요.'), h('button', { type: 'button', class: 'btn', onclick: () => edit(c) }, '기념일 만들기')),
+      acts(h('button', { type: 'button', class: 'btn btn--line', onclick: () => writeCard(c) }, '축하 카드 보내기'), h('a', { class: 'btn btn--line', href: '#/later' }, '예약함 보기')),
       h('p', { class: 'muted' }, '친구 생일은 본인이 공개한 것만 보여요.'))];
   });
   return { ...page, tools: [iconBtn(icPlus, '기념일 만들기', () => { if (client) edit(client); })] };

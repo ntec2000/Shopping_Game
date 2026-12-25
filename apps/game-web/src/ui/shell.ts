@@ -99,20 +99,19 @@ export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
     ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
-    ...[fullBtn()].filter((x) => !!x), guideBtn(route), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '앱 설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
+    ...[fullBtn()].filter((x) => !!x), guideBtn(), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '앱 설정', onclick: () => void import('../pages/talk.ts').then((x) => x.openMySettings()).catch(() => toast('설정을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icGear()));
 }
-/** 오른쪽 위 이용 가이드. 처음 온 화면이면 점을 찍는다 (내용은 누를 때 받는다) */
-const guideBtn = (_route?: string) => { const route = location.hash.split('?')[0] || '#/'; let s: string[] = []; /* 머리 줄을 다시 그릴 때 주소가 안 넘어오기도 해 지금 주소를 본다 */ try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  return h('button', { class: `icon-btn guide-btn${s.some((k) => k === '#/' ? route === k : route.startsWith(k)) ? '' : ' is-new'}`, type: 'button', 'aria-label': '이용 가이드', onclick: () => void import('./guide.ts').then((x) => x.openGuide(location.hash.split('?')[0] || '#/')) }, '?'); };
+/** 오른쪽 위 이용 가이드. 아직 한 번도 열지 않았으면 점을 찍는다 (내용은 누를 때 받는다) */
+const guideBtn = () => { let s: string[] = []; try { s = JSON.parse(localStorage.getItem('kkb-guide-seen') ?? '[]'); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  return h('button', { class: `icon-btn guide-btn${s.length ? '' : ' is-new'}`, type: 'button', 'aria-label': '이용 가이드', onclick: () => void import('./guide.ts').then((x) => x.openGuide(location.hash.split('?')[0] || '#/')) }, '?'); };
 /** 시안의 제목 아래 한 줄 */
 const SUB: Record<string, string> = { '#/perks': '광고와 출석으로 포인트 모으기', '#/bookings': '받은 견적과 예약 QR', '#/me': '내 정보와 사장님 모드' };
 function tabHead(page: Page, route: string) {
   const { title, pills } = HEADS[route]!, sub = SUB[route];
   lead.replaceChildren(...(sub ? [h('span', { class: 'tabhead__in' }, h('img', { src: './kkakkaba-app.svg', alt: '까까바톡' }), h('span', {}, route === '#/bookings' ? '견적·예약' : title, h('small', {}, sub)))]
-    : ['#/', '#/talk'].includes(route) ? [h('img', { class: 'tabhead__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }), h('span', { class: 'sr-only' }, title)] : [h('span', { class: 'tabhead__name' }, title)])); fillHead(page, route);
+    : ['#/', '#/talk'].includes(route) ? [h('img', { class: 'tabhead__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }), h('span', { class: 'sr-only' }, title)] : [h('span', { class: 'tabhead__name' }, route === '#/friends' ? '친구' : route === '#/story' ? '마이 스토리' : route === '#/club' ? '커뮤니티' : title)])); fillHead(page, route);
   const back = ['#/', '#/talk'].includes(route) ? null : h('button', { class: 'icon-btn tabhead__b', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()); // 첫 화면 둘만 빼고 늘 보인다
-  return h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, back, lead, tools),
-    pills && !talkOnly() && !['#/', '#/talk', '#/perks', '#/bookings'].includes(route) ? h('nav', { class: 'tabpills', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null);
+  return [h('header', { class: 'tabhead' }, h('div', { class: 'tabhead__row' }, back, lead, tools)), pills && !talkOnly() && !['#/', '#/talk', '#/perks', '#/bookings'].includes(route) ? h('nav', { class: 'talk-start--top headtabs', 'aria-label': '화면 나누기' }, ...pills.map(([href, label]) => h('a', { href, 'aria-current': href === route ? 'page' : undefined }, label))) : null] as const;
 }
 
 /** 까까바 앱 받기 단추를 아래에 두는 화면: 가게와 할인권을 보는 곳 */
@@ -122,15 +121,17 @@ const newsLine = () => { const b = talkLiveBar(); b.classList.add('newsline'); r
 
 /** 톡 앱의 안쪽 화면: 포인트는 모으고 쓰는 화면에서만, 소리 단추는 게임에서만 보인다 */
 const PLAY = /^#\/(game|play|arcade|open|adv|live|bid|auction2|haggle|quiz|trivia|memory|shoot|yut|sing|roulette|jackpot|farm|raffle|lotto|prize|world|board-game|3d)\b/, EARN = new RegExp(`${PLAY.source}|^#\\/(history|points|missions|goals|cards|video-ads|invite|emoticons|gifts|stamps|ledger)\\b`);
+/** 내 것을 적고 고르는 화면에는 광고를 넣지 않는다 */
+const MINE = /^#\/(tools|card|anniv|later|calendar|clock|emoticons|poll|inbox|photos|notices|profile|theme|security|simple|help|ledger|namecards|interpret|music|ticker|interests|insight|ai|pc-login|health)\b/;
 export function renderShell(root: HTMLElement, page: Page, route: string) {
   if (page.immersive) { root.replaceChildren(page.el); return; }
   const title = h('div', { class: 'topbar__title' },
     route === '#/' ? h('img', { src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }) : null,
     route === '#/' ? null : page.title ?? '');
   const tab = TALK && !!HEADS[route];
-  const top = tab ? tabHead(page, route) : h('header', { class: 'topbar' },
+  const [top, pills] = tab ? tabHead(page, route) : [h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': '뒤로 가기', onclick: () => closeOrBack() }, icBack()),
-    title, TALK && !EARN.test(route) ? null : pointPill, TALK && !PLAY.test(route) ? null : soundBtn, TALK ? null : langBtn, guideBtn(route), h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu()));
+    title, TALK && !EARN.test(route) ? null : pointPill, TALK && !PLAY.test(route) ? null : soundBtn, TALK ? null : langBtn, guideBtn(), h('a', { class: 'icon-btn menu-btn', href: '#/menu', 'aria-label': '전체 메뉴', 'aria-current': route === '#/menu' ? 'page' : undefined }, icMenu())), null];
   const tabs = h('nav', { class: 'tabbar', 'aria-label': '주요 메뉴' },
     h('img', { class: 'tabbar__logo', src: './kkakkaba-talk-v2.svg', alt: '까까바톡' }),
     ...(talkOnly() ? ONLY_TABS : TABS.filter(([href]) => routeOn(href))).map(([href, label, ic, re]) => {
@@ -141,9 +142,9 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = !TALK && (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || talkOnly() || /^#\/(talk|friends|join|settings|shop-center|shops|gifts|orders|parcels|pay|my-info|work|memo)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
-  root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, main, tabs));
+  root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, pills, main, tabs));
   watchFeatures(root); watchScrollRows(root);
   void refreshPoints();
 }

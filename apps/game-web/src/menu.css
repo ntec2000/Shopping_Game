@@ -21,8 +21,7 @@
 .adswipe__track::-webkit-scrollbar { display: none; }
 .adsl { flex: 0 0 100%; scroll-snap-align: start; display: grid; align-content: start; gap: 4px; min-height: 136px; padding: 16px 18px 30px; text-decoration: none; color: #fff; background: var(--deep); position: relative; overflow: hidden; }
 .adsl::after { content: ''; position: absolute; right: -34px; bottom: -58px; width: 120px; height: 120px; border-radius: 50%; background: var(--lime); opacity: .9; }
-.adsl--mint { background: #24301a; }
-.adsl--ink { background: #2a2a31; } .adsl--ink .adsl__cta { color: var(--lime); }
+
 .adsl__label { justify-self: start; font-size: .6875rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / .16); color: #fff; }
 .adsl__t { font-size: 1.0625rem; line-height: 1.35; font-weight: 700; max-width: 68%; position: relative; z-index: 1; }
 .adsl__s { font-size: .8125rem; color: #d4d4d8; max-width: 64%; position: relative; z-index: 1; }

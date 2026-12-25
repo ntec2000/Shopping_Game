@@ -88,4 +88,4 @@ html.kd .main :is(.sheet, .d-sheet, .d-card) { border-radius: var(--r-card); }
 html.kd .main :is(.sheet, .d-sheet, .sheet__head, .d-h, .k-news, .cn-strip) > h2, html.kd .main .k-h { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 html.kd .main :is(input:not([type]), input[type=text], input[type=search], input[type=number], input[type=tel], input[type=email], input[type=date], input[type=time], select):not(.gate *, [class*=calc], .lx-stage *) { min-height: 48px; border-radius: var(--r-field, 14px); }
 html.kd .main :is(.talk-filter, .k-sort > button) { min-height: 44px; }
-.set-who i svg, .set i > svg { width: 14px; height: 14px; }
+.set i > svg { width: 14px; height: 14px; }

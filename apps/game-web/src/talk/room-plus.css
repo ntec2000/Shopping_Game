@@ -16,10 +16,9 @@
 @media (max-width: 360px) { .room-plus-emoji { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .room-plus-menu { gap: 4px; }
 .room-plus-group h3 { margin: 12px 0 4px; color: var(--ink-3); font-size: .8125rem; font-weight: 700; }
-.room-plus-group > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.room-plus .room-plus-group .btn.btn { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 80px; padding: 8px 2px; border: 0; background: none; color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1.25; }
-.room-plus-group .btn > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--surface-2); color: var(--ink); }
-@media (max-width: 340px) { .room-plus-group > div { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.room-plus-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+html.kd .room-plus .room-plus-group .btn.btn { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 4px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--ink); font-size: .9375rem; font-weight: 400; line-height: 1.25; text-align: start; }
+.room-plus-group .btn > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--ink-2); } .room-plus-group .btn > span svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .talk-room li .room-plus-card { max-width: 100%; background: var(--surface); }
 .talk-room li .room-plus-card p { margin: 4px 0; padding: 0; border: 0; background: none; color: inherit; }
 .talk-room li .room-plus-card .room-plus-big { font-size: 2.5625rem; }

@@ -60,7 +60,7 @@ const toLang = () => { const l = lang().slice(0, 2); return ['ko', 'en', 'ja', '
 /** 그림 글자 1~3개만 보낸 글은 말풍선 없이 크게 */
 const BIG = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?){1,3}$/u;
 /** 접어 둔 공지 / 프로필 사진을 권한 때 (이 기기) */
-const FOLDED = 'kkb-pin-fold', FACE_ASK = 'kkb-face-ask';
+const FOLDED = 'kkb-pin-fold';
 const topicOf = (r: Room) => { const t = stateOf(r, 'm.room.topic').topic; return typeof t === 'string' ? t.slice(0, 200) : ''; };
 
 export function roomPage(id: string): Page {
@@ -341,9 +341,6 @@ export function roomPage(id: string): Page {
   const topText = h('button', { class: 'talk-notice__t', type: 'button' }), topNext = h('button', { class: 'talk-notice__n num', type: 'button', 'aria-label': '다음 공지', onclick: () => { pinAt++; paint(); } });
   const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old: string[] = []; try { old = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; } catch { /* 처음 */ } const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });
   const top = h('div', { class: 'talk-notice', role: 'region', 'aria-label': '공지' }, topText, topNext, topFold); let pins: string[] = [], pinAt = 0;
-  let faceAsk = false; try { const v = localStorage.getItem(FACE_ASK); faceAsk = v !== 'off' && Date.now() - Number(v) > 7 * 86_400_000; } catch { /* 저장소를 쓸 수 없으면 묻지 않는다 */ }
-  const faceLater = () => { faceAsk = false; try { localStorage.setItem(FACE_ASK, String(Date.now())); } catch { /* 이번만 */ } paint(); };
-  const faceBar = h('div', { class: 'talk-faceask' }, h('span', {}, '프로필 사진을 넣으면 친구들에게 내 사진이 보여요.'), h('button', { class: 'btn btn--sm', type: 'button', onclick: () => { const c = client; faceLater(); if (c) void import('./talk.ts').then((x) => x.openProfile(c)).catch((e) => toast(message(e), 'err')); } }, '사진 넣기'), h('button', { class: 'talk-notice__x', type: 'button', 'aria-label': '다시 보지 않기', onclick: () => { faceAsk = false; try { localStorage.setItem(FACE_ASK, 'off'); } catch { /* 이번만 */ } paint(); } }, icClose())); // 닫으면 다시 묻지 않는다
    let bar: Bar | null = null;
   let strange: HTMLElement | undefined;
   let first = '', checked = false, newFrom = '', landed = false, lastSeen = '';
@@ -502,7 +499,7 @@ export function roomPage(id: string): Page {
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
     bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined) : null;
     const who1 = strangerOf(c, r); if (who1) strange ??= strangerCard(c, r, who1);
-    return [...(waiting ? [askBar] : []), top, ...(faceAsk && !c.me.avatar && c.me.name ? [faceBar] : []), jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
+    return [...(waiting ? [askBar] : []), top, jumpNew, log, down, ...(bar?.el ? [bar.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];
   });
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
