@@ -14,7 +14,7 @@ const ROUTES: [RegExp, Feature][] = [
   [/^#\/favorites\b/, 'favorites'], [/^#\/perks\b/, 'perks'],
 ];
 /** 총괄 관리자가 "톡만 열기"를 켰을 때. 메뉴를 숨기는 용도이고, 권한은 서버가 따로 확인한다 */
-const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|theme|tools|card|calendar|clock|calc|weather|anniv|memo|travel|insight|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
+const ONLY = 'kkb-only', TALK_ROUTE = /^#\/(talk|friends|join|me|menu|my-info|notices|help|talk-admin|pc-login|security|profile|interests|simple|theme|tools|card|calendar|clock|calc|weather|anniv|memo|travel|insight|garden|plants|diary|manito|off)\b/, KEEP: readonly Feature[] = ['translate', 'aichat', 'aiSummary', 'emoticon'];
 let only = false; try { only = TALK && localStorage.getItem(ONLY) === '1'; } catch { /* 저장소를 쓸 수 없는 환경 */ }
 export const talkOnly = () => only;
 export function setTalkOnly(on: boolean) { only = TALK && on; document.documentElement.classList.toggle('only-talk', only); try { localStorage.setItem(ONLY, on ? '1' : ''); } catch { /* 다음에 다시 받는다 */ } }

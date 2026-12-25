@@ -4918,7 +4918,7 @@ export const shopFil: Record<string, string> = {
   "백업 파일 만들기": "Gumawa ng backup file",
   "백업 비밀번호": "Password ng backup",
   "백업 비밀번호 (여덟 글자 이상)": "Password ng backup (8+ karakter)",
-  "명함, 가계부, 반려동물 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Kasama ang lahat ng calling card, gastos at tala ng alaga. Hindi ito mabubuksan kung makalimutan ang password.",
+  "명함, 가계부, 반려동물, 식물, 하루 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Kasama ang lahat ng calling card, gastos, at tala ng alaga, halaman at araw. Hindi ito mabubuksan kung makalimutan ang password.",
   "까까바톡-내기록-{0}.kkb": "kkakkabatalk-records-{0}.kkb",
   "백업 파일을 만들었어요.": "Nagawa na ang backup file.",
   "백업 가져오기": "I-import ang backup",

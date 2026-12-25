@@ -4918,7 +4918,7 @@ export const shopVi: Record<string, string> = {
   "백업 파일 만들기": "Tạo tệp sao lưu",
   "백업 비밀번호": "Mật khẩu sao lưu",
   "백업 비밀번호 (여덟 글자 이상)": "Mật khẩu sao lưu (từ 8 ký tự)",
-  "명함, 가계부, 반려동물 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Gồm tất cả danh thiếp, sổ chi tiêu và ghi chép thú cưng. Quên mật khẩu sẽ không mở được.",
+  "명함, 가계부, 반려동물, 식물, 하루 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Gồm tất cả danh thiếp, sổ chi tiêu, thú cưng, cây trồng và nhật ký ngày. Quên mật khẩu sẽ không mở được.",
   "까까바톡-내기록-{0}.kkb": "kkakkabatalk-records-{0}.kkb",
   "백업 파일을 만들었어요.": "Đã tạo tệp sao lưu.",
   "백업 가져오기": "Nhập bản sao lưu",

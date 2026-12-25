@@ -64,7 +64,7 @@ export async function setLang(choice: Lang | 'auto'): Promise<Lang> {
   dict = lang === 'ko' ? ko : await LOAD[lang]();
   cur = lang;
   if (lang === 'ko') setTr((s) => s);
-  else { const [{ screenText }, table, { gamesEn }] = await Promise.all([import('./screens.ts'), SCREENS[lang]?.() ?? english(), import('./games-en.ts')]); setTr(screenText(dict, { ...gamesEn, ...table })); }
+  else { const [{ screenText }, table, { gamesEn }, { lifeEn }] = await Promise.all([import('./screens.ts'), SCREENS[lang]?.() ?? english(), import('./games-en.ts'), import('./life-en.ts')]); setTr(screenText(dict, { ...gamesEn, ...lifeEn, ...table })); }
   try { choice === 'auto' ? localStorage.removeItem(STORE) : localStorage.setItem(STORE, choice); } catch { /* 사생활 모드 */ }
   if (typeof document !== 'undefined') {
     document.documentElement.lang = TAG[lang];

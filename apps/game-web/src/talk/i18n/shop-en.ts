@@ -4081,7 +4081,7 @@ export const shopEn: Record<string, string> = {
   "백업 파일 만들기": "Create backup file",
   "백업 비밀번호": "Backup password",
   "백업 비밀번호 (여덟 글자 이상)": "Backup password (8+ characters)",
-  "명함, 가계부, 반려동물 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Includes all cards, ledger and pet records. If you forget the password, it can't be opened.",
+  "명함, 가계부, 반려동물, 식물, 하루 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.": "Includes all cards, ledger, pet, plant and daily records. If you forget the password, it can't be opened.",
   "까까바톡-내기록-{0}.kkb": "kkakkabatalk-records-{0}.kkb",
   "백업 파일을 만들었어요.": "Backup file created.",
   "백업 가져오기": "Import backup",
