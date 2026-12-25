@@ -9,7 +9,8 @@ require_once __DIR__ . '/LocalHttp.php';
  */
 final class LinkCard
 {
-    private const HTML = 700_000, YOUTUBE = 2_500_000, IMAGE = 3_000_000, KEEP = 86400, RETRY = 600;
+    private const HTML = 700_000, YOUTUBE = 2_500_000, IMAGE = 3_000_000, KEEP = 86400, RETRY = 600, TOTAL = 12.0; // TOTAL: 글과 그림을 받는 시간을 모두 더해 12초까지
+    private float $until = 0.0;
     /** @var callable(string,string,string,?array):array{0:int,1:?array} */
     private $http;
     /** @var callable(string,int):?array{url:string,type:string,body:string} */
@@ -25,6 +26,7 @@ final class LinkCard
     /** @return array{0:int,1:array} */
     public function handle(string $method, array $headers, string $body, int $now): array
     {
+        if (($this->cfg['linkCard'] ?? false) !== true) return [404, self::err('DISABLED')]; // 기본은 꺼짐. 앱은 404를 받으면 더 묻지 않는다
         if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED')];
         if (($headers['origin'] ?? '') !== $this->cfg['origin']) return [403, self::err('FORBIDDEN_ORIGIN')];
         $q = strlen($body) <= 4096 ? json_decode($body, true) : null; $url = is_array($q) ? $q['url'] ?? null : null;
@@ -48,7 +50,7 @@ final class LinkCard
             if (!flock($h, LOCK_EX)) throw new RuntimeException('STORAGE'); // 여러 명이 같은 주소를 함께 봐도 한 번만 받는다
             $was = json_decode((string) stream_get_contents($h), true);
             if (is_array($was) && $was['until'] > $now) return $was['card'];
-            $card = $this->read($url);
+            $this->until = microtime(true) + self::TOTAL; $card = $this->read($url);
             LocalHttp::write($h, ['until' => $now + ($card ? self::KEEP : self::RETRY), 'card' => $card]);
             return $card;
         } finally { flock($h, LOCK_UN); fclose($h); }
@@ -108,7 +110,7 @@ final class LinkCard
     {
         $r = ($this->open)($url, self::IMAGE); if ($r === null || $r['body'] === '') return null;
         $i = @getimagesizefromstring($r['body']);
-        if (!$i || !in_array($i[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true) || $i[0] < 40 || $i[1] < 40 || $i[0] * $i[1] > 25_000_000) return null;
+        if (!$i || !in_array($i[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true) || $i[0] < 40 || $i[1] < 40 || $i[0] * $i[1] > 13_000_000) return null;
         if (!function_exists('imagecreatefromstring')) return strlen($r['body']) > 600_000 ? null : 'data:' . $i['mime'] . ';base64,' . base64_encode($r['body']); // GD가 꺼진 서버
         $src = @imagecreatefromstring($r['body']); if (!$src) return null;
         $w = min(600, $i[0]); $h = max(1, (int) round($i[1] * $w / $i[0])); $out = imagecreatetruecolor($w, $h);
@@ -121,10 +123,10 @@ final class LinkCard
     {
         if (strlen($url) > 2000 || preg_match('/[\x00-\x20\x7f\\\\]/', $url)) return null;
         $p = parse_url($url); $s = strtolower($p['scheme'] ?? ''); $h = strtolower($p['host'] ?? '');
-        if (!is_array($p) || !in_array($s, ['http', 'https'], true) || isset($p['user']) || isset($p['pass'])) return null;
-        $port = $p['port'] ?? ($s === 'https' ? 443 : 80);
+        if (!is_array($p) || $s !== 'https' || isset($p['user']) || isset($p['pass'])) return null;
+        $port = $p['port'] ?? 443;
         // 이름이 있는 주소만: 숫자로 적은 IP(10진·16진 포함)와 점 없는 이름은 받지 않는다
-        if ($port !== ($s === 'https' ? 443 : 80) || preg_match('/^(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/D', $h) !== 1 || preg_match('/\.(local|localhost|internal|lan|home|arpa|test|example|invalid|onion)$/D', $h)) return null;
+        if ($port !== 443 || preg_match('/^(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/D', $h) !== 1 || preg_match('/\.(local|localhost|internal|lan|home|arpa|test|example|invalid|onion)$/D', $h)) return null;
         return ['scheme' => $s, 'host' => $h, 'port' => $port];
     }
     /** 인터넷에 열린 IPv4인지 */
@@ -151,13 +153,14 @@ final class LinkCard
     {
         $own = gethostbynamel((string) parse_url($this->cfg['origin'], PHP_URL_HOST)) ?: [];
         for ($hop = 0; $hop < 4; $hop++) {
+            $left = (int) (($this->until - microtime(true)) * 1000); if ($left < 200) return null;
             $p = self::parts($url); if ($p === null) return null;
             $ips = gethostbynamel($p['host']) ?: []; if (!$ips) return null;
             foreach ($ips as $ip) if (!self::outside($ip) || in_array($ip, $own, true)) return null; // 하나라도 안쪽이면 열지 않는다
             $body = ''; $full = false; $ch = curl_init($url);
-            curl_setopt_array($ch, [CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '', CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            curl_setopt_array($ch, [CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '', CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
                 CURLOPT_RESOLVE => ["{$p['host']}:{$p['port']}:$ips[0]"], // 확인한 IP로 고정: 다시 묻는 사이에 안쪽 주소로 바꿔치지 못한다
-                CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 6, CURLOPT_ENCODING => '', CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; LinkPreview/1.0)', CURLOPT_HTTPHEADER => ['Accept-Language: ko,en;q=0.7'],
+                CURLOPT_CONNECTTIMEOUT_MS => min(3000, $left), CURLOPT_TIMEOUT_MS => min(6000, $left), CURLOPT_ENCODING => '', CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; LinkPreview/1.0)', CURLOPT_HTTPHEADER => ['Accept-Language: ko,en;q=0.7'],
                 CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA,
                 CURLOPT_WRITEFUNCTION => static function ($c, string $x) use (&$body, &$full, $max): int { if (strlen($body) + strlen($x) > $max) { $full = true; $body .= substr($x, 0, $max - strlen($body)); return 0; } $body .= $x; return strlen($x); }]);
             $ok = curl_exec($ch); $s = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE); $next = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL); curl_close($ch);

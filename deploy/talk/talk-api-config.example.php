@@ -48,4 +48,6 @@ return [
     'tempPass' => ['on' => false, 'since' => '', 'waitIfDevices' => true, 'social' => 'refuse', 'perDay' => 5],
     // true면 2단계 인증을 켜지 않은 관리자는 관리 화면(2단계 인증 켜기)만 본다. 모든 관리자가 켠 것을 확인한 뒤 켠다
     'requireTwoStep' => false,
+    // 톡 링크 카드 (link-card.php). 기본 꺼짐. true면 서버가 회원이 보낸 https 주소를 대신 열어 제목과 그림을 읽는다. 켜기는 운영자 승인 뒤
+    'linkCard' => false,
 ];
