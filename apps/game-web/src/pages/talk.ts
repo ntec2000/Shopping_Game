@@ -19,6 +19,7 @@ import { actBtn, avatar, client, draftKeyOf, message, paint, roomHref, shortId, 
 import { maybeFriends } from '../talk/people-more.ts';
 import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, menuRow } from '../talk/menu-ui.ts';
 import { icGift, icStore } from '../ui/icons.ts';
+import { lucide } from '../ui/lucide.ts';
 import { adTop } from '../ui/ads.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { orderTag } from '../talk/app/shop.ts';
@@ -107,7 +108,7 @@ export function talkListPage(): Page {
     const trade = routeOn('#/shops'), shops = trade ? myShopsIn(c) : new Map<string, never>(), orders = trade ? openOrders(c) : new Map<string, never>();
     const rooms = [...c.rooms.values()].filter((r) => shops.has(r.id) || isTalk(r) && all(r)[0] === r).sort((a, b) => Number(b.invite) - Number(a.invite) || Number(b.fav) - Number(a.fav) || ts(b) - ts(a));
     const desks = rooms.filter(isDeskChat), help = desks.length ? supportNow(() => c.onChange()) : null; takeDesk(c, help); if (selected === 'desk' && !desks.length) selected = 'all';
-    const none = rooms.length ? null : h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), acts(actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true))));
+    const none = rooms.length ? null : h('section', { class: 'empty-state talk-none' }, h('p', { class: 'empty-state__title' }, '아직 대화가 없어요'), h('p', {}, '친구를 골라 첫 대화를 시작해 보세요.'), acts(actBtn('새 대화 시작', '', async () => openNewChat(c)), actBtn('단톡방 만들기', 'btn--ghost', async () => openNewChat(c, true))));
     const q = find.value.trim().toLowerCase();
     if (!newsAsked) { newsAsked = true; void loadNews().then((y) => { if (y) paint(); }); }
     const folders = roomFolders([...c.rooms.values()].filter((r) => isChat(r) && !r.encrypted && !roomHidden(c, r))), hides = rooms.some((r) => roomHidden(c, r));
@@ -139,7 +140,7 @@ export function talkListPage(): Page {
       const last = hit ?? msgs.at(-1), count = others(r, me).length + 1;
       const menu = async () => { const { openListMenu } = await import('../talk/list-menu.ts'); openListMenu(c, r); };
       const row = h('li', { class: `talk-list-entry${unread || marked ? ' is-new' : ''}` }, h('a', { class: 'talk-row', href: roomHref(r.id) }, roomFace(r, me),
-        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...(!group && !solo && !sc && !dk ? sideOf(c, others(r, me)[0]) : []), solo || sc && !order && !shopVerified(c, r) || dk && deskSeen(r, me, help) !== 'ok' ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc || dk ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : dk ? STATES[deskState(r)] : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, raw('📌')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
+        h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...(!group && !solo && !sc && !dk ? sideOf(c, others(r, me)[0]) : []), solo || sc && !order && !shopVerified(c, r) || dk && deskSeen(r, me, help) !== 'ok' ? null : h('span', { class: 'talk-kind', 'data-k': order ? 'ask' : sc || dk ? 'shop' : group ? 'team' : 'one' }, order ? '1:1 견적·문의' : sc ? '매장 톡' : dk ? STATES[deskState(r)] : group ? '단톡' : '친구'), canAnswer(r, me) && asking(r).length ? h('span', { class: 'inv-tag' }, tr('신청 {0}명').replace('{0}', String(asking(r).length))) : null, count > 2 ? h('span', { class: 'talk-count num' }, count) : null, r.fav ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '위에 고정됨' }, lucide('pin')) : null, c.muted.has(r.id) ? h('span', { class: 'talk-flag', role: 'img', 'aria-label': '알림 꺼짐' }, raw('🔕')) : null), locked ? h('small', {}, '🔒 잠긴 대화방') : hit ? h('small', {}, raw(hit.body)) : preview(c, all(r), last, unread ? undefined : order)),
         h('span', { class: 'talk-row__m num' }, time(last?.ts ?? 0), unread || marked ? unreadMark(unread) : null)),
         !r.encrypted ? iconBtn(icMore, tr('{0} 정리').replace('{0}', () => name), menu) : null);
       if (!r.encrypted) onHold(row, () => void menu());

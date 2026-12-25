@@ -109,7 +109,7 @@ export function mePage(): Page {
         ? h('ul', { class: 'log ledger' }, ...list.slice(0, 5).map((c) => h('li', {},
           h('span', {}, h('b', {}, c.title), h('br', {}), h('small', { class: 'num' }, c.code)),
           h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'))))
-        : h('p', { class: 'muted' }, '아직 바꾼 할인권이 없어요.'));
+        : h('p', { class: 'muted cp-none' }, '아직 바꾼 할인권이 없어요.'));
   }
   void load();
   if (!TALK) return { el, title: '내 정보' };

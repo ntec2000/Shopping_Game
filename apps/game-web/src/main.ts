@@ -26,6 +26,7 @@ import './design.css';
 import './v15.css';
 import './system.css';
 import './alive.css';
+import './scene.css';
 import { fileKit } from './ui/filekit.ts';
 fileKit();
 try { const css = TALK && localStorage.getItem('kkb-css'); if (css) document.documentElement.style.cssText = css; } catch { /* 기본색 */ } // 고른 테마를 첫 화면부터(own-data.ts useTheme이 저장한다)
