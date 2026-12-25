@@ -9,7 +9,7 @@ import { itemIcon, menuIcon } from '../ui/menu-icon.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
 import { play, setSfx, sfxOn } from '../ui/sfx.ts';
-import { h, prefersReducedMotion, raw, tr } from '../ui/dom.ts';
+import { h, raw, tr } from '../ui/dom.ts';
 import { TALK } from '../talk/flag.ts';
 import { finder } from '../menu/find.ts';
 import type { Hit } from '../menu/find-all.ts';

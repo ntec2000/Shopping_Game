@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const src = fileURLToPath(new URL('../src', import.meta.url));
 const css = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const q = join(dir, f); return statSync(q).isDirectory() ? css(q) : q.endsWith('.css') ? [q] : []; });
-/** 계속 돌아도 되는 것: 불러오는 중, 전화·알람이 울리는 중, 게임이 도는 중, 연 축하 카드 안 */
-const OK = ['shimmer', 'st-spin', 'x-blink', 'gx-tumble', 'gc-breathe', 'gc-twinkle', 'gc-wave', 'gc-shine'];
+/** 계속 돌아도 되는 것: 불러오는 중, 전화·알람이 울리는 중, 게임이 도는 중(골목 식당 ark), 연 축하 카드 안, 펫 키우기 화면의 펫(pt) */
+const OK = ['shimmer', 'st-spin', 'x-blink', 'gx-tumble', 'gc-breathe', 'gc-twinkle', 'gc-wave', 'gc-shine', 'ark-shake', 'ark-boil', 'pt-'];
 
 test('저절로 계속 움직이는 것은 정해 둔 것뿐이다', () => {
   for (const f of css(src)) for (const [one] of readFileSync(f, 'utf8').matchAll(/[^\s:,{][^:,;{}]*\binfinite\b/g)) {
