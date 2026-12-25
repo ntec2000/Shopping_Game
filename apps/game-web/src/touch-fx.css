@@ -1,0 +1,15 @@
+/* 손가락에 답하는 효과(2026-12-26): 물결과 카드 기울기. 켜고 끄는 일은 ui/touch-fx.ts, 규칙은 docs/커서_효과.md */
+@property --wave-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --wave-a { syntax: '<number>'; inherits: false; initial-value: 0; }
+/* 물결은 바탕 그림으로만 그려서 줄 밖으로 새지 않고 글자를 가리지 않는다 */
+/* 제 모서리가 있는 줄은 그대로 둔다 */
+:where(.is-wave) { border-radius: 12px; }
+.is-wave { background-image: radial-gradient(circle at var(--wave-x) var(--wave-y), color-mix(in srgb, var(--lime) calc(var(--wave-a) * 60%), transparent) calc(var(--wave-r) - 1px), transparent var(--wave-r)) !important; }
+/* 물결이 번지는 줄은 작아지지 않는다: 한 번 누를 때 움직임 하나 */
+html.kd .talk-row:not(.btn):active { transform: none; }
+
+/* 기울기: 손가락을 따라가고, 떼면 제자리로. 위아래로 미는 것은 화면 넘기기 그대로 */
+:is(.pcard, .mr-card) { touch-action: pan-y pinch-zoom; transition: transform .32s var(--glide); }
+:is(.pcard, .mr-card).is-lean { transition-duration: .12s; }
+
+@media (prefers-reduced-motion: reduce) { .is-wave { background-image: none !important; } :is(.pcard, .mr-card) { transform: none !important; } }
