@@ -58,6 +58,14 @@ $check($r($on, $b, 'POST', "/v1/stamps/shop/$sid")[0] === 404 && $r($on, $a, 'PO
 $src = (string) (new ReflectionClassConstant(\Kkb\Services\AppSend::class, 'EARNED'))->getValue()[0];
 $check(!in_array('shopstamp', (new ReflectionClassConstant(\Kkb\Services\AppSend::class, 'EARNED'))->getValue(), true) && $src !== '', '까까바 할인권으로 바꿀 수 있는 출처가 아님');
 
+// 관리자가 도장 수를 바꿈: 이미 쓴 도장은 받을 때 개수로 센다
+[$cId, $cc] = $user(); for ($d = 1; $d <= 10; $d++) $order($cId, sprintf('2026-11-%02d 10:00', $d));
+$five = $app(['features' => ['shopstamps' => 1], 'rules' => ['stampGoal' => 5], 'daily' => ['total' => 9000, 'caps' => ['stamp' => 9000]]]); $see = fn (App $x) => array_slice($r($x, $cc, 'GET', '/v1/stamps')[1]['shops'][0], 2);
+$check($claim($cc)[0] === 200 && $see($five) === ['stamps' => 0, 'rewards' => 1, 'ready' => 0] && $r($five, $cc, 'POST', "/v1/stamps/shop/$sid")[1]['code'] === 'NOT_DONE', '10개로 받은 뒤 5개로 줄여도 지난 도장으로 또 받지 못함');
+for ($d = 11; $d <= 17; $d++) $order($cId, sprintf('2026-11-%02d 10:00', $d));
+$check($r($five, $cc, 'POST', "/v1/stamps/shop/$sid")[0] === 200 && $see($five) === ['stamps' => 2, 'rewards' => 2, 'ready' => 0] && $see($on) === ['stamps' => 2, 'rewards' => 2, 'ready' => 0], '5개로 받은 뒤 10개로 늘려도 남은 도장 2개는 그대로');
+$db->run("UPDATE kg_reward_ledger SET source_key = ? WHERE user_id = ? AND source_key LIKE 'shopstamp:%:1:10'", ["shopstamp:$sid:1", $cId]); $check($see($five) === ['stamps' => 2, 'rewards' => 2, 'ready' => 0], '개수가 없는 옛 기록은 10개로 셈');
+
 // 배지 숫자
 foreach (['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-05', '2026-11-06'] as $d) $db->run("INSERT INTO kg_mission_claims (user_id, mission_id, period_key) VALUES (?, 'attendance', ?)", [$aId, $d]);
 $st = $r($off, $a, 'GET', '/v1/badges')[1]['stats'];

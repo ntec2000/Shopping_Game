@@ -195,7 +195,7 @@ final class Payments
             if ($r['state']!=='ready' || $r['expires_ms']<=$this->db->nowMs()) return null;
             if ($r['kind']==='membership') $this->lockMemberships($uid);
             if ($r['kind']==='membership' && $this->membershipRefundOpen($uid)) throw new ApiError(409,'REFUND_PENDING','이용권 환불을 확인하고 있어요. 끝난 뒤 다시 결제해 주세요');
-            try { if ($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])!==$r['amount']) return null; } catch (ApiError) { return null; }
+            try { if ($this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'],true)!==$r['amount']) return null; } catch (ApiError) { return null; }
             $this->state($r,'checking'); $this->mark($id); $claimed=true; return $r;
         });
         if (!$r) return;
@@ -281,11 +281,12 @@ final class Payments
             [$id,$what,$amount,$this->db->nowMs(),$actor,$reason]);
     }
     // 금액은 잠근 원 주문에서 확인한다.
-    private function amount(string $uid,string $kind,string $ref,mixed $amount): int
+    /** $made: 이미 만든 결제를 확인한다. 이용권은 만든 뒤 관리자가 값을 바꿔도 만들 때 값으로 끝낸다 */
+    private function amount(string $uid,string $kind,string $ref,mixed $amount,bool $made=false): int
     {
         if ($kind==='membership') {
             $this->require($ref==='' && $this->membership($uid)['on']);
-            return (int)$this->cfg->get('member.price');
+            return $made ? (int)$amount : (int)$this->cfg->get('member.price');
         }
         if ($kind==='adcharge') {
             if (!$this->db->one("SELECT id FROM kg_mall_shops WHERE id=? AND owner_id=? AND status='APPROVED' FOR UPDATE",[$ref,$uid])) throw ApiError::notFound();
@@ -398,7 +399,7 @@ final class Payments
         if ($status==='canceled' && $r['state']==='failed' && !$this->reversed($r['id']) && $this->db->one("SELECT 1 x FROM kg_pay_events WHERE order_id=? AND what='reversal_pending'",[$r['id']])) { $this->event($r['id'],'reversed',0); return; } // 돌려주기 답을 못 받았어도 돈은 돌아갔다
         if ($status!=='paid') { if ($r['state']==='checking') $this->state($r,$status==='canceled' || $status==='failed' && ($fromApprove || $final)?'failed':'checking'); return; } // 결제사에서 취소됐으면 끝내서 다시 결제할 수 있게
         $ok=!$late && ($reply['id']??null)===$r['id'] && ($reply['amount']??null)===$r['amount'] && !empty($reply['txn']);
-        try { $ok=$ok && $this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'])===$r['amount']; }
+        try { $ok=$ok && $this->amount($r['uid'],$r['kind'],$r['ref'],$r['amount'],true)===$r['amount']; }
         catch (ApiError) { $ok=false; }
         if (!$ok) {
             $this->state($r,'failed');

@@ -34,6 +34,7 @@ try {
     foreach ([['rules.pollPoints' => -1], ['rules.pollPoints' => 1001], ['rules.pollPoints' => '5'], ['rules.pollPoints' => 5.5], ['rules.pollPoints' => null], ['payoutEnabled' => 1], ['talk.returnUrl' => 1], ['welcome.points' => 5], ['x' => 1], [], [5]] as $v) $check($code(fn () => $save($v)) === 'BAD_POLICY', '틀린 값 거절 ' . json_encode($v));
     foreach ([['live.aiMin' => 2000], ['live.preMin' => 6], ['live.durationSec' => 599], ['live.aiWinFromPermille' => 950], ['mini.quiz.passScore' => 6], ['mini.shoot.tiers.1.0' => 30], ['adPoints.minOrder' => 6000000], ['grade.1' => 20000], ['rules.giftMin' => 2000], ['rules.giftDay' => 20000]] as $v) $check($code(fn () => $save($v)) === 'BAD_POLICY', '서로 안 맞는 값 거절 ' . json_encode($v));
     $check(Config::load($db)->values === $def->values, '거절한 뒤에는 아무것도 바뀌지 않음');
+    foreach ([['rules.healthMin' => 6], ['mini.shoot.lifeMs' => 1999]] as $v) { try { $save($v); $bad = false; } catch (ApiError) { $bad = true; } $check($bad, '아무도 깰 수 없게 되는 값 거절 ' . json_encode($v)); }
     $t = $tk(); $save(['rules.pollPoints' => 7, 'attendanceRewards.1' => 123, 'mini.shoot.tiers.0.1' => 450, 'mini.memory.pairs.8' => 310, 'rules.giftMax' => 2000, 'member.price' => 5000], $t);
     $c = Config::load($db); $want = $def->values; $want['rules']['pollPoints'] = 7; $want['attendanceRewards'][1] = 123; $want['mini']['shoot']['tiers'][0][1] = 450; $want['mini']['memory']['pairs'][8] = 310; $want['rules']['giftMax'] = 2000; $want['member']['price'] = 5000;
     $check($c->values === $want, '보낸 값만 바뀌고 나머지는 그대로');

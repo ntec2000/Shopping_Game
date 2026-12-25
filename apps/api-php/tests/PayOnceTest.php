@@ -49,6 +49,11 @@ $age = fn (string $id) => $db->run('UPDATE kg_pay_orders SET checked_ms = COALES
 $id = $order(); $r = $send($app(), $id);
 $check($r[0] === 200 && $state($id) === 'paid' && $count($id) === 1, '승인 한 번으로 paid');
 
+$id = $order(); $cfg2 = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($cfg2, array_replace_recursive($cfg->values, ['member' => ['price' => 5000]])); // 결제창을 연 사이에 관리자가 값을 바꿈
+$dear = new App($db, new DevHeaderAuth(), new Kkb\Coupons\KgCouponClient($db, 3), false, $cfg2); $dear->gateway = $pg; $send($dear, $id);
+$new = $dear->handle(new Request('POST', '/v1/pay/orders', ['authorization' => 'Bearer dev-' . $n, 'idempotency-key' => 'price' . bin2hex(random_bytes(8))], json_encode(['kind' => 'membership', 'ref' => '', 'amount' => 1])));
+$check($state($id) === 'paid' && !$pg->cancels && ($new[1]['amount'] ?? 0) === 5000, '값을 바꾸기 전에 만든 결제는 그때 값으로 끝나고, 새 결제는 보낸 값과 상관없이 새 값');
+
 // 2. 같은 결제를 3번(다른 키): 승인은 처음 한 번. 결제사가 늦어 처음엔 확인 중, 뒤 요청은 조회로 맞춘다
 $id = $order(); $pg->approve = 'checking'; $pg->lookup = 'checking';
 $send($app(), $id); $check($state($id) === 'checking', '느린 승인은 checking');

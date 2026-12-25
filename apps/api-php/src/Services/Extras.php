@@ -202,7 +202,7 @@ final class Extras
             $this->db->run('INSERT IGNORE INTO kg_stamps (user_id, store_id) VALUES (?, ?)', [$uid, $store]);
             $r = $this->db->one('SELECT stamps, rewards FROM kg_stamps WHERE user_id = ? AND store_id = ? FOR UPDATE', [$uid, $store]);
             $s = (int) $r['stamps'] + 1; $rw = (int) $r['rewards']; $got = 0;
-            if ($s >= $this->rule('stampGoal')) { $rw++; $s = 0; $got = $this->ledger->credit($uid, $this->rule('stampPoints'), '단골 스탬프', "stamp:$store:$rw"); }
+            if ($s >= $this->rule('stampGoal')) { $rw++; $s -= $this->rule('stampGoal'); $got = $this->ledger->credit($uid, $this->rule('stampPoints'), '단골 스탬프', "stamp:$store:$rw"); }
             $this->db->run('UPDATE kg_stamps SET stamps = ?, rewards = ? WHERE user_id = ? AND store_id = ?', [$s, $rw, $uid, $store]);
             return ['storeId' => $store, 'stamps' => $s, 'rewards' => $rw, 'credited' => $got];
         });
