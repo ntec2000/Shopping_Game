@@ -118,6 +118,17 @@ function slideMark(tab: Element, [sel, at]: typeof TABS[number]) {
 function ding(href: string) {
   if (!calm()) for (const n of document.querySelectorAll(`.tabbar .tab__n, .talk-row[href="${CSS.escape(href)}"] .k-n`)) n.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: .35 }, { transform: 'scale(1)' }], { duration: 320, easing: GLIDE });
 }
+let came = false;
+/** 목록의 첫 칸들이 차례로 나타난다(스태거드). 앱을 연 뒤 한 번만, 화면에 보이는 여섯 칸까지, 0.04초 간격 */
+export function arrive(list: Element) {
+  if (came || calm()) return;
+  const run = () => { if (came || !list.isConnected) return; came = true;
+    [...list.children].slice(0, 6).forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: i * 40, easing: GLIDE, fill: 'backwards' })); };
+  requestAnimationFrame(() => { // 이미 보이면 그리기 전에 바로, 아래에 있으면 거의 다 내려왔을 때
+    const near = list.getBoundingClientRect().top - innerHeight; if (near < 0) { run(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '0px 0px 40px' }); io.observe(list);
+  });
+}
 let started = false;
 /** 앱을 열 때 한 번: 하트, 사진 자라기, + 단추를 문서 전체에서 듣는다 */
 export function startAlive() {

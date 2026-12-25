@@ -48,7 +48,7 @@ const TABLE = 'kkb-table';
 const seatOf = (shop: string): { table: string; key: string } => { try { const v = JSON.parse(sessionStorage.getItem(TABLE) ?? 'null') as { shop?: string; table?: string; key?: string } | null; return v?.shop === shop && /^[0-9]{1,3}$/.test(v.table ?? '') ? { table: v.table!, key: v.key ?? '' } : { table: '', key: '' }; } catch { return { table: '', key: '' }; } };
 const tableOf = (shop: string): string => seatOf(shop).table;
 import { pageView, photoSrc } from '../mall/view.ts';
-import { celebrate, slideBtn, undo } from '../ui/alive.ts';
+import { arrive, celebrate, slideBtn, undo } from '../ui/alive.ts';
 
 const empty = (title: string, text: string, ...more: HTMLElement[]) => h('div', { class: 'empty' }, h('h2', {}, title), h('p', {}, text), ...more);
 const off = () => empty('업데이트 중이에요', '조금 뒤에 다시 이용해 주세요.', h('a', { class: 'btn', href: '#/stores' }, '동네 매장 보기'));
@@ -106,7 +106,7 @@ export function mallPage(): Page {
     const cats = shop ? null : h('div', { class: 'ml-cats', role: 'group', 'aria-label': '분류 바로 가기' }, ...CATEGORIES.filter((c) => all.some((p) => p.category === c)).map((c) => h('button', { type: 'button', onclick: () => { only = ''; q.category = c; q.sub = []; drawChips(); draw(); chips.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }, h('i', {}, emoji3d(PICS[c], 40)), h('span', {}, c))));
     if (cats && cats.children.length > 2) set(catsAt, cats);
     clearInterval(timer); timer = window.setInterval(tick, 1000); tick(); drawChips(); draw();
-    set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 예시 상품이고 실제로 주문되지 않아요.') : null, h('div', { class: 'ml-top' }, search, h('a', { class: 'btn btn--ghost', href: '#/mall/cart' }, `담은 것 ${readCart().length}`)), hints, tabs, shop ? null : placeLine(), special, perk, chips, h('div', { class: 'ml-bar' }, count, sort, filter), list, h('a', { class: 'ml-open', href: '#/mall/my' }, h('b', {}, '내 가게 열기'), h('small', {}, '상품을 올리고 상세 페이지를 블록으로 꾸며요')));
+    set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 예시 상품이고 실제로 주문되지 않아요.') : null, h('div', { class: 'ml-top' }, search, h('a', { class: 'btn btn--ghost', href: '#/mall/cart' }, `담은 것 ${readCart().length}`)), hints, tabs, shop ? null : placeLine(), special, perk, chips, h('div', { class: 'ml-bar' }, count, sort, filter), list, h('a', { class: 'ml-open', href: '#/mall/my' }, h('b', {}, '내 가게 열기'), h('small', {}, '상품을 올리고 상세 페이지를 블록으로 꾸며요'))); arrive(list); // 처음 본 상품 목록만 차례로
   }
   page.dispose = () => clearInterval(timer); void load(); return page;
 }
