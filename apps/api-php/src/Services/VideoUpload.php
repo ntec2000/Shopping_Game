@@ -66,7 +66,7 @@ final class VideoUpload
 
     private static function tool(array $command):string
     {
-        $p=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['file',PHP_OS_FAMILY==='Windows'?'NUL':'/dev/null','a']],$pipes);
+        $p=@proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['file',PHP_OS_FAMILY==='Windows'?'NUL':'/dev/null','a']],$pipes);
         if (!$p) throw self::io();
         fclose($pipes[0]);
         $start=microtime(true);
@@ -87,6 +87,11 @@ final class VideoUpload
         if (substr($head,4,4)==='ftyp' && !str_starts_with(substr($head,8,4),'qt')) $ext='mp4';
         elseif (str_starts_with($head,"\x1a\x45\xdf\xa3") && str_contains($head,"\x42\x82\x84webm")) $ext='webm';
         else throw self::invalid();
+        // 서버에 ffmpeg가 없으면 형식만 보고 그대로 쓴다. 올리는 사람은 총관리자뿐이고, 내보낼 때 형식을 영상으로 못박는다.
+        try { self::tool(['ffprobe','-version']); } catch (ApiError) {
+            if (!copy($path,"$this->dir/$id.$ext")) throw self::io();
+            return "$id.$ext";
+        }
         $opts=['-v','error','-protocol_whitelist','file','-f',$ext==='mp4'?'mov':'matroska'];
         $info=json_decode(self::tool(['ffprobe',...$opts,'-select_streams','v:0','-show_entries','stream=width,height,codec_name:format=duration','-of','json',$path]),true);
         $s=$info['streams'][0]??[];$duration=(float)($info['format']['duration']??0);

@@ -119,6 +119,10 @@ final class Social
         $sql = $col === 'from_user'
             ? 'SELECT COALESCE(SUM(amount),0) s FROM kg_envelopes WHERE from_user = ? AND created_at >= ?'
             : 'SELECT COALESCE(SUM(amount),0) s FROM kg_envelope_opens WHERE user_id = ? AND created_at >= ?';
+        if ($col === 'from_user') { // 이모티콘 선물도 같은 한도에 넣는다. 받는 쪽은 포인트가 늘지 않아 세지 않는다
+            try { $gifts += (int) $this->db->one('SELECT COALESCE(SUM(points),0) s FROM kg_emoticons WHERE from_user = ? AND created_at >= ?', [$uid, $since])['s']; }
+            catch (\PDOException $e) { if ((int) ($e->errorInfo[1] ?? 0) !== 1146) throw $e; }
+        }
         try { return $gifts + (int) $this->db->one($sql, [$uid, $since])['s']; }
         catch (\PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) !== 1146) throw $e;

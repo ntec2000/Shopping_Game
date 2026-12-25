@@ -3,7 +3,9 @@
 로그인과 기존 변경 요청 멱등 키가 필요하다. 결제사 웹훅만 별도 서명 검증을 거친다. 시각은 밀리초, 금액은 정수 원이다.
 
 **코덱스 3. 회원 월정액 (셈만, `features.membership` 기본 0)**
-- `GET /v1/membership` → `{"on":false,"price":9900,"points":9900,"active":false,"until":null,"payPermille":{"normal":100,"member":10}}`. `payPermille`은 낙찰했을 때 내는 비율(90% 할인은 100, 99% 할인은 10).
+- `GET /v1/membership` → `{"on":false,"price":9900,"points":9900,"active":false,"until":null,"status":"none","payPermille":{"normal":100,"member":10}}`. `status`는 none·active·ending(해지함, 기간 끝까지 씀)·ended. `payPermille`은 낙찰했을 때 내는 비율(90% 할인은 100, 99% 할인은 10).
+- `GET /v1/membership/perks` → 상태, 낸 기간, 받은 혜택. `POST /v1/membership/quit|resume` → 해지와 되돌리기. 저절로 다시 결제하지 않음.
+- `GET·POST /v1/mall/review/membership` → 관리자 현황, 회원 낙찰 비율(총괄 관리자만, 10~100).
 - 충전 포인트는 모은 포인트와 다른 장부. 경매 아이템, 뽑기, 게임, 다른 회원에게 보내기에 쓰지 못함. 실제 결제, 실제 낙찰 구매는 만들지 않음(결제 회사 계약과 법률 확인이 먼저).
 
 **코덱스 4. 가게 광고 (셈만, `features.adcpc` 기본 0)**
@@ -23,6 +25,18 @@
 
 **결제 회사 자리**: `src/Pay/Gateway.php`(interface)
 `name()`, `client(order)`(결제창에 넘길 공개 값만), `approve(token, order)`, `lookup(order)`, `cancel(order, amount, key)`, `webhook(headers, body)`.
+`refundState(order, key)`: 그 번호의 돌려주기를 결제사에서 조회해 'done'(돌려줌)·'none'(없음)·null(모름).
+
+**돌려주기(환불) 규칙** (12-24)
+- 장부를 먼저 반영하고 번호(`id-r`+회원·요청 키 해시)를 저장한 뒤, 거래 밖에서 그 번호로 결제사에 부탁해요. 같은 결제는 한 번에 한 요청만 불러요.
+- 결제사가 분명히 거절하고 조회도 '없음'일 때만 장부를 되돌려요. 시간 초과·오류 뒤의 '없음'은 열어 두고, 새벽·5분 작업(sweep)이 같은 번호로 다시 물어요.
+- 끝나지 않은 돌려주기는 기한 없이 `GET /v1/mall/review/payments/problems`의 `refundAsking`에 보여요. 총관리자는 결제사 화면을 확인한 뒤 `POST /v1/mall/review/payments/{id}/refund-resolve` `{"result":"done"|"none","reason":"..."}`로 닫아요(이유·누가 했는지 남음). `done`인데 결제사 조회가 '돌려줌'이 아니면 409 `PG_NONE`(기록 없음)·`PG_UNKNOWN`(답 없음)이고, 다시 확인한 뒤 `"sure":true`를 넣어 보내면 닫혀요. 같은 회원의 이용권 결제가 `checking`이면 이용권 환불은 409 `PAY_CHECKING`으로 미뤄요.
+- 이용권 환불을 확인하는 동안에는 그 회원의 새 이용권 결제를 409 `REFUND_PENDING`으로 막아요.
+
+**결제사에 물을 것** (계약 전)
+- 멱등 키(우리가 보내는 주문 번호·돌려주기 번호)를 며칠 기억하는지. 그 기간 안에 같은 번호로 다시 부탁하면 두 번 처리하지 않는지.
+- 돌려주기 번호로 조회하는 API가 있는지, 처리 중일 때 무엇이라고 답하는지.
+- 부분 환불을 여러 번 할 수 있는지, 하루·건별 한도가 있는지.
 - `OffGateway`: 기본. 모두 503 `PAY_OFF`.
 - `TestGateway`: 시험용. 설정 파일에 `KG_PAY_TEST=1`이 있고 요청 주소가 localhost일 때만. 운영에서 고르면 서버가 `PAY_OFF`로 답함.
 - 진짜 회사는 계약 뒤 파일 하나를 더하고 설정의 `KG_PAY_PROVIDER`를 바꿈. 비밀 값은 설정 파일에만.

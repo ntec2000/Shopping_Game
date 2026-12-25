@@ -58,6 +58,7 @@ try {
     $db->run('UPDATE kg_today_points_settings SET enabled=0');
     $check(!$svc->enabled() && $svc->today()['rows']===[],'비활성은 표시하지 않음');
     $check($svc->amount('talk')===30 && $svc->amount('game','slot')===0,'비활성 기본액과 카지노 0');
+    $check($svc->amount('game','holdem')===30 && (new TodayPoints($db, todayConfig(['features'=>['todaygames'=>1]])))->amount('game','holdem')===0,'홀덤 0P는 오늘의 게임 스위치를 켰을 때만');
     $day=Db::kstDay($db->nowMs()); $tomorrow=TodayPoints::nextDay($day);
     $yesterday=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
     $db->run('INSERT INTO kg_today_points_days (day,generated) VALUES (?,1)',[$yesterday]);

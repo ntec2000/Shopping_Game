@@ -59,19 +59,22 @@ try {
 } catch (ApiError $e) { $check($e->status === 404, '다른 사람 세션 접근 불가'); }
 // 보는 중에 숨기면 적립하지 않고, 다시 공개하면 적립한다
 $sid = $v->start($user, $id)['id'];
-$beat = function (int $seq, int $pos) use ($v, $db, $user, $sid): int {
+$beat = function (int $seq, int $pos, string $state = 'playing') use ($v, $db, $user, &$sid): int {
     $db->run('UPDATE kg_video_sessions SET last_seen_at = UTC_TIMESTAMP(3) - INTERVAL 20 SECOND WHERE id = ?', [$sid]);
-    return $v->heartbeat($user, $sid, ['seq' => $seq, 'state' => 'playing', 'positionMs' => $pos])['credited'];
+    return $v->heartbeat($user, $sid, ['seq' => $seq, 'state' => $state, 'positionMs' => $pos])['credited'];
 };
 $beat(1, 0); $v->adminToggle($id, false);
 $check($beat(2, 18500) === 0, '숨긴 뒤에는 적립 없음');
 $v->adminToggle($id, true);
-$check($beat(3, 19500) === 600, '공개 중이면 적립');
+$check($beat(3, 19500) === 0, '광고는 끝나기 전에는 적립 없음');
+$check($v->end($user, $sid, 1000)['credited'] === 0, '중간에 닫으면 적립 없음');
+$sid = $v->start($user, $id)['id']; $beat(1, 18000);
+$check($beat(2, 20000, 'ended') === 50, '끝까지 보면 50P');
+$sid = $v->start($user, $id)['id']; $beat(1, 19000);
 $v->blockKey = random_bytes(32);
 $_SERVER['REMOTE_ADDR'] = '192.0.2.1';
-$check($beat(4,20000)===0 && $v->blocks()['rows'][0]['reason']==='ALREADY_REWARDED','광고 중복 적립 차단 기록');
+$check($beat(2,20000,'ended')===0 && $v->blocks()['rows'][0]['reason']==='ALREADY_REWARDED','광고 중복 적립 차단 기록');
 $check(strlen($v->blocks()['rows'][0]['ipHash'])===64 && !str_contains(json_encode($v->blocks()),$_SERVER['REMOTE_ADDR']),'접속 주소 원문 제외');
-$v->end($user,$sid,20000);
 $check($v->end($user,$sid,20000)['credited']===0 && $v->blocks()['rows'][0]['reason']==='SESSION_ENDED','종료 후 재사용 차단');
 file_put_contents("$v->dir/$file", random_bytes(80)); $v->adminSave($good, null);
 $same = array_values(array_filter($v->feed($user), fn ($x) => $x['src'] === "/video_clips/$file"));
@@ -84,7 +87,7 @@ $play(3,0);
 $db->run('UPDATE kg_video_sessions SET last_seen_at=UTC_TIMESTAMP(3)-INTERVAL 20 SECOND WHERE id=?',[$sid2]);
 $db->run("UPDATE kg_daily_reward_counters SET value=? WHERE user_id=? AND counter='video_done' AND kst_date=?",
     [$cfg->get('video.dailyLimit'), $user, Db::kstDay($db->nowMs())]);
-$check($play(4,19000)['credited']===0 && $v->blocks()['rows'][0]['reason']==='DAILY_LIMIT','일일 한도 검사');
+$check($v->heartbeat($user,$sid2,['seq'=>4,'state'=>'ended','positionMs'=>19000])['credited']===0 && $v->blocks()['rows'][0]['reason']==='DAILY_LIMIT','일일 한도 검사');
 $v->adminToggle($same[0]['id'], false);
 $db->run('DELETE FROM kg_video_assets WHERE id = ?', [$id]);
 array_map('unlink', glob("$v->dir/*") ?: []); rmdir($v->dir);

@@ -28,7 +28,7 @@ $check = function (bool $ok, string $name) use (&$pass, &$fail): void {
 };
 $defaults = Config::defaults();
 $check($defaults->get('features.activity') === 0 && isset(Admin::FEATURES['features.activity']), '기본 비활성과 관리 스위치');
-$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 0, '개발용 지급액과 상한');
+$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 50000, '개발용 지급액과 상한(활동 하루 50,000P)');
 $fake = (new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
 $service = new Activity($fake, $defaults, new Ledger($fake, $defaults));
 foreach ([[], ['act'=>'unknown'], ['act'=>'friend','ref'=>null], ['act'=>'friend','ref'=>[]],
@@ -119,19 +119,20 @@ try {
     $login=$app->handle(new Request('POST','/v1/admin/login',['x-kg-admin'=>'1'],json_encode([
         'user'=>$app->admin->user,'password'=>$pw,'otp'=>Admin::totp($app->admin->totpSecret,intdiv(time(),30))])));
     $admin=explode(';',$login[2]['Set-Cookie'])[0];
-    foreach([[-1,1],[1001,1],[1,-1],[1,1000001],[1.5,3]] as [$p,$lim])
+    foreach([[-1,10000],[1001,10000],[1,-1],[1,1000001],[1.5,30000],[1,15000],[1,5000],[1,110000]] as [$p,$lim])
         $check($policy('POST',$admin,['points'=>$p,'dayCap'=>$lim])[0]===422,'정책 범위 검사');
     $saved=$db->one("SELECT * FROM kg_app_config WHERE config_key='policy'");
     try {
-        $limits=['points'=>20,'dayCap'=>50];
-        $check($policy('POST',$admin,$limits)[0]===200 && $policy('GET',$admin)[1]===$limits,'관리자 정책 저장과 조회');
+        $limits=['points'=>20,'dayCap'=>10000];
+        $check($policy('POST',$admin,$limits)[0]===200 && array_intersect_key($policy('GET',$admin)[1],$limits)===$limits,'관리자 정책 저장과 조회'); // 톡 글·광고 값도 함께 돌려준다
         $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='policy' AND detail LIKE '%daily.caps.activity%'"),'정책 감사 기록');
+        $db->run("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.daily.caps.activity',50) WHERE config_key='policy'"); // 한도에 닿는 시험만 작은 값으로(화면에서는 1만 단위만)
         $limited=new Activity($db,Config::load($db),new Ledger($db,Config::load($db)));
         $claim=fn($body)=>$db->tx(fn()=>$limited->claim($users[1][0],$body))['credited'];
         $check($claim($friend)===20 && $claim(['act'=>'game'])===0,'다른 회원 동일 ref 허용과 하루 한도');
         $refused=['act'=>'friend','ref'=>str_repeat('z',16)];
         $check($claim($refused)===0,'한도 초과 시 일회용 활동 미지급');
-        $check($policy('POST',$admin,['points'=>1000,'dayCap'=>1000000])[0]===200,'정책 최댓값');
+        $check($policy('POST',$admin,['points'=>1000,'dayCap'=>100000])[0]===200,'정책 최댓값(10만)');
         $newConfig=Config::load($db);
         $raised=new Activity($db,$newConfig,new Ledger($db,$newConfig));
         $check($db->tx(fn()=>$raised->claim($users[1][0],$refused))['credited']===1000,'한도가 늘어나면 미지급 활동 재시도 가능');

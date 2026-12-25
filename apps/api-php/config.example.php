@@ -23,6 +23,7 @@ return [
     'KG_AD_CONTACT'     => '', // 선택: 매장 광고 문의 연락처 (전화·이메일)
     'KG_KOPIS_KEY'      => '', // 선택: 전국 공연 정보 KOPIS 서비스키 (kopis.or.kr > 공연예술통합전산망 Open API). 비우면 예시 데이터
     'KG_TOUR_KEY'       => '', // 선택: 축제·행사 TourAPI 일반 인증키(Decoding) (data.go.kr > 한국관광공사_국문 관광정보 서비스_GW). 비우면 예시 데이터
+    'KG_YOUTUBE_KEY'    => '', // 선택: 노래방 반주 찾기 YouTube Data API v3 키 (Google Cloud Console). 이 서버 주소에서만 쓰게 제한하기. 비우면 찾기 꺼짐
     'KG_CACHE_DIR'      => '', // 선택: 공연·행사 캐시 폴더 (웹 루트 밖, 쓰기 가능). 비우면 시스템 임시 폴더
     'KG_COMPANY_NAME'   => '패스파인더랩스', // 운영사 정보 (화면 아래 표시). 사실과 다른 값은 넣지 마세요
     'KG_COMPANY_CEO'    => '', 'KG_COMPANY_ADDRESS' => '', 'KG_COMPANY_PHONE' => '', 'KG_COMPANY_EMAIL' => '',

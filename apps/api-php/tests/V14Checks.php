@@ -10,7 +10,7 @@ for ($n=1;$n<=3;$n++) check($clear(20000)===['credited'=>1000,'points'=>$n*1000,
 check($clear(48000)['credited']===0,'lounge limit');
 check(req('GET','/v1/rewards/summary',9201)[1]['today']['byCategory']['lounge']['earned']===3000,'lounge ledger');
 check(req('GET','/v1/rewards/summary',9201)[1]['attendance']['rewards']===[3000,3000,4000,4000,5000,5000,6000],'weekly schedule');
-check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(3)])->fetchColumn()===75000,'1000 point exchange');
+check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(3)])->fetchColumn()===76000,'refused won coupon keeps points');
 $itemsPath="/v1/admin/stores/$sid/items";
 [$c,$prod]=$adm('POST',$itemsPath,['name'=>'과일빵','price'=>1000,'detail'=>'소개']);
 check($c===200 && isset($prod['id']),'item detail');

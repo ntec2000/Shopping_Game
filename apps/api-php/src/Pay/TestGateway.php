@@ -24,6 +24,7 @@ final class TestGateway implements Gateway
         return $order['txn'] ? $this->approve('test-ok',$order) : ['state'=>'checking'];
     }
     public function cancel(array $order,int $amount,string $key): bool { return true; }
+    public function refundState(array $order,string $key): ?string { return 'done'; }
     public function webhook(array $headers,string $body): string
     {
         if (strlen($this->secret)<32 || !hash_equals(hash_hmac('sha256',$body,$this->secret),$headers['x-test-signature']??''))

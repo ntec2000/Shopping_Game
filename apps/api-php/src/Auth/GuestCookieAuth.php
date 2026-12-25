@@ -45,7 +45,7 @@ final class GuestCookieAuth implements Auth
         if ($mx !== null && !$this->db->one('SELECT 1 FROM kg_matrix_accounts WHERE user_id = ? AND matrix_user_id = ?', [$uid, $mx])) throw new ApiError(401, 'MATRIX_SESSION_MISMATCH', '톡 계정을 다시 연결해 주세요');
         if ($this->talkGate !== null) {
             $link = $this->db->one('SELECT matrix_user_id FROM kg_matrix_accounts WHERE user_id = ?', [$uid]);
-            if ($link) $this->talkGate->check($link['matrix_user_id']);
+            if ($link) $this->talkGate->check($link['matrix_user_id'], (int) $exp - self::TTL); // 쿠키를 만든 시각
         }
         return $uid;
     }

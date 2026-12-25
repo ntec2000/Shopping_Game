@@ -60,6 +60,8 @@ final class App
     public AuctionMeta $auctionMeta;
     public Raffle $raffle;
     public Extras $extras;
+    /** 톡 계정이 탈퇴 기록으로 다시 가입했는지(null = 지금 알 수 없음) */
+    private \Closure $isBack;
     public Social $social;
     public Services\ContextCards $contextCards;
     public Services\Envelopes $envelopes;
@@ -86,6 +88,7 @@ final class App
     ) {
         $ledger = new Ledger($db, $cfg);
         $this->activity = new Services\Activity($db, $cfg, $ledger);
+        $this->miniPlay = new Services\MiniPlay($db, $cfg, $ledger);
         $this->rewards = new Rewards($db, $cfg, $ledger, $coupons, $mockCoupons);
         $this->game = new Game($db, $cfg, $ledger, $coupons, $rate);
         $this->videos = new Videos($db, $cfg, $ledger);
@@ -114,17 +117,28 @@ final class App
         $this->admin->news = $this->news;
         $this->farm = new Farm($db, $ledger);
         $this->raffle = new Raffle($db, $ledger);
-        $this->extras = new Extras($db, $ledger);
+        $this->isBack = function (string $mx) use ($cfg): ?bool { // 같은 PC talk-api에 묻는다. 못 물으면 null
+            $secret = (string) $cfg->get('talk.returnSecret'); if (strlen($secret) < 32 || !function_exists('curl_init')) return null;
+            $url = (string) $cfg->get('talk.returnUrl'); $host = (string) parse_url($url, PHP_URL_HOST); $ip = (string) $cfg->get('talk.returnIp');
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, ...($ip !== '' && $host !== '' ? [CURLOPT_RESOLVE => ["$host:443:$ip"]] : []), CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(['user' => $mx]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Authorization: Bearer $secret"]]);
+            $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+            $back = $code === 200 && is_string($out) ? (json_decode($out, true)['back'] ?? null) : null;
+            return is_bool($back) ? $back : null;
+        };
+        $this->extras = new Extras($db, $ledger, $cfg, $this->isBack);
         $this->social = new Social($db, $ledger);
-        $this->contextCards = new Services\ContextCards($db);
+        $this->contextCards = new Services\ContextCards($db, $cfg);
         $this->envelopes = new Services\Envelopes($db, $cfg, $ledger, $this->social);
         $this->moderation = new Services\ReportSanctions($db);
         $this->orders = new Services\Orders($db, $cfg);
         $this->mall = new Services\Mall($db, $cfg, $this->stores);
+        $this->queue = new Services\MallQueue($db, $cfg);
         $this->goals = new Services\Goals($db, $cfg, new Ledger($db, $cfg));
         $this->auction2 = new Services\Auction2($db, $cfg, $ledger);
         $this->lotto = new LottoDraws($db);
-        $this->admin->lotto = $this->lotto;
+        $this->admin->lotto = $this->lotto; $this->lotto->seed = "$data/lotto.json";
         $this->plans = new Services\Plans($db,$cfg,$this->mini);
         $this->haggle = new Services\Haggle($db,$cfg,$ledger);
         $this->market = new Market($db, $cfg);
@@ -145,18 +159,27 @@ final class App
         $this->admin->events = $this->events;
         $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
+        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db); $this->surveys = new Services\Surveys($db);
     }
 
     private Services\Plans $plans;
     private Services\Haggle $haggle;
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
+    public Services\Karaoke $karaoke;
+    public Services\OpenPolls $openPolls;
+    public Services\Surveys $surveys;
     private Services\Activity $activity;
+    private Services\MiniPlay $miniPlay;
     public Services\Mall $mall;
+    public Services\MallQueue $queue;
     public Pay\Gateway $gateway;
+    private ?Pay\Payments $pay = null;
+    /** 한 요청에 하나: 거래를 다시 할 때 결제사 답을 다시 받지 않게 */
+    public function appSend(): Services\AppSend { return new Services\AppSend($this->db, $this->cfg, new Ledger($this->db, $this->cfg), $this->isBack); }
     public function payments(): Pay\Payments
     {
-        return new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
+        return $this->pay ??= new Pay\Payments($this->db,$this->cfg,$this->gateway ?? new Pay\OffGateway(),$this->mall);
     }
 
     public function game(): Game { return $this->game; }
@@ -164,8 +187,9 @@ final class App
     /** @return array{0:int,1:mixed,2?:array<string,string>} */
     public function handle(Request $req): array
     {
+        $this->pay = null; // 결제사 답은 이 요청 안에서만 다시 쓴다
         $response = $this->handleRequest($req);
-        if ($this->requireTalkLogin) $response[2]['Cache-Control'] = 'private, no-store';
+        if ($this->requireTalkLogin && !$response[1] instanceof \Closure) $response[2]['Cache-Control'] = 'private, no-store';
         return $response;
     }
 
@@ -179,25 +203,54 @@ final class App
                 if ($req->query) throw ApiError::badRequest('INVALID_REQUEST', '오늘 값만 조회할 수 있어요.');
                 return [200, (new Services\TodayPoints($this->db, $this->cfg))->today(), ['Cache-Control'=>'no-store']];
             }
+            if ($req->method === 'GET' && preg_match('#^/v1/videos/file/([A-Za-z0-9_-]{1,80}\.(?:mp4|webm))$#D', $req->path, $m)) return $this->videos->file($m[1], $req->header('Range'));
             if ($this->requireTalkLogin) $this->requireTalkSession($req);
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ctx/catalog') return $this->contextCards->catalog($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/guest') return $this->guest($req);
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/matrix') return $this->matrixLogin($req);
-            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
-            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req)]; // 까까바 서버 → 서명 확인
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/auth/logout' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
+                // {all:true}: 톡에서 다른 기기를 모두 로그아웃하거나 비밀번호를 바꿨을 때, 다른 기기의 쇼핑 쿠키도 끊는다(이 기기는 톡 로그인으로 다시 받는다)
+                if (($req->json()['all'] ?? false) === true) {
+                    // 톡 계정에 이어진 쇼핑 계정을 알아야 끊을 수 있다. 손님 쿠키뿐이거나 못 찾으면 성공으로 답하지 않는다
+                    try { $u = $this->auth->linkedTalkUserId($req); } catch (\Kkb\Http\ApiError) { return [409, ['code' => 'NOT_LINKED', 'message' => '쇼핑 로그인을 확인하지 못했어요']]; }
+                    $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ? AND token_version > 0', [$u]);
+                    return [200, ['ok' => true, 'cut' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
+                }
+                return [200, ['ok' => true], ['Set-Cookie' => $this->auth->clearCookie($req)]];
+            }
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/claim') return [200, $this->link->claim($req, $this->appSend())]; // 까까바 서버 → 서명 확인
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/pull') return [200, $this->appSend()->pull($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 받을 포인트를 가져감
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/code') return [200, $this->appSend()->redeem($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 회원이 넣은 교환 코드를 확인
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/link/points/ack') return [200, $this->appSend()->ack($req, [$this->link->secret, $this->link->secretOld])]; // 까까바 서버가 할인권을 만들었는지 알림
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(Services\AdSlots::today($this->db, $this->cfg)), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 동네 매장 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
             if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
+            if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/rates') return [200,$this->liveFeed->rates()];
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
+            if (preg_match('#^/v1/surveys(?:/([0-9a-f]{12})(?:/(answer|close|remove))?)?/?$#D', $req->path, $m)) { // 앱 전체 설문
+                $pid = $m[1] ?? ''; $act = $m[2] ?? '';
+                if ($req->method === 'GET' && $act === '') return [200, $pid === '' ? ['items' => $this->surveys->mine($uid)] : $this->surveys->view($uid, $pid)];
+                if ($req->method === 'POST' && ($pid === '' || $act !== '')) return [200, match ($act) { '' => $this->surveys->create($uid, $req->json()), 'answer' => $this->surveys->answer($uid, $pid, $req->json()), 'close' => $this->surveys->close($uid, $pid), 'remove' => $this->surveys->remove($uid, $pid) }];
+            }
+            if (preg_match('#^/v1/open-polls(?:/([0-9a-f]{12})(?:/(vote|close|remove))?)?/?$#D', $req->path, $m)) { // 오픈 투표
+                $pid = $m[1] ?? ''; $act = $m[2] ?? '';
+                if ($req->method === 'GET' && $act === '') return [200, $pid === '' ? ['items' => $this->openPolls->mine($uid)] : $this->openPolls->view($uid, $pid)];
+                if ($req->method === 'POST' && ($pid === '' || $act !== '')) return [200, match ($act) { '' => $this->openPolls->create($uid, $req->json()), 'vote' => $this->openPolls->vote($uid, $pid, $req->json()['pick'] ?? null), 'close' => $this->openPolls->close($uid, $pid), 'remove' => $this->openPolls->remove($uid, $pid) }];
+            }
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/search') return [200, $this->karaoke->search($uid, (string) ($req->query['q'] ?? ''))]; // 노래방 반주 찾기
+            if (rtrim($req->path, '/') === '/v1/karaoke/book') { if ($req->method === 'GET') return [200, $this->karaoke->book($uid)]; if ($req->method === 'POST') return [200, $this->karaoke->grow(($b = $req->json())['list'] ?? null, $b['ids'] ?? null, ($b['last'] ?? false) === true)]; } // 노래방 곡 목록
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/karaoke/refresh') return [200, $this->karaoke->refresh(microtime(true) + 12)]; // 하루에 한 번만 실제로 돈다
+            if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/karaoke/song') return [200, $this->karaoke->suggest($uid, $req->json())]; // 유튜브 주소로 곡 더하기 신청
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/video') return [200, $this->karaoke->video((string) ($req->query['id'] ?? ''))];
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/me/withdraw' && $this->auth instanceof \Kkb\Auth\GuestCookieAuth) { // 멱등 기록도 남기지 않게 따로 처리
                 $this->rateLimit($uid);
                 $body = $req->json(); $done = (new Services\Withdraw($this->db, $this->stores->uploadDir))->run($uid, $body);
@@ -213,6 +266,8 @@ final class App
             $route = $this->route($req);
             if ($route === null) throw ApiError::notFound('없는 경로예요');
             [$name, $fn] = $route;
+            try { Services\Stats::sweep($this->db); } catch (\Throwable $e) { error_log('[kg-api] stat sweep ' . get_class($e)); } // 스위치와 상관없이 하루 한 번
+            if ($req->method === 'GET') { try { (new Services\ShopDocs($this->db, $this->cfg))->sweep(); } catch (\Throwable $e) { error_log('[kg-api] shop-doc sweep ' . get_class($e)); } } // 한 시간에 한 번만 실제로 지운다
             $shopRoute = preg_match('#^/v1/(shop-orders|talk-shops|shop-deals|shop-slots)(/|$)#D', $req->path);
             if ($shopRoute && !$this->cfg->get('features.shoporders')) throw new ApiError(403,'FEATURE_OFF','준비 중입니다.');
             if ($shopRoute) (new Services\ShopOrders($this->db))->identity($uid);
@@ -221,7 +276,7 @@ final class App
                 $this->rateLimit($uid);
                 if(preg_match('#^/v1/shop-orders/(check|[0-9]+/used)/?$#D',$req->path))
                     $this->rateLimit('qr:'.substr(hash('sha256',$uid),0,33),10);
-                if (rtrim($req->path, '/') === '/v1/activity') {
+                if (str_starts_with(rtrim($req->path, '/'), '/v1/activity')) {
                     $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
                 }
                 if (rtrim($req->path, '/') === '/v1/goals/team/join') {
@@ -229,12 +284,26 @@ final class App
                     $this->rateLimit('gj:' . substr(hash('sha256', $uid), 0, 33), 5);
                     $this->rateLimit('gi:' . substr(hash('sha256', \Kkb\Http\ClientIp::get($req)), 0, 33), 5);
                 }
+                if (rtrim($req->path, '/') === '/v1/stats/seen') { // 무엇을 봤는지 회원과 묶인 멱등 기록에 남기지 않는다. 하루 한 번만 세므로 다시 보내도 같다
+                    $this->rateLimit('st:' . substr(hash('sha256', $uid), 0, 33), 20);
+                    return [200, $fn($uid, '')];
+                }
+                if (preg_match('#^/v1/mall/shops/s[a-f0-9]{15}/talk/check$#D', rtrim($req->path, '/'))) return [200, $fn($uid, '')]; // 누가 어느 가게와 톡했는지 멱등 기록에 남기지 않는다. 읽기만 한다
+                if (rtrim($req->path, '/') === '/v1/me/about') return [200, $fn($uid, '')]; // 개인정보를 멱등 기록에 남기지 않는다. 다시 보내도 같다
                 if (rtrim($req->path, '/') === '/v1/ctx/impressions') {
                     if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
                     return [200, $fn($uid, '')]; // 날짜로 중복 방지. 카드 본문·해시·응답을 회원과 묶어 저장하지 않는다.
                 }
-                if (preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|review/(payments/|campaigns)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
-                    || preg_match('#^/v1/(mall/)?orders/[a-f0-9]{32}/\w+/?$#D', $req->path)
+                if (preg_match('#^/v1/pay/orders/([a-f0-9]{32})/confirm$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? ''))
+                    $this->payments()->claim($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 로그인·멱등 키를 확인한 뒤, 거래 밖에서 한 번만 승인
+                if ((preg_match('#^/v1/pay/orders/([a-f0-9]{32})/(cancel)$#D', $req->path, $pm) || preg_match('#^/v1/mall/review/payments/([a-f0-9]{32})/(refund)$#D', $req->path, $pm)) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')
+                    && !$this->db->one('SELECT 1 x FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $req->header('idempotency-key')]))
+                    $this->payments()->refundFirst($uid, $pm[1], $pm[2], (array) (json_decode($req->rawBody, true) ?: []), (string) $req->header('idempotency-key')); // 같은 키로 다시 온 요청은 저장된 답만 돌려준다
+                if (preg_match('#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')
+                    && !$this->db->one('SELECT 1 x FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $req->header('idempotency-key')]))
+                    $this->payments()->resolveRefund($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 거래 밖에서 잠금·조회·저장을 끝내고, 주소는 그 결과만 돌려준다
+                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/activity/mini-start', '/v1/activity/mini-finish', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                    || preg_match('#^/v1/(mall/)?(orders|gifts)/[a-f0-9]{32}/\w+/?$#D', $req->path)
                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
                     || preg_match('#^/v1/auction2/[a-f0-9]{32}/bid/?$#D', $req->path)) {
@@ -244,6 +313,8 @@ final class App
                         throw $e;
                     }
                 }
+                // 등록증 관리: 보기 응답(사진)을 멱등 기록에 남기지 않는다. 서명표는 한 번만 받는다
+                if (preg_match('#^/v1/mall/review/shop-docs/#', $req->path)) return [200, $fn($uid, '')];
                 // 사진, 가게, 상품 저장은 다시 보내도 결과가 같고 본문이 커서 멱등 기록을 남기지 않는다
                 if (preg_match('#^/v1/mall/(photos|shop|items|review/\w+)/?$#D', $req->path)) return [200, $fn($uid, '')];
                 return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
@@ -261,6 +332,10 @@ final class App
                 error_log('[kg-api] ctx impressions failed');
                 return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
             }
+            if (\Kkb\Db::busy($e)) { // 다시 해도 몰리면 500 대신 잠시 뒤 다시 하라고 알린다(아무것도 저장되지 않았다)
+                error_log('[kg-api] busy ' . $req->method . ' ' . substr($req->path, 0, 80));
+                return [503, ['code' => 'BUSY', 'message' => '잠시 후 다시 시도하세요', 'retryAfterMs' => 1000], ['Retry-After' => '1']];
+            }
             error_log('[kg-api] ' . get_class($e) . ': ' . $e->getMessage()); // 토큰·개인정보는 기록하지 않음
             Perks::logError($this->db, get_class($e), $req->path, $e->getMessage());
             return [500, ['code' => 'INTERNAL', 'message' => '잠시 후 다시 시도하세요']];
@@ -274,7 +349,7 @@ final class App
             throw new ApiError(401, 'TALK_LOGIN_REQUIRED', '톡 로그인이 필요해요');
         }
         // 로그인 부트스트랩과 각자 인증하는 관리자·매장·서버 간 요청은 해당 인증을 유지한다.
-        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim'], true))
+        if (($req->method === 'POST' && in_array($path, ['/v1/auth/matrix', '/v1/auth/logout', '/v1/link/claim', '/v1/link/points/pull', '/v1/link/points/code', '/v1/link/points/ack'], true))
             || str_starts_with($path, '/v1/admin/') || $path === '/v1/owner' || str_starts_with($path, '/v1/owner/')) return;
         if (!$this->auth instanceof \Kkb\Auth\GuestCookieAuth) {
             throw new ApiError(503, 'TALK_AUTH_UNAVAILABLE', '톡 로그인 연결을 확인해 주세요');
@@ -283,10 +358,10 @@ final class App
     }
 
     /** 경로 앞부분 → 기능 이름 */
-    private const FEATURE_PATHS = ['/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+    private const FEATURE_PATHS = ['/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
-        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
+        '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
         '/v1/popup' => 'popupAds', '/v1/prizes' => 'prizes', '/v1/me/prizes' => 'prizes',
         '/v1/favorites' => 'favorites', '/v1/timesales' => 'timesale', '/v1/season' => 'season', '/v1/level' => 'levels', '/v1/reviews' => 'reviews',
         '/v1/perks/code' => 'codes', '/v1/perks/poll' => 'poll', '/v1/perks' => 'perks'];
@@ -304,6 +379,7 @@ final class App
     {
         if ($path === '/v1/auction2' || str_starts_with($path, '/v1/auction2/')) $this->auction2->enabled();
         foreach (self::FEATURE_PATHS as $pre => $name) {
+            if ($pre === '/v1/mall' && (str_starts_with($path, '/v1/mall/review/shop-docs') || str_starts_with($path, '/v1/mall/review/lineads') || str_starts_with($path, '/v1/mall/review/referrals'))) continue; // 등록증·광고줄 관리는 쇼핑몰 스위치와 따로
             if (str_starts_with($path, $pre) && (int) ($this->cfg->get("features.$name") ?? 1) !== 1) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
         }
     }
@@ -317,18 +393,60 @@ final class App
         $body = fn () => $req->json();
         $orders = fn () => new Services\ShopOrders($this->db,$this->cfg);
         $deals = fn () => new Services\ShopDeals($this->db);
+        $docs = fn () => new Services\ShopDocs($this->db, $this->cfg);
+        $lineAds = fn () => new Services\LineAds($this->db, $this->cfg);
+        $refs = fn () => new Services\Referrals($this->db, new Ledger($this->db, $this->cfg), $this->cfg, $this->extras->returningCheck());
         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
+        $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg));
+        $stats = fn () => new Services\Stats($this->db, $this->cfg, $this->mall, $this->admin->talk ?? null);
+        $care = fn () => new Pay\MemberCare($this->db, $this->cfg, $this->mall);
+        // 일이 끝난 뒤 통계에 한 번 센다(실패해도 본래 일은 그대로)
+        $did = function (string $u, string $kind, ?string $scope, string $what, array $done) use ($stats): array { if ($scope !== null) $stats()->did($u, $kind, $scope, $what); return $done; };
+        $shopOf = fn (string $sql, string $v): ?string => $this->db->one($sql, [$v])['v'] ?? null;
         $routes = [
+            ['POST','#^/v1/stats/seen$#D',fn($u)=>$stats()->seen($u,$body())],
+            ['GET','#^/v1/stats$#D',fn($u)=>$stats()->report($u,$req->query)],
+            ['GET','#^/v1/stats/board-reads$#D',fn($u)=>$stats()->boardReads($req->query)],
+            ['GET','#^/v1/stats/weekly$#D',fn($u)=>$stats()->weekly($u)],
+            ['POST','#^/v1/stats/weekly$#D',fn($u)=>$stats()->weekly($u,$body())],
+            ['GET','#^/v1/stats/pairs$#D',fn($u)=>$stats()->pairs($u)],
+            ['POST','#^/v1/stats/pairs$#D',fn($u)=>$stats()->startPair($u,$body())],
+            ['POST','#^/v1/stats/pairs/([a-f0-9]{32})/end$#D',fn($u,$k,$a)=>$stats()->endPair($u,$a)],
+            ['GET','#^/v1/me/about$#D',fn($u)=>$stats()->about($u)],
+            ['POST','#^/v1/me/about$#D',fn($u)=>$stats()->about($u,$body())],
+            ['GET','#^/v1/membership/perks$#D',fn($u)=>$care()->perks($u)],
+            ['POST','#^/v1/membership/(quit|resume)$#D',fn($u,$k,$a)=>$care()->quit($u,$a==='quit')],
+            ['GET','#^/v1/mall/review/membership$#D',fn($u)=>$care()->admin($u)],
+            ['POST','#^/v1/mall/review/membership$#D',fn($u)=>$care()->save($u,$body())],
+            ['POST','#^/v1/mall/offers$#D',fn($u)=>$this->mall->offers($u)],
             ['POST','#^/v1/mall/review/campaigns$#D',fn($u)=>$campaign()->manage($u,$body())],
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/(enable|disable)$#D',fn($u,$k,$id,$action)=>$campaign()->manage($u,null,$id,$action)],
             ['GET','#^/v1/me/home$#D',fn($u)=>$orders()->home($u)],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review$#D',fn($u,$k,$id)=>$orders()->review($u,$id,$body())],
+            ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/review/remove$#D',fn($u,$k,$id)=>$orders()->removeReview($u,$id)],
             ['GET','#^/v1/talk-shops$#D',fn()=>$orders()->ratings($req->query['ids']??null)],
             ['POST','#^/v1/shop-slots$#D',fn($u)=>(new Services\ShopSlots($this->db))->put($u,$body())],
             ['GET','#^/v1/shop-slots$#D',fn()=>(new Services\ShopSlots($this->db))->listing($req->query)],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/code$#D',fn($u,$k,$id)=>$orders()->issue($u,$id)],
             ['POST','#^/v1/shop-orders/check$#D',fn($u)=>$orders()->scan($u,$body())],
             ['POST','#^/v1/shop-orders/([1-9][0-9]{0,18})/used$#D',fn($u,$k,$id)=>$orders()->scan($u,$body(),$id)],
+            ['GET','#^/v1/shop-docs$#D',fn($u)=>$docs()->mine($u,$req->query['shopId']??null)],
+            ['POST','#^/v1/shop-docs$#D',fn($u)=>$docs()->upload($u,$body())],
+            ['POST','#^/v1/shop-docs/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>$docs()->remove($u,$id)],
+            ['GET','#^/v1/mall/review/shop-docs$#D',fn($u)=>$docs()->adminList($u,$this->mall)],
+            ['GET','#^/v1/lineads$#D',fn($u)=>$lineAds()->live($u)],
+            ['GET','#^/v1/referral$#D',fn($u)=>$refs()->mine($u)],
+            ['GET','#^/v1/referral/cash$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->mine($u)],
+            ['GET','#^/v1/mall/review/referrals/cash$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->admin($u)],
+            ['POST','#^/v1/mall/review/referrals/cash/rebuild$#D',fn($u)=>(new Services\ReferralCash($this->db,$this->cfg,$this->mall))->rebuild($u,$body())],
+            ['POST','#^/v1/referral/link$#D',fn($u)=>$refs()->link($u,$body()['code']??null,($body()['confirm']??false)===true)],
+            ['GET','#^/v1/mall/review/referrals$#D',fn($u)=>$refs()->adminList($u,$this->mall,$req->query['user']??null)],
+            ['POST','#^/v1/mall/review/referrals/release$#D',fn($u)=>$refs()->adminRelease($u,$this->mall,$body())],
+            ['GET','#^/v1/mall/review/lineads$#D',fn($u)=>$lineAds()->adminGet($u,$this->mall)],
+            ['POST','#^/v1/mall/review/lineads$#D',fn($u)=>$lineAds()->adminSave($u,$this->mall,$body())],
+            ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/view$#D',fn($u,$k,$id)=>$docs()->adminView($u,$this->mall,$id,$body()['ticket']??null)],
+            ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/check$#D',fn($u,$k,$id)=>$docs()->adminCheck($u,$this->mall,$id,$body()['ticket']??null)],
+            ['POST','#^/v1/mall/review/shop-docs/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>$docs()->adminRemove($u,$this->mall,$id,$body()['ticket']??null)],
             ['POST','#^/v1/shop-deals$#D',fn($u)=>$deals()->create($u,$body())],
             ['GET','#^/v1/shop-deals$#D',fn($u)=>$deals()->listing($u,$req->query)],
             ['GET','#^/v1/shop-deals/([a-f0-9]{32})$#D',fn($u,$k,$id)=>$deals()->detail($u,$id)],
@@ -337,10 +455,25 @@ final class App
             ['GET','#^/v1/ads/search$#D',fn($u)=>$campaign()->search($req->query['q']??null)],
             ['POST','#^/v1/ads/click$#D',fn($u)=>$campaign()->click($u,$body())],
             ['GET','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u)],
+            ['GET','#^/v1/mall/ads/agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->mine($u)],
+            ['POST','#^/v1/mall/ads/agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->apply($u,$body())],
+            ['POST','#^/v1/mall/ads/agency/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
+            ['GET','#^/v1/mall/review/ad-agency$#D',fn($u)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->open($u)],
+            ['POST','#^/v1/mall/review/ad-agency/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\AdAgency($this->db,$this->cfg,$this->mall))->move($u,$a,$body())],
+            ['GET','#^/v1/mall/ads/reach$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->reach($u,$req->query)],
+            ['GET','#^/v1/ads/mine$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->mine($u)],
+            ['GET','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->board($u,$req->query['month']??null)],
+            ['POST','#^/v1/mall/ads/slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->book($u,$body())],
+            ['POST','#^/v1/mall/ads/slots/([a-f0-9]{32})/cancel$#D',fn($u,$k,$a)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->cancel($u,$a)],
+            ['GET','#^/v1/mall/review/ad-slots$#D',fn($u)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->pending($u)],
+            ['POST','#^/v1/mall/review/ad-slots/([a-f0-9]{32})/(approve|reject)$#D',fn($u,$k,$a,$d)=>(new Services\AdSlots($this->db,$this->cfg,$this->mall))->decide($u,$a,$d==='approve')],
+            ['GET','#^/v1/mall/ads/report$#D',fn($u)=>$campaign()->report($u,$req->query['days']??null)],
+            ['GET','#^/v1/mall/review/ads-sheet$#D',fn($u)=>$campaign()->sheet($u,$req->query['month']??null)],
             ['POST','#^/v1/mall/ads/campaigns$#D',fn($u)=>$campaign()->mine($u,$body())],
             ['POST','#^/v1/mall/ads/campaigns/([a-f0-9]{32})/pause$#D',fn($u,$k,$a)=>$campaign()->pause($u,$a)],
             ['GET','#^/v1/mall/review/campaigns$#D',fn($u)=>($req->query['all']??'')==='1'?$campaign()->manage($u):$campaign()->review($u)],
             ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/approve$#D',fn($u,$k,$a)=>$campaign()->review($u,$a)],
+            ['POST','#^/v1/mall/review/campaigns/([a-f0-9]{32})/reject$#D',fn($u,$k,$a)=>$campaign()->review($u,$a,false)],
             ['GET','#^/v1/membership$#D',fn($u)=>$this->payments()->membership($u)],
             ['POST','#^/v1/live-auctions$#D',fn($u)=>(new Services\StreamSale($this->db,$this->cfg))->create($u,$body())],
             ['GET','#^/v1/live-auctions/([a-f0-9]{32})$#D',fn($u,$k,$a)=>(new Services\StreamSale($this->db,$this->cfg))->handle($u,$a,'read',$req->query)],
@@ -351,16 +484,18 @@ final class App
             ['GET','#^/v1/pay/orders/([a-f0-9]{32})$#D',fn($u,$k,$a)=>$this->payments()->detail($u,$a)],
             ['POST','#^/v1/pay/orders/([a-f0-9]{32})/(confirm|cancel)$#D',fn($u,$k,$a,$act)=>$this->payments()->change($u,$a,$act,$body())],
             ['GET','#^/v1/mall/review/payments$#D',fn($u)=>$this->payments()->listing($u,$req->query,true)],
+            ['GET','#^/v1/mall/review/payments/problems$#D',fn($u)=>$this->payments()->problems($u)],
             ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund$#D',fn($u,$k,$a)=>$this->payments()->change($u,$a,'refund',$body())],
+            ['POST','#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D',fn($u,$k,$a)=>$this->payments()->resolved($a)],
             ['POST', '#^/v1/talk-shops$#D', fn ($u) => $orders()->register($u, $body(), $this->admin->talk ?? new Services\TalkRelay('', ''))],
-            ['POST', '#^/v1/shop-orders$#D', fn ($u) => $orders()->create($u, $body(), (bool)$this->cfg->get('features.pay'))],
+            ['POST', '#^/v1/shop-orders$#D', fn ($u) => (function (array $o) use ($u, $did) { return $did($u, 'tshop', $o['shop'], in_array($o['channel'], ['visit', 'trip'], true) ? 'book' : 'order', $o); })($orders()->create($u, $body(), (bool)$this->cfg->get('features.pay')))],
             ['GET', '#^/v1/shop-orders$#D', fn ($u) => $orders()->listing($u, $req->query)],
             ['GET', '#^/v1/shop-orders/hidden-gifts$#D', fn ($u) => $orders()->hiddenGifts($req->query['shop'] ?? null)],
             ['GET', '#^/v1/shop-orders/summary$#D', fn ($u) => $orders()->summary($u, $req->query)],
             ['GET', '#^/v1/shop-orders/([1-9][0-9]{0,18})$#D', fn ($u,$k,$a) => $orders()->detail($u, $a)],
             ['POST', '#^/v1/shop-orders/([1-9][0-9]{0,18})/([a-z]+)$#D', fn ($u,$k,$a,$action) => $orders()->move($u, $a, $action, $body())],
             ['GET', '#^/v1/mall$#D', fn ($u) => $this->mall->front($u, $req->query)],
-            ['GET', '#^/v1/mall/categories$#D', fn ($u) => ['tree'=>Services\MallRules::TREE]],
+            ['GET', '#^/v1/mall/categories$#D', fn ($u) => ['tree'=>$this->cfg->get('features.goodsshop') ? Services\MallRules::TREE : array_diff_key(Services\MallRules::TREE, [Services\MallRules::GOODS => 1])]],
             ['GET', '#^/v1/mall/mine$#D', fn ($u) => $this->mall->mine($u)],
             ['GET', '#^/v1/mall/suggest$#D', fn ($u) => $this->mall->suggest($u,$req->query)],
             ['GET', '#^/v1/mall/showcase$#D', fn ($u) => $this->mall->showcase($u,false)],
@@ -369,6 +504,9 @@ final class App
             ['GET', '#^/v1/mall/benefits$#D', fn ($u) => $this->mall->benefits($u,$req->query['shopId'] ?? null)],
             ['GET', '#^/v1/mall/sales$#D', fn ($u) => $this->mall->sales($u, $req->query)],
             ['GET', '#^/v1/mall/alerts$#D', fn ($u) => $this->mall->alerts($u, $req->query)],
+            ['GET', '#^/v1/mall/jobs$#D', fn ($u) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->list($u)],
+            ['POST', '#^/v1/mall/jobs$#D', fn ($u) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->create($u, $body())],
+            ['POST', '#^/v1/mall/jobs/([a-f0-9]{32})/step$#D', fn ($u, $k, $a) => (new Services\MallJobs($this->db, $this->cfg, $this->mall))->step($u, $a)],
             ['POST', '#^/v1/mall/bulk/(items|shipments)$#D', fn ($u,$k,$a) => $this->mall->bulk($u,$a,$body())],
             ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/partial$#D', fn ($u,$k,$a) => $this->mall->partial($u,$a,$body())],
             ['GET', '#^/v1/mall/review/(coupons|returns|settlement|reward-blocks)$#D', fn ($u,$k,$a) => $this->mall->reviewTools($u,$a,$req->query,$this->videos)],
@@ -379,22 +517,57 @@ final class App
             ['POST', '#^/v1/mall/review/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->mall->decide($u, $a, $body())],
             ['GET', '#^/v1/mall/items/([\w-]{1,40})$#D', fn ($u, $k, $a) => $this->mall->item($u, $a)],
             ['POST', '#^/v1/mall/shop$#D', fn ($u) => $this->mall->saveShop($u, $body())],
+            ['GET', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk$#D', fn ($u, $k, $a) => $this->mall->talkTo($u, $a)],
+            ['POST', '#^/v1/mall/shops/(s[a-f0-9]{15})/talk/check$#D', fn ($u, $k, $a) => $this->mall->talkCheck($u, $a, $body())],
             ['GET','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,null)],
             ['POST','#^/v1/mall/items/(\w{1,20})/pages$#D',fn($u,$k,$id)=>$this->mall->pages($u,$id,$body())],
             ['POST', '#^/v1/mall/items$#D', fn ($u) => $this->mall->saveItem($u, $body())],
             ['POST', '#^/v1/mall/photos$#D', fn ($u) => $this->mall->photo($u, $body())],
             ['POST', '#^/v1/mall/items/(\w{1,20})/remove$#D', fn ($u, $k, $a) => $this->mall->removeItem($u, $a)],
-            ['POST', '#^/v1/mall/items/(\w{1,20})/ask$#D', fn ($u, $k, $a) => $this->mall->ask($u, $a, $body())],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/ask$#D', fn ($u, $k, $a) => $did($u, 'shop', $shopOf('SELECT shop_id v FROM kg_mall_items WHERE id = ?', $a), 'ask', $this->mall->ask($u, $a, $body()))],
             ['POST', '#^/v1/mall/items/(\w{1,20})/review$#D', fn ($u, $k, $a) => $this->mall->review($u, $a, $body())],
+            ['POST', '#^/v1/mall/items/(\w{1,20})/reviews/([a-f0-9]{8})/remove$#D', fn ($u, $k, $a, $b) => $this->mall->removeReview($u, $a, $b)],
+            ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/hide$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, true, $body())],
+            ['POST', '#^/v1/mall/review/reviews/(\w{1,20})/([a-f0-9]{8})/show$#D', fn ($u, $k, $a, $b) => $this->mall->hideReview($u, $a, $b, false, $body())],
+            ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
+            ['GET', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall)],
+            ['POST', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall, $body())],
+            ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->get($u)],
+            ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
+            ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
+            ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+            ['GET', '#^/v1/mall/review/members/by-talk$#D', fn ($u) => $members()->detail($u, (string) ($req->query['id'] ?? ''))],
+            ['GET', '#^/v1/mall/review/members/csv$#D', fn ($u) => ['csv' => $members()->csv($u, $req->query)]],
+            ['GET', '#^/v1/mall/review/members/([0-9a-f-]{36})$#D', fn ($u, $k, $a) => $members()->detail($u, $a)],
+            ['POST', '#^/v1/mall/review/members/([0-9a-f-]{36})/memo$#D', fn ($u, $k, $a) => $members()->memo($u, $a, $body())],
+            ['POST', '#^/v1/mall/review/members/points$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'amount', 'reason']); return $members()->points($u, Services\Members::ids($b['ids'] ?? null), $b['amount'] ?? null, $b['reason'] ?? null); })($body())],
+            ['POST', '#^/v1/mall/review/members/suspend$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'on', 'reason', 'days']); return $members()->suspend($u, Services\Members::ids($b['ids'] ?? null), ($b['on'] ?? null) === true, $b['reason'] ?? null, $b['days'] ?? 0); })($body())],
             ['POST', '#^/v1/mall/asks/(\w{1,20})/answer$#D', fn ($u, $k, $a) => $this->mall->answer($u, $a, $body())],
-            ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $this->mall->claim($u, $a)],
-            ['POST', '#^/v1/mall/orders$#D', fn ($u) => $this->mall->order($u, $body())],
-            ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
-            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db))->create($u,$body())],
+            ['POST', '#^/v1/mall/coupons/([a-z0-9]{1,20})/claim$#D', fn ($u, $k, $a) => $did($u, 'shop', $shopOf('SELECT shop_id v FROM kg_coupon_names WHERE coupon_id = ?', $a), 'coupon', $this->mall->claim($u, $a))],
+            ['GET', '#^/v1/mall/queue$#D', fn ($u) => $this->queue->list($u)],
+            ['GET', '#^/v1/mall/staff/orders$#D', fn ($u) => (new Services\MallStaff($this->db, $this->cfg))->orders($u)],
+            ['GET', '#^/v1/mall/staff/log$#D', fn ($u) => (new Services\MallStaff($this->db, $this->cfg))->history($u)],
+            ['POST', '#^/v1/mall/queue/item/([0-9]{1,18})$#D', fn ($u, $k, $a) => $this->queue->act($u, (int) $a, $body())],
+            ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->join($u, $a, $body())],
+            ['GET', '#^/v1/mall/queue/(s[a-f0-9]{15})$#D', fn ($u, $k, $a) => $this->queue->mine($u, $a)],
+            ['POST', '#^/v1/mall/queue/(s[a-f0-9]{15})/leave$#D', fn ($u, $k, $a) => $this->queue->leave($u, $a)],
+            ['GET', '#^/v1/mall/gifts$#D', fn ($u) => (new Services\MallGifts($this->db, $this->cfg))->box($u)],
+            ['POST', '#^/v1/mall/gifts$#D', fn ($u) => (new Services\MallGifts($this->db, $this->cfg))->send($u, $body())],
+            ['POST', '#^/v1/mall/gifts/receiving$#D', fn ($u) => (new Services\MallGifts($this->db, $this->cfg))->receiving($u, $body())],
+            ['POST', '#^/v1/mall/gifts/([a-f0-9]{32})/(accept|decline|cancel)$#D', fn ($u, $k, $a, $b2) => (new Services\MallGifts($this->db, $this->cfg))->act($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
+            ['POST', '#^/v1/mall/orders$#D', fn ($u) => (fn (array $o) => $did($u, 'shop', $o['shopId'], 'order', $o))($this->mall->order($u, $body()))],
+            ['POST', '#^/v1/mall/orders/([a-f0-9]{32})/(accept|ready|picked|noshow|cancel|ship|receive|wait|exchange|return|approve|deny|reship)$#D', fn ($u, $k, $a, $b2) => $this->mall->move($u, $a, (string) $b2, in_array(trim($req->rawBody), ['', '[]'], true) ? [] : $body())],
+            ['POST','#^/v1/posts$#D',fn($u)=>(new Services\RichContent($this->db,null,fn(string $id)=>$this->events->title($id)))->create($u,$body())],
             ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
             ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
             ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
+            ['POST', '#^/v1/activity/talk$#D', fn ($u) => $this->activity->talk($u, $body())],
+            ['GET', '#^/v1/activity/events$#D', fn ($u) => $this->activity->events($u)],
+            ['POST', '#^/v1/activity/event$#D', fn ($u) => $this->activity->event($u, $body())],
+            ['POST', '#^/v1/activity/mini-start$#D', fn ($u) => $this->miniPlay->start($u, $body())],
+            ['POST', '#^/v1/activity/mini-finish$#D', fn ($u) => $this->miniPlay->finish($u, $body())],
+            ['POST', '#^/v1/activity/ad-(shown|start|done)$#D', fn ($u, $k, $a) => match ($a) { 'shown' => $this->activity->adShown($u, $body()), 'start' => $this->activity->adStart($u, $body()), default => $this->activity->adDone($u, $body()) }],
             ['GET', '#^/v1/goals/daily$#', fn ($u) => $this->goals->daily($u)],
             ['POST', '#^/v1/goals/daily/claim$#', fn ($u) => $this->goals->claimDaily($u, $body())],
             ['GET', '#^/v1/goals/team$#', fn ($u) => $this->goals->team($u)],
@@ -429,8 +602,11 @@ final class App
             ['GET', '#^/v1/profile/user$#', fn ($u) => $this->social->byNick($req->query['nick'] ?? null)],
             ['POST', '#^/v1/profile$#', fn ($u) => $this->social->update($u, $body())],
             ['POST', '#^/v1/profile/decor/([a-z]{1,20})$#', fn ($u, $k, $a) => $this->social->buyDecor($u, $a)],
+            ['GET', '#^/v1/emoticons$#D', fn ($u) => (new Services\Emoticons($this->db, new Ledger($this->db, $this->cfg), $this->social))->mine($u)],
+            ['POST', '#^/v1/emoticons/([a-z]{1,16}-[a-z]{1,16})/buy$#D', fn ($u, $k, $a) => (new Services\Emoticons($this->db, new Ledger($this->db, $this->cfg), $this->social))->buy($u, $a, $body())],
             ['GET', '#^/v1/gifts$#', fn ($u) => $this->social->gifts($u)],
             ['POST', '#^/v1/gifts$#', fn ($u) => $this->social->gift($u, $body())],
+            ['GET', '#^/v1/rewards/earned$#D', fn ($u) => $this->rewards->earned($u)],
             ['GET', '#^/v1/rewards/stats$#', fn ($u) => $this->rewards->stats($u, (int) ($req->query['days'] ?? 7))],
             ['GET', '#^/v1/rewards/coupon-catalog$#', fn () => $this->rewards->catalog()],
             ['POST', '#^/v1/rewards/attendance/claim$#', fn ($u) => $this->rewards->claimAttendance($u)],
@@ -440,6 +616,11 @@ final class App
             ['POST', '#^/v1/rewards/reserve/claim$#', fn ($u) => $this->rewards->claimReserve($u)],
             ['GET', '#^/v1/rewards/coupons$#', fn ($u) => $this->rewards->coupons($u)],
             ['POST', '#^/v1/link/code$#', fn ($u) => $this->link->code($u)],
+            ['POST', '#^/v1/link/unlink$#', fn ($u) => $this->appSend()->unlink($u)],
+            ['GET', '#^/v1/points/app$#', fn ($u) => $this->appSend()->mine($u)],
+            ['POST', '#^/v1/points/app$#', fn ($u) => $this->appSend()->send($u, $body())],
+            ['POST', '#^/v1/points/app/confirm$#', fn ($u) => $this->appSend()->confirm($u, $body())],
+            ['POST', '#^/v1/points/app/([a-f0-9]{32})/cancel$#', fn ($u, $k, $a) => $this->appSend()->cancel($u, $a)],
             ['POST', '#^/v1/rewards/exchanges$#', fn ($u, $k) => $this->rewards->exchange($u, $body()['itemId'] ?? null, $k)],
             ['GET', '#^/v1/fun$#', fn ($u) => $this->fun->status($u)],
             ['POST', '#^/v1/fun/(roulette|gift|fortune)$#', fn ($u, $k, $a) => $this->fun->play($u, $a)],
@@ -475,14 +656,20 @@ final class App
             ['GET', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->puzzle($u)],
             ['POST', '#^/v1/perks/puzzle$#', fn ($u) => $this->perks->takePiece($u)],
             ['POST', '#^/v1/perks/code$#', fn ($u) => $this->perks->redeemCode($u, $body()['code'] ?? null)],
-            ['GET', '#^/v1/perks/overview$#', fn ($u) => $this->perks->overview($u)],
+            ['GET', '#^/v1/perks/overview$#', fn ($u) => ($o = $this->perks->overview($u)) + $this->appSend()->card($u, $o['balance'])],
             ['POST', '#^/v1/perks/inquiries$#', fn ($u) => $this->perks->inquire($u, $body())],
             ['GET', '#^/v1/invite$#', fn ($u) => $this->extras->invite($u)],
+            ['GET', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, false)],
+            ['POST', '#^/v1/welcome$#D', fn ($u) => $this->extras->welcome($u, true)],
             ['POST', '#^/v1/invite/redeem$#', fn ($u) => $this->extras->redeem($u, $body()['code'] ?? null)],
             ['GET', '#^/v1/stamps$#', fn ($u) => $this->extras->stamps($u) + ['qr' => (int) $this->cfg->get('features.stampQr') === 1]],
             ['POST', "#^/v1/stamps/$id$#", fn ($u, $k, $a) => $this->extras->stamp($u, $a, $body()['code'] ?? null)],
             ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
+            ['GET', '#^/v1/ranks$#D', fn ($u) => (new Services\Ranks($this->db, $this->cfg))->view($u)],
+            ['POST', '#^/v1/ranks/claim$#D', fn ($u) => (new Services\Ranks($this->db, $this->cfg, new Ledger($this->db, $this->cfg)))->claim($u)],
+            ['POST', '#^/v1/badges/marks$#D', fn ($u) => (new Badges($this->db, $this->cfg, $this->mall->adminsFile))->marks($u, $body())],
+            ['POST', '#^/v1/badges/show$#D', fn ($u) => $this->badges->show($u, $body())],
             ['GET', '#^/v1/quiz/bank$#', fn ($u) => $this->quizBank->categories($u)],
             ['POST', '#^/v1/quiz/bank/start$#', fn ($u) => $this->quizBank->start($u, $body()['category'] ?? null)],
             ['POST', "#^/v1/quiz/bank/$id/answer$#", fn ($u, $k, $a) => $this->quizBank->answer($u, $a, $body())],
@@ -500,6 +687,8 @@ final class App
             ['POST', "#^/v1/rounds/$id/discount$#", fn ($u, $k, $a) => $this->game->discount($u, $a, $k)],
             ['POST', "#^/v1/rounds/$id/boost$#", fn ($u, $k, $a) => $this->game->boost($u, $a, $body()['item'] ?? null, $k, $body()['expectedPoints'] ?? null)],
             ['GET', '#^/v1/videos/feed$#', fn ($u) => $this->videos->feed($u)],
+            ['GET', '#^/v1/videos/sns$#D', fn ($u) => $this->videos->linkAds($u)],
+            ['POST', '#^/v1/videos/sns/(start|done)$#D', fn ($u, $k, $a) => $this->videos->linkAd($u, $body()['id'] ?? null, $a === 'done')],
             ['POST', '#^/v1/videos/sessions$#', fn ($u) => $this->videos->start($u, $body()['videoId'] ?? null)],
             ['POST', "#^/v1/videos/sessions/$id/heartbeat$#", fn ($u, $k, $a) => $this->videos->heartbeat($u, $a, $body())],
             ['GET', '#^/v1/stores$#', fn () => $this->mini->stores()],
@@ -528,28 +717,38 @@ final class App
         if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
         $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
         $created = false;
+        $posting = $req->method === 'POST' && rtrim($req->path, '/') === '/v1/posts';
+        if ($posting) Services\RichContent::lock($this->db); // 글 한도는 거래가 확정된 뒤에 잠금을 푼다
+        try {
         $response = $this->db->tx(function () use ($uid, $key, $hash, $route, $fn, $req, &$created) {
             (new Ledger($this->db, $this->cfg))->lockWallet($uid);
             // 잠금을 기다리는 동안 합쳐진 옛 계정의 요청은 새 목표 기록을 남기지 못한다.
             if (str_starts_with($req->path, '/v1/goals/') || rtrim($req->path, '/') === '/v1/activity') $this->auth->userId($req);
             $row = $this->db->one('SELECT request_hash, status_code, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $key]);
+            $isPost = $req->method === 'POST' && rtrim($req->path, '/') === '/v1/posts'; // 글은 번호만 남기고, 같은 요청이 다시 오면 지금 글을 읽어 돌려준다(지운 글은 404)
             if ($row) {
                 if (!hash_equals($row['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+                if ($isPost) return [200, (new Services\RichContent($this->db))->read((string) (json_decode($row['response_json'], true)['id'] ?? ''))];
                 return [(int) $row['status_code'], json_decode($row['response_json'], true)];
             }
             $result = $fn();
             // A duplicate issue must not recover a bearer code from storage.
             $ticket=preg_match('#^/v1/shop-orders/[0-9]+/code/?$#D',$req->path);
-            $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:$result;
+            if (preg_match('#^/v1/pay/orders/[a-f0-9]{32}/confirm$#D', $req->path) && ($result['state'] ?? '') === 'checking') return [200, $result]; // 확인 중 답은 남기지 않는다(같은 키로 다시 오면 다시 본다)
+            $stored=$ticket?['code'=>'REISSUE_REQUIRED','message'=>'새 요청으로 다시 발급하세요.']:($isPost?['id'=>$result['id']]:$result);
+            if ($isPost) $this->db->run("DELETE FROM kg_idempotency WHERE user_id = ? AND route LIKE 'POST #^/v1/posts$%' AND created_at < NOW(3) - INTERVAL 3 DAY", [$uid]); // 며칠 지난 글 기록은 지운다
             $created = true;
             $this->db->run('INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, ?, ?)',
                 [$uid, $key, substr($route, 0, 100), $hash, $ticket?409:200, json_encode($stored, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return [200, $result];
         });
+        } finally { if ($posting) Services\RichContent::unlock($this->db); }
         if ($created && !$this->db->pdo->inTransaction() && $this->admin->talk?->on()) {
             $path = rtrim($req->path, '/');
             if ($path === '/v1/mall/orders') {
                 $this->notifyMallOwner($response[1]['id'], 'new');
+            } elseif (preg_match('#^/v1/mall/gifts/[a-f0-9]{32}/accept$#D', $path)) {
+                $this->notifyMallOwner((string) ($response[1]['orderId'] ?? ''), 'new');
             } elseif (preg_match('#^/v1/(?:mall/)?orders/([a-f0-9]{32})/(cancel|return)$#D',$path,$match)) {
                 $this->notifyMallOwner($match[1],$match[2]);
             }
@@ -621,6 +820,7 @@ final class App
     private function rateLimit(string $uid, ?int $limit = null): void
     {
         $window = gmdate('Y-m-d H:i:00');
+        // 분당 한도는 거래 안의 같은 연결로 센다: 이 줄 잠금이 같은 요청을 줄 세운다(멱등 키 시험)
         $this->db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1', [$uid, $window]);
         $hits = (int) $this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$uid, $window])['hits'];
         if ($hits > ($limit ?? (int) $this->cfg->get('rateLimitPerMinute'))) throw new ApiError(429, 'RATE_LIMITED', '요청이 너무 많아요. 잠시 후 다시 시도하세요', 60_000);

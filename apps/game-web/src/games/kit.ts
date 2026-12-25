@@ -9,11 +9,11 @@ import { play, type Sfx } from '../ui/sfx.ts';
 import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
 import { canStartSwipe, SwipeInput } from './swipe.ts';
 
-export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board';
+export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board' | 'mini';
 export interface GameCtx {
   stage: HTMLElement;
-  /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
-  end(score: number, text?: string): void;
+  /** 한 판이 끝났을 때 (점수, 안내 글, 서버가 이미 판정하고 포인트를 줬으면 true) */
+  end(score: number, text?: string, judged?: boolean): void;
   sfx(s: Sfx): void;
   /** 정리할 일 등록 (타이머·키 이벤트 등) */
   onDispose(f: () => void): void;

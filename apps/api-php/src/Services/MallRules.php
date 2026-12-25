@@ -24,7 +24,12 @@ final class MallRules
         '문구·취미'=>['문구'=>['필기구','노트']],
         '꽃·선물'=>['꽃'=>['꽃다발','화분']],
         '서비스·이용권'=>['이용권'=>['체험','공연']],
+        self::GOODS=>['앨범'=>[],'포토카드'=>[],'응원봉'=>[],'의류·잡화'=>[],'인형'=>[],'문구'=>[],'기타'=>[]],
     ];
+    /** 연예인 굿즈. features.goodsshop이 켜졌을 때만 팔고 보인다 */
+    public const GOODS = '굿즈';
+    /** 굿즈에서 팔 수 없는 것: 표와 응모권(암표·부정 양도), 확률형 상자 */
+    private const GOODS_BAN = '/콘서트\s*(표|티켓)|공연\s*(표|티켓)|입장권|티켓\s*(양도|판매|팝|팔)|응모권|(팬\s*사인회|팬\s*미팅|영상\s*통화|팬싸)\s*(당첨|응모|참가|참여|입장)|당첨권|랜덤\s*(박스|상자|뽑기)|럭키\s*(박스|백)|미개봉\s*럭키|이미테이션|짭(?!짤)/u';
 
     public static function path(mixed $v): array
     {
@@ -104,8 +109,16 @@ final class MallRules
             $x = ['id' => $newId(), 'title' => self::line($c['title'] ?? '', 30), 'off' => self::int($c['off'] ?? null, 100, self::WON, 0), 'pct' => self::int($c['pct'] ?? null, 1, 90, 0),
                 'max' => self::int($c['max'] ?? null, 0, self::WON, 0), 'min' => self::int($c['min'] ?? null, 0, self::WON, 0), 'until' => self::int($c['until'] ?? null, $now, $now + 366 * self::DAY, 0)];
             $kind = $c['kind'] ?? 'regular';
-            if (!in_array($kind,['regular','first','tier','shipping'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
+            if (!in_array($kind,['regular','first','tier','shipping','partner','again','birthday','member'],true)) throw ApiError::badRequest('BAD_COUPON','할인 종류를 확인해 주세요');
             $x['kind'] = $kind;
+            if ($kind === 'partner') {
+                $x['partner'] = is_string($c['partner'] ?? null) && preg_match('/^s[a-f0-9]{15}$/D', $c['partner']) ? $c['partner'] : '';
+                if ($x['partner'] === '') throw ApiError::badRequest('BAD_COUPON','제휴 가게를 골라 주세요');
+            }
+            if ($kind === 'again') { // 단골: 최근 90일에 물건을 받은 횟수
+                $x['visits'] = self::int($c['visits'] ?? null,2,50,0);
+                if (!$x['visits']) throw ApiError::badRequest('BAD_COUPON','몇 번 온 손님에게 줄지 2~50으로 적어 주세요');
+            }
             if ($kind === 'tier') {
                 $x['spendFrom'] = self::int($c['spendFrom'] ?? null,1,PHP_INT_MAX,0);
                 if (!$x['spendFrom']) throw ApiError::badRequest('BAD_COUPON','등급 기준을 확인해 주세요');
@@ -140,15 +153,31 @@ final class MallRules
         foreach (self::rows($b['variants'] ?? [], 400) as $x) if (is_array($x) && is_string($x['key'] ?? null)) $given[$x['key']] = $x;
         $u = is_array($b['unit'] ?? null) ? $b['unit'] : []; $amount = $u['amount'] ?? null; $deal = is_array($b['deal'] ?? null) ? $b['deal'] : [];
         $from = self::int($deal['from'] ?? null, 1, 10 ** 14, 0); $until = self::int($deal['until'] ?? null, 1, 10 ** 14, 0); $dealPrice = self::int($deal['price'] ?? null, 100, self::WON, 0);
+        // 장소별 재고(옵션 없는 상품만): 앞 장소부터 판다. 장소가 있으면 재고는 장소 수의 합. 묶어 둔 수(hold)는 팔지 않는다
+        $places = []; $named = [];
+        foreach (self::rows($b['places'] ?? [], 5) as $x) {
+            $nm = is_array($x) ? self::line($x['name'] ?? '', 20) : ''; $q = is_array($x) ? self::int($x['qty'] ?? null, 0, 99_999, -1) : -1;
+            if ($nm === '' || $q < 0 || isset($named[$nm])) throw ApiError::badRequest('BAD_PLACES', '장소 이름과 수량을 다시 확인해 주세요');
+            $named[$nm] = true; $places[] = ['name' => $nm, 'qty' => $q];
+        }
+        if ($places && $options) throw ApiError::badRequest('BAD_PLACES', '옵션이 있는 상품은 장소별 재고를 쓸 수 없어요');
+        $bulk = [];
+        foreach (self::rows($b['bulk'] ?? [], 3) as $x) {
+            $f = is_array($x) ? self::int($x['from'] ?? null, 2, 99, 0) : 0; $o = is_array($x) ? self::int($x['off'] ?? null, 10, self::WON, 0) : 0;
+            if (!$f || !$o || ($bulk && ($f <= end($bulk)['from'] || $o <= end($bulk)['off']))) throw ApiError::badRequest('BAD_BULK', '많이 살 때 할인은 수량과 할인이 점점 커지게 3단계까지 적어 주세요');
+            $bulk[] = ['from' => $f, 'off' => $o];
+        }
         $facts = [];
         foreach (self::rows($b['facts'] ?? [], 15) as $x) if (is_array($x) && self::line($x[0] ?? '', 30) !== '') $facts[] = [self::line($x[0], 30), self::line($x[1] ?? '', 200)];
         return ['name' => self::line($b['name'] ?? '', 200), 'category' => $path[0], 'categoryPath' => $path,
             'price' => self::int($b['price'] ?? null, 0, self::WON, 0), 'sale' => self::int($b['sale'] ?? null, 0, self::WON, 0),
             'photos' => array_values(array_filter(array_map(self::photo(...), self::rows($b['photos'] ?? [], 10)))), 'options' => $options,
             'variants' => array_map(fn ($k) => ['key' => $k, 'add' => self::int($given[$k]['add'] ?? null, -self::WON, self::WON, 0), 'stock' => self::int($given[$k]['stock'] ?? null, 0, 99_999, 0)], self::variantKeys($options)),
-            'stock' => self::int($b['stock'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
+            'stock' => $places ? min(99_999, array_sum(array_column($places, 'qty'))) : self::int($b['stock'] ?? null, 0, 99_999, 0), 'places' => $places, 'hold' => self::int($b['hold'] ?? null, 0, 99_999, 0), 'keywords' => self::lines($b['keywords'] ?? [], 20, 20),
             'unit' => (is_int($amount) || is_float($amount)) && $amount > 0 && $amount <= 1e6 && in_array($u['unit'] ?? null, ['g', 'ml', '개', '매', 'm'], true) ? ['amount' => $amount, 'unit' => $u['unit']] : null,
-            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null];
+            'facts' => $facts, 'prep' => self::int($b['prep'] ?? null, 10, 10_080, 60), 'deal' => $dealPrice && $from && $until > $from ? ['price' => $dealPrice, 'from' => $from, 'until' => $until] : null, 'bulk' => $bulk]
+            + (($b['gift'] ?? null) === true ? ['gift' => true] : [])
+            + ($path[0] === self::GOODS ? ['goods' => ['ok' => ($b['goods']['ok'] ?? null) === true, 'used' => ($b['goods']['used'] ?? null) === true, 'proof' => self::line($b['goods']['proof'] ?? '', 200)]] : []);
     }
 
     /** 판매를 시작하기 전 검사. 처음 걸린 것 하나를 알려 준다 */
@@ -161,6 +190,10 @@ final class MallRules
             $len < 2 || $len > 120 => '상품 이름은 2자부터 120자까지예요.',
             preg_match(self::HYPE, $p['name']) === 1 => '상품 이름에는 홍보 문구(최저가, 할인, 무료배송 등)를 넣을 수 없어요.',
             preg_match(self::ILLEGAL, $words) === 1 => '팔 수 없는 물건(술, 담배, 의약품, 상품권 등)이 들어 있어요.',
+            $p['category'] === self::GOODS && preg_match(self::GOODS_BAN, $words . ' ' . ($p['goods']['proof'] ?? '')) === 1 => '굿즈 샵에서는 공연 표, 응모권, 당첨권, 랜덤 박스, 가짜를 팔 수 없어요.',
+            $p['category'] === self::GOODS && count($p['categoryPath'] ?? []) < 2 => '굿즈 종류(앨범, 포토카드 등)를 골라 주세요.',
+            $p['category'] === self::GOODS && ($p['goods']['ok'] ?? false) !== true => '굿즈는 확인 항목에 동의해야 팔 수 있어요.',
+            !empty($p['gift']) && in_array($p['category'], MallGifts::NOT_GIFT, true) => '이용권과 서비스는 선물할 수 있는 상품으로 올릴 수 없어요.',
             !$p['photos'] => '대표 사진을 한 장 이상 올려 주세요.',
             $p['price'] < 100 || $p['price'] % 10 !== 0 => '가격은 100원부터, 10원 단위로 적어 주세요.',
             $p['sale'] && ($p['sale'] >= $p['price'] || $p['sale'] < 100) => '할인가는 정상가보다 낮아야 해요.',
@@ -168,6 +201,7 @@ final class MallRules
             $p['deal'] && $p['deal']['until'] - $p['deal']['from'] > 7 * self::DAY => '타임딜은 7일까지예요.',
             count($p['variants']) > 100 => '옵션 조합은 100개까지예요.',
             $p['variants'] && min(array_column($p['variants'], 'add')) + min($now, $p['deal']['price'] ?? $now) < 100 => '옵션을 더한 값이 100원보다 적은 조합이 있어요.',
+            !empty($p['bulk']) && min([0, ...array_column($p['variants'], 'add')]) + min($now, $p['deal']['price'] ?? $now) - max(array_column($p['bulk'], 'off')) < 100 => '많이 살 때 할인을 빼도 100원은 남아야 해요.',
             ($p['variants'] ? array_sum(array_column($p['variants'], 'stock')) : $p['stock']) < 1 => '재고를 1개 이상 적어 주세요.',
             !$page => '상세 설명을 만들어 주세요. 틀을 고르면 바로 채워져요.',
             default => null,
@@ -229,14 +263,29 @@ final class MallRules
                 $left -= mb_strlen($text);
                 if ($text === '') continue;
                 $run = ['text' => $text];
-                foreach (['bold', 'italic', 'underline'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
+                foreach (['bold', 'italic', 'underline', 'strike'] as $key) if (($r[$key] ?? null) === true) $run[$key] = true;
+                if (in_array($r['script'] ?? null, ['sup', 'sub'], true)) $run['script'] = $r['script'];
                 if (is_int($r['size'] ?? null) && $r['size'] >= 10 && $r['size'] <= 48) $run['size'] = $r['size'];
+                if (in_array($r['font'] ?? null, ['gowun', 'myeongjo', 'jua', 'pen'], true)) $run['font'] = $r['font'];
+                if (in_array($r['fx'] ?? null, RichContent::FX, true)) $run['fx'] = $r['fx'];
                 foreach (['color', 'highlight'] as $key) if (is_string($r[$key] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/D', $r[$key])) $run[$key] = $r[$key];
                 if (($link = self::video($r['link'] ?? null)) !== '') $run['link'] = $link;
                 $runs[] = $run;
             }
-            if ($runs) $out[] = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
-                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol']), 'runs' => $runs];
+            if (!$runs) continue;
+            $para = ['align' => self::pick($p['align'] ?? null, ['left', 'right', 'center', 'justify']),
+                'kind' => self::pick($p['kind'] ?? null, ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card', 'video']), 'runs' => $runs];
+            if ($para['kind'] === 'video') { if (!is_string($p['yt'] ?? null) || !preg_match(RichContent::YT, $p['yt'])) continue; $para['yt'] = $p['yt']; }
+            if ($para['kind'] === 'card') { $c = is_array($p['card'] ?? null) ? $p['card'] : []; $l = 60; $name = self::text($c['name'] ?? '', $l);
+                if (!in_array($c['t'] ?? null, ['shop', 'item'], true) || !is_string($c['id'] ?? null) || !preg_match(RichContent::ID[$c['t']], $c['id']) || ($name = RichContent::plain($name)) === '' || preg_match('/[<>]/', $name)) continue; // 틀린 카드는 문단째 버린다
+                $para['card'] = ['t' => $c['t'], 'id' => $c['id'], 'name' => $name]; }
+            foreach (['lh', 'deco'] as $k) if (in_array($p[$k] ?? null, [1, 2, 3], true)) $para[$k] = $p[$k];
+            if (($p['drop'] ?? null) === true) $para['drop'] = true;
+            if ($para['kind'] === 'table' && is_array($p['rows'] ?? null)) { // 표 칸: 10줄×6칸, 칸마다 200자, 글자로만
+                $rows = []; foreach (self::rows($p['rows'], 10) as $row) { $cells = []; $n = 0; foreach (self::rows(is_array($row) ? $row : [], 6) as $c) { $l = 200; $cells[] = self::text(is_string($c) ? $c : '', $l); $n++; } if ($n) $rows[] = $cells; }
+                if ($rows) $para['rows'] = $rows;
+            }
+            $out[] = $para;
         }
         return $out;
     }
@@ -249,10 +298,11 @@ final class MallRules
     }
 
     /** 지금 파는 값 (타임딜, 할인가, 옵션 추가 금액) */
-    public static function price(array $p, int $add, int $now): int
+    public static function price(array $p, int $add, int $now, int $qty = 1): int
     {
-        $d = $p['deal'];
-        return ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) + $add;
+        $d = $p['deal']; $off = 0; // 많이 사면 한 개에 덜 받기(도매가): 수량이 넘은 가장 높은 단계
+        foreach ($p['bulk'] ?? [] as $b) if ($qty >= $b['from']) $off = $b['off'];
+        return max(0, ($d && $d['from'] <= $now && $now < $d['until'] ? $d['price'] : ($p['sale'] ?: $p['price'])) - $off + $add); // 할인이 겹쳐도 0원 아래로 가지 않는다
     }
     public static function couponOff(array $c, int $total, int $now): int
     {

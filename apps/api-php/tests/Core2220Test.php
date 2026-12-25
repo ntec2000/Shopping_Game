@@ -10,13 +10,13 @@ if (!str_contains(getenv('KG_DB_DSN'),'dbname=kg_test')) throw new Exception('�
 $db=new Db(getenv('KG_DB_DSN'),getenv('KG_DB_USER'),getenv('KG_DB_PASS'));
 $cfg=(new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(Config::class,'values'))->setValue($cfg,array_replace_recursive(Config::DEFAULTS,
-    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1]]));
+    ['features'=>['shopmall'=>1,'pay'=>1,'membership'=>1,'adcpc'=>1,'liveauction'=>1,'adslots'=>1,'adagency'=>1,'activity'=>1,'actevents'=>1]]));
 $app=new App($db,new Auth(),new Kkb\Coupons\KgCouponClient($db,3),false,$cfg);
 if (isset($argv[1])) {
     [$worker,$who,$route,$payload,$start]=array_slice($argv,1);
     if ($worker==='pay') $app->gateway=TestGateway::select('dev','test',true,'',['HTTP_HOST'=>'localhost','REMOTE_ADDR'=>'127.0.0.1']);
     while(microtime(true)<(float)$start) usleep(1000);
-    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],base64_decode($payload)));
+    [$status,$response]=$app->handle(new Request('POST','/v1/'.$route,['authorization'=>"Bearer dev-$who",'idempotency-key'=>bin2hex(random_bytes(12))],str_replace('"ref":"rand"','"ref":"'.bin2hex(random_bytes(16)).'"',base64_decode($payload))));
     echo json_encode([$status,$response]);exit;
 }
 function race(string $type,array $users,string $route,array $body):array {
@@ -73,6 +73,7 @@ $app->gateway=new class implements Gateway {
     public function approve(string $token,array $order):array{throw new RuntimeException();}
     public function lookup(array $order):array{return ['id'=>$order['id'],'amount'=>$order['amount']+(int)$this->bad,'txn'=>$order['id'],'state'=>'paid'];}
     public function cancel(array $order,int $amount,string $key):bool{return $this->cancelled=true;}
+    public function refundState(array $order,string $key):?string{return 'done';}
     public function webhook(array $headers,string $body):string{return json_decode($body,true)['id'];}
 };
 $id=ask($u,'pay/orders',$buy)['id'];
@@ -122,7 +123,7 @@ $codes=array_column(race('bid',[$u+1,$u+2],'live-auctions/'.$s['id'].'/bids',['k
 sort($codes);ok($codes===[200,409]);
 $id=ask($u,'pay/orders',$buy)['id'];
 ok(array_column(race('pay',[$u,$u],"pay/orders/$id/confirm",['token'=>'test-ok']),0)===[200,200]);
-ok(count(ask($u,"pay/orders/$id")['events'])===2);
+ok(count(ask($u,"pay/orders/$id")['events'])===3); // ready, checking(승인 전), paid
 $id=ask($u,'pay/orders',['kind'=>'membership','amount'=>1])['id'];
 foreach ([1,2] as $_) ok(ask($u,"pay/orders/$id/confirm",['token'=>'test-ok'])['amount']===9900);
 ok(ask($u,'membership')['active'] && ask($u,'pay/info')['charged']===9900);
@@ -138,6 +139,36 @@ ok(ask($u,'ads/search',null,200,['q'=>$shop])['ads'][0]['label']==='광고');
 ok(ask($u,'ads/click',['id'=>$c])['charged']===0);
 $clicks=race('click',[$u+1,$admin],'ads/click',['id'=>$c]);
 ok(array_sum(array_column(array_column($clicks,1),'charged'))===100);
+$rep=ask($u,'mall/ads/report',null,200,['days'=>'7']); ok(count($rep['rows'])===1&&$rep['rows'][0]['clicks']===1&&$rep['rows'][0]['cost']===100);
+$sh=ask($admin,'mall/review/ads-sheet',null,200,['month'=>substr(Kkb\Db::kstDay($db->nowMs()),0,7)]); ok($sh['total']['cost']===100&&$sh['rows'][0]['clicks']===1&&str_contains($sh['note'],'청구'));
+ask($u,'mall/review/ads-sheet',null,403,['month'=>'2026-12']); ask($admin,'mall/review/ads-sheet',null,422,['month'=>'2026-13']);
+// 광고 자리 예약판: 내일부터 60일, 같은 날 한 번, 관리자 승인, 하루 3자리, 승인된 날에 맨 위 띠로
+$today=Kkb\Db::kstDay($db->nowMs()); $day=fn(int $n)=>date('Y-m-d',strtotime("$today +$n days"));
+ask($u,'mall/ads/slots',['day'=>$today,'title'=>'오늘'],422); ask($u,'mall/ads/slots',['day'=>$day(61),'title'=>'멀리'],422); ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'카지노 할인'],422);
+$sl=ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'  골목   빵집 ','body'=>'갓 구운 빵']); ok($sl['state']==='pending'&&$sl['title']==='골목 빵집');
+ask($u,'mall/ads/slots',['day'=>$day(3),'title'=>'또'],409);
+ask($u,'mall/review/ad-slots',null,403); $pend=ask($admin,'mall/review/ad-slots')['slots']; ok(count($pend)===1&&$pend[0]['taken']===0);
+ask($admin,"mall/review/ad-slots/{$sl['id']}/approve",[]);
+$db->run("INSERT INTO kg_ad_slots (id,shop_id,day,title,body,state,created_at) VALUES (?,?,?,?,?,'approved',NOW(3)),(?,?,?,?,?,'approved',NOW(3))",[str_repeat('a',32),'s00000000000000a',$day(5),'x','','approved'===''?'':str_repeat('b',32),'s00000000000000b',$day(5),'y','']);
+$db->run("INSERT INTO kg_ad_slots (id,shop_id,day,title,body,state,created_at) VALUES (?,?,?,?,?,'approved',NOW(3))",[str_repeat('c',32),'s00000000000000c',$day(5),'z','']);
+ask($u,'mall/ads/slots',['day'=>$day(5),'title'=>'꽉 참'],409);
+$bd=ask($u,'mall/ads/slots',null,200,['month'=>substr($day(3),0,7)]); ok(count($bd['mine'])===1&&$bd['mine'][0]['state']==='approved'&&$bd['perDay']===3);
+$db->run('UPDATE kg_ad_slots SET day=? WHERE id=?',[$today,$sl['id']]);
+$top=array_values(array_filter(ask($u,'ads')['ads'],fn($a)=>str_starts_with($a['id'],'slot-'))); ok(count($top)===1&&$top[0]['title']==='골목 빵집'&&str_starts_with($top[0]['href'],'#/mall?shop='));
+ask($u,"mall/ads/slots/{$sl['id']}/cancel",[],404);
+$db->run("UPDATE kg_ad_slots SET state='canceled'");
+// 활동 포인트를 한꺼번에 보내도 1분 한도(10P짜리는 3번)를 넘지 않는다
+$paid=array_filter(race('evt',array_fill(0,8,$u),'activity/event',['kind'=>'media','ref'=>'rand']),fn($x)=>$x[0]===200&&$x[1]['credited']>0);
+ok(count($paid)===3);
+// 광고 대행 신청: 신청 → 관리자 확인 → 진행 → 끝, 돈 없음
+ask($u,'mall/ads/agency',['goal'=>'money'],422); ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>'바카라 홍보'],422);
+$ag=ask($u,'mall/ads/agency',['goal'=>'visit','memo'=>' 점심 손님을 늘리고 싶어요 ']); ok($ag['state']==='received'&&$ag['memo']==='점심 손님을 늘리고 싶어요');
+ask($u,'mall/ads/agency',['goal'=>'order'],409); ask($u+1,"mall/ads/agency/{$ag['id']}/cancel",[],404);
+ask($u,'mall/review/ad-agency',null,403); ok(count(ask($admin,'mall/review/ad-agency')['requests'])===1);
+ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'done'],409); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'reviewing']); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'working','note'=>'다음 주 시작']);
+ask($u,"mall/ads/agency/{$ag['id']}/cancel",[],404); ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'rejected'],422);
+ok(ask($u,'mall/ads/agency')['requests'][0]['state']==='working'&&ask($u,'mall/ads/agency')['requests'][0]['note']==='다음 주 시작');
+ask($admin,"mall/review/ad-agency/{$ag['id']}",['state'=>'done']); ok(ask($admin,'mall/review/ad-agency')['requests']===[]);
 ask($u+1,"mall/ads/campaigns/$c/pause",[],404);
 ask($u,"mall/ads/campaigns/$c/pause",[]);
 $ad=['id'=>ask($u,'ads')['ads'][0]['id']];

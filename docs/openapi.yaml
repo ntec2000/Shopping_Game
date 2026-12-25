@@ -683,6 +683,49 @@ paths:
         '403': { description: 관리자 쓰기 헤더 필요 }
         '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
         '422': { description: 지난 날짜·잘못된 입력 }
+  /v1/activity/mini-start:
+    post:
+      summary: 포인트 미니게임 시작
+      description: 서버가 씨앗과 시작 시각을 정한다. 회원·게임마다 진행 중인 판은 하나이며 다시 부르면 앞 판은 버린다. 기능 스위치는 activity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [game], properties: { game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] } } }
+      responses:
+        '200':
+          description: 이번 판의 씨앗, 기준을 넘기면 받을 포인트, 그날 값을 더 받을 수 있는 판 수
+          content:
+            application/json:
+              schema: { type: object, required: [seed, points, left], properties: { seed: { type: integer, minimum: 1 }, points: { type: integer, minimum: 0 }, left: { type: integer, minimum: 0, maximum: 3 } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 없는 게임 }
+  /v1/activity/mini-finish:
+    post:
+      summary: 포인트 미니게임 끝
+      description: 동작 기록을 서버가 다시 돌려 점수를 정한다. 점수와 금액은 받지 않는다. 같은 게임은 하루 3판까지 그날 값, 그다음은 1P, 1분에 한 번이며 활동 하루 한도를 따른다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [game, log, end]
+              properties:
+                game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] }
+                end: { type: integer, minimum: 1, description: 끝난 박자(1초 60번) }
+                log: { type: array, maxItems: 1500, items: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 0 } }, description: '[박자, 동작] 목록. 박자는 앞보다 커야 한다' }
+      responses:
+        '200':
+          description: 서버가 확인한 점수와 지급 결과
+          content:
+            application/json:
+              schema: { type: object, required: [score, passed, credited, left, balance], properties: { score: { type: integer }, passed: { type: boolean }, credited: { type: integer }, left: { type: integer }, balance: { type: integer } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 'GAME_NOT_STARTED, GAME_TOO_FAST, GAME_MISMATCH, INVALID_REQUEST' }
   /v1/activity:
     get:
       summary: 오늘의 활동 포인트 상태
@@ -1541,6 +1584,7 @@ paths:
       responses:
         '200': { description: 'updatedAt, news, currents, weather, shows (unavailable sections are null)' }
   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/earned: { get: { summary: '내 활동 포인트: 이번 달과 앞선 다섯 달의 날짜·묶음(talk·post·game·video·daily·etc)별 합계와 달 합계(본인 것만)', responses: { '200': { description: OK } } } }
   /v1/rewards/stats: { get: { summary: '포인트 현황 (KST 날짜별 earned·spent·balance, 합계·평균·최고·누적). days=7|30|90, 그 밖은 7', parameters: [{ name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
@@ -1550,7 +1594,7 @@ paths:
   /v1/rewards/reserve/claim: { post: { summary: 예약 보상 수령, parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/invite: { post: { summary: 초대 코드 입력 (계정당 1회, 기존 통합 코드와 중복 지급 금지), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { code: { type: string, pattern: '^[A-Za-z0-9]{6,12}$' } } } } } }, responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/coupon-catalog: { get: { summary: 교환 상품, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
-  /v1/rewards/exchanges: { post: { summary: 포인트→할인권 교환 (hold → outbox → 까까바 발급 → settle/release), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { itemId: { type: string } } } } } }, responses: { '200': { description: 주문 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rewards/exchanges: { post: { summary: 포인트→게임 아이템 할인권 교환 (원 금액 할인권은 /v1/points/app만), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { itemId: { type: string } } } } } }, responses: { '200': { description: 주문 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/auctions: { get: { summary: 경매 상품 목록, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Auction' } } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/game/config: { get: { summary: 쿨다운·아이템 비용 (app_config), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds: { post: { summary: 라운드 생성 (사용자당 진행 중 1개), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [auctionId, bidPrice], properties: { auctionId: { type: string }, bidPrice: { $ref: '#/components/schemas/Money' } } } } } }, responses: { '201': { description: 생성, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
@@ -1713,3 +1757,14 @@ paths:
   /v1/videos/sessions: { post: { summary: 시청 세션 시작 (단일 활성 lease), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { videoId: { type: string } } } } } }, responses: { '200': { description: 세션 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/videos/sessions/{id}/heartbeat: { post: { summary: 재생 상태 (5초 간격·상태 변경 시). 서버가 경과시간·위치·기존 구간을 검증해 60초마다 적립, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Heartbeat' } } } }, responses: { '200': { description: 적립 결과 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/videos/sessions/{id}/end: { post: { summary: 세션 종료 (잔여 구간 정산), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 적립 결과 }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats/seen: { post: { summary: '봤음·눌렀음 알리기(한 번에 30개, 1분에 20번). 회원마다 하루 한 번만 셈, 한 자리에서 하루 30개까지. 없는 상품, 내 것과 끝난 광고는 세지 않음', requestBody: { content: { application/json: { schema: { type: object, properties: { items: { type: array, maxItems: 30, items: { type: object, required: [k, s, w], properties: { k: { type: string, enum: [app, shop, tshop, ad, story, board] }, s: { type: string }, w: { type: string, enum: [view, item, talk, show, click, read, share] }, t: { type: string, maxLength: 64 }, f: { type: string } } } } } } } } }, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats: { get: { summary: '통계 보기(내 것만. 성별·나이대·지역은 끝난 지난달만, 10명 미만 칸은 숨김. 게시판은 지금 방장만)', parameters: [{ in: query, name: kind, required: true, schema: { type: string, enum: [shop, tshop, ad, story, board, admin] } }, { in: query, name: scope, schema: { type: string } }, { in: query, name: days, schema: { type: integer, enum: [7, 28, 90], default: 28 } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats/board-reads: { get: { summary: '게시판 글마다 읽은 수(회원마다 하루 한 번 센 합계, 최근 글 500개). 통계를 켜지 않은 게시판은 빈 값', parameters: [{ in: query, name: room, required: true, schema: { type: string } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats/weekly: { get: { summary: 지난주 가게 성적표, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } }, post: { summary: 주간 성적표 켜고 끄기, parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { on: { type: boolean } } } } } }, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats/pairs: { get: { summary: 광고 두 개 비교 목록, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } }, post: { summary: 비교 시작, parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { a: { type: string }, b: { type: string } } } } } }, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/stats/pairs/{id}/end: { post: { summary: 비교 끝내기, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/me/about: { get: { summary: '동의하고 넣은 성별·태어난 해·지역·생일. birthdayFrom은 생일을 다시 바꿀 수 있는 때(ms)', responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } }, post: { summary: '넣기·동의 거두기(거두면 바로 지움, 만 14세 미만은 받지 않음). 생일은 1년에 한 번만 바꿈(409 BIRTHDAY_LOCKED)', requestBody: { content: { application/json: { schema: { type: object, properties: { agree: { type: boolean }, sex: { type: [string, 'null'], enum: [f, m, null] }, born: { type: [integer, 'null'] }, region: { type: [string, 'null'] }, birthday: { type: [string, 'null'], description: MM-DD } } } } } }, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/membership/perks: { get: { summary: '월정액 상태, 낸 기간, 받은 혜택', responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/membership/{action}: { post: { summary: 해지(낸 기간 끝까지 씀)·해지 되돌리기, parameters: [{ name: action, in: path, required: true, schema: { type: string, enum: [quit, resume] } }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/offers: { post: { summary: '조건에 맞는 단골·생일·회원 할인권을 할인권함에 넣고 새로 넣은 것 알리기', parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/review/membership: { get: { summary: 월정액 현황(톡 관리자), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } }, post: { summary: 회원 낙찰 비율 바꾸기(총괄 관리자), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { winPermille: { type: integer, minimum: 10, maximum: 100 } } } } } }, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }

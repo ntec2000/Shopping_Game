@@ -102,6 +102,34 @@ final class Rewards
             'periodSpent' => array_sum($spentBy), 'spentBy' => $spentBy];
     }
 
+    /** 활동 묶음: 원장 열쇠의 앞부분(활동은 종류) → 그래프에서 한 색으로 보일 이름. 없는 것은 etc */
+    private const EARN_GROUP = [
+        'talk' => ['talkmsg', 'friend', 'chon', 'chonAsk', 'visit', 'invite', 'invited', 'referral', 'referred', 'talk', 'card', 'ai', 'call', 'greet', 'join'],
+        'post' => ['like', 'comment', 'share', 'post', 'blog', 'media', 'browse', 'profile', 'gotLike', 'gotComment', 'gotShare', 'likes10', 'likes50', 'likes100', 'answer', 'market', 'work', 'news', 'photo', 'air'],
+        'game' => ['game', 'mini', 'live', 'bid', 'auction2', 'haggle', 'jackpot', 'roulette', 'lounge', 'quiz', 'farm', 'play', 'pet', 'perk', 'rankbonus'],
+        'video' => ['video', 'ad', 'ctxad'],
+        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'plan', 'test', 'welcome', 'money', 'promo'],
+    ];
+
+    /** GET /v1/rewards/earned 내가 활동해서 받은 포인트(본인 것만): 이번 달과 앞선 다섯 달을 날짜·묶음별로 합친다. 합치기, 주고받은 선물, 돌려받은 포인트, 관리자 조정은 활동이 아니라서 뺀다 */
+    public function earned(string $userId): array
+    {
+        $today = Db::kstDay($this->db->nowMs()); $from = gmdate('Y-m-d', strtotime(substr($today, 0, 7) . '-01 -5 month'));
+        $since = Db::msToDt(strtotime("$from 00:00:00 UTC") * 1000 - 9 * 3_600_000);
+        $rows = $this->db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d, SUBSTRING_INDEX(source_key, ':', 1) p, IF(source_key LIKE 'evt:%' OR source_key LIKE 'activity:%', SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 3), ':', -1), '') k, SUM(amount) s
+            FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 GROUP BY d, p, k", [$userId, $since]);
+        $of = []; foreach (self::EARN_GROUP as $g => $names) foreach ($names as $n) $of[$n] = $g;
+        $sum = [];
+        foreach ($rows as $r) {
+            if (in_array($r['p'], ['merge', 'pgift', 'appret', 'admin'], true)) continue;
+            $g = $of[$r['k'] !== '' ? $r['k'] : $r['p']] ?? 'etc'; $sum[$r['d']][$g] = ($sum[$r['d']][$g] ?? 0) + (int) $r['s'];
+        }
+        ksort($sum); $out = [];
+        foreach ($sum as $d => $by) foreach ($by as $g => $n) $out[] = ['date' => (string) $d, 'group' => $g, 'points' => $n];
+        $months = $this->db->all("SELECT DATE_FORMAT(created_at + INTERVAL 9 HOUR, '%Y-%m') m, SUM(GREATEST(amount, 0)) plus, SUM(LEAST(amount, 0)) minus FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount <> 0 GROUP BY m ORDER BY m DESC", [$userId, $since]);
+        return ['today' => $today, 'from' => $from, 'rows' => $out, 'months' => array_map(fn ($r) => ['month' => $r['m'], 'plus' => (int) $r['plus'], 'minus' => (int) $r['minus']], $months)];
+    }
+
     public function ledgerList(string $userId): array
     {
         $rows = $this->db->all('SELECT id, amount, reason, balance_after, created_at FROM kg_reward_ledger WHERE user_id = ? AND amount <> 0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id DESC LIMIT 500', [$userId]);
@@ -204,16 +232,16 @@ final class Rewards
         });
     }
 
-    public function catalog(): array { return $this->cfg->get('exchange'); }
+    /** 원 금액이 있는 할인권은 여기서 바꾸지 않는다: 게임으로 받은 포인트가 섞이기 때문. 까까바 앱으로 보내기(AppSend)만 쓴다. 저장된 옛 정책에 cp-1000이 남아 있어도 뺀다 */
+    public function catalog(): array { return array_values(array_filter($this->cfg->get('exchange'), fn ($e) => (int) $e['faceValueWon'] === 0)); }
 
     /**
-     * 포인트 → 할인권. mock 모드: 같은 트랜잭션에서 차감·지급 (SETTLED).
-     * 운영 모드: hold → outbox → 까까바 발급 → settle/release 가 필요하며, 아직 구현하지 않아 지급 OFF면 거부한다.
+     * 포인트 → 게임 아이템 할인권. 같은 트랜잭션에서 차감·지급 (SETTLED).
      */
     public function exchange(string $userId, mixed $itemId, string $idemKey): array
     {
         $item = null;
-        foreach ($this->cfg->get('exchange') as $e) if ($e['id'] === $itemId) $item = $e;
+        foreach ($this->catalog() as $e) if ($e['id'] === $itemId) $item = $e;
         if (!$item) throw ApiError::badRequest('UNKNOWN_ITEM', '없는 교환 상품입니다');
         return $this->db->tx(function () use ($userId, $item, $idemKey) {
             $this->ledger->lockWallet($userId);
@@ -221,18 +249,9 @@ final class Rewards
             if ($done) return ['id' => $done['id'], 'itemId' => $done['item_id'], 'status' => $done['status'], 'couponCode' => $done['coupon_code']];
             $id = bin2hex(random_bytes(16));
             $this->ledger->credit($userId, -(int) $item['costPoints'], '교환: ' . $item['title'], "exchange:$id");
-            if ($item['faceValueWon'] <= 0) { // 게임 아이템 할인권: 바로 지급
-                $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
-                $this->coupons->grant($userId, 1, $idemKey);
-                return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => null];
-            }
-            // 까까바 할인권: 코드를 만들어 보관함에 둔다. 까까바 앱과 연결되면 그 회원에게 발급(ISSUED)된다.
-            $member = $this->db->one('SELECT linked_member_id FROM kg_accounts WHERE user_id = ?', [$userId])['linked_member_id'] ?? null;
-            $code = self::couponCode();
-            $status = $member ? 'ISSUED' : 'HELD';
-            $this->db->run('INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status, coupon_code, face_value_won, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$id, $userId, $item['id'], $item['costPoints'], $idemKey, $status, $code, $item['faceValueWon'], $member]);
-            return ['id' => $id, 'itemId' => $item['id'], 'status' => $status, 'couponCode' => $code];
+            $this->db->run("INSERT INTO kg_coupon_exchange_orders (id, user_id, item_id, cost_points, idempotency_key, status) VALUES (?, ?, ?, ?, ?, 'SETTLED')", [$id, $userId, $item['id'], $item['costPoints'], $idemKey]);
+            $this->coupons->grant($userId, 1, $idemKey);
+            return ['id' => $id, 'itemId' => $item['id'], 'status' => 'SETTLED', 'couponCode' => null];
         });
     }
 
@@ -244,11 +263,4 @@ final class Rewards
             $this->db->all("SELECT id, item_id, face_value_won, coupon_code, status, created_at FROM kg_coupon_exchange_orders WHERE user_id = ? AND coupon_code IS NOT NULL ORDER BY created_at DESC LIMIT 50", [$userId]));
     }
 
-    /** 헷갈리는 글자(0 O 1 I L)를 뺀 12자리 코드: KKB-XXXX-XXXX */
-    private static function couponCode(): string
-    {
-        $abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $c = '';
-        for ($i = 0; $i < 8; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
-        return 'KKB-' . substr($c, 0, 4) . '-' . substr($c, 4);
-    }
 }
