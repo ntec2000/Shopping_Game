@@ -58,5 +58,11 @@ check(count($feed['news'])===1 && $feed['news'][0]['title']==='뉴스' && count(
 $sql("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.until',0) WHERE config_key LIKE 'live.%'");
 $f->fetcher = fn()=>[];
 check($f->feed()['news']===$feed['news'],'stale feed');
+$f->fetcher = fn()=>['xml'=>"<Cube time='2026-12-24'><Cube currency='USD' rate='1.0695'/><Cube currency='KRW' rate='1427.52'/></Cube>"];
+$fx=$f->rates();
+check($fx['date']==='2026-12-24' && $fx['rates']['KRW']==1427.52 && $fx['rates']['EUR']==1 && $fx['source']==='European Central Bank','exchange rates');
+$sql("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.until',0) WHERE config_key='live.fx'");
+$f->fetcher = fn()=>['xml'=>'<html>down</html>'];
+check($f->rates()==$fx,'stale rates kept');
 echo "V13: $pass passed, $fail failed\n";
 exit($fail?1:0);
