@@ -44,7 +44,7 @@ button[data-st=fail] { animation: st-no .34s ease; }
 /* 4. 밀어서 확정: 주문처럼 실수로 눌리면 안 되는 것 */
 html.kd .btn.slide.slide, .btn.slide.slide { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 64px; border-radius: 30px; overflow: hidden; background-color: var(--surface-2); color: var(--ink); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .slide__bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--x, 0px) + 60px); border-radius: 30px; background: var(--lime); }
-.slide__knob { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--deep); color: var(--lime); transform: translateX(var(--x, 0px)); cursor: grab; }
+.slide__knob { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--deep); color: var(--lime-up, var(--lime)); transform: translateX(var(--x, 0px)); cursor: grab; }
 .slide__knob svg { width: 24px; height: 24px; }
 .slide__t { position: relative; z-index: 1; opacity: calc(1 - var(--k, 0)); font-weight: 600; }
 .slide:not(.is-drag) :is(.slide__bar, .slide__knob) { transition: transform .32s var(--spring), width .32s var(--glide); }

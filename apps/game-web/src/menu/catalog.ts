@@ -42,7 +42,7 @@ const ALL_MENU: MenuGroup[] = [
       import.meta.env?.VITE_TALK === '1' ? I('#/exchange', '까까바 앱으로 보내기', '🎟️', '포인트 전달 연결') : I('#/exchange', '포인트 교환', '🎟️', '게임 아이템 받기'), I('#/wallet', '내 지갑', '👛', '쿠폰 QR 할인권 선물'), I('#/donate', '기부와 응원', '💞', '나눔 봉사 포인트'),
       I('#/points', '포인트 현황', '📈', '그래프 통계'), I('#/history', '포인트 내역', '🧾', '적립 사용 기록'),
     ] },
-    { name: '등급·기록', items: [I('#/badges', '배지', '🏅', '업적 등급'), I('#/ranking', '랭킹', '🏆', '순위')] },
+    { name: '등급·기록', items: [I('#/badges', '배지', '🏅', '업적 등급'), I('#/ranking', '랭킹', '🏆', '순위'), ...(import.meta.env?.VITE_TALK === '1' ? [] : [I('#/theme', '테마와 색', '🎨', '어두운 화면 배경 색 바꾸기 디자인')])] },
   ] },
   { id: 'game', name: '게임', em: '🎮', subs: [
     { name: '포인트 게임', items: [

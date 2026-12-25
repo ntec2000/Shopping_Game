@@ -1,0 +1,25 @@
+/* 테마와 색(#/theme) 화면. 색은 고른 테마의 변수만 쓴다 */
+.set-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .set-themes button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); }
+.set-themes span { position: relative; display: block; width: 100%; height: 62px; border-radius: 12px; background: var(--b); box-shadow: inset 0 0 0 1px rgb(128 128 128 / .35); } .set-themes i { position: absolute; inset: 9px 9px 20px; border-radius: 7px; background: linear-gradient(var(--i), var(--i)) 7px 8px / 55% 4px no-repeat, linear-gradient(var(--i), var(--i)) 7px 17px / 35% 4px no-repeat, var(--c); }
+.set-themes b { position: absolute; inset: auto 9px 7px auto; width: 26px; height: 9px; border-radius: 5px; background: var(--a); } .set-themes small { font-size: .8125rem; text-align: center; line-height: 1.2; }
+.set-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; } .set-own label { display: flex; align-items: center; gap: 10px; min-width: 0; } .set-own span { display: grid; } .set-own small { color: var(--ink-3); } .set-own input[type=color] { flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; }
+.set-themes button[aria-pressed='true'] span { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
+.set-tgroup + .set-tgroup { margin-top: 4px; } .set-tgroup summary { min-height: 44px; padding: 12px 0; color: var(--ink); font-weight: 600; cursor: pointer; }
+.set-tgroup .set-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 묶음마다 6개라 3칸 두 줄로 */
+/* 테마 견본: 휴대폰 모양 세 화면을 옆으로 넘긴다. 색은 견본에 칠한 변수만 쓴다 */
+.th-top > .ts { width: min(260px, 100%); margin: 0 auto 8px; border: 6px solid var(--deep); border-radius: 20px; overflow: hidden; background: var(--theme-bg, var(--bg)); }
+.ts-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .ts-track::-webkit-scrollbar { display: none; }
+.ts-screen { flex: 0 0 100%; display: grid; grid-template-rows: auto 1fr auto; height: 340px; scroll-snap-align: start; color: var(--ink); font-size: .75rem; }
+.ts-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--surface); border-bottom: 1px solid var(--line); } .ts-bar b { font-weight: 600; }
+.ts-pill { padding: 2px 8px; border-radius: 999px; background: var(--lime-wash); font-weight: 600; }
+.ts-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 0; }
+.ts-body p { margin: 0; max-width: 78%; padding: 6px 10px; border-radius: 12px; } .ts-other { background: var(--surface); } .ts-mine { align-self: flex-end; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); }
+.ts-input { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--surface); color: var(--ink-3); }
+.ts-btn { padding: 5px 12px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-weight: 600; text-align: center; } .ts-btn--wide { margin-top: auto; padding: 8px; border-radius: var(--r-ctl, 12px); }
+.ts-card { padding: 10px; border-radius: var(--r-card, 12px); box-shadow: var(--shadow-1, none); background: var(--surface); border: 1px solid var(--line); } .ts-card--hero { display: grid; gap: 2px; background: var(--lime-wash); border-color: transparent; }
+.ts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ts-item { display: grid; gap: 2px; } .ts-item i { font-style: normal; font-size: 1.25rem; } .ts-item b { color: var(--lime-ink); }
+.ts-chip { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: var(--lime); color: var(--on-lime); font-weight: 600; }
+.ts-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0; background: var(--surface); border-top: 1px solid var(--line); text-align: center; color: var(--ink-3); } .ts-tabs .is-on { color: var(--ink); font-weight: 600; }
+.set-decide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .set-decide[hidden] { display: none; } .set-decide .btn { margin: 0; } .th h3 { margin: 14px 0 8px; font-size: .9375rem; } .th-top { display: grid; gap: 10px; margin-bottom: 12px; } .th-warn { margin: 0; font-size: .8125rem; text-align: center; }
+.set-skins { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+.set-skin { display: flex; flex-wrap: wrap; gap: 6px; } .set-skin .btn[aria-pressed=true] { background: var(--lime); color: var(--on-lime); border-color: transparent; } /* talk.css에도 있음(기념일 고르기) */
