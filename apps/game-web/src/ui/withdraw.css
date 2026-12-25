@@ -1,0 +1,5 @@
+/* 로그아웃과 탈퇴 */
+.sheet.lv-ask { gap: 12px; } .lv-step { color: var(--ink-3); font-size: .8125rem; font-variant-numeric: tabular-nums; } .lv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.lv-next { min-height: 44px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .875rem; cursor: pointer; } .lv-next:disabled { color: var(--ink-3); opacity: .6; }
+.lv-why { display: grid; } .lv-why label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); cursor: pointer; } .lv-why label:last-child { border-bottom: 0; } .lv-why input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+html.kd .sheet.lv-ask .btn.lv-bye:not(:disabled) { background: hsl(359 67% 45%) !important; color: white !important; }

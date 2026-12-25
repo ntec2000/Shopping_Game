@@ -15,7 +15,7 @@ import { icCall, icNewChat, icPeople, icSmile, menuRow } from '../talk/menu-ui.t
 import { askNicks, myId } from '../talk/nick.ts';
 import { openClose } from '../talk/people-more.ts';
 import { pushOn, togglePush } from '../talk/push.ts';
-import { actBtn, avatar, end, message, paint, shortId, talkPage } from '../talk/session.ts';
+import { actBtn, avatar, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
 import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
 import { lastSync, namesOn, setNames } from '../talk/own-data.ts';
@@ -65,7 +65,7 @@ export function settingsPage() {
     const me = h('div', { class: 'set-me' }, face, h('span', { class: 'talk-row__t' }, h('b', {}, raw(c.me.name)), info), actBtn('관리', 'btn--sm btn--ghost', async () => account()));
     set(face, avatar(c.me.name, c.me.avatar, c.session.userId), h('i', {}, lucide('pencil'))); set(info, raw(shortId(c.session.userId, c.session.userId)));
     const account = () => sheet('계정', menuRow('내 이메일 확인', async () => (await import('../talk/mail.ts')).openMail(c)), menuRow('아이디 바꾸기', async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); }), menuRow('상태·링크·생일 공개 설정', async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c)), menuRow('멀티프로필', async () => (await import('../talk/multi.ts')).openMulti(c)),
-      menuRow('보안 점검과 로그인한 기기', go('#/security')), menuRow('로그아웃', async () => { if (!confirm(tr('이 기기에서 로그아웃할까요?'))) return; await c.logout().catch(() => {}); end(); }), menuRow('탈퇴하기', async () => (await import('../ui/withdraw.ts')).openWithdraw(), 'is-danger'));
+      menuRow('보안 점검과 로그인한 기기', go('#/security')), menuRow('로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()), menuRow('탈퇴하기', async () => (await import('../ui/withdraw.ts')).openWithdraw(), 'is-danger'));
     const alarms = () => sheet('알림', inApp() ? null : flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('휴대폰의 알림 허용을 확인해 주세요.'); }),
       menuRow('방해 금지 시간', async () => (await import('../talk/own-room.ts')).openQuiet(c)), menuRow('키워드 알림', async () => (await import('../talk/room-more.ts')).openKeywords(c)),
       flip('까까바 음성 알림', '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); if (on) void playVoice(true); }), flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),

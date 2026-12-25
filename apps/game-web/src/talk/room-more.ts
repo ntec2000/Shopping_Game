@@ -4,7 +4,7 @@ import { h, set, raw, tr, toast, locale } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { qrImg } from '../ui/qr.ts';
-import { actBtn, avatar, jpegBlob, message, roomHref, txnId } from './session.ts';
+import { actBtn, avatar, jpegBlob, message, roomHref, shortId, txnId } from './session.ts';
 import { codeBox } from './invite.ts';
 import { roomTitle, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { friendsOf, blockedOf } from './friends.ts';
@@ -170,7 +170,7 @@ export function openContactShare(c: MatrixClient, roomId: string): void {
 export function contactCard(c: MatrixClient, contact: Contact): HTMLElement {
   const valid = contactOf({ [CONTACT]: { user_id: contact.userId, name: contact.name } });
   if (!valid) return h('p', { class: 'muted' }, '확인할 수 없는 연락처예요.');
-  return h('div', { class: 'talk-row' }, avatar(valid.name), h('b', {}, raw(valid.name)), h('p', { class: 'muted' }, raw(valid.userId)),
+  return h('div', { class: 'ct-card' }, avatar(valid.name), h('b', {}, raw(valid.name)), h('small', { class: 'muted' }, raw(shortId(valid.userId, valid.userId))),
     button('프로필 보기', async () => openPerson(c, valid.userId, valid.name)));
 }
 

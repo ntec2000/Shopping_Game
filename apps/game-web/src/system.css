@@ -98,3 +98,10 @@ html.kd .k .main :is(.set-row b, .me__link b, .cx-links span, .cx-links b, .d-ro
 html.kd .k .main :is(.set-row b, .me__link b, .cx-links span, .cx-links a, .cx-links button, .cn-tile b, .k-grid span, .d-kinds a, .x-tile, .tm-dot span, .d-kpi span, .gx-tile__meta span, .mn-tile__n, .mn-side__b span, .mn-chip, .mn-subnav a, .ft-menu__tile b) { font-weight: 400; } html.kd .k .main .mn-side__b[aria-current=true] span { font-weight: 600; }
 html.kd .k :is(.talk-filter, .pc-pills > *, .ml-chips > button, .lx-tabs > *, .sh-cats > *, .bf-seg > *, .chip):not([aria-pressed=true], [aria-current=true], [aria-current=page], [aria-selected=true], [aria-checked=true]) { font-weight: 400; }
 html.kd .k .main .set-row { min-height: 48px; } html.kd .k .main :is(.set-row, .me__link) svg { width: 20px; height: 20px; }
+
+/* 마이 맨 아래: 로그아웃과 탈퇴 */
+html.kd .me__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 20px 0 8px; padding: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-1); } html.kd .me__leave { display: flex; justify-self: stretch; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: .875rem; font-weight: 400; text-decoration: none; cursor: pointer; } .me__leave + .me__leave { border-inline-start: 1px solid var(--line) !important; color: var(--ink-3) !important; } .me__leave svg { width: 18px; height: 18px; }
+/* 목록은 상자 안의 상자 대신 줄로 */
+html.kd .ib-list { gap: 0; margin: 0; } html.kd .ib-list a { min-height: 52px; padding: 6px 0; border: 0; border-radius: 0; background: none; } html.kd .ib-list li + li a { border-top: 1px solid var(--line); }
+/* 대화방 연락처 카드 */
+.ct-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; width: 184px; max-width: 100%; } .ct-card > .talk-av { grid-row: span 2; } .ct-card > b, .ct-card > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .ct-card > small { font-weight: 400; } .ct-card > button { grid-column: 1 / -1; width: 100%; margin-top: 10px; }
