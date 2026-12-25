@@ -4,6 +4,6 @@
 .cal-d { position: relative; min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
 .cal-d.is-out { opacity: .4; }
 .cal-d.is-today { box-shadow: inset 0 0 0 1.5px var(--purple); }
-.cal-d[aria-pressed='true'] { background: var(--purple); color: #fff; font-weight: 700; }
+.cal-d[aria-pressed='true'] { background: var(--purple); color: #fff; font-weight: 600; }
 .cal-d i { position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--mint); }
 .cal-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

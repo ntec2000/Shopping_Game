@@ -7,6 +7,7 @@ import { h, raw, set, toast, tr } from './dom.ts';
 import { APP_FONT } from './font.ts';
 import { emojiKey } from './emoji3d.ts';
 import { icClose, icon } from './icons.ts';
+import { lucide, type LucideName } from './lucide.ts';
 import { openModal } from './modal.ts';
 import { applyTone, cropBox, FILTERS, FLAT, mixTone, RATIOS, SLIDERS, tiltScale, type Crop, type Tone } from './photo-tone.ts';
 
@@ -16,7 +17,7 @@ interface State { base: number; turn: number; flip: boolean; tilt: number; crop:
 const PICS = [...'❤💕💖💝💞💌🌸🌹🌷🌻🌼🌱🍀🍃✨⭐☀🌈⛄☃🎄🎁🎂🎈🎉🥂🍰🍜💐💎💍🏆🏅🎤🎨🎬📸🎮🐾🐦🕊🧸🚀💬💡💪🙌👍🙂✌🤝🔥💥⚡🎯🛍🛒💰'];
 const COLORS = ['rgb(255 255 255)', 'rgb(18 18 20)', 'rgb(216 243 78)', 'rgb(232 57 46)', 'rgb(247 176 52)', 'rgb(46 178 108)', 'rgb(74 146 245)', 'rgb(142 62 236)', 'rgb(245 130 175)'], NAMES = ['하양', '검정', '연두', '빨강', '주황', '초록', '하늘', '보라', '분홍'];
 const BACKS: [Back, string][] = [['none', '글자만'], ['line', '테두리'], ['dark', '검은 바탕'], ['light', '흰 바탕']];
-const TABS = [['crop', '자르기'], ['filter', '필터'], ['tone', '맞추기'], ['text', '글자'], ['pic', '스티커'], ['pen', '그리기']] as const;
+const TABS = [['pen', '펜', 'pen-tool'], ['crop', '자르기', 'crop'], ['filter', '필터', 'blend'], ['tone', '맞추기', 'sliders-horizontal'], ['text', '글자', 'type'], ['pic', '스티커', 'sticker']] as const;
 const icUndo = icon('M8 7L4 11l4 4', 'M4 11h10a5 5 0 0 1 0 10h-3'), icRedo = icon('M16 7l4 4-4 4', 'M20 11H10a5 5 0 0 0 0 10h3');
 const OUT = 2000, VIEW = 900;
 const pics = new Map<string, Promise<HTMLImageElement>>();
@@ -72,7 +73,7 @@ export async function openEdit(src: Blob, ok = '완료'): Promise<File | null> {
   const cur = () => s.items.find((i) => i.id === on);
   const slide = (label: string, min: number, max: number, value: number, put: (v: number) => void) => { const o = h('output', {}, String(value)), i = h('input', { type: 'range', min, max, value: String(value), 'aria-label': label, oninput: () => { o.textContent = i.value; put(Number(i.value)); soon(); }, onchange: keep }); return h('label', { class: 'pe-slide' }, h('span', {}, label), i, o); };
   const row = (label: string, ...kids: (HTMLElement | null)[]) => h('div', { class: 'pe-row', role: 'group', 'aria-label': label }, ...kids);
-  const chip = (label: string, pressed: boolean, run: () => void, sub = '') => h('button', { type: 'button', class: 'pe-chip', 'aria-pressed': String(pressed), onclick: () => { run(); keep(); draw(); soon(); } }, label, sub ? h('small', {}, sub) : null);
+  const chip = (label: string, pressed: boolean, run: () => void, sub = '', pic?: LucideName) => h('button', { type: 'button', class: 'pe-chip', 'aria-pressed': String(pressed), onclick: () => { run(); keep(); draw(); soon(); } }, pic ? lucide(pic) : null, label, sub ? h('small', {}, sub) : null);
 
   /** 고른 글자나 스티커의 크기, 기울기, 지우기 */
   const itemTools = (i: Item) => [slide('크기', 4, 70, i.size, (v) => { i.size = v; }), slide('기울기', -180, 180, i.rot, (v) => { i.rot = v; })];
@@ -81,7 +82,7 @@ export async function openEdit(src: Blob, ok = '완료'): Promise<File | null> {
     for (const b of bar.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.t === tab));
     const i = cur();
     if (tab === 'crop') set(panel, row('비율', ...RATIOS.map(([name, r, sub]) => chip(name, s.crop.ratio === r, () => { s.crop.ratio = r; }, sub))), slide('확대', 100, 400, Math.round(s.crop.zoom * 100), (v) => { s.crop.zoom = v / 100; }), slide('기울기', -30, 30, s.tilt, (v) => { s.tilt = v; }),
-      row('돌리기', chip('왼쪽으로 돌리기', false, () => { s.turn = (s.turn + 3) % 4; s.crop = { ...s.crop, x: .5, y: .5 }; }), chip('좌우 뒤집기', s.flip, () => { s.flip = !s.flip; }), chip('처음 자리로', false, () => { s.crop = { ratio: 0, zoom: 1, x: .5, y: .5 }; s.tilt = 0; s.turn = 0; s.flip = false; })));
+      row('돌리기', chip('왼쪽으로 돌리기', false, () => { s.turn = (s.turn + 3) % 4; s.crop = { ...s.crop, x: .5, y: .5 }; }, '', 'rotate-ccw-square'), chip('좌우 뒤집기', s.flip, () => { s.flip = !s.flip; }, '', 'flip-horizontal-2'), chip('처음 자리로', false, () => { s.crop = { ratio: 0, zoom: 1, x: .5, y: .5 }; s.tilt = 0; s.turn = 0; s.flip = false; }, '', 'maximize')));
     else if (tab === 'filter') { const small = photo(bases[s.base]!, s, 110, FLAT); set(panel, row('필터', ...FILTERS.map(([name, t], at) => { const c = canvasOf(small, small.width, small.height), g = c.getContext('2d', { willReadFrequently: true })!, d = g.getImageData(0, 0, c.width, c.height); applyTone(d.data, c.width, c.height, t); g.putImageData(d, 0, 0); return h('button', { type: 'button', class: 'pe-filter', 'aria-pressed': String(s.filter === at), onclick: (e: Event) => { s.filter = at; keep(); for (const b of panel.querySelectorAll('.pe-filter')) b.setAttribute('aria-pressed', String(b === e.currentTarget)); soon(); } }, c, h('span', {}, name)); })), slide('세기', 0, 100, s.power, (v) => { s.power = v; })); }
     else if (tab === 'tone') set(panel, ...SLIDERS.map(([key, name, low]) => slide(name, low, 100, s.tone[key], (v) => { s.tone[key] = v; })));
     else if (tab === 'text') {
@@ -96,7 +97,7 @@ export async function openEdit(src: Blob, ok = '완료'): Promise<File | null> {
     const f = await (await import('./pen.ts')).openPen(b); if (!f) return; const p = await createImageBitmap(f); bases.push(canvasOf(p, p.width, p.height)); p.close();
     s = { base: bases.length - 1, turn: 0, flip: false, tilt: 0, crop: { ratio: 0, zoom: 1, x: .5, y: .5 }, filter: 0, power: 100, tone: { ...FLAT }, items: [] }; keep(); draw(); soon();
   };
-  const bar = h('div', { class: 'pe-tabs', role: 'group', 'aria-label': '꾸미기' }, ...TABS.map(([id, name]) => h('button', { type: 'button', 'data-t': id, onclick: () => { if (id === 'pen') { void pen().catch(() => toast('이 사진은 쓸 수 없어요.', 'err')); return; } tab = id; if (id !== 'text' && id !== 'pic') on = 0; else if (cur()?.kind !== id) on = 0; draw(); soon(); } }, name)));
+  const bar = h('div', { class: 'pe-tabs', role: 'group', 'aria-label': '꾸미기' }, ...TABS.map(([id, name, pic]) => h('button', { type: 'button', 'data-t': id, onclick: () => { if (id === 'pen') { void pen().catch(() => toast('이 사진은 쓸 수 없어요.', 'err')); return; } tab = id; if (id !== 'text' && id !== 'pic') on = 0; else if (cur()?.kind !== id) on = 0; draw(); soon(); } }, lucide(pic), h('span', {}, name))));
 
   // 끌기: 자르기에서는 사진을, 다른 때는 글자와 스티커를 옮긴다. 두 손가락이면 크기와 기울기
   const hands = new Map<number, [number, number]>(); let was: { x: number; y: number; far: number; turn: number; size: number; rot: number; zoom: number } | null = null;

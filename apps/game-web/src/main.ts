@@ -1,4 +1,5 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import { startPinch } from './ui/pinch.ts';
 import './styles.css';
 import './theme.css';
 import './v13.css';
@@ -291,4 +292,5 @@ startLiveReminders();
 startBidReminders();
 startStoreAds();
 startPwa();
+startPinch();
 if (TALK) startFull();

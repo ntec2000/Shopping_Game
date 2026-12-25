@@ -72,6 +72,7 @@ export function roomPage(id: string): Page {
   const smile = iconBtn(icSmile, '이모티콘', () => void plus?.stickers().catch((e) => toast(message(e), 'err')));
   smile.disabled = true;
   const hash = iconBtn(icHash, '바로가기', () => { const c = client, r = c?.rooms.get(target(c)); if (c && r) void import('../talk/hash.ts').then((m) => m.openHash({ c, r, input, sendFiles })).catch((e: unknown) => toast(message(e), 'err')); });
+  hash.classList.add('talk-hash');
   // 글 꾸미기(가벼운 판): 고른 모양은 다음 한 번 보낼 때까지 입력 칸에 미리 보인다
   let look: TalkLook = {};
   const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', 'aria-pressed': 'false' }, '가');
@@ -83,8 +84,8 @@ export function roomPage(id: string): Page {
       h('div', { class: 'k-chips' }, ...TALK_COLORS.map((c2) => h('button', { type: 'button', class: 'rich-tool is-color', style: `background:${c2}`, 'aria-label': `글자 색 ${c2}`, onclick: () => pick2({ ...look, color: c2 }) })), opt('기본 색', { ...look, color: undefined })),
       opt('꾸밈 없애기', {})), { label: '글 꾸미기' });
   };
-  const form = h('form', { class: 'talk-send' }, input, clip, pick, smile, hash, lookBtn, btn); // 위는 글 칸, 아래는 도구 줄
-  if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); form.insertBefore(mic, btn); }
+  const form = h('form', { class: 'talk-send' }, clip, pick, h('div', { class: 'talk-field' }, input, lookBtn, smile, hash, btn)); // 더하기 단추 옆 한 칸. 글을 적으면 꾸미기와 보내기가 나온다
+  if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); btn.before(mic); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
   const secret = () => !!client?.rooms.get(id)?.encrypted;
   const plusBtn = actBtn('', 'btn--ghost talk-pic', async () => { if (secret()) pick.click(); else if (plus) await plus.open(); }); plusBtn.append(icPlus());
@@ -95,7 +96,7 @@ export function roomPage(id: string): Page {
   const names = mentionBar(input, () => { const c = client, r = c?.rooms.get(id); return c && r ? membersOf(r, c.session.userId) : []; });
   const lengthHint = h('p', { class: 'muted', 'aria-live': 'polite' });
   const grows = CSS.supports('field-sizing', 'content'); // 없는 브라우저(옛 아이폰 등)에서만 글 높이를 직접 잰다
-  const updateLengthHint = () => { if (!grows) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; } lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); };
+  const updateLengthHint = () => { if (!grows) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; } lengthHint.textContent = tr(messageLengthHint(input.value)); lengthHint.hidden = !lengthHint.textContent; btn.classList.toggle('is-ready', !!input.value.trim()); form.classList.toggle('is-typing', !!input.value); };
   updateLengthHint();
   // 임시 글은 이 브라우저 탭에서만 보관한다. 계정과 방을 함께 구분한다.
   let draftKey = '';
@@ -506,7 +507,7 @@ export function roomPage(id: string): Page {
   const el = h('div', { class: 'talk-room' }, h('header', {}, back, who, phone, seek, info), body.el);
   applyLook(el);
   // 휴대폰 자판: 보이는 화면(visualViewport) 높이에 대화방을 맞춰 입력 칸과 마지막 글이 자판 위에 오게 한다(아이폰은 자판이 화면을 줄이지 않는다)
-  const vv = window.visualViewport, fit = () => { if (!vv) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb && end) requestAnimationFrame(toEnd); };
+  const vv = window.visualViewport, fit = () => { if (!vv || vv.scale > 1.02) return; const kb = innerHeight - vv.height > 80, end = atEnd(); el.classList.toggle('is-kb', kb); el.style.height = kb ? `${Math.round(vv.height)}px` : ''; el.style.top = kb ? `${Math.round(vv.offsetTop)}px` : ''; if (kb && end) requestAnimationFrame(toEnd); };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   document.addEventListener('visibilitychange', paint); // 다른 창을 보다 돌아오면 그때 읽음으로 보낸다
   const expiryTimer = setInterval(() => { if (!document.hidden) paint(); }, 30000);

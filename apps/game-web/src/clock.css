@@ -1,11 +1,11 @@
 /* 시계·알람 */
 .clk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 16px 32px; }
 .clk-next { margin: 0; color: var(--ink-2); }
-.clk-big { font-size: clamp(2.75rem, 15vw, 4.5rem); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.clk-big { font-size: clamp(2.75rem, 15vw, 4.5rem); font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .clk-list, .clk-laps { list-style: none; margin: 0; padding: 0; }
 .clk-list li { display: flex; align-items: center; gap: 8px; min-height: 76px; border-bottom: 1px solid var(--line); }
 .clk-list li > button:first-child, .clk-list li > div { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.clk-list b { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.clk-list b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .clk-list span { min-width: 0; display: grid; overflow-wrap: anywhere; } .clk-list small { color: var(--ink-3); }
 .clk-list progress { width: 100%; min-width: 60px; }
 .clk-list .is-off > button:first-child { opacity: .5; }
@@ -14,15 +14,15 @@
 .clk-ready { display: flex; flex-wrap: wrap; gap: 8px; }
 .clk h2 { margin: 12px 0 0; font-size: 1.0625rem; }
 .clk-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .clk-set label { display: grid; gap: 4px; text-align: center; } .clk-set .inp { width: 100%; min-width: 0; font-size: 1.5rem; text-align: center; }
-.clk-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 12px 0; } .clk-days button { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink); font: inherit; } .clk-days [aria-pressed='true'] { background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.clk-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 12px 0; } .clk-days button { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; } .clk-days [aria-pressed='true'] { background: var(--lime); color: var(--on-lime); font-weight: 600; }
 .clk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; } .clk-check input, .clk-tones input { width: 22px; height: 22px; }
 .clk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .clk-two[hidden] { display: none; } .clk-two .inp { width: 100%; min-width: 0; }
 .clk-tones { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 16px; display: grid; grid-template-columns: 1fr 1fr; } .clk-tones label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .clk-world summary { gap: 8px; } .clk-world small { color: var(--ink-3); font-weight: 400; } .clk-world > details > .inp { width: 100%; } .clk-found { display: grid; } .clk-found > details { border-bottom: 1px solid var(--line); } .clk-found .clk-check span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .clk-world summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; cursor: pointer; list-style: none; } .clk-world summary::-webkit-details-marker { display: none; } .clk-found summary::after { content: ''; width: 8px; height: 8px; margin-inline: auto 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .clk-found [open] > summary::after { transform: rotate(225deg); }
-.clk-world > details > summary { justify-content: center; margin-top: 12px; border-radius: var(--r-ctl); background: var(--lime); color: var(--on-lime); font-weight: 700; } .clk-world > details > summary::before { content: '+'; font-size: 1.25rem; } .clk-world > [open] > summary::before { content: '-'; }
+.clk-world > details > summary { justify-content: center; margin-top: 12px; border-radius: var(--r-ctl); background: var(--lime); color: var(--on-lime); font-weight: 600; } .clk-world > details > summary::before { content: '+'; font-size: 1.0625rem; } .clk-world > [open] > summary::before { content: '-'; }
 .clk-faces { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .clk-faces li { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 0 12px 16px; border-radius: 20px; background: var(--surface-2); text-align: center; overflow: hidden; }
-.clk-faces strong { box-sizing: border-box; display: grid; place-items: center; width: calc(100% + 24px); min-height: 44px; padding: 4px 44px; background: var(--deep); color: var(--lime-up, var(--lime)); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; } .clk-faces .cf { max-width: 168px; margin: 14px 0 8px; }
-.clk-faces b { font-size: 1.5rem; font-variant-numeric: tabular-nums; } .clk-faces small { color: var(--ink-2); } .clk-faces .icon-btn { position: absolute; top: 0; right: 0; width: 44px; height: 44px; color: white; }
+.clk-faces strong { box-sizing: border-box; display: grid; place-items: center; width: calc(100% + 24px); min-height: 44px; padding: 4px 44px; background: var(--deep); color: var(--lime-up, var(--lime)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .clk-faces .cf { max-width: 168px; margin: 14px 0 8px; }
+.clk-faces b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .clk-faces small { color: var(--ink-2); } .clk-faces .icon-btn { position: absolute; top: 0; right: 0; width: 44px; height: 44px; color: white; }
 .clk-ready [aria-pressed='true'] { border-color: var(--ink); background: var(--lime); color: var(--on-lime); }

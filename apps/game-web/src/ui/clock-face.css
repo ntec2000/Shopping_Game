@@ -3,4 +3,4 @@
 .cf-black .cf { --cf-rim: rgb(24 24 27); } .cf-lime .cf { --cf-rim: rgb(216 243 78); }
 .is-night .cf { --cf-in: rgb(38 38 42); --cf-ink: rgb(245 245 245); --cf-s: rgb(255 138 122); }
 .cf-rim { fill: var(--cf-rim); stroke: rgb(0 0 0 / .18); stroke-width: .6; } .cf-in { fill: var(--cf-in); stroke: rgb(0 0 0 / .2); stroke-width: .6; }
-.cf-t { stroke: var(--cf-ink); fill: none; } .cf text { fill: var(--cf-ink); font-size: 9.5px; font-weight: 700; } .cf-h, .cf-m { fill: var(--cf-ink); stroke: var(--cf-ink); stroke-width: .8; stroke-linejoin: round; } .cf-s { stroke: var(--cf-s); stroke-width: 1; } .cf-dot { fill: var(--cf-s); }
+.cf-t { stroke: var(--cf-ink); fill: none; } .cf text { fill: var(--cf-ink); font-size: .5938rem; font-weight: 600; } .cf-h, .cf-m { fill: var(--cf-ink); stroke: var(--cf-ink); stroke-width: .8; stroke-linejoin: round; } .cf-s { stroke: var(--cf-s); stroke-width: 1; } .cf-dot { fill: var(--cf-s); }

@@ -9,11 +9,11 @@ html.kd {
   --marker: linear-gradient(transparent 58%, var(--mark, var(--lime)) 58%, var(--mark, var(--lime)) 90%, transparent 90%);
 }
 /* 구역 제목: 크게, 형광펜 줄 */
-html.kd :is(.d-h h2, .me > section > h2, .club-panel > b:first-child, .sh > h2) { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
+html.kd :is(.d-h h2, .me > section > h2, .club-panel > b:first-child, .sh > h2) { font-size: 1.0625rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
 html.kd :is(.d-h h2, .me > section > h2) { display: inline; width: fit-content; justify-self: start; align-self: start; padding: 0 2px; background: var(--marker); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 html.kd .d-h { margin: 28px 0 12px; } html.kd .d-h small, html.kd .d-h a { color: var(--ink-3); font-size: .8125rem; }
 /* 화면 제목 */
-html.kd .tabhead h1 { font-size: 1.375rem; letter-spacing: -.02em; }
+html.kd .tabhead h1 { font-size: 1.25rem; letter-spacing: -.02em; }
 /* 카드: 테두리 대신 흰 면과 옅은 그림자, 모서리는 스킨 변수 */
 html.kd :is(.d-card, .d-sheet:not(.d-me), .club-panel, .me > section.sheet, .me > section.d-sheet, .d-fast a, ul.talk-list.talk-rooms) { border: 0; border-radius: var(--r-card, 20px); background: var(--surface); box-shadow: var(--shadow-1); }
 /* 홈 바로가기: 같은 모양 카드 셋 대신 한 줄에 아이콘과 이름 */
@@ -21,12 +21,12 @@ html.kd .d-fast { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 html.kd .d-fast a { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 6px; padding: 14px 8px; min-height: 92px; text-align: center; }
 html.kd .d-fast a small { display: none; } /* 설명 글은 이름으로 충분하다 */
 /* 동네 정하기: 무거운 회색 알약 대신 글자 단추 */
-html.kd .d-town { min-height: 44px; padding: 0 4px; background: none; font-size: 1rem; font-weight: 700; }
+html.kd .d-town { min-height: 44px; padding: 0 4px; background: none; font-size: .9375rem; font-weight: 600; }
 /* 톡 목록: 카드 속 줄은 얇은 선으로 나누고, 얼굴은 크게 */
 html.kd ul.talk-list.talk-rooms { padding: 4px 16px; }
 html.kd .talk-rooms > li + li { border-top: 1px solid var(--line); }
 html.kd .talk-rooms .talk-av { width: 52px; height: 52px; border-radius: 20px; }
-html.kd .talk-rooms .talk-row__t b { font-size: 1rem; font-weight: 600; }
+html.kd .talk-rooms .talk-row__t b { font-size: .9375rem; font-weight: 600; }
 /* 아래 메뉴: 지금 화면은 아이콘 뒤에 연두 알약(글자는 검정) */
 @media (max-width: 1023px) {
   html.kd .k .tabbar a[aria-current=page] svg { padding: 3px 14px; box-sizing: content-box; border-radius: 999px; background: var(--lime); color: var(--on-lime); }
@@ -41,7 +41,7 @@ html.kd .set-list > .set-row + .set-row { border-top: 1px solid var(--line); }
 html.kd .set-list > .set-row { border-bottom: 0; }
 /* 톡방: 받은 말풍선은 테두리 없는 흰 면, 내 말풍선은 연두(글자 검정). 이어진 말은 붙여서 묶고, 시간과 숫자는 작고 흐리게 */
 html.kd .talk-log { gap: 4px; padding: 12px 0 16px; }
-html.kd .talk-log p { padding: 9px 14px; border: 0; border-radius: 6px 20px 20px 20px; background: var(--surface); box-shadow: 0 1px 1px rgb(16 16 16 / .06); font-size: 1rem; line-height: 1.45; }
+html.kd .talk-log p { padding: 9px 14px; border: 0; border-radius: 6px 20px 20px 20px; background: var(--surface); box-shadow: 0 1px 1px rgb(16 16 16 / .06); font-size: .9375rem; line-height: 1.45; }
 html.kd .talk-log .is-me p { border-radius: 20px 6px 20px 20px; box-shadow: none; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); } /* 내 말은 늘 연두(또는 고른 내 색), 글자 검정 */
 html.kd .talk-log li + li:not(.talk-day) { margin-top: 2px; }
 html.kd .talk-log .talk-day { margin: 14px 0 6px; font-size: .75rem; }
@@ -61,15 +61,15 @@ html.kd .club-panel .btn--sm { min-height: 44px; padding-inline: 18px; }
 html.kd .me { display: flex; flex-direction: column; }
 html.kd .me > .d-me { order: -2; } html.kd .me > .d-kpi { order: -1; }
 html.kd .d-kpi.d-kpi--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: var(--shadow-1); }
-html.kd .d-kpi--4 b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } html.kd .d-kpi--4 span { font-size: .75rem; color: var(--ink-3); }
+html.kd .d-kpi--4 b { font-size: 1.0625rem; font-variant-numeric: tabular-nums; } html.kd .d-kpi--4 span { font-size: .75rem; color: var(--ink-3); }
 html.kd .d-kpi--4 a:first-child b { color: var(--lime-ink); }
 /* 홈의 큰 자리: 오늘의 게임 한 장. 글자는 사진 아래쪽 어두운 곳 위에 흰색(연두 위 흰 글자 아님) */
 html.kd .d-hero { position: relative; display: block; margin: 4px 0 16px; aspect-ratio: 16 / 9; border-radius: var(--r-card, 20px); overflow: hidden; background: var(--surface-2); box-shadow: var(--shadow-1); color: var(--surface); text-decoration: none; }
 html.kd .d-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; }
 html.kd .d-hero__t { padding-top: 56px; } /* 글자 자리 위로 그림의 어두운 띠를 넓혀 사람·물체와 겹쳐도 읽히게 */
 html.kd .d-hero__t { position: absolute; inset: auto 0 0; display: grid; gap: 2px; padding: 40px 18px 16px; background: linear-gradient(transparent, rgb(0 0 0 / .62)); }
-html.kd .d-hero__t small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 700; }
-html.kd .d-hero__t b { font-size: 1.375rem; letter-spacing: -.02em; } html.kd .d-hero__t span { font-size: .875rem; opacity: .9; }
+html.kd .d-hero__t small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: .6875rem; font-weight: 600; }
+html.kd .d-hero__t b { font-size: 1.25rem; letter-spacing: -.02em; } html.kd .d-hero__t span { font-size: .8125rem; opacity: .9; }
 html.kd .d-hero:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 html.kd .set-find { min-height: 48px; background: var(--surface); box-shadow: var(--shadow-1); } html.kd .set-find .inp { background: none; box-shadow: none; border: 0; outline-offset: 2px; } /* 검색 칸을 한 겹으로 */
 /* 로그인: 소개 글 아래 작은 아이콘 넷(톡·쇼핑·게임·예약). 낮게 두어 로그인 단추를 밀어내지 않는다 */
@@ -83,9 +83,9 @@ html.kd .talk-social__button { padding-inline: 48px; }
 html.kd h1[tabindex="-1"]:focus, html.kd h2[tabindex="-1"]:focus { outline: none; }
 
 /* 공통 부품(2026-12-24): 어느 화면이든 단추 48px, 작은 단추 44px, 입력칸 48px, 카드와 창은 같은 모서리, 구역 제목은 20px */
-html.kd .main .btn { min-height: 48px; font-size: 1rem; } html.kd .main .btn.btn--sm { min-height: 44px; font-size: .9375rem; }
+html.kd .main .btn { min-height: 48px; font-size: .9375rem; } html.kd .main .btn.btn--sm { min-height: 44px; font-size: .9375rem; }
 html.kd .main :is(.sheet, .d-sheet, .d-card) { border-radius: var(--r-card); }
-html.kd .main :is(.sheet, .d-sheet, .sheet__head, .d-h, .k-news, .cn-strip) > h2, html.kd .main .k-h { font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
+html.kd .main :is(.sheet, .d-sheet, .sheet__head, .d-h, .k-news, .cn-strip) > h2, html.kd .main .k-h { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 html.kd .main :is(input:not([type]), input[type=text], input[type=search], input[type=number], input[type=tel], input[type=email], input[type=date], input[type=time], select):not(.gate *, [class*=calc], .lx-stage *) { min-height: 48px; border-radius: var(--r-field, 14px); }
 html.kd .main :is(.talk-filter, .k-sort > button) { min-height: 44px; }
 .set-who i svg, .set i > svg { width: 14px; height: 14px; }

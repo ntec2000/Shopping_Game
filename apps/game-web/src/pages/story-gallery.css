@@ -1,5 +1,5 @@
 .gl.gl { grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
-.gl__top { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; } .gl__top h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.25rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gl__top .icon-btn { width: 48px; height: 48px; }
+.gl__top { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; } .gl__top h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.0625rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gl__top .icon-btn { width: 48px; height: 48px; }
 .gl__body { overflow-y: auto; padding: 4px 16px calc(env(safe-area-inset-bottom) + 24px); } .gl__body > .bd-grid { margin-top: 0; } .gl__body > .btn { width: 100%; margin-top: 16px; }
 .gl__list, .gl__block { display: grid; gap: 4px; } .gl__block { gap: 16px; }
 .gl__list button, .gl__block button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 88px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } .gl__list img { flex: none; width: 72px; height: 72px; border-radius: 16px; object-fit: cover; background: var(--surface-2); }
