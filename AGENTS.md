@@ -19,6 +19,7 @@
 - **기능 추가**: 최신 `claude/complete`에서 시작 → 작업분담 문서 기록에 "시작" → 만들기 → 타입 검사와 시험 → 두 계정 시험(톡) → 새 글 번역 → 문서와 기록 → 푸시
 - **배포**: 묶음 만들기와 SHA-256 → 격리한 곳에서 시험 → "서버 변경 기록"에 대상과 시각 → 백업 → 한 단계씩 반영과 확인 → 공개 주소 시험 → 휴대폰 시험 안내
 - 확인하지 않은 것은 확인하지 않았다고 적습니다.
+- **검수**: 서버·권한·포인트·개인정보를 바꾼 PR은 합치기 전에 만들지 않은 쪽 AI가 [검수_흐름.md](docs/검수_흐름.md)의 기준으로 봅니다.
 
 ## 저장소 구조
 | 폴더 | 내용 |
@@ -28,7 +29,7 @@
 | `apps/api-php/` | PHP 8.4 API (`/v1/*`, `/v1/admin/*`, `/v1/owner/*`). 외부 라이브러리 0개 |
 | `packages/engine/` | 경매 규칙 순수 함수(bigint 정수). PHP 쪽 `Engine.php`와 같은 규칙 |
 | `apps/game-web/src/talk/` | 까까바톡 부품: `kit`(대화 기능), `p2p`(파일 P2P), `i18n`(16개 언어), `app`(캘린더·동네·중고·쇼핑몰·안전 제한 등) |
-| `db/mariadb/` | MariaDB 10.6 SQL. 번호 순서대로 실행(현재 마지막 0032, 다음 0035. 0033·0034는 비워 둠) |
+| `db/mariadb/` | MariaDB 10.6 SQL. 번호 순서대로 실행. 다음 번호는 서버 가지 `claude/referral-adline-server`의 `docs/HANDOFF-codex.md`에서 확인 |
 | `deploy/talk/` | 톡 서버 PC용 설정 예시·PHP(`talk-api/`)·`SERVER-TODO.md`(사용자가 실행) |
 | `deploy/` | 배포 묶음 스크립트(`build.sh`)·버전별 체크리스트 |
 | `docs/` | 기획서, 결정 기록(`decisions.md`), ADR, `openapi.yaml`(API 계약) |
