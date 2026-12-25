@@ -89,6 +89,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0085_surveys.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0087_ad_caps.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0088_board_plays.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0089_survey_spots.sql
 php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
@@ -156,6 +157,7 @@ php tests/AdTargetTest.php
 php tests/ReferralCashTest.php
 php tests/BadgeMarksTest.php
 php tests/BoardRankTest.php
+php tests/SurveysTest.php
 php tests/BoardPlaysTest.php
 php tests/PayOnceTest.php
 php tests/AppSendTest.php
