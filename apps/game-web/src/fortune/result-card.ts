@@ -6,7 +6,7 @@ import { openModal } from '../ui/modal.ts';
 import { wrap } from '../ui/card-draw.ts';
 import { actBtn, client } from '../talk/session.ts';
 
-export interface CardPic { src: string; name: string; text: string; /** 뒤집힌 타로 */ rev?: boolean; /** 검정 한 색 그림이라 연두 칸 가운데에 작게 놓는다 */ mark?: boolean }
+export interface CardPic { src: string; name: string; text: string; /** 뒤집힌 타로 */ rev?: boolean; /** 검정 한 색 그림이라 연두 칸 가운데에 작게 놓는다 */ mark?: boolean; /** 색이 있는 그림이라 연두 대신 옅은 회색 칸에 크게 놓는다 */ plate?: boolean }
 export interface ResultCard { kind: string; title: string; cards: CardPic[]; tip?: string }
 const W = 1080, H = 1350, PAD = 72, IN = W - PAD * 2, INK = 'rgb(16 16 16)', SOFT = 'rgb(75 75 75)';
 
@@ -25,11 +25,11 @@ export async function drawResult(r: ResultCard): Promise<Blob> {
   put(r.kind, PAD, 104, 34, 600, SOFT, 1, 600);
   g.textAlign = 'right'; put(new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date()), W - PAD, 104, 34, 400, SOFT, 1, 320); g.textAlign = 'left';
   let y = put(r.title, PAD, 196, 68, 700, INK, 2, IN) - 40;
-  const n = r.cards.length, gap = 28, mark = r.cards.every((c) => c.mark), w = n === 1 ? 300 : (IN - gap * (n - 1)) / n, tall = mark ? Math.min(w, 300) : Math.min(w * 1.7, 500), cw = mark ? w : tall / 1.7;
+  const n = r.cards.length, gap = 28, mark = r.cards.every((c) => c.mark), w = n === 1 ? 300 : (IN - gap * (n - 1)) / n, tall = r.cards.every((c) => c.plate) ? 520 : mark ? Math.min(w, 300) : Math.min(w * 1.7, 500), cw = mark ? w : tall / 1.7;
   const left = (i: number) => n === 1 ? PAD : PAD + i * (w + gap) + (w - cw) / 2;
   r.cards.forEach((c, i) => {
     const x = left(i), im = pics[i]!; g.save(); g.beginPath(); g.roundRect(x, y, cw, tall, 28); g.clip();
-    if (c.mark) { const s = tall * .56; g.fillStyle = lime; g.fillRect(x, y, cw, tall); g.drawImage(im, x + (cw - s) / 2, y + (tall - s) / 2, s, s); }
+    if (c.mark) { const s = c.plate ? cw * .8 : tall * .56; g.fillStyle = c.plate ? 'rgb(243 243 243)' : lime; g.fillRect(x, y, cw, tall); g.drawImage(im, x + (cw - s) / 2, y + (tall - s) / 2, s, s); }
     else { const k = Math.max(cw / im.width, tall / im.height); g.translate(x + cw / 2, y + tall / 2); if (c.rev) g.rotate(Math.PI); g.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); }
     g.restore();
   });
