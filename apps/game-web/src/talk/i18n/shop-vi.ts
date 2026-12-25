@@ -1,5 +1,13 @@
 /** 화면 글 번역표. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const shopVi: Record<string, string> = {
+  "답 속의 표": "Bảng trong câu trả lời",
+  "맞음": "Có",
+  "아님": "Không",
+  "원문 확인": "Kiểm tra bản gốc",
+  "AI가 쓴 글이라 틀릴 수 있어요. 계약, 세금, 의료, 법률은 결정하기 전에 원문과 전문가에게 확인하세요.": "Đây là nội dung do AI viết nên có thể sai. Với hợp đồng, thuế, y tế, pháp luật, hãy kiểm tra bản gốc và hỏi chuyên gia trước khi quyết định.",
+  "(링크 뺌)": "(đã bỏ liên kết)",
+  "안전을 위해 답에 있던 링크·그림 주소 {0}개를 뺐어요.": "Để an toàn, đã bỏ {0} địa chỉ liên kết hoặc hình ảnh khỏi câu trả lời.",
+  "보여 줄 수 있는 글이 없는 답이에요. 다시 물어봐 주세요.": "Câu trả lời này không có nội dung hiển thị được. Hãy hỏi lại.",
   "판을 손으로 밀거나 단추를 눌러 돌려 보세요": "Vuốt vòng quay hoặc nhấn nút để quay",
   "빠짐없는 발걸음": "Không bỏ ngày nào",
   "일 연속 출석": "ngày điểm danh liên tiếp",

@@ -17,6 +17,18 @@
 
 코덱스 몫: 운영 서버 모델 고르기와 내려받기, 웹 서버 제한 시간을 AI보다 길게. `AiHandler.php`의 종류 추가와 시험은 끝났다.
 
+## 답을 보여 주는 모양 (화면)
+
+`AI 비서`의 물어보기와 요약 답은 `talk/kit/answer.ts`가 나누고 `talk/answer-ui.ts`가 그린다. 서버 응답(`text`)과 저장하지 않는 규칙은 그대로다.
+
+- 쓰는 모양: 결론 상자, 제목, 표(✓ ✗ 아이콘), 이어지는 순서, 목록, 체크 목록(눌러도 저장하지 않음), 소스 코드(글자로만)
+- 막는 것: AI가 쓴 HTML은 실행하지도 그리지도 않는다. 태그, 스크립트, 링크, 그림 주소는 빼고 뺀 개수를 알린다. 요소는 정해 둔 것만 만들고 글은 글자(textContent)로만 넣는다
+- 계약·세금·의료·법률·돈 이야기에는 '원문 확인' 문구가 붙는다(다듬기·번역·상품 설명 포함). 낱말로 찾으므로 빠질 수 있어 화면 아래의 늘 있는 안내는 지우지 않는다
+- 다듬기·번역·상품 설명은 회원이 가져다 쓸 글이라 모양을 바꾸지 않는다
+- 생각은 [Answer me with HTML](https://github.com/QingYunA/answer-me-with-html)(MIT, 0.6.6을 읽음)에서 얻었다. 코드는 가져오지 않았고 설치하지 않았다
+
+코덱스에게 부탁(아직 안 함): `AiHandler.php`의 `chat` 안내 끝에 다음 한 문장을 더하면 표와 순서가 더 자주 나온다. `Use a Markdown table for comparisons, a numbered list for steps and "- [ ]" for checklists; never output HTML, links or image addresses.` 더하지 않아도 화면은 잘 돌고, 보통 글은 지금처럼 보인다.
+
 ## 관심사와 광고
 
 - 고른 관심사와 대화에서 찾은 관심사는 **기기에만** 둔다. 앱은 `GET /v1/ctx/catalog` 목록을 통째로 받아 기기에서 고른다. 서버에 관심사를 보내는 주소는 만들지 않는다.
