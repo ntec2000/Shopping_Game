@@ -5186,6 +5186,8 @@ export const shopEn: Record<string, string> = {
   "옵션을 먼저 골라 주세요.": "Choose an option first.",
   "남은 수량보다 많아요.": "More than what's left.",
   "장바구니에 담았어요.": "Added to cart.",
+  "장바구니에 이미 {0}개 있어서 {1}개만 더 담을 수 있어요.": "You already have {0} in your cart, so you can add only {1} more.",
+  "장바구니에 이미 {0}개 있어서 더 담을 수 없어요.": "You already have {0} in your cart, so you can't add more.",
   "궁금한 점": "Your question",
   "가게 주인만 보기": "Shop owner only",
   "궁금한 점을 적어 주세요.": "Enter your question.",
