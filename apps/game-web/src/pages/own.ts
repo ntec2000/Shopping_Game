@@ -14,19 +14,21 @@ import { talkPage } from '../talk/session.ts';
 import { openForward } from '../talk/room-tools.ts';
 import { friendsOf } from '../talk/friends.ts';
 import type { MatrixClient, Msg } from '../talk/matrix.ts';
-import { backup, box, restore } from '../talk/vault.ts';
+import { backup, box, restore, type BoxName } from '../talk/vault.ts';
 import { BUDGET, CARD_FIELDS, CARD_LOOKS, CARD_TONES, cardLook, cardOf, CATS, cleanCard, cleanLog, cleanMoney, cleanPet, careOf, EVERY, findCards, INCOME, LOGS, moneyCsv, monthOf, NAMECARD, parseCard, pickCard, parseReceipt, petDue, toVcard, type Met, type CardField, type CardInfo, type CardLook, type Cat, type LogKind, type Money, type NameCard, type Pet, type PetLog } from '../talk/app/own.ts';
 import { action, confirmAction, field } from './club.ts';
+import { day } from '../life/day.ts';
 
-const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const won = (n: number) => `${n.toLocaleString('ko-KR')}원`, nice = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'short' });
-const pick = (label: string, o: Record<string, string>, v: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...Object.entries(o).map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
-const dated = (label: string, v: string) => { const el = h('input', { class: 'inp', type: 'date', 'aria-label': label, value: v }); return { el, row: h('label', {}, label, el) }; };
+export { day };
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+export const nice = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'short' });
+export const pick = (label: string, o: Record<string, string>, v: string) => { const s = h('select', { class: 'inp', 'aria-label': label }, ...Object.entries(o).map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
+export const dated = (label: string, v: string) => { const el = h('input', { class: 'inp', type: 'date', 'aria-label': label, value: v }); return { el, row: h('label', {}, label, el) }; };
 const save = (name: string, blob: Blob) => void saveFile(name, blob).catch((e: Error) => toast(e.message, 'err'));
-const sheet = (title: string, ...nodes: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet club mr-form' }, h('h2', {}, title), ...nodes), { label: title });
+export const sheet = (title: string, ...nodes: (HTMLElement | null)[]) => openModal(h('div', { class: 'sheet club mr-form' }, h('h2', {}, title), ...nodes), { label: title });
 
 /** 사진 한 장을 고르고, 글자를 읽을 수 있는 기기면 읽어서 넘긴다. 사진은 기기 밖으로 나가지 않는다 */
-function photoBox(label: string, src: string, read?: (text: string) => void, english = false) {
+export function photoBox(label: string, src: string, read?: (text: string) => void, english = false) {
   const say = h('p', { class: 'bd-note', role: 'status', hidden: true }, '이 기기에서 글자를 읽고 있어요. 처음에는 몇 초 걸려요.'); let now = src; const img = h('img', { alt: label, hidden: !src, ...(src ? { src } : {}) }), input = h('input', { type: 'file', accept: 'image/*', hidden: true });
   type Eye = { detect(x: ImageBitmap): Promise<{ rawValue: string }[]> };
   const w = window as unknown as { BarcodeDetector?: new (o?: object) => Eye; TextDetector?: new () => Eye };
@@ -44,7 +46,7 @@ function photoBox(label: string, src: string, read?: (text: string) => void, eng
   return { el: h('div', {}, el, paste), value: () => now };
 }
 /** 기록을 불러와 그리는 화면. 새 소식이 와도 적던 글이 남도록 화면은 한 번만 만든다 */
-function ownPage<T extends { id: string }>(title: string, name: 'card' | 'money' | 'pet', draw: (c: MatrixClient, rows: T[], again: () => Promise<void>) => (HTMLElement | null)[]) {
+export function ownPage<T extends { id: string }>(title: string, name: BoxName, draw: (c: MatrixClient, rows: T[], again: () => Promise<void>) => (HTMLElement | null)[]) {
   let root: HTMLElement | null = null;
   return talkPage(title, (c) => {
     if (root) return [root]; const me = c.session.userId, body = h('div', { class: 'club mr' }); root = body;
@@ -53,7 +55,7 @@ function ownPage<T extends { id: string }>(title: string, name: 'card' | 'money'
         const { rows, bad } = await box<T>(me, name).all();
         set(body, ...draw(c, rows, again), bad ? h('p', { class: 'bd-note' }, `열지 못한 기록이 ${bad}개 있어요. 백업 파일이 있으면 가져와 주세요.`) : null, h('p', { class: 'bd-note' }, '이 기록은 이 휴대폰(브라우저)에만 잠가 두고 서버로 보내지 않아요. 브라우저 기록을 지우면 함께 사라지니 가끔 백업해 주세요.'),
           h('div', { class: 'mr-acts' }, action('백업 파일 만들기', async () => {
-            const p = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', 'aria-label': '백업 비밀번호', placeholder: '백업 비밀번호 (여덟 글자 이상)' }), m = sheet('백업 파일 만들기', h('p', { class: 'bd-note' }, '명함, 가계부, 반려동물 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.'), p, action('만들기', async () => { save(`까까바톡-내기록-${day()}.kkb`, await backup(me, p.value)); m.close(); toast('백업 파일을 만들었어요.'); }, 'btn--primary'));
+            const p = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', 'aria-label': '백업 비밀번호', placeholder: '백업 비밀번호 (여덟 글자 이상)' }), m = sheet('백업 파일 만들기', h('p', { class: 'bd-note' }, '명함, 가계부, 반려동물, 식물, 하루 기록을 모두 담아요. 비밀번호를 잊으면 열 수 없어요.'), p, action('만들기', async () => { save(`까까바톡-내기록-${day()}.kkb`, await backup(me, p.value)); m.close(); toast('백업 파일을 만들었어요.'); }, 'btn--primary'));
           }), action('백업 가져오기', async () => {
             const f = h('input', { type: 'file', 'aria-label': '백업 파일' }), p = h('input', { class: 'inp', type: 'password', autocomplete: 'off', 'aria-label': '백업 비밀번호', placeholder: '백업 비밀번호' }), m = sheet('백업 가져오기', f, p, action('가져오기', async () => { const x = f.files?.[0]; if (!x) throw new Error('백업 파일을 골라 주세요.'); const n = await restore(me, p.value, x); m.close(); toast(`${n}개를 가져왔어요.`); await again(); }, 'btn--primary'));
           })));

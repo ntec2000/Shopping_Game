@@ -1,7 +1,7 @@
 /** 명함, 가계부, 반려동물 기록의 규칙. 화면과 저장소는 모른다 */
-const str = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : '';
+export const str = (v: unknown, n: number) => typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : '';
 const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : crypto.randomUUID();
-const photo = (v: unknown) => typeof v === 'string' && v.length < 3_000_000 && /^data:image\/jpeg;base64,[\w+/=]+$/.test(v) ? v : '';
+export const photoOf = (v: unknown) => typeof v === 'string' && v.length < 3_000_000 && /^data:image\/jpeg;base64,[\w+/=]+$/.test(v) ? v : '';
 export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 type Raw = Record<string, unknown>;
 
@@ -25,7 +25,7 @@ const birth = (v: unknown) => typeof v === 'string' && /^\d\d-\d\d$/.test(v) && 
 const metOf = (v: unknown): Met[] => (Array.isArray(v) ? v as Raw[] : []).flatMap((x) => x && isDay(x.d) ? [{ d: x.d, place: str(x.place, 60).replace(/\n/g, ' '), note: str(x.note, 200) }] : []).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 50);
 const F = Object.keys(CARD_FIELDS) as CardField[];
 export const cardInfo = (v: Raw): CardInfo => Object.fromEntries(F.map((k) => [k, str(v[k], k === 'address' ? 120 : 80).replace(/\n/g, ' ')])) as CardInfo;
-export const cleanCard = (v: Raw): NameCard => ({ ...cardInfo(v), ...cardLook(v), id: id(v.id), tags: [...new Set((Array.isArray(v.tags) ? v.tags : []).map((t) => str(t, 16)).filter(Boolean))].slice(0, 10), memo: str(v.memo, 500), photo: photo(v.photo), user: /^@[^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(String(v.user)) ? String(v.user) : '', at: Number(v.at) || Date.now(), mine: v.mine === true, birth: birth(v.birth), every: Object.hasOwn(EVERY, String(v.every)) ? Number(v.every) : 0, met: metOf(v.met) });
+export const cleanCard = (v: Raw): NameCard => ({ ...cardInfo(v), ...cardLook(v), id: id(v.id), tags: [...new Set((Array.isArray(v.tags) ? v.tags : []).map((t) => str(t, 16)).filter(Boolean))].slice(0, 10), memo: str(v.memo, 500), photo: photoOf(v.photo), user: /^@[^\s/#?]{1,200}:[^\s/#?]{1,200}$/.test(String(v.user)) ? String(v.user) : '', at: Number(v.at) || Date.now(), mine: v.mine === true, birth: birth(v.birth), every: Object.hasOwn(EVERY, String(v.every)) ? Number(v.every) : 0, met: metOf(v.met) });
 const TITLES = /(대표이사|대표|이사장|이사|사장|회장|부장|차장|과장|대리|주임|사원|팀장|실장|본부장|센터장|원장|점장|지점장|매니저|디자이너|개발자|연구원|교수|변호사|세무사|노무사|회계사|공인중개사|기자|CEO|CTO|CFO|Manager|Director|Engineer|Designer)/i;
 const COMPANY = /(주식회사|\(주\)|㈜|유한회사|회사|법인|재단|협회|연구소|병원|의원|약국|학교|대학|은행|상사|상회|물산|산업|전자|건설|기획|컴퍼니|스튜디오|\b(?:Inc|Corp|Co|Ltd|LLC|Company|Studio|Lab)\b)/i;
 const unesc = (s: string) => s.replace(/\\n/gi, ' ').replace(/\\([,;:\\])/g, '$1').trim();
@@ -95,7 +95,7 @@ export const BUDGET = 'budget'; // 한 달 예산을 담는 줄
 export function cleanMoney(v: Raw): Money {
   const amount = Math.round(Number(String(v.amount ?? '').replace(/[,\s원]/g, '')));
   if (!(amount > 0 && amount <= 1e11)) throw new Error('금액을 숫자로 적어 주세요.'); if (!isDay(v.date)) throw new Error('날짜를 골라 주세요.');
-  return { id: id(v.id), date: v.date, amount, cat: Object.hasOwn(CATS, String(v.cat)) ? v.cat as Cat : 'etc', memo: str(v.memo, 100), photo: photo(v.photo) };
+  return { id: id(v.id), date: v.date, amount, cat: Object.hasOwn(CATS, String(v.cat)) ? v.cat as Cat : 'etc', memo: str(v.memo, 100), photo: photoOf(v.photo) };
 }
 export function monthOf(rows: readonly Money[], ym: string) {
   const list = rows.filter((x) => x.id !== BUDGET && x.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date)), by = new Map<Cat, number>(); let got = 0, out = 0;
@@ -121,11 +121,11 @@ export const LOGS = { weight: '몸무게', walk: '산책', meal: '밥·물', sho
 export type LogKind = keyof typeof LOGS;
 export interface Pet { id: string; t: 'pet'; name: string; kind: string; birth: string; photo: string }
 export interface PetLog { id: string; t: 'log'; pet: string; kind: LogKind; date: string; value: number; next: string; note: string; photo: string }
-export function cleanPet(v: Raw): Pet { const name = str(v.name, 20); if (!name) throw new Error('이름을 적어 주세요.'); return { id: id(v.id), t: 'pet', name, kind: str(v.kind, 20), birth: isDay(v.birth) ? v.birth : '', photo: photo(v.photo) }; }
+export function cleanPet(v: Raw): Pet { const name = str(v.name, 20); if (!name) throw new Error('이름을 적어 주세요.'); return { id: id(v.id), t: 'pet', name, kind: str(v.kind, 20), birth: isDay(v.birth) ? v.birth : '', photo: photoOf(v.photo) }; }
 export function cleanLog(v: Raw): PetLog {
   if (!isDay(v.date)) throw new Error('날짜를 골라 주세요.'); const kind = Object.hasOwn(LOGS, String(v.kind)) ? v.kind as LogKind : 'diary', value = Number(v.value ?? 0), next = isDay(v.next) ? v.next : '';
   if (!(value >= 0 && value <= 10_000)) throw new Error('숫자를 확인해 주세요.'); if (kind === 'weight' && !value) throw new Error('몸무게를 적어 주세요.'); if (next && next <= v.date) throw new Error('다음 날짜는 기록한 날보다 뒤로 정해 주세요.');
-  return { id: id(v.id), t: 'log', pet: id(v.pet), kind, date: v.date, value, next, note: str(v.note, 1000), photo: photo(v.photo) };
+  return { id: id(v.id), t: 'log', pet: id(v.pet), kind, date: v.date, value, next, note: str(v.note, 1000), photo: photoOf(v.photo) };
 }
 /** 다음에 갈 날: 같은 종류를 그 뒤에 다시 적었으면 끝난 것으로 본다 */
 export const petDue = (logs: readonly PetLog[], pet: string) => logs.filter((x) => x.pet === pet && x.next && !logs.some((y) => y.pet === pet && y.kind === x.kind && y.date > x.date)).sort((a, b) => a.next.localeCompare(b.next));

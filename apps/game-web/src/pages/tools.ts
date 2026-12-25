@@ -9,14 +9,12 @@ import { qrImg } from '../ui/qr.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import type { Page } from '../ui/shell.ts';
 import { actBtn, client, talkPage } from '../talk/session.ts';
-import { convert, fair, loan, password, streak, UNITS, wifiText, type LoanWay } from '../tools/data.ts';
+import { convert, fair, loan, password, UNITS, wifiText, type LoanWay } from '../tools/data.ts';
 import { awake, levelTool, loupeTool, noiseTool, qrTool, type Off } from '../tools/sense.ts';
 
 type Kids = Child[];
 interface Tool { id: string; name: string; em: string; run: (off: Off) => Kids | Promise<Kids> }
 const lang = () => document.documentElement.lang || 'ko';
-const day = (t = Date.now()) => new Date(t - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-/** 이 기기에만, 회원마다 따로 둔다 */
 const keyOf = (name: string) => `kkb-tool:${name}:${client?.session.userId ?? ''}`;
 function read<T>(name: string, none: T): T { try { const v = JSON.parse(localStorage.getItem(keyOf(name)) ?? 'null') as T | null; return v && typeof v === 'object' && Array.isArray(v) === Array.isArray(none) ? v : none; } catch { return none; } }
 const write = (name: string, v: unknown) => { try { localStorage.setItem(keyOf(name), JSON.stringify(v)); } catch { toast('저장 공간이 모자라 저장하지 못했어요.', 'err'); } };
@@ -48,14 +46,6 @@ function notes(): Kids {
     set(root, t, b, h('h2', {}, '할 일'), ul, h('div', { class: 'tl-row' }, add, btn('더하기', more)), btn('목록으로', list, 'btn--block'), acts(pin, actBtn('글로 저장', 'btn--line', () => saveFile(`${(n.title || 'memo').replace(/[\\/:*?"<>|]/g, ' ').trim()}.txt`, new Blob([`${n.title}\n\n${n.body}\n\n${n.todo.map((x) => `[${x[1] ? 'v' : ' '}] ${x[0]}`).join('\n')}`.trim()], { type: 'text/plain;charset=utf-8' }))), btn('지우기', () => { if (confirm(tr('이 메모를 지울까요? 되돌릴 수 없어요.'))) { all = all.filter((x) => x.id !== n.id); write('notes', all); list(); } }, 'btn--line')));
   };
   list(); return [root];
-}
-interface Habit { name: string; days: string[] }
-function habits(): Kids {
-  const all = read<Habit[]>('habits', []), ul = h('div', { class: 'tl-col' }), add = input('새 습관 (예: 물 마시기)', { maxlength: 30 }), week = Array.from({ length: 7 }, (_, i) => day(Date.now() - (6 - i) * 864e5));
-  const draw = () => set(ul, ...all.map((x) => h('section', { class: 'tl-habit' }, h('div', {}, h('b', {}, raw(x.name)), h('small', {}, streak(x.days, day()) ? `${streak(x.days, day())}일째 이어 가는 중` : '오늘부터 다시 시작해요'), h('button', { type: 'button', 'aria-label': '습관 지우기', onclick: () => { if (confirm(tr('이 습관과 기록을 지울까요?'))) { all.splice(all.indexOf(x), 1); write('habits', all); draw(); } } }, raw('×'))),
-    h('div', { class: 'tl-week' }, ...week.map((d) => h('button', { type: 'button', 'aria-pressed': String(x.days.includes(d)), 'aria-label': new Date(`${d}T00:00:00`).toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'long' }), onclick: () => { x.days = x.days.includes(d) ? x.days.filter((y) => y !== d) : [...x.days, d].sort().slice(-400); write('habits', all); draw(); } }, raw(new Date(`${d}T00:00:00`).toLocaleDateString(locale(), { weekday: 'narrow' })))))))); 
-  const more = () => { const v = add.value.trim(); if (!v || all.length >= 30) return; all.push({ name: v, days: [] }); write('habits', all); add.value = ''; draw(); }; draw();
-  return [h('div', { class: 'tl-row' }, add, btn('더하기', more)), ul, note('지킨 날을 누르면 색이 채워져요. 기록은 이 기기에만 남아요.')];
 }
 function phrases(): Kids {
   const all = read<string[]>('phrases', []), box = area('자주 쓰는 글 (주소, 계좌 안내, 인사말)', 3, 1000), ul = h('ul', { class: 'tl-list' });
@@ -129,7 +119,7 @@ function paint(): Kids {
 const rates = async () => (await import('../talk/hash.ts')).moneyPanel();
 /** 묶음: 문자열은 이미 있는 화면으로 가는 길 */
 const GROUPS: [string, (Tool | [string, string, string])[]][] = [
-  ['적어 두기', [{ id: 'notes', name: '메모와 할 일', em: '✍️', run: notes }, { id: 'habits', name: '습관', em: '🎯', run: habits }, { id: 'phrases', name: '자주 쓰는 글', em: '📋', run: phrases }, { id: 'paint', name: '그림판', em: '🎨', run: paint }, ['#/calendar', '달력', '📅'], ['#/clock', '시계·알람', '⏰'], ['#/weather', '날씨', '☀️'], ['#/steps', '걸음 수', '🏃'], ['#/memo', '녹음', '🎤'], ['#/ledger', '가계부', '💰']]],
+  ['적어 두기', [{ id: 'notes', name: '메모와 할 일', em: '✍️', run: notes }, ['#/garden', '습관 정원', '🎯'], ['#/diary', '하루 기록', '📝'], { id: 'phrases', name: '자주 쓰는 글', em: '📋', run: phrases }, { id: 'paint', name: '그림판', em: '🎨', run: paint }, ['#/calendar', '달력', '📅'], ['#/clock', '시계·알람', '⏰'], ['#/weather', '날씨', '☀️'], ['#/steps', '걸음 수', '🏃'], ['#/memo', '녹음', '🎤'], ['#/ledger', '가계부', '💰']]],
   ['셈하기', [['#/calc', '계산기', '🧮'], { id: 'units', name: '단위와 평수', em: '📏', run: units }, { id: 'money', name: '환율', em: '💵', run: rates }, { id: 'loan', name: '대출 이자', em: '🏛️', run: loans }]],
   ['카메라와 소리', [{ id: 'scan', name: '문서 스캐너', em: '📜', run: async () => (await import('../tools/scan.ts')).scanTool() }, { id: 'qr', name: 'QR 코드', em: '🎫', run: (off) => qrTool(off, qrMake) }, { id: 'loupe', name: '돋보기·거울', em: '🔍', run: loupeTool }, ['#/photos', '사진첩', '🖼️'], { id: 'read', name: '글 읽어 주기', em: '📗', run: reader }, { id: 'caption', name: '큰 자막', em: '📺', run: caption }, { id: 'noise', name: '소리 크기', em: '🔔', run: noiseTool }, ['#/interpret', '통역', '🌐']]],
   ['안전과 화면', [{ id: 'sos', name: '응급 정보', em: '🫀', run: sos }, { id: 'pass', name: '비밀번호 만들기', em: '🔢', run: pass }, { id: 'level', name: '수평계·나침반', em: '🧭', run: levelTool }, { id: 'light', name: '밝은 화면', em: '💡', run: light }, { id: 'warm', name: '눈 편한 화면', em: '🌕', run: warm }, ['#/simple', '큰 글씨', '🔤'], { id: 'storage', name: '저장공간', em: '📦', run: storage }, ['#/security', '보안 점검', '🧱']]],
