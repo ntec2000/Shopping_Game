@@ -28,10 +28,10 @@
 2. `main`에 직접 푸시하지 않습니다. PR 하나에 한 가지 일.
 3. **상대 담당 폴더를 고쳐야 하면** 고치지 말고 "서로에게 요청"에 적어 넘깁니다. 급해서 고쳤다면 PR 설명에 파일 목록을 적습니다.
 4. API 모양이 바뀌면 Codex가 먼저 `docs/openapi.yaml`을 고치고, Claude가 화면을 맞춥니다.
-5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0034** (0033은 Codex 모임용).
+5. SQL 번호는 표에 먼저 적고 씁니다. 다음 번호는 서버 가지 `claude/referral-adline-server`의 `docs/HANDOFF-codex.md`에서 확인합니다(12-25 기준 0090).
 6. 한 PC에서 Claude가 Codex에 맡길 때(12-19부터): 저장소를 따로 복제한 폴더에서 `codex exec --sandbox workspace-write`로 부릅니다. 맡기는 글에는 고칠 폴더, 하면 안 되는 것, 끝난 기준을 적습니다.
    - 적용할 스킬도 함께 적습니다: 서버는 `php-pro`·`api-security-best-practices`, 화면은 `frontend-ui-engineering`, 공통은 `ponytail`(가장 작은 완전한 변경).
-   - 만든 쪽이 아닌 AI가 검토하고, 실제 DB 시험까지 통과한 뒤에 커밋합니다. 검토는 작업마다 1~2번, 서로를 계속 부르지 않습니다.
+   - 만든 쪽이 아닌 AI가 검수하고, 실제 DB 시험까지 통과한 뒤에 **합칩니다**(커밋과 PR은 검수 전에 해도 됩니다). 검수는 작업마다 최대 2번, 서로를 계속 부르지 않습니다. 순서와 기준은 [docs/검수_흐름.md](docs/검수_흐름.md).
 7. 끝나면 표의 상태를 "완료"로 바꾸고 PR 번호를 적습니다.
 8. 금지 사항은 [AGENTS.md](AGENTS.md).
 
