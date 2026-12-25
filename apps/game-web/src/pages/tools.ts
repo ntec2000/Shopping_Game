@@ -126,11 +126,11 @@ function paint(): Kids {
   return [actBtn('새 그림 그리기', 'btn--block', go), out];
 }
 
-const hash = async (k: 'calcPanel' | 'moneyPanel') => (await import('../talk/hash.ts'))[k]();
+const rates = async () => (await import('../talk/hash.ts')).moneyPanel();
 /** 묶음: 문자열은 이미 있는 화면으로 가는 길 */
 const GROUPS: [string, (Tool | [string, string, string])[]][] = [
-  ['적어 두기', [{ id: 'notes', name: '메모와 할 일', em: '✍️', run: notes }, { id: 'habits', name: '습관', em: '🎯', run: habits }, { id: 'phrases', name: '자주 쓰는 글', em: '📋', run: phrases }, { id: 'paint', name: '그림판', em: '🎨', run: paint }, ['#/calendar', '달력', '📅'], ['#/clock', '시계·알람', '⏰'], ['#/memo', '녹음', '🎤'], ['#/ledger', '가계부', '💰']]],
-  ['셈하기', [{ id: 'calc', name: '계산기', em: '🧮', run: () => hash('calcPanel') }, { id: 'units', name: '단위와 평수', em: '📏', run: units }, { id: 'money', name: '환율', em: '💵', run: () => hash('moneyPanel') }, { id: 'loan', name: '대출 이자', em: '🏛️', run: loans }]],
+  ['적어 두기', [{ id: 'notes', name: '메모와 할 일', em: '✍️', run: notes }, { id: 'habits', name: '습관', em: '🎯', run: habits }, { id: 'phrases', name: '자주 쓰는 글', em: '📋', run: phrases }, { id: 'paint', name: '그림판', em: '🎨', run: paint }, ['#/calendar', '달력', '📅'], ['#/clock', '시계·알람', '⏰'], ['#/weather', '날씨', '☀️'], ['#/steps', '걸음 수', '🏃'], ['#/memo', '녹음', '🎤'], ['#/ledger', '가계부', '💰']]],
+  ['셈하기', [['#/calc', '계산기', '🧮'], { id: 'units', name: '단위와 평수', em: '📏', run: units }, { id: 'money', name: '환율', em: '💵', run: rates }, { id: 'loan', name: '대출 이자', em: '🏛️', run: loans }]],
   ['카메라와 소리', [{ id: 'scan', name: '문서 스캐너', em: '📜', run: async () => (await import('../tools/scan.ts')).scanTool() }, { id: 'qr', name: 'QR 코드', em: '🎫', run: (off) => qrTool(off, qrMake) }, { id: 'loupe', name: '돋보기·거울', em: '🔍', run: loupeTool }, ['#/photos', '사진첩', '🖼️'], { id: 'read', name: '글 읽어 주기', em: '📗', run: reader }, { id: 'caption', name: '큰 자막', em: '📺', run: caption }, { id: 'noise', name: '소리 크기', em: '🔔', run: noiseTool }, ['#/interpret', '통역', '🌐']]],
   ['안전과 화면', [{ id: 'sos', name: '응급 정보', em: '🫀', run: sos }, { id: 'pass', name: '비밀번호 만들기', em: '🔢', run: pass }, { id: 'level', name: '수평계·나침반', em: '🧭', run: levelTool }, { id: 'light', name: '밝은 화면', em: '💡', run: light }, { id: 'warm', name: '눈 편한 화면', em: '🌕', run: warm }, ['#/simple', '큰 글씨', '🔤'], { id: 'storage', name: '저장공간', em: '📦', run: storage }, ['#/security', '보안 점검', '🧱']]],
 ];
