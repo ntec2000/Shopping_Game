@@ -1,0 +1,9 @@
+/* 날씨 그림과 밤 모드 색 (ui/sky-art.ts를 쓰는 날씨 화면과 홈 위젯이 같이 쓴다) */
+.sky { display: block; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; } .sky-f { fill: var(--sky-fill, var(--lime)); } .sky-c { fill: var(--sky-body, var(--surface)); }
+/* 기기 밤 모드: 날씨 화면과 위젯만 검정 바탕. 회원이 테마를 골랐으면 그 색을 그대로 둔다 */
+@media (prefers-color-scheme: dark) {
+  html.kd:not([style*='--theme-bg']) :is(.k:has(.wea), .wgt-weather) {
+    --bg: var(--deep); --theme-bg: var(--deep); --surface: color-mix(in srgb, var(--deep) 92%, white); --surface-2: color-mix(in srgb, var(--deep) 86%, white); --line: color-mix(in srgb, var(--deep) 80%, white); --lime-wash: var(--surface); --ink: white; --hot: var(--lime); --live: var(--lime); --ink-2: color-mix(in srgb, var(--deep) 24%, white); --ink-3: color-mix(in srgb, var(--deep) 34%, white);
+    --t-ink: var(--ink); --t-ink-2: var(--ink-2); --t-ink-3: var(--ink-3); --t-surface: var(--deep); --t-surface-2: var(--surface-2); --t-line: var(--line); --t-lime-ink: var(--lime); color: var(--ink); color-scheme: dark;
+  }
+}
