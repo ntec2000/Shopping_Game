@@ -64,7 +64,7 @@ export function valueSheets(ticket: () => Promise<string>, owner: boolean): HTML
     })));
     const rows = new Map<string, HTMLElement>();
     const row = (x: Item) => {
-      const id = `as-${x.key}`, sw = flip(x), el = h('input', sw ? { id, type: 'checkbox', role: 'switch', checked: x.value === 1, disabled: !owner } : { id, class: 'inp num', type: 'number', inputmode: 'numeric', min: x.min, max: x.max, step: 1, value: String(x.value), disabled: !owner, 'aria-describedby': `${id}-h` });
+      const id = `as-${x.key}`, sw = flip(x), el = h('input', sw ? { id, type: 'checkbox', role: 'switch', class: 'k-switch', checked: x.value === 1, disabled: !owner } : { id, class: 'inp num', type: 'number', inputmode: 'numeric', min: x.min, max: x.max, step: 1, value: String(x.value), disabled: !owner, 'aria-describedby': `${id}-h` });
       const help = sw ? null : `${num(x.min)}~${num(x.max)}${x.unit}`, was = x.value === x.first ? null : tr('처음 값 {0}').replace('{0}', say(x, x.first));
       const r = h('div', { class: 'as-row' }, h('label', { for: id }, h('b', {}, raw(x.name)), h('small', { id: `${id}-h` }, raw([help, was].filter(Boolean).join(' · '))), x.care ? h('small', { class: 'as-care' }, raw(x.care)) : null), el);
       el.oninput = () => { const n = sw ? Number(el.checked) : el.value.trim() ? Number(el.value) : NaN; if (n === x.value) changed.delete(x.key); else changed.set(x.key, n); r.classList.toggle('is-new', changed.has(x.key)); bar.hidden = !changed.size; told.textContent = tr('바꾼 값 {0}개').replace('{0}', num(changed.size)); };
