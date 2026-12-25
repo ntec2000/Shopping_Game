@@ -1,0 +1,72 @@
+/*
+ * 누끼 장면(2026-12-26). 배경을 지운 우리 사진(public/cut, 만드는 법은 scripts/cutout.py와 docs/이미지_자동화.md)을 같은 바탕, 같은 그림자로 놓는다.
+ * 쓰는 곳은 넷뿐이다: 홈의 '내 가게 알리기', 톡 목록이 비었을 때, 새 대화방, 마이의 빈 할인권. 메뉴와 단추 그림은 지금처럼 선 아이콘이다.
+ * 장식이라 화면 낭독기에는 읽히지 않는다(배경 그림). 색은 테마 변수만 쓴다.
+ */
+html.kd { --cut-shadow: drop-shadow(0 6px 5px rgb(16 16 16 / .22)); }
+
+/* 1. 홈: 연두 진열대. 음식이 판 위로 솟는다. 게임 바로가기는 그 아래 한 줄 */
+html.kd .d-lead { display: grid; gap: 8px; margin: 32px 0 var(--s6); }
+html.kd .d-lead__main { position: relative; min-height: 112px; box-sizing: border-box; padding: 16px 186px 16px 20px; border-radius: var(--r-card); background: var(--lime); color: var(--on-lime); }
+html.kd .d-lead__main > svg { display: none; }
+html.kd .d-lead__main span { gap: 6px; }
+html.kd .d-lead__main b { font-size: 1.25rem; letter-spacing: -.03em; line-height: 1.25; word-break: keep-all; }
+html.kd .d-lead__main small { color: var(--on-lime); line-height: 1.4; word-break: keep-all; }
+.d-lead__main::after { content: ''; position: absolute; inset-inline-end: 12px; bottom: 12px; width: 168px; height: 124px; filter: var(--cut-shadow); pointer-events: none;
+  background: url(/cut/bun.webp) 100% 100% / 64px auto no-repeat, url(/cut/bowl.webp) 0 100% / 104px auto no-repeat, url(/cut/iced.webp) 112px 0 / 50px auto no-repeat; }
+[dir=rtl] .d-lead__main::after { transform: scaleX(-1); }
+html.kd .d-lead__game { flex-direction: row; min-height: 48px; gap: 8px; border-radius: var(--r-ctl); font-size: .9375rem; }
+html.kd .d-lead__game svg { width: 20px; height: 20px; }
+
+/* 2. 톡 목록이 비었을 때, 3. 새 대화방: 커피 두 잔 */
+html.kd .empty-state.talk-none:not(:has(svg, img))::before, html.kd .talk-log .talk-hello::before { content: ''; display: block; width: 168px; height: 128px; margin: 0 auto var(--s2); border-radius: 0; filter: var(--cut-shadow);
+  background: url(/cut/latte.webp) 0 100% / 116px auto no-repeat, url(/cut/iced.webp) 100% 0 / 56px auto no-repeat; }
+html.kd .talk-log .talk-hello { align-self: center; margin: auto; padding: var(--s8) 0; color: var(--ink-2); font-size: .9375rem; text-align: center; }
+
+/* 4. 마이: 바꾼 할인권이 없을 때 */
+html.kd .cp-none { display: flex; align-items: center; gap: var(--s4); max-width: none; margin: 0; text-align: start; }
+.cp-none::before { content: ''; flex: none; width: 76px; height: 58px; background: url(/cut/croissant.webp) center / contain no-repeat; filter: var(--cut-shadow); }
+
+/* 홈: 구역 제목과 오른쪽 링크를 한 줄에 맞춘다 */
+html.kd .k .main :is(.d-h, .sheet__head) > :is(h2, a) { align-self: center; margin-block: 0; }
+/* 두 칸짜리 줄은 두 칸으로, 네 칸 상품은 두 줄로: 오른쪽에 빈 자리가 남지 않게 */
+html.kd .k-reps:has(> :nth-child(2):last-child), html.kd .sg-grid--3:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.kd .k .main .k-reps a > svg:first-child, html.kd .k .main .k-reps a > :first-child:not(b) { box-sizing: border-box; width: 44px; height: 44px; padding: 10px; border-radius: var(--r-ctl); background: var(--lime-wash); }
+html.kd .x-card:has(.x-card__ic) .x-card__k { padding-inline-end: 44px; }
+/* 빈 위젯: 안내를 제목 바로 아래로 */
+html.kd .wgt:has(> .wgt-b > small:only-child) > .wgt-b { align-content: start; }
+
+/* 톡 목록 */
+html.kd .talk-search { min-height: 48px; margin: 12px 0 8px; border-radius: var(--r-ctl); background: var(--surface-2); }
+html.kd .talk-kind[data-k=one] { display: none; } /* 1:1은 얼굴 하나로 보인다. 단톡·견적 같은 다른 종류만 적는다 */
+html.kd .talk-start--top .talk-many { margin-inline-start: 4px; }
+/* 단체방 얼굴: 작은 얼굴을 한 자리(52px)에 꽉 차게 */
+html.kd .talk-rooms .talk-faces { width: 52px; height: 52px; gap: 2px; }
+html.kd .talk-rooms .talk-faces .talk-av { width: 25px; height: 25px; border-radius: 10px; }
+html.kd .talk-rooms .talk-faces[data-n='2'] .talk-av { width: 34px; height: 34px; border-radius: 13px; }
+html.kd .talk-rooms .talk-faces[data-n='2'] { grid-template: 18px 34px / 18px 34px; place-content: start; gap: 0; }
+html.kd .talk-rooms .talk-faces[data-n='2'] .talk-av { grid-area: 1 / 1; place-self: start; }
+html.kd .talk-rooms .talk-faces[data-n='2'] .talk-av + .talk-av { grid-area: 2 / 2; box-shadow: 0 0 0 2px var(--surface); }
+html.kd .talk-rooms .talk-row .talk-whole { width: 52px; height: 52px; }
+html.kd .talk-flag svg { display: block; width: 14px; height: 14px; color: var(--ink-3); }
+
+/* 대화방: 흰 바탕 위에서도 받은 말이 보이게 */
+html.kd .talk-room:is(:not([data-bg]), [data-bg=''], [data-bg=none], [data-bg=default]) .talk-log li:not(.is-me) :is(.talk-b, .talk-line) > p:not([class]) { background: var(--surface-2); box-shadow: none; }
+/* 여기까지 읽었어요: 띠 대신 가는 줄 */
+html.kd .talk-log .talk-new { display: flex; align-items: center; gap: 12px; padding: 0; border-radius: 0; background: none; color: var(--ink-2); }
+html.kd .talk-log .talk-new::before, html.kd .talk-log .talk-new::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+
+/* 마이 */
+html.kd .k-wallet { margin: 0 0 12px; padding: 12px 20px; border-radius: var(--r-card); }
+html.kd .k .main .k-grid a > :first-child { width: 28px; height: 28px; }
+html.kd .k-grid > :nth-child(5n + 1):last-child { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; min-height: 44px; margin: 0 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+html.kd .k .main .k-grid > :nth-child(5n + 1):last-child > :first-child { width: 20px; height: 20px; }
+
+/* 안 읽은 수: 어두운 테마에서는 바탕이 연두로 바뀌므로 글자도 어둡게 */
+html.kd .k .tabbar .tab__n, html.kd .k-n, html.kd .k .talk-row__m .k-n { color: var(--surface); }
+/* 아래 메뉴: 숫자가 아이콘을 덮지 않게 바깥 모서리로 */
+@media (max-width: 1023px) {
+  html.kd .k .tabbar .tab__n { top: 2px; left: calc(50% + 9px); min-width: 18px; padding: 0 4px; font-size: .6875rem; line-height: 18px; box-shadow: 0 0 0 2px var(--surface); }
+}
+@media (max-width: 359px) { html.kd .d-lead__main { padding-inline-end: 132px; } .d-lead__main::after { width: 116px; background: url(/cut/bowl.webp) 0 100% / 92px auto no-repeat, url(/cut/iced.webp) 100% 0 / 44px auto no-repeat; } }
+@media (max-width: 359px) { html.kd .wgt-now .wgt-b { grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; } html.kd .wgt-now .wgt-b svg { max-width: 50px; height: auto; } }

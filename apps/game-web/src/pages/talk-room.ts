@@ -422,6 +422,7 @@ export function roomPage(id: string): Page {
     const alone = r.title ? [] : others(r, me), odd = alone.length === 1 ? impostor(r.members[alone[0]!]?.name ?? '', !!friendsOf(c).friends[alone[0]!], Object.entries(friendsOf(c).friends).filter(([id]) => id !== alone[0]).map(([id]) => c.rooms.size ? [...c.rooms.values()].find((x) => x.members[id])?.members[id]?.name ?? '' : '')) : '';
     if (odd) keep('odd', odd, () => h('li', { class: 'talk-guard talk-care', role: 'alert' }, odd));
     if (all.some((x) => x.prev)) keep('more', '', () => h('li', { class: 'talk-day' }, more));
+    if (!msgs.length && !r.encrypted) keep('hello', '', () => h('li', { class: 'talk-hello' }, '아직 대화가 없어요'));
     let noteTo = -1;
     for (const [at, { m, room }] of msgs.entries()) {
       if (at <= noteTo) continue;
