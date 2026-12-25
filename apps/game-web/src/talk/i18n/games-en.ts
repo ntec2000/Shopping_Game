@@ -325,4 +325,18 @@ export const gamesEn: Record<string, string> = {
   "남은 그림": "Left", "이을 짝이 없어서 그림을 섞었어요": "No pairs left to link, so the board was shuffled", "미니게임 포인트 {0}P": "Mini game points {0}P",
   "연결이 끊겨 포인트를 확인하지 못했어요": "Connection lost, so points couldn't be checked", "시간이 다 됐어요. 다시 해 볼까요?": "Time's up. Try again?", "빈 컵 하나 더": "Add an empty cup",
   "힌트 {0}": "Hint {0}",
+  // 오락실 3종(games/arc)
+  "종이학 편대": "Paper Cranes", "줄지어 날아드는 종이학을 쏘아 떨어뜨려요": "Shoot down waves of paper cranes", "골목 식당": "Alley Diner", "주문대로 끓이고 얹어 손님께 내요": "Cook each order, add toppings and serve", "너구리 도둑 잡기": "Raccoon Thief",
+  "창문에 나타난 도둑만 콕 집어 잡아요": "Catch only the thieves in the windows", "좌우로 밀어 움직여요. 쏘기는 저절로 돼요": "Slide left or right to move. Shooting is automatic", "내려오는 학을 맞히면 점수가 두 배예요": "Hit a diving crane for double score", "연두색 대장 학이 떨어뜨린 별을 받으면 여러 발이 나가요": "Catch the star a green leader drops to fire more shots", "종이학 그림": "Paper cranes",
+  "게임 화면": "Game screen", "라운드": "Round", "남은 비행기": "Planes", "여러 발!": "More shots!", "보너스 판": "Bonus round", "{0}번째 판": "Round {0}",
+  "모두 맞혔어요 +1000": "All hit +1000", "{0}번째 판까지 갔어요": "You reached round {0}", "판 위에서 좌우로 밀어요. 컴퓨터는 ← → 키로 움직여요": "Slide on the board. On a computer, use the \u2190 \u2192 keys", "메뉴를 눌러 불에 올리고, 다 되면 접시에 담아요": "Tap a dish to cook it, then plate it when ready", "고명을 얹고 손님을 눌러 내요": "Add toppings, then tap the guest to serve",
+  "오래 두면 타요. 세 분을 놓치면 끝나요": "Food burns if left. Lose three guests and it's over", "낸 그릇": "Served", "놓친 손님": "Lost guests", "접시를 먼저 비워 주세요": "Empty the plate first", "접시에 음식을 먼저 담아 주세요": "Put food on the plate first",
+  "비우기": "Empty", "빈자리": "Empty seat", "빈 불": "Free burner", "익는 중": "Cooking", "담기": "Plate it",
+  "버리기": "Throw out", "다 됐어요": "ready", "탔어요": "burnt", "주문": "Order", "다 된 음식을 여기에 담아요": "Cooked food goes here",
+  "고명": "Toppings", "라면": "Ramen", "만두": "Dumpling", "카레": "Curry", "어묵": "Fish cake",
+  "찌개": "Stew", "계란": "Egg", "치즈": "Cheese", "고추": "Chili", "상추": "Lettuce",
+  "손님이 기다리다 가셨어요": "A guest got tired of waiting", "새 재료가 들어왔어요": "New ingredients are in", "{0}그릇을 냈어요": "You served {0} dishes", "너구리가 숨기 전에 눌러 잡아요": "Tap raccoons before they hide", "놓치거나 이웃을 누르면 가게 물건을 잃어요": "Miss one or tap a neighbor and the shop loses an item",
+  "큰 너구리는 세 번 눌러요": "Big raccoons take three taps", "불이 꺼지면 뾰족한 귀 그림자를 찾아요": "When the lights go out, look for pointy ears", "잡은 도둑": "Caught", "남은 물건": "Items left", "빈 창문": "Empty window",
+  "너구리 도둑": "Raccoon thief", "할머니": "Grandma", "경찰관": "Police officer", "강아지": "Dog", "할아버지": "Grandpa",
+  "일하는 분": "Worker", "불이 꺼졌어요. 뾰족한 귀를 찾아요": "Lights out. Look for pointy ears", "이웃이 놀랐어요": "You startled a neighbor", "도둑 {0}마리를 잡았어요": "You caught {0} thieves",
 };
