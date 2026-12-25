@@ -40,7 +40,7 @@ export const setMine = (k: string) => { if (!Object.hasOwn(MINE, k) && !HEX.test
 /** 앱 색 테마: 이름, 바탕색, 대표색(단추), 카드색, 글자색. 카드와 글자를 비우면 바탕에 맞춰 저절로 정한다(palette.ts) */
 export type Theme = readonly [name: string, bg: string, ac: string, card?: string, ink?: string];
 export const THEMES: Record<string, Theme> = {
-  basic: ['기본', '#f4f4f1', '#d8f34e'], white: ['하양과 검정', '#ffffff', '#1b1b1e'], lemon: ['레몬', '#fffbe6', '#ffd43b'], orange: ['오렌지', '#fff6ee', '#ff9f43'], rose: ['장미', '#fff1f4', '#f0547a'], sky: ['하늘', '#eef6ff', '#7cc4ff'],
+  basic: ['기본', '#ffffff', '#d8f34e'], white: ['하양과 검정', '#ffffff', '#1b1b1e'], lemon: ['레몬', '#fffbe6', '#ffd43b'], orange: ['오렌지', '#fff6ee', '#ff9f43'], rose: ['장미', '#fff1f4', '#f0547a'], sky: ['하늘', '#eef6ff', '#7cc4ff'],
   ink: ['먹색', '#f4f4f1', '#101010'], forest: ['짙은 숲', '#f3f6f1', '#1f6f43'], wine: ['와인', '#fbf4f4', '#7a1f2b'], choco: ['초콜릿', '#f8f4f0', '#5a3a22'], teal: ['청록', '#f0f7f7', '#0f6e6e'], plum: ['자두', '#f7f2f7', '#6b2a5e'],
   mint: ['민트', '#effbf6', '#6fe0b8'], peach: ['복숭아', '#fff4ee', '#ffb38a'], lilac: ['라벤더', '#f6f3ff', '#b9a6ff'], candy: ['솜사탕', '#fff3f8', '#ffb3d1'], baby: ['아기 하늘', '#f1f8ff', '#a7d3ff'], butter: ['버터', '#fffbea', '#ffe08a'],
   spring: ['봄 벚꽃', '#fff5f7', '#ff8fab'], summer: ['여름 바다', '#effaff', '#25b4e8'], autumn: ['가을 단풍', '#fff6ef', '#e8742a'], winter: ['겨울 눈', '#f5f8fb', '#7a9cc6'], xmas: ['크리스마스', '#f7faf5', '#d63a3a'], newyear: ['설날', '#fdf8f1', '#c8102e'],

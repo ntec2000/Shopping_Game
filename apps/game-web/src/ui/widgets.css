@@ -16,4 +16,5 @@ button.wgt-memo { background: var(--lime-wash); } .wgt-b .wgt-memo { display: -w
 .wgt-dday:has(.wgt-b > small:only-child) { background: var(--surface); } .wgt-dday:has(.wgt-b > small:only-child) :is(.wgt-h, small) { color: var(--ink-2); }
 .wgt-steps progress { width: 100%; height: 6px; accent-color: var(--ink); } .wgt-rank .wgt-b > svg { width: 44px; height: 44px; } .wgt-type16 .wgt-b > img { position: absolute; right: -8px; bottom: -14px; width: 76px; height: 76px; border-radius: 16px; object-fit: cover; }
 .wgt-photo { position: relative; padding: 0; } .wgt-photo .wgt-h { display: none; } .wgt-photo .wgt-b:has(> small) { padding: 14px 16px; } .wgt-photo .pc-photos { position: absolute; inset: 0; margin: 0; } .wgt-photo .pc-photos > * { width: 100%; height: 100%; } .wgt-photo img { width: 100%; height: 100%; object-fit: cover; }
-.wgt-cap { position: absolute; left: 10px; bottom: 10px; padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / .62); color: white; font-size: .75rem; font-weight: 600; }
+.wgt-cap { position: absolute; left: 10px; bottom: 10px; padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / .62); color: white; font-size: .8125rem; font-weight: 600; }
+.big-ui .wgt-now .wgt-b { grid-template-columns: 56px minmax(0, 1fr); column-gap: 8px; } .big-ui .wgt-now .wgt-b svg { max-width: 56px; height: auto; }

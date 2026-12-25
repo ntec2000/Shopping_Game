@@ -161,8 +161,8 @@ export function livePage(): Page {
       const pts: [number, number][] = [];
       for (let i = 0; i <= step; i++) { const t = start + i * c.tickMs, v = Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * i) / c.steps)) / 100) * 100; if (i) pts.push([t, pts.at(-1)![1]]); pts.push([t, v]); }
       pts.push([now, price]);
-      chartBox.replaceChildren(priceChart(pts, { floor: c.floorPrice, label: `가격 그래프: ${fmtWon(c.startPrice)}에서 지금 ${fmtWon(price)}`, color: '#e5352b' }),
-        h('p', {}, h('span', {}, '빨간 선: 지금 가격'), h('span', {}, '점선: 최저가')));
+      chartBox.replaceChildren(priceChart(pts, { floor: c.floorPrice, label: `가격 그래프: ${fmtWon(c.startPrice)}에서 지금 ${fmtWon(price)}`, color: 'var(--ink)' }),
+        h('p', {}, h('span', {}, '실선: 지금 가격'), h('span', {}, '점선: 최저가')));
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
     const toNext = start + (step + 1) * c.tickMs - now;

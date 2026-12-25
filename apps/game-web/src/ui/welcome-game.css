@@ -1,5 +1,5 @@
 .wg { display: grid; gap: 12px; } .wg > * { margin: 0; } .wg h3 { font-size: 1.0625rem; } .wg__p { color: var(--ink-2); } .wg__msg { min-height: 1.5em; font-weight: 600; }
 .wg__g { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; max-width: 320px; width: 100%; justify-self: center; touch-action: none; }
-.wg__g button { aspect-ratio: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
+.wg__g button { aspect-ratio: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 1.0625rem; font-weight: 700; cursor: pointer; }
 .wg__g button.is-on { background: var(--lime); border-color: var(--ink); } .wg__g button.is-hint { outline: 3px solid var(--ink); outline-offset: 2px; } .wg__g button:disabled { cursor: default; }
 .wg__b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .wg__done { text-align: center; } .wg__done b { font-size: 1.5rem; }

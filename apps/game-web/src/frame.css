@@ -1,11 +1,11 @@
 /* ── 톡 앱의 틀 (2026-12-19) ──
    탭 화면은 큰 제목 + 오른쪽 아이콘 + 둥근 탭. 선택된 것은 검정, 라임은 눌러야 할 곳과 포인트 띠에만 쓴다. */
-.k { --red: #d42a2e; }
+.k { --red: var(--ink); }
 .k .main > *, .k .main > * > *, .k .main > * > * > section { animation: none; } /* 새 소식이 올 때마다 화면이 흐려졌다 나타나지 않게 */
 .k:is([data-tab=friends], [data-tab=talk], [data-tab=story], [data-tab=club], [data-tab=shop]) { --bg: var(--theme-bg, #fff); --surface-2: var(--t-surface-2, #f2f2ef); background: var(--bg); }
 .tabhead { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; background: var(--bg); }
 .tabhead__row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
-.tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; }
+.tabhead__t { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 700; letter-spacing: -.03em; }
 .tabhead__logo { display: block; height: 42px; width: auto; max-width: 100%; }
 .tabhead__i { flex: none; display: flex; margin-inline-end: -10px; }
 .tabhead__i .icon-btn { width: 44px; height: 44px; color: var(--ink); text-decoration: none; }
@@ -21,7 +21,7 @@
 
 /* 아래 막대: 둥근 알약 모양이지만 제자리를 따로 차지해 화면을 가리지 않는다 */
 @media (max-width: 1023px) {
-  .k .tabbar { width: auto; align-self: stretch; margin: 4px 10px max(8px, env(safe-area-inset-bottom)); padding: 4px; border: 1px solid #e2e2de; border-radius: 32px; background: var(--surface); box-shadow: 0 2px 12px rgb(0 0 0 / .07); }
+  .k .tabbar { width: auto; align-self: stretch; margin: 4px 10px max(8px, env(safe-area-inset-bottom)); padding: 4px; border: 1px solid #e0e0e0; border-radius: 32px; background: var(--surface); box-shadow: 0 2px 12px rgb(0 0 0 / .07); }
   .k .tabbar a { min-height: 50px; gap: 1px; border-radius: 20px; color: #6b6b73; font-size: .6875rem; font-weight: 600; }
   .k .tabbar a[aria-current=page] { background: #efefec; color: #121214; }
   .k .tabbar a[aria-current=page]::before { content: none; }
@@ -32,14 +32,14 @@
 .k-ad { margin: 6px 0 10px; } .k-ad:empty { display: none; }
 .k-adc { position: relative; display: grid; gap: 2px; min-height: 92px; align-content: center; padding: 14px 100px 14px 18px; border-radius: 16px; background: var(--t-surface-2, #f1f2ee); color: var(--ink); text-decoration: none; }
 .k[data-tab=me] .k-adc { background: var(--surface); }
-.k-adc__label { position: absolute; z-index: 1; top: 8px; inset-inline-end: 10px; padding: 1px 5px; border-radius: 5px; background: var(--surface); color: var(--ink-3); font-size: .6875rem; font-weight: 600; }
+.k-adc__label { position: absolute; z-index: 1; top: 8px; inset-inline-end: 10px; padding: 1px 5px; border-radius: 5px; background: var(--surface); color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
 .k-adc__t { font-size: .9375rem; line-height: 1.35; } .k-adc__s { color: var(--ink-3); font-size: .8125rem; } .k-adc__cta { display: none; }
 .k-adc__art { position: absolute; inset-inline-end: 22px; bottom: 8px; width: 54px; height: 54px; }
 
 /* 친구 */
 .k-book { display: grid; gap: 6px; margin: 4px 0 12px; } .k-book small { color: var(--ink-3); line-height: 1.4; }
 .k-sort { display: flex; justify-content: flex-end; gap: 2px; margin: -40px 28px 6px 0; } .k-sort button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 16px; background: none; color: var(--ink-3); font: inherit; font-size: .8125rem; cursor: pointer; } .k-sort [aria-pressed=true] { background: var(--surface-2); color: var(--ink); font-weight: 600; }
-.talk-kind { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink-3); font-size: .6875rem; font-weight: 600; } .talk-kind[data-k=ask] { background: #e9e2ff; color: #4b2bb0; }
+.talk-kind { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink-3); font-size: .6875rem; font-weight: 600; } .talk-kind[data-k=ask] { background: var(--lime-wash); color: var(--ink); }
 .k .talk-start .pill { margin-inline-start: auto; }
 .k .talk-av, .k .talk-short { border-radius: 40%; }
 .k-part > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; color: var(--ink-3); font-size: .8125rem; font-weight: 600; list-style: none; cursor: pointer; }
@@ -64,7 +64,7 @@
 .k-find { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 0 0 12px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 20px; }
 .k-find:focus-within { box-shadow: 0 0 0 3px var(--lime); } .k-find svg { flex: none; }
 .k-find input { flex: 1; min-width: 0; min-height: 48px; border: 0; background: none; color: var(--ink); font: inherit; outline: 0; } .k-find input::placeholder { color: var(--ink-3); }
-.k-shop .adswipe { margin: 0 -16px 16px; } .k-shop .adswipe__track { border-radius: 0; } .k-shop .adsl { min-height: 168px; padding: 24px 20px 34px; } .k-shop .adsl__t { font-size: 1.25rem; } .k-shop .adsl__art { width: 104px; height: 104px; top: 30px; }
+.k-shop .adswipe { margin: 0 -16px 16px; } .k-shop .adswipe__track { border-radius: 0; } .k-shop .adsl { min-height: 168px; padding: 24px 20px 34px; } .k-shop .adsl__t { font-size: 1.0625rem; } .k-shop .adsl__art { width: 104px; height: 104px; top: 30px; }
 .k-shop .x-tiles { margin-bottom: 18px; } .k-shop .x-tile small { display: none; } .k-shop .x-tile { font-size: .8125rem; gap: 4px; }
 .k-shop .x-tile .x-tile__ic { aspect-ratio: auto; height: 50px; border: 0; background: none; color: var(--ink); }
 .k-coupon { display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
@@ -91,7 +91,7 @@
 .k-grid a { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; color: var(--ink); font-size: .8125rem; font-weight: 600; text-align: center; text-decoration: none; overflow-wrap: anywhere; } .k-grid a > :first-child { width: 40px; height: 40px; }
 .k-card { padding: 2px 16px 0; } .k-card .k-h { margin: 16px 0 6px; font-size: 1.0625rem; }
 .k-gamehero { display: block; margin-bottom: 12px; overflow: hidden; border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
-.k-gamehero__art { display: grid; place-items: center; height: 190px; background: radial-gradient(circle at 50% 120%, #55690f, #1b1b1e 70%); color: #fff; } .k-gamehero .k-game { padding: 14px 16px; }
+.k-gamehero__art { display: grid; place-items: center; height: 190px; background: var(--deep); color: #fff; } .k-gamehero .k-game { padding: 14px 16px; }
 .k-game { display: flex; align-items: center; gap: 12px; min-height: 68px; color: var(--ink); text-decoration: none; } .k-game .gx-tile__art { flex: none; width: 48px; height: 48px; border-radius: 12px; }
 .k-game__t { flex: 1; min-width: 0; display: grid; gap: 2px; } .k-game__t small { overflow: hidden; color: var(--ink-3); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .k-play { flex: none; padding: 8px 14px; border-radius: 16px; background: var(--surface-2); font-size: .8125rem; font-weight: 600; }

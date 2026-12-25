@@ -7,7 +7,7 @@ import { h, prefersReducedMotion, svg, tr } from './dom.ts';
 import type { PrizeSlice } from '../api/prize-mock.ts';
 
 const FILL: Record<PrizeSlice['kind'], [string, string]> = {
-  miss: ['#ececea', '#5f5f66'], taste: ['#d8f34e', '#101010'], item: ['#2b2b2e', '#ffffff'], voucher: ['#ffc531', '#101010'], discount: ['#30d1b4', '#0b2b25'],
+  miss: ['#ececea', '#5f5f66'], taste: ['#d8f34e', '#101010'], item: ['#2b2b2e', '#ffffff'], voucher: ['#ffffff', '#101010'], discount: ['#a8c43a', '#101010'],
 };
 
 export function prizeWheel(slices: PrizeSlice[]) {

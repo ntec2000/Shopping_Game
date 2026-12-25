@@ -11,6 +11,7 @@ import type { Sale } from '../market/types.ts';
 import { loadStores, productArt } from '../ui/stores.ts';
 import { art } from '../ui/art.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
+import { itemIcon } from '../ui/menu-icon.ts';
 import { installed, openInstall } from '../ui/install.ts';
 import { liveChips } from '../ui/livebar.ts';
 import { ballTone, pickLine } from '../lotto/lotto.ts';
@@ -85,7 +86,7 @@ const SHOP: typeof ENJOY = [
 ];
 function tiles(list = ENJOY, label = '오늘의 즐길거리'): HTMLElement {
   return h('nav', { class: 'x-tiles', 'aria-label': label },
-    ...list.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : emoji3d(ic, 40)), name, h('small', {}, sub))));
+    ...list.map(([href, ic, name, sub]) => h('a', { class: 'x-tile', href }, h('span', { class: 'x-tile__ic' }, ic === 'all' ? art('all', 30) : itemIcon(href, ic, 26)), name, h('small', {}, sub))));
 }
 
 /** 카드 뉴스 한 줄. 첫 화면을 늦추지 않게 나중에 받는다 */
@@ -155,7 +156,7 @@ function mallGallery(): HTMLElement {
   return box;
 }
 /** 전체 메뉴의 분류마다 꺼낸 대표 메뉴 카드 한 줄. 꺼진 메뉴는 빼고, 하나도 없으면 줄도 없다 */
-const picks = (list: [string, string, string, string][]) => { const on = list.filter(([href]) => routeOn(href)); return on.length ? h('nav', { class: 'k-reps', 'aria-label': '대표 메뉴' }, ...on.map(([href, ic, n, w]) => h('a', { href }, emoji3d(ic, 40), h('b', {}, n), h('small', {}, w)))) : null; };
+const picks = (list: [string, string, string, string][]) => { const on = list.filter(([href]) => routeOn(href)); return on.length ? h('nav', { class: 'k-reps', 'aria-label': '대표 메뉴' }, ...on.map(([href, ic, n, w]) => h('a', { href }, itemIcon(href, ic, 26), h('b', {}, n), h('small', {}, w)))) : null; };
 const FAV = 'kkb-fav-later';
 /** 즐겨찾기: 바탕 화면에 아이콘 만들기. 아이콘으로 열었거나 닫은 지 7일이 안 됐으면 숨긴다 */
 function favCard(): HTMLElement | null {

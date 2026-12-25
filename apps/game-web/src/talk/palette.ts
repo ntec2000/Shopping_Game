@@ -6,7 +6,7 @@ export const mix = (a: string, b: string, t: number) => { const x = rgb(a), y = 
 export const lum = (hex: string) => { const c = rgb(hex).map((n) => { const v = n / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!; };
 export const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 /** 어두운 상자(design.css의 --deep) */
-const DEEP = '#1b1b1e', BLACK = '#101010', WHITE = '#ffffff';
+const DEEP = '#101010', BLACK = '#101010', WHITE = '#ffffff';
 /** 이 바탕 위에서 더 잘 보이는 글자색. 중간 밝기에서는 새까만 색을 써야 4.5:1이 된다 */
 export const inkOn = (hex: string) => (contrast(hex, WHITE) >= contrast(hex, '#000000') ? WHITE : contrast(hex, BLACK) >= 4.5 ? BLACK : '#000000');
 /** from에서 to 쪽으로 옮겨 가며 모든 바탕에서 need 이상이 되는 첫 색 */
@@ -26,8 +26,8 @@ export function palette(bg: string, ac: string, card = '', ink = ''): Palette {
     // 아래 막대와 회사 정보는 어두운 묶음에서 색을 되돌리는 자리라 이름을 따로 둔다
     '--t-ink': one, '--t-ink-2': ink2, '--t-ink-3': ink3, '--t-surface': surface, '--t-surface-2': sub, '--t-line': line, '--t-lime-ink': one,
   };
-  if (dark) Object.assign(vars, { '--deep': mix(surface, WHITE, 0.07), '--hot': '#ff9a76', '--red': '#ff9a76', '--on-hot': BLACK, '--live': '#ff9a90', '--edge': 'rgb(255 255 255 / .06)', '--danger': '#ff9a90',
-    '--chart-1': '#46c28a', '--chart-2': '#a194ff', '--chart-3': '#f7a955', '--chart-4': '#f2789f', '--chart-5': '#bcd94a', '--chart-6': '#a9a9b2' });
+  if (dark) Object.assign(vars, { '--deep': mix(surface, WHITE, 0.07), '--hot': accentInk, '--red': accentInk, '--on-hot': BLACK, '--live': accentInk, '--edge': 'rgb(255 255 255 / .06)', '--danger': accentInk,
+    '--chart-1': '#ffffff', '--chart-2': '#a8c43a', '--chart-3': '#d8f34e', '--chart-4': '#b0b0b0', '--chart-5': '#eef7c4', '--chart-6': '#7a7a7a' });
   return { vars, dark, fixed: (!!card && surface !== card.toLowerCase()) || (!!ink && one !== ink.toLowerCase()) };
 }
 export const VARS = Object.keys(palette('#000000', '#ffffff').vars); // 어두울 때만 있는 것까지 모두

@@ -2,6 +2,7 @@
 import { client } from '../talk/session.ts';
 import { deskInfo } from '../talk/desk.ts';
 import { emoji3d } from './emoji3d.ts';
+import { menuIcon } from './menu-icon.ts';
 import { h, locale, raw, set, toast, tr, type Child } from './dom.ts';
 import { routeOn } from './features.ts';
 import { openModal } from './modal.ts';
@@ -60,7 +61,7 @@ const EMPTY: Record<string, string> = { dday: '기념일을 넣어 보세요', b
 const OPEN = ['board', 'news', 'games', 'ad', 'memo'];
 
 function card(id: string, again: () => void): HTMLElement {
-  const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wgt-h' }, emoji3d(w.e, 22), h('span', {}, w.name));
+  const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wgt-h' }, menuIcon(w.e, 18), h('span', {}, w.name));
   void FILL[id]!(box).then((c) => set(box, ...(c.some(Boolean) ? c : [h('small', {}, EMPTY[id] ?? '아직 없어요')])), () => set(box, h('small', {}, client ? '잠시 뒤에 다시 보여 드릴게요' : '로그인하면 보여요')));
   if (id === 'memo') return h('button', { type: 'button', class: cls, onclick: () => editMemo(again) }, head, box);
   return OPEN.includes(id) || !w.to ? h('div', { class: cls }, head, box) : h('a', { class: cls, href: w.to }, head, box);
@@ -76,7 +77,7 @@ export function widgetPicker(on: readonly string[], all: readonly string[]): { e
   const move = (id: string, by: number) => { const i = rows.indexOf(id), j = i + by; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j]!, rows[i]!]; draw(); el.querySelector<HTMLElement>(`[data-k="${id}${by}"]`)?.focus(); };
   const draw = () => set(el, ...rows.map((id, i) => { const w = WIDGETS[id]!, b = h('input', { type: 'checkbox', checked: pick.has(id), onchange: () => { if (b.checked) pick.add(id); else pick.delete(id); } });
     const go = (by: number, name: string, off: boolean) => h('button', { type: 'button', class: 'icon-btn', 'data-k': `${id}${by}`, disabled: off, 'aria-label': `${tr(w.name)} ${tr(name)}`, onclick: () => move(id, by) }, lucide(by < 0 ? 'chevron-up' : 'chevron-down'));
-    return h('li', {}, h('label', {}, b, emoji3d(w.e, 30), h('span', {}, h('b', {}, w.name), h('small', {}, w.say))), go(-1, '위로', !i), go(1, '아래로', i === rows.length - 1)); }));
+    return h('li', {}, h('label', {}, b, menuIcon(w.e, 22), h('span', {}, h('b', {}, w.name), h('small', {}, w.say))), go(-1, '위로', !i), go(1, '아래로', i === rows.length - 1)); }));
   draw(); return { el, get: () => rows.filter((x) => pick.has(x)) };
 }
 

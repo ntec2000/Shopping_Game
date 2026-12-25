@@ -19,7 +19,7 @@ export function priceChart(pts: [number, number][], o: ChartOpts): SVGElement {
     kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: yy, y2: yy, stroke: 'currentColor', 'stroke-opacity': 0.12 }));
     const t = svg('text', { x: P.l - 6, y: Number(yy) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'currentColor', 'fill-opacity': 0.65 }); t.textContent = tr(v >= 10000 ? `${(v / 10000).toFixed(1)}만` : Math.round(v).toLocaleString('ko-KR')); kids.push(t); }
   if (o.band) kids.push(svg('rect', { x: P.l, width: W - P.l - P.r, y: y(o.band[1]).toFixed(1), height: Math.max(2, y(o.band[0]) - y(o.band[1])).toFixed(1), fill: '#d8f34e', 'fill-opacity': 0.45, rx: 3 }));
-  if (o.floor != null) kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: y(o.floor).toFixed(1), y2: y(o.floor).toFixed(1), stroke: '#e5352b', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }));
+  if (o.floor != null) kids.push(svg('line', { x1: P.l, x2: W - P.r, y1: y(o.floor).toFixed(1), y2: y(o.floor).toFixed(1), stroke: 'var(--ink-3)', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }));
   if (pts.length) {
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(' ');
     kids.push(svg('path', { d: `${d} L${x(pts.at(-1)![0]).toFixed(1)} ${H - P.b} L${x(pts[0]![0]).toFixed(1)} ${H - P.b} Z`, fill: o.color ?? '#101010', 'fill-opacity': 0.1 }));

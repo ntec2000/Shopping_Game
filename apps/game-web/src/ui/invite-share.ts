@@ -23,7 +23,7 @@ export function inviteButton(route: '#/live' | '#/bid', title: string, when: str
   const b = h('button', { class: 'btn btn--line btn--block lx-invite', type: 'button' }, '👋 친구 불러오기');
   b.addEventListener('click', () => void shareAuction(route, title, when));
   if (!TALK) return b;
-  const call = h('button', { class: 'btn btn--block lx-invite', type: 'button' }, '🚨 긴급 호출');
+  const call = h('button', { class: 'btn btn--ghost btn--block lx-invite', type: 'button' }, '긴급 호출');
   call.addEventListener('click', () => void import('../talk/summon.ts').then((x) => x.openSummon({ route, title, at: Date.parse(at) }), () => toast('화면을 불러오지 못했어요. 다시 눌러 주세요.', 'err')));
   return h('div', {}, call, b);
 }

@@ -26,10 +26,10 @@ const CSS = `
 :host { display: block; contain: content; }
 :host([hidden]) { display: none; }
 .bar { display: flex; align-items: center; gap: 0; height: var(--kg-news-h, 36px); border-radius: var(--kg-news-radius, 12px); overflow: hidden;
-  background: var(--kg-news-bg, #160e38); color: var(--kg-news-fg, #f4f1ff); border: 1px solid var(--kg-news-line, #2e2558);
+  background: var(--kg-news-bg, #ffffff); color: var(--kg-news-fg, #f4f1ff); border: 1px solid var(--kg-news-line, #e0e0e0);
   font: 600 13px/1 var(--kg-news-font, 'Pretendard Variable', 'Pretendard', system-ui, sans-serif); }
 .tag { flex: none; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 10px 0 12px; font-weight: 800; letter-spacing: -.01em;
-  background: var(--kg-news-tag-bg, #241a52); color: var(--kg-news-tag-fg, #4fe3c6); }
+  background: var(--kg-news-tag-bg, #d8f34e); color: var(--kg-news-tag-fg, #101010); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; }
 .view { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
@@ -37,13 +37,13 @@ const CSS = `
 .track { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; white-space: nowrap; will-change: transform; }
 .it { display: inline-flex; align-items: center; gap: 6px; padding: 0 22px 0 6px; color: inherit; text-decoration: none; height: 100%; }
 a.it:hover .t, a.it:focus-visible .t { text-decoration: underline; }
-a.it:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #4fe3c6); outline-offset: -2px; border-radius: 6px; }
-.urgent { flex: none; padding: 3px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; background: var(--kg-news-urgent, #ff3d5f); color: #fff; }
-.src { color: var(--kg-news-sub, #8f86b8); font-weight: 500; font-size: 12px; }
-.sep { color: var(--kg-news-sub, #8f86b8); padding-right: 22px; }
+a.it:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #101010); outline-offset: -2px; border-radius: 6px; }
+.urgent { flex: none; padding: 3px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; background: var(--kg-news-urgent, #101010); color: #fff; }
+.src { color: var(--kg-news-sub, #5e5e5e); font-weight: 500; font-size: 12px; }
+.sep { color: var(--kg-news-sub, #5e5e5e); padding-right: 22px; }
 .btn { flex: none; width: 36px; height: 100%; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer;
-  background: transparent; color: var(--kg-news-sub, #b9b0da); }
-.btn:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #4fe3c6); outline-offset: -4px; border-radius: 8px; }
+  background: transparent; color: var(--kg-news-sub, #5e5e5e); }
+.btn:focus-visible { outline: 2px solid var(--kg-news-tag-fg, #101010); outline-offset: -4px; border-radius: 8px; }
 .btn svg { width: 14px; height: 14px; fill: currentColor; }
 .one { position: absolute; inset: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .one .t { overflow: hidden; text-overflow: ellipsis; }
