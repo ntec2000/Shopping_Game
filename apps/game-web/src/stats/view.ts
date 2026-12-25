@@ -1,8 +1,10 @@
 /** 통계 화면 한 벌: 광고주·매장·관리자·게시판·스토리·단톡방이 같이 쓴다. 큰 숫자와 지난 기간 비교, 선 그래프, 48시간 막대, 순위, 들어온 길, 보는 사람 */
 import './stats.css';
+import './glass.css';
 import { fmtNum, h, locale, raw, set, svg, toast, tr, type Child } from '../ui/dom.ts';
 import { APP_FONT } from '../ui/font.ts';
 import { axis, chart, tip } from './echart.ts';
+import { rise, settle } from './rise.ts';
 import { change, daysFrom, goodTimes, isEmpty, knownTop, rate, sheetRows, toCsv, type Dim, type Stat } from './calc.ts';
 
 export const NAMES: Record<string, string> = {
@@ -36,7 +38,7 @@ export function plot(kind: 'line' | 'bar', values: number[], labels: string[], n
     xAxis: { type: 'category', data: labels, boundaryGap: kind === 'bar', ...axis(l), splitLine: { show: false } },
     yAxis: { type: 'value', position: 'right', minInterval: 1, splitNumber: 3, ...axis(l), axisLabel: { color: l.soft, fontFamily: APP_FONT, fontSize: 11, formatter: short } },
     series: [kind === 'line'
-      ? { type: 'line', data: values, symbol: 'circle', symbolSize: 9, showSymbol: values.length < 10, lineStyle: { color: l.ink, width: 2.5, join: 'round' }, itemStyle: { color: l.ink, borderColor: l.paper, borderWidth: 2 }, areaStyle: { color: l.fill, opacity: .5 } }
+      ? { type: 'line', data: values, symbol: 'circle', symbolSize: 9, showSymbol: values.length < 10, lineStyle: { color: l.ink, width: 2.5, join: 'round' }, itemStyle: { color: l.ink, borderColor: l.paper, borderWidth: 2 }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: l.fill }, { offset: 1, color: l.paper }] }, opacity: .8 } }
       : { type: 'bar', data: values, barCategoryGap: '20%', itemStyle: { color: l.ink, borderRadius: [3, 3, 0, 0] }, emphasis: { itemStyle: { color: l.colors[0] } } }],
   })).el;
 }
@@ -69,14 +71,14 @@ export interface StatOpts {
 
 export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HTMLElement {
   let days = 28, tab: Tab = o.tab ?? 'sum', key = '', group = '', stat: Stat | null = null, turn = 0;
-  const head = h('div', { class: 'st-head' }), body = h('div', { class: 'st-body', 'aria-live': 'off' }), root = h('div', { class: 'st' }, head, body);
+  const head = h('div', { class: 'st-head' }), body = h('div', { class: 'st-body', 'aria-live': 'off' }), root = h('div', { class: 'st st-glass' }, head, body);
   const topName = (x: Stat['top'][number]) => x.title ?? o.titleOf?.(x.id)?.title ?? tr('지금은 볼 수 없는 것');
 
   const sum = (s: Stat): Child[] => {
     const m = s.metrics.find((x) => x.key === key) ?? s.metrics[0]!, labels = daysFrom(s.from, s.days).map(dayName), name = tr(NAMES[m.key] ?? m.key), v = (k: string) => s.metrics.find((x) => x.key === k)?.total ?? 0;
     const pct = s.kind === 'ad' ? rate(v('click'), v('show')) : null, h0 = new Date(s.now), hour = (i: number) => new Intl.DateTimeFormat(locale(), { weekday: 'short', hour: 'numeric', timeZone: 'Asia/Seoul' }).format(h0.getTime() - (47 - i) * 3_600_000);
     return [...(o.lead?.(s) ?? []),
-      h('section', { class: 'sheet st-panel st-main' }, h('span', { class: 'st-name' }, raw(name)), h('b', { class: 'st-big num' }, raw(fmtNum(m.total))), delta(m.total, m.before), plot('line', m.daily, labels, name),
+      h('section', { class: 'sheet st-panel st-main' }, h('span', { class: 'st-name' }, raw(name)), rise(h('b', { class: 'st-big num' }, raw(fmtNum(m.total))), `stat:${s.kind}`, m.total, fmtNum), delta(m.total, m.before), plot('line', m.daily, labels, name),
         h('div', { class: 'st-tiles', role: 'group', 'aria-label': '볼 숫자 고르기' }, ...s.metrics.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === m), onclick: () => { key = x.key; draw(); root.querySelector<HTMLElement>('.st-tiles [aria-pressed="true"]')?.focus({ preventScroll: true }); } }, h('span', {}, NAMES[x.key] ?? x.key), h('b', { class: 'num' }, raw(x.total > 99999 ? short(x.total) : fmtNum(x.total))), delta(x.total, x.before)))),
         s.kind === 'ad' ? h('p', { class: 'st-say' }, pct === null ? '노출이 30번을 넘으면 본 사람 가운데 몇 %가 눌렀는지 알려 드려요.' : raw(say('본 사람 100명 가운데 {0}명쯤이 눌렀어요.', pct))) : null,
         h('details', { class: 'st-table' }, h('summary', {}, '표로 보기'), h('div', {}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, '날짜'), ...s.metrics.map((x) => h('th', {}, NAMES[x.key] ?? x.key)))), h('tbody', {}, ...labels.map((d, i) => h('tr', {}, h('th', { class: 'num' }, raw(d)), ...s.metrics.map((x) => h('td', { class: 'num' }, raw(fmtNum(x.daily[i] ?? 0)))))).reverse()))))),
@@ -101,7 +103,7 @@ export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HT
     const tabs: [Tab, string][] = [['sum', '한눈에'], ...(s.src.length || s.top.length || !['admin', 'room'].includes(s.kind) ? [['path', '인기와 길'] as [Tab, string]] : []), ['who', s.people ? '사람과 시간' : '시간'], ...(o.ads ? [['ads', '광고'] as [Tab, string]] : [])];
     if (!tabs.some(([k]) => k === tab)) tab = 'sum';
     set(head, pills('기간', [7, 28, 90].map((d) => [String(d), say('최근 {0}일', d)]), String(days), (d) => { days = Number(d); void go(); }),
-      h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; draw(); } }, t))));
+      h('div', { class: 'clk-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; draw(); settle(body); } }, t))));
     const none = isEmpty(s) && tab !== 'ads';
     set(body, ...(none ? [h('section', { class: 'sheet st-empty' }, emptyArt(), h('b', {}, '아직 모인 숫자가 없어요'), h('p', {}, o.empty)), ...(o.foot?.(s) ?? [])] : tab === 'sum' ? sum(s) : tab === 'path' ? path(s) : tab === 'who' ? who(s) : o.ads!(s)),
       none ? null : h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => save(s) }, '엑셀로 내려받기'),
@@ -113,8 +115,8 @@ export function statsBox(load: (days: number) => Promise<Stat>, o: StatOpts): HT
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000); toast('엑셀에서 열 수 있는 파일로 저장했어요.');
   };
   const go = async () => {
-    const t = ++turn; root.setAttribute('aria-busy', 'true'); if (!stat) set(body, h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
-    try { const s = await load(days); if (t !== turn) return; stat = { ...s, top: knownTop(s.top, (id) => !!o.titleOf?.(id)) }; draw(); }
+    const t = ++turn, again = !!stat; root.setAttribute('aria-busy', 'true'); if (!stat) set(body, h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
+    try { const s = await load(days); if (t !== turn) return; stat = { ...s, top: knownTop(s.top, (id) => !!o.titleOf?.(id)) }; draw(); if (again) settle(body); }
     catch (e) { if (t !== turn) return; const off = (e as { code?: string }).code === 'FEATURE_OFF', gone = !off && [403, 404].includes((e as { status?: number }).status ?? 0); stat = null; set(head); set(body, h('section', { class: 'sheet st-empty' }, h('b', {}, off ? '업데이트 중이에요' : gone ? '통계를 볼 수 없어요' : '통계를 불러오지 못했어요'), h('p', {}, off ? '조금 뒤에 다시 이용해 주세요.' : gone ? '주인만 볼 수 있어요. 가게를 닫았거나 주인이 바뀌면 보이지 않아요.' : '잠시 후 다시 시도해 주세요.'), off || gone ? null : h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void go() }, '다시 시도'))); }
     finally { if (t === turn) root.removeAttribute('aria-busy'); }
   };
