@@ -1,5 +1,13 @@
 /** 화면 글 번역표. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const shopEn: Record<string, string> = {
+  "답 속의 표": "Table in the answer",
+  "맞음": "Yes",
+  "아님": "No",
+  "원문 확인": "Check the original",
+  "AI가 쓴 글이라 틀릴 수 있어요. 계약, 세금, 의료, 법률은 결정하기 전에 원문과 전문가에게 확인하세요.": "AI wrote this and it may be wrong. For contracts, tax, medical or legal matters, check the original source and a professional before deciding.",
+  "(링크 뺌)": "(link removed)",
+  "안전을 위해 답에 있던 링크·그림 주소 {0}개를 뺐어요.": "For safety, {0} link or image addresses were removed from this answer.",
+  "보여 줄 수 있는 글이 없는 답이에요. 다시 물어봐 주세요.": "This answer has no text that can be shown. Please ask again.",
   "판을 손으로 밀거나 단추를 눌러 돌려 보세요": "Swipe the wheel or press the button to spin",
   "빠짐없는 발걸음": "Never miss a day",
   "일 연속 출석": "days in a row",

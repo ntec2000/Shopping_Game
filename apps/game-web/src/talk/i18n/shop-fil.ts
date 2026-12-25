@@ -1,5 +1,13 @@
 /** 화면 글 번역표. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const shopFil: Record<string, string> = {
+  "답 속의 표": "Talahanayan sa sagot",
+  "맞음": "Oo",
+  "아님": "Hindi",
+  "원문 확인": "Suriin ang orihinal",
+  "AI가 쓴 글이라 틀릴 수 있어요. 계약, 세금, 의료, 법률은 결정하기 전에 원문과 전문가에게 확인하세요.": "Isinulat ito ng AI at maaaring mali. Sa kontrata, buwis, medikal o legal na usapin, suriin ang orihinal at magtanong sa eksperto bago magpasya.",
+  "(링크 뺌)": "(inalis ang link)",
+  "안전을 위해 답에 있던 링크·그림 주소 {0}개를 뺐어요.": "Para sa kaligtasan, inalis ang {0} link o address ng larawan sa sagot.",
+  "보여 줄 수 있는 글이 없는 답이에요. 다시 물어봐 주세요.": "Walang maipapakitang teksto ang sagot na ito. Magtanong muli.",
   "판을 손으로 밀거나 단추를 눌러 돌려 보세요": "I-swipe ang gulong o pindutin ang button para paikutin",
   "빠짐없는 발걸음": "Walang palya",
   "일 연속 출석": "araw na sunod-sunod",
