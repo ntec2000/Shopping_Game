@@ -10,7 +10,7 @@ const seen = new Map<string, Promise<LinkCard | null>>(); let off = false;
 
 /** 카드로 보여 줄 주소. 수상한 주소와 이 앱 안의 주소는 글자 그대로 둔다 */
 export function cardLink(body: string, here: string): { href: string; only: boolean } | null {
-  const x = splitLinks(body), at = x.find((y) => y.href); if (!at?.href || appLink(at.href, here) || checkLink(at.href, at.text).level !== 'ok') return null;
+  const x = splitLinks(body), at = x.find((y) => y.href); if (!at?.href?.startsWith('https:') || appLink(at.href, here) || checkLink(at.href, at.text).level !== 'ok') return null;
   return { href: at.href, only: x.every((y) => y === at || !y.text.trim()) };
 }
 export function readCard(v: unknown): LinkCard | null {
