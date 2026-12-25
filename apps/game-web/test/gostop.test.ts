@@ -4,7 +4,7 @@ import { answer, badDeal, deal, HWATU, play, settle, tally, think, wantsGo, type
 
 const c = (...ids: string[]): Hw[] => ids.map((x) => { const [m, i] = x.split('-').map(Number); return HWATU.find((h) => h.m === m && h.i === i)!; });
 const seat = (hand: Hw[], pile: Hw[] = []) => ({ hand, pile, skip: 0, go: 0, at: 0, shake: 0, stuck: 0 });
-const game = (me: Hw[], other: Hw[], floor: Hw[], deck: Hw[], piles: [Hw[], Hw[]] = [[], []]): Game => ({ seats: [seat(me, piles[0]), seat(other, piles[1])], floor, deck, turn: 0, ppeok: {}, winner: null, ask: null });
+const game = (me: Hw[], other: Hw[], floor: Hw[], deck: Hw[], piles: [Hw[], Hw[]] = [[], []]): Game => ({ seats: [seat(me, piles[0]), seat(other, piles[1])], floor, deck, turn: 0, ppeok: {}, winner: null, ask: null, mult: 1, level: 2 });
 
 test('고스톱 점수: 광, 단, 고도리, 쌍피, 국진', () => {
   assert.equal(HWATU.length, 48);

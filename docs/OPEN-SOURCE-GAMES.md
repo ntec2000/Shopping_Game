@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
 | 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
-| 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
+| 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고, 고스톱, 코이코이. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
 | 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |
 | 2048 | `src/games/world.ts` | Gabriele Cirulli 2048 규칙 참고 | 원작 MIT | 가능 | 코드는 새로 작성 |
 | 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
@@ -64,3 +64,19 @@ AddCharset utf-8 .txt
 ```
 - 로그인 쿠키를 `SameSite=None`으로 만들면 이 보호를 지나갈 수 있으니 만들지 않아요.
 - mod_headers가 꺼진 서버에서는 이 규칙이 조용히 빠져요. 옮긴 뒤 `curl -I https://주소/open-games/아무게임.html`로 `Content-Security-Policy: sandbox allow-scripts…` 머리글이 실제로 오는지 꼭 확인해요.
+
+## 화투 공개 저장소 확인 (12-25)
+
+규칙과 컴퓨터 상대는 모두 직접 만들었고, 아래 저장소의 코드와 그림은 하나도 넣지 않았습니다.
+
+| 저장소 | 라이선스 | 쓴 곳 |
+|---|---|---|
+| itsent-lab/hwatu | MIT (그림은 따로) | 전적에 무엇을 셀지 참고. 그림은 우리가 이미 쓰는 위키미디어 Hwatu와 같은 원작 |
+| reidlindsay/gostop | MIT | 고스톱 차례 진행 참고 |
+| fudapop/hanafuda-js | MIT | 코이코이 차례 진행 참고 |
+| guansanghai/KoiKoi-AI | MIT | 안 씀. 학습 모델이라 휴대폰에 무거움 |
+| cocoburger/hwatu | 확인하지 않음 | 안 씀 |
+| domin200/Fioretro | README는 MIT, package.json은 ISC, 라이선스 파일 없음 | 안 씀 |
+| nightsky30/koikoi | GPL-2.0 | 안 씀. 섞으면 우리 코드도 공개해야 함 |
+
+화투는 재미로만 합니다. 활동 포인트, 할인권, 돈과 연결하지 않습니다.

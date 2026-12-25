@@ -1,10 +1,10 @@
 /**
- * 보드·카드 게임 10종 (컴퓨터와 대결). 체스 규칙만 chess.js(BSD-2-Clause, github.com/jhlywa/chess.js)를 쓰고 나머지는 직접 만든 코드.
- * 오목·리버시·사목 잇기·체커·점 잇기·만칼라·바둑 9줄·맞고(고스톱)·텍사스 홀덤·체스. 돈·포인트를 걸지 않는다.
+ * 보드·카드 게임 11종 (컴퓨터와 대결). 체스 규칙만 chess.js(BSD-2-Clause, github.com/jhlywa/chess.js)를 쓰고 나머지는 직접 만든 코드.
+ * 오목·리버시·사목 잇기·체커·점 잇기·만칼라·바둑 9줄·맞고(고스톱)·코이코이·텍사스 홀덤·체스. 돈·포인트를 걸지 않는다.
  */
 import { h, tr } from '../ui/dom.ts';
 import { updateGameRecord } from './storage.ts';
-import { matgo } from './gostop.ts';
+import { koikoi, matgo } from './gostop.ts';
 import { btn, cardEl, deck, shuffle, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, run: (c: GameCtx) => void, credit?: string): GameDef => ({ id, cat: 'board', name, desc, art, unit: '승', better: 'high', run, credit });
@@ -215,4 +215,4 @@ const chess = G('chess', '체스', '컴퓨터와 체스 한 판 (규칙: chess.j
   c.stage.replaceChildren(el, st, h('p', { class: 'lx-fine' }, '체스 규칙 엔진: chess.js (BSD-2-Clause) · 말 그림은 유니코드 글자'));
 }, 'chess.js — BSD-2-Clause, Copyright (c) Jeff Hlywa');
 
-export const BOARD: GameDef[] = [gomoku, reversi, four, checkers, dots, mancala, go9, matgo, holdem, chess];
+export const BOARD: GameDef[] = [gomoku, reversi, four, checkers, dots, mancala, go9, matgo, koikoi, holdem, chess];

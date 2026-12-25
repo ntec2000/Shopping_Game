@@ -23,6 +23,8 @@ import { hotFirst, todayBadge } from '../ui/today.ts';
 /** 게임 그림: 전체 메뉴에 적힌 이모지의 3D 그림, 없으면 예전 선 그림 */
 const gameArt = (g: GameDef, size: number) => { if (g.thumb) return h('img', { class: 'og-thumb', src: g.thumb, alt: '', width: 160, height: 160, loading: 'lazy', decoding: 'async' }); const em = findItem(`#/g/${g.id}`)?.em; return em ? emoji3d(em, size) : art(g.art as ArtKey, size); };
 export const ALL: GameDef[] = [...G3D, ...OPEN, ...ADV, ...WORLD, ...CASINO, ...BOARD].filter((g) => !HIDDEN_GAMES.has(g.id)); // 빼 둔 게임은 games/hidden.ts
+/** 끝까지 한 판에 활동 포인트를 주는 게임인가 */
+export const pays = (g: GameDef) => g.cat !== 'casino' && !g.fun;
 const CATS: [Cat | 'all' | 'point', string, string][] = [['all', '전체', `${ALL.length}종`], ['open', '공개 게임', '그래픽 좋은'], ['3d', '3D', '고화질'], ['adv', '고급', '오래 즐기는'], ['world', '해외 인기', '세계가 즐기는'], ['board', '보드·카드', '컴퓨터와 대결'], ['point', '포인트 게임', '적립']];
 const CAT_NAME: Record<Cat, string> = { open: '그래픽 좋은 공개 게임', '3d': '3D 게임', world: '해외 인기 게임', adv: '고급 게임', casino: '카지노 (재미로만)', board: '보드·카드' };
 const RECENT_KEY = 'kkb-recent-games';
@@ -38,10 +40,10 @@ function rememberGame(id: string) {
 
 function card(g: GameDef) {
   const b = best(g.id);
-  return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}`, 'data-today': `game:${g.id}` },
-    h('span', { class: 'gx-tile__art' }, gameArt(g, 48)), g.cat === 'casino' ? null : todayBadge(`game:${g.id}`),
+  return h('a', { class: `gx-tile gx-tile--${g.cat}`, href: `#/g/${g.id}`, 'data-today': pays(g) ? `game:${g.id}` : undefined },
+    h('span', { class: 'gx-tile__art' }, gameArt(g, 48)), pays(g) ? todayBadge(`game:${g.id}`) : null,
     h('b', {}, g.name), h('small', {}, g.desc),
-    h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : g.tag ? g.tag : b ? `최고 ${b}${g.unit}` : 'NEW'));
+    h('span', { class: 'gx-tile__meta num' }, g.cat === 'casino' ? '재미 칩' : g.fun ? '재미로만' : g.tag ? g.tag : b ? `최고 ${b}${g.unit}` : 'NEW'));
 }
 
 /** 톡 앱 더보기의 게임: 큰 그림 카드 하나, 미션 한 줄, 바로 하는 게임 다섯 개 */
@@ -125,11 +127,11 @@ export function gamePage(id: string): Page {
     stop();
     const stage = h('div', { class: 'gx-stage' });
     el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
-      g.cat === 'casino' ? null : todayBadge(`game:${g.id}`), g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
+      pays(g) ? todayBadge(`game:${g.id}`) : null, g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
       end(score, text) {
-        if (g.cat !== 'casino') void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임은 적립하지 않는다
+        if (pays(g)) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임과 화투는 적립하지 않는다
         const nb = g.cat !== 'board' && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
         const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },
