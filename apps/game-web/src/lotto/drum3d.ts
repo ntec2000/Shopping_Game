@@ -11,7 +11,7 @@ import { APP_FONT } from '../ui/font.ts';
 import * as THREE from 'three';
 import { play } from '../ui/sfx.ts';
 import { prefersReducedMotion, tr } from '../ui/dom.ts';
-import { drumCalm, type Drum } from './drum.ts';
+import { drumCalm, hurryUp, type Drum } from './drum.ts';
 
 const TONE = (n: number) => n <= 10 ? '#fbc400' : n <= 20 ? '#4fa8f0' : n <= 30 ? '#ff5f55' : n <= 40 ? '#a9a9a9' : '#6fcf5f';
 const R = 1.6, r = 0.2, LIM = R - r, N = 45;
@@ -176,24 +176,32 @@ export function createDrum3d(): { drum: Drum; el: HTMLCanvasElement } | null {
   const up = () => { down = false; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
 
+  const rest = hurryUp();
   const drum: Drum = {
     spin(on) { spinning = on; if (on) play('whoosh'); kick(); },
     async draw(nums, onEach, gapMs = 1100) {
-      spinning = true; play('whoosh'); kick();
+      spinning = true; rest.start(); play('whoosh'); kick();
       for (let i = 0; i < nums.length && alive; i++) {
-        await new Promise((res) => setTimeout(res, drumCalm() ? 150 : gapMs));
+        await rest.wait(drumCalm() ? 150 : gapMs);
         const b = balls.find((x) => x.n === nums[i] && !x.out);
         if (b) {
           b.out = true; flying = b; flyT = 0; kick();
-          await new Promise<void>((res) => { flyDone = res; if (drumCalm()) { b.mesh.visible = false; flying = null; flyDone = null; res(); } });
+          await new Promise<void>((res) => {
+            // 통이 화면 밖이거나 그래픽이 느려 그림이 멈춰도 번호는 제때 나오게 한다
+            const late = setTimeout(() => flyDone?.(), 1500);
+            flyDone = () => { clearTimeout(late); b.mesh.visible = false; flying = null; flyDone = null; res(); };
+            if (drumCalm() || rest.on) flyDone();
+          });
         }
-        play('popup'); onEach?.(nums[i]!, i);
+        if (!rest.on) play('popup');
+        onEach?.(nums[i]!, i);
       }
       spinning = false; kick();
     },
-    reset() { flying = null; const f = flyDone; flyDone = null; f?.(); fill(); kick(); },
+    skip() { rest.now(); flyDone?.(); },
+    reset() { flyDone?.(); fill(); kick(); },
     dispose() {
-      alive = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis);
+      alive = false; drum.skip(); if (raf) cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis);
       scene.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); const mt = m.material as THREE.MeshStandardMaterial | undefined; mt?.map?.dispose(); mt?.dispose?.(); });
       renderer.dispose(); renderer.forceContextLoss();
     },
