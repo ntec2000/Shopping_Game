@@ -83,6 +83,8 @@ html.kd .btn.hold.hold.hold.hold.hold.is-on, .hold.is-on.is-on.is-on { color: va
 /* 누른 사진이 자라 다음 화면이 된다 */
 .grow { position: fixed; z-index: 70; left: 0; top: 0; margin: 0; border-radius: 0; object-fit: cover; pointer-events: none; transform-origin: 0 0; view-transition-name: grow; }
 ::view-transition-group(grow), ::view-transition-old(grow), ::view-transition-new(grow) { animation-duration: 1ms; }
+/* 쉬운 화면: 화면 바뀜도 페이드 없이 바로(동작 줄이기는 main.ts가 건너뛴다) */
+html.big-ui::view-transition-group(*), html.big-ui::view-transition-old(*), html.big-ui::view-transition-new(*) { animation: none !important; } html.big-ui::view-transition-old(*) { display: none; }
 
 /* 동작 줄이기: 상태는 남기고 큰 움직임은 뺀다 */
 @media (prefers-reduced-motion: reduce) {

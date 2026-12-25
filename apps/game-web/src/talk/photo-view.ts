@@ -7,7 +7,7 @@ import type { MatrixClient, Msg } from './matrix.ts';
 import { mediaName } from './media-name.ts';
 import { dataUrl, message } from './session.ts';
 
-export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: ((id: string) => void) | null, startGrid = false, extra?: (m: Msg) => HTMLElement[]) {
+export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, jump: ((id: string) => void) | null, startGrid = false, extra?: (m: Msg) => HTMLElement[], from: HTMLImageElement | null = null) {
   const got = new Map<string, Promise<Blob>>(), load = (m: Msg) => { let p = got.get(m.id); if (!p) { got.set(m.id, p = c.image(m.image!.mxc)); p.catch(() => got.delete(m.id)); } return p; };
   let at = Math.max(0, list.findIndex((m) => m.id === id)), grid = startGrid, turn = 0;
   const count = h('span', { role: 'status' }), now = () => list[at]!;
@@ -34,6 +34,6 @@ export function openPhotos(c: MatrixClient, list: readonly Msg[], id: string, ju
   const page = zoomPage('사진', h('span', { class: 'zm-count' }, prev, count, next), h('div', {}, side, h('div', { class: 'zm-foot' }, all,
     tool('palette', '꾸미기', async () => { const f = await (await import('../ui/photo-edit.ts')).openEdit(await load(now()), '저장'); if (f) { await saveFile(mediaName('image/jpeg'), f); toast('꾸민 사진을 기기에 저장했어요.'); } }),
     tool('download', '저장', async () => { const b = await load(now()); await saveFile(mediaName(b.type || 'image/jpeg', now().ts), b); toast('사진을 저장했어요.'); }),
-    jump ? tool('message-circle', '대화로 가기', async () => { page.close(); jump(now().id); }) : null)), { swipe: (n) => { if (list[at + n]) go(n); else draw(); }, onClose: () => document.removeEventListener('keydown', keys) }), body = page.stage;
-  draw();
+    jump ? tool('message-circle', '대화로 가기', async () => { from = null; page.close(); jump(now().id); }) : null)), { from: () => !grid && now().id === id ? from : null, swipe: (n) => { if (list[at + n]) go(n); else draw(); }, onClose: () => document.removeEventListener('keydown', keys) }), body = page.stage;
+  draw(); page.come();
 }

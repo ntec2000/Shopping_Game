@@ -4,6 +4,7 @@ import { h, set } from './dom.ts';
 import { icClose } from './icons.ts';
 import { lucide, type LucideName } from './lucide.ts';
 import { openModal } from './modal.ts';
+import { flyIn, flyOut } from './turn.ts';
 import { fence, pinch, MAX, type Spot } from './zoom-math.ts';
 
 type Pt = { clientX: number; clientY: number };
@@ -43,12 +44,12 @@ export function zoomable(stage: HTMLElement, on: { swipe?: (n: 1 | -1) => void; 
 }
 
 export const zoomBtn = (name: LucideName, label: string, run: () => unknown) => h('button', { type: 'button', class: 'zm-ic', 'aria-label': label, onclick: () => void run() }, lucide(name));
-/** 검은 바탕 전체 화면. 위에 닫기와 크게·작게, 아래에 하는 일 */
-export function zoomPage(label: string, title: HTMLElement | null, foot: HTMLElement | null, on: { swipe?: (n: 1 | -1) => void; onClose?: () => void } = {}) {
-  const stage = h('div', { class: 'zm-view' }), z = zoomable(stage, { swipe: on.swipe, down: () => m.close(), change: (s) => { less.disabled = s <= 1.01; more.disabled = s >= MAX - .01; } });
+/** 검은 바탕 전체 화면. 위에 닫기와 크게·작게, 아래에 하는 일. from은 지금 보는 사진의 작은 사진(있으면 거기서 자라고 거기로 돌아간다). 그림을 넣은 뒤 come을 부른다 */
+export function zoomPage(label: string, title: HTMLElement | null, foot: HTMLElement | null, on: { swipe?: (n: 1 | -1) => void; onClose?: () => void; from?: () => HTMLImageElement | null } = {}) {
+  let land = () => {}; const stage = h('div', { class: 'zm-view' }), z = zoomable(stage, { swipe: on.swipe, down: () => m.close(), change: (s) => { less.disabled = s <= 1.01; more.disabled = s >= MAX - .01; } });
   const less = zoomBtn('zoom-out', '작게', () => z.step(-1)), more = zoomBtn('zoom-in', '크게', () => z.step(1)); less.disabled = true;
-  const m = openModal(h('div', { class: 'zm' }, h('div', { class: 'zm-top' }, h('button', { type: 'button', class: 'zm-ic', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), title ?? h('span', {}), less, more), stage, foot), { label, onClose: on.onClose });
-  m.box.parentElement!.classList.add('mdl--zoom'); return { ...z, stage, close: m.close };
+  const m = openModal(h('div', { class: 'zm' }, h('div', { class: 'zm-top' }, h('button', { type: 'button', class: 'zm-ic', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), title ?? h('span', {}), less, more), stage, foot), { label, onClose: () => { land(); flyOut(on.from?.() ?? null, stage); on.onClose?.(); } });
+  m.box.parentElement!.classList.add('mdl--zoom'); return { ...z, stage, close: m.close, come: () => { land = flyIn(on.from?.() ?? null, stage); } };
 }
 /** 화면에 보이던 그림 하나를 크게 */
-export function openPicture(src: string, alt = '') { const p = zoomPage('그림 크게 보기', null, null), img = h('img', { src, alt }); p.show(img); return p; }
+export function openPicture(src: string, alt = '', from: HTMLImageElement | null = null) { const p = zoomPage('그림 크게 보기', null, null, { from: () => from }), img = h('img', { src, alt }); p.show(img); p.come(); return p; }

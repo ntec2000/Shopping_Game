@@ -2,6 +2,7 @@
 import '../guide.css';
 import { h, set, tr } from './dom.ts';
 import { openModal } from './modal.ts';
+import { push } from './turn.ts';
 import { GUIDES, guideFor, slug, type Guide } from './guide-data.ts';
 
 const SEEN = 'kkb-guide-seen';
@@ -14,16 +15,16 @@ const spotsOf = () => spots ??= fetch('./guide/spots.json').then((r) => r.ok ? r
 function show(key: string, g: Guide) {
   markSeen(key);
   let i = 0; const box = h('div', { class: 'gd' }), name = slug(key);
-  const draw = async () => {
+  const draw = async (by = 0) => {
     const s = g.steps[i]!, id = `${name}-${i + 1}`, spot = (await spotsOf())[id];
     const img = h('img', { src: `./guide/${id}.webp`, alt: tr('{0} 화면').replace('{0}', tr(g.name)), loading: 'lazy', decoding: 'async' });
     const fig = h('figure', { class: 'gd-fig' }, img, ...(spot?.length === 4 ? [h('span', { class: 'gd-ring', style: `left:${spot[0]}%;top:${spot[1]}%;width:${spot[2]}%;height:${spot[3]}%`, 'aria-hidden': 'true' }), h('span', { class: 'gd-tap', style: `left:${spot[0]! + spot[2]! / 2}%;top:${spot[1]! + spot[3]! / 2}%`, 'aria-hidden': 'true' })] : []));
     img.onerror = () => fig.remove(); // 아직 찍지 않은 그림은 글만 보인다
     const last = i === g.steps.length - 1;
-    set(box, fig, h('p', { class: 'gd-n', 'aria-live': 'polite' }, `${i + 1} / ${g.steps.length}`), h('h3', {}, tr(s.t)), h('p', { class: 'gd-d' }, tr(s.d)),
-      h('div', { class: 'gd-nav' }, i ? h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => { i--; void draw(); } }, '이전') : h('span', {}),
+    push(box, () => set(box, fig, h('p', { class: 'gd-n', 'aria-live': 'polite' }, `${i + 1} / ${g.steps.length}`), h('h3', {}, tr(s.t)), h('p', { class: 'gd-d' }, tr(s.d)),
+      h('div', { class: 'gd-nav' }, i ? h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => { i--; void draw(-1); } }, '이전') : h('span', {}),
         last ? (g.go ? h('button', { class: 'btn', type: 'button', onclick: () => { m.close(); if (location.hash.split('?')[0] !== g.go) location.hash = g.go!; } }, '직접 해 보기') : h('button', { class: 'btn', type: 'button', onclick: () => m.close() }, '다 봤어요'))
-          : h('button', { class: 'btn', type: 'button', onclick: () => { i++; void draw(); } }, '다음')));
+          : h('button', { class: 'btn', type: 'button', onclick: () => { i++; void draw(1); } }, '다음'))), by);
   };
   const m = openModal(h('section', { class: 'sheet gd-sheet' }, h('h2', {}, tr('{0} 이용 가이드').replace('{0}', tr(g.name))), box, h('button', { class: 'gd-all', type: 'button', onclick: () => { m.close(); openAllGuides(); } }, '다른 화면 가이드 모아 보기')), { label: tr('{0} 이용 가이드').replace('{0}', tr(g.name)) });
   box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && i < g.steps.length - 1) { i++; void draw(); } else if (e.key === 'ArrowLeft' && i) { i--; void draw(); } });
