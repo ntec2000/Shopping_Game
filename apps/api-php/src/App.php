@@ -414,6 +414,9 @@ final class App
             ['POST', '#^/v1/envelopes$#', fn ($u) => $this->envelopes->create($u, $body())],
             ['GET', '#^/v1/envelopes/([a-f0-9]{32})$#', fn ($u, $k, $a) => $this->envelopes->view($u, $a)],
             ['POST', '#^/v1/envelopes/([a-f0-9]{32})/open$#', fn ($u, $k, $a) => $this->envelopes->open($u, $a, $body())],
+            ['GET', '#^/v1/hwatu$#D', fn ($u) => (new Services\Hwatu($this->db))->stats($u)], // 화투 전적과 판 확인: 재미로만, 포인트 없음
+            ['POST', '#^/v1/hwatu/(matgo|gostop|koikoi)$#D', fn ($u, $k, $g) => (new Services\Hwatu($this->db))->start($u, $g, $body())],
+            ['POST', '#^/v1/hwatu/((?:matgo|gostop|koikoi)/[a-f0-9]{32})/finish$#D', fn ($u, $k, $a) => (new Services\Hwatu($this->db))->finish($u, ...[...explode('/', $a), $body()])],
             ['POST','#^/v1/lounge/clear$#',fn($u,$k)=>$this->rewards->lounge($u,$body(),$k)],
             ['GET','#^/v1/prize/wheel$#',fn($u)=>$this->plans->wheel($u,is_string($req->query['store']??null)?$req->query['store']:'')],
             ['POST','#^/v1/prize/draw$#',fn($u)=>$this->plans->draw($u,$body())],

@@ -224,10 +224,6 @@
 "name": "바둑 9줄"
 },
 {
-"id": "game:matgo",
-"name": "맞고"
-},
-{
 "id": "game:holdem",
 "name": "텍사스 홀덤"
 },

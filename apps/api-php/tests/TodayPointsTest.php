@@ -33,7 +33,7 @@ $reject=function(callable $fn, int $status=422) use ($check): void {
     catch (ApiError $e) { $check($e->status===$status,'잘못된 요청 상태'); }
 };
 $catalog=TodayPoints::catalog();
-$check(count($catalog)===59 && count(array_unique(array_column($catalog,'id')))===59,'59개 고유 아이디');
+$check(count($catalog)===58 && count(array_unique(array_column($catalog,'id')))===58,'58개 고유 아이디');
 $check($catalog===json_decode(file_get_contents(__DIR__.'/../../../docs/today-points-ids.json'),true),'약속된 이름·아이디 일치');
 foreach (TodayPoints::CASINO as $id) $check(!in_array('game:'.$id,array_column($catalog,'id'),true),'카지노 목록 제외');
 $check(TodayPoints::nextDay('2028-02-28')==='2028-02-29' && TodayPoints::nextDay('2026-12-31')==='2027-01-01','윤년·연도 경계');
@@ -79,7 +79,7 @@ try {
     }
     $check(count(array_unique($results))===1,'네 프로세스가 동일한 하루 값');
     $today=$svc->today(); $rows=array_column($today['rows'],null,'id');
-    $check(count($rows)===59 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===59,'59행 한 번만 확정');
+    $check(count($rows)===58 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===58,'58행 한 번만 확정');
     $check($rows['talk']['points']===123 && $rows['game:race3d']['points']===321,'고정값 우선');
     $check(count(array_filter($rows,fn($r)=>$r['hot']))===3,'고정 hot을 포함한 hotCount');
     $check(!$rows['post']['hot'] && !$rows['comment']['hot'] && !$rows['news']['hot'],'전날 높은 항목 제외');
@@ -127,7 +127,7 @@ try {
     $check($adminReq('GET','/v1/admin/today-points',[],['cookie'=>$cookie])[0]===401,'일반 회원 관리 거부');
     $check($adminReq('POST','/v1/admin/today-points',$base,['x-kg-admin'=>''])[0]===403,'관리 쓰기 헤더');
     $check($adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>''])[0]===422,'관리 멱등키 필수');
-    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===59,'관리자 전체 이름 목록');
+    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===58,'관리자 전체 이름 목록');
     $k=bin2hex(random_bytes(12)); $saved=$adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k]);
     $check($saved[0]===200 && $adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k])===$saved,'설정 멱등 저장');
     $off=array_replace($base,['on'=>false]);
