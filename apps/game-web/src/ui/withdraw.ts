@@ -7,6 +7,7 @@ import { MatrixError } from '../talk/matrix.ts';
 import { shopGate } from '../api/talk-shop.ts';
 import { h, toast, withBusy } from './dom.ts';
 import { openModal } from './modal.ts';
+import { push } from './turn.ts';
 
 /** 이 앱이 저장한 값만 지운다 (같은 주소의 다른 서비스 값은 그대로) */
 export function wipeLocal(...stores: Storage[]) {
@@ -30,7 +31,7 @@ export function openWithdraw() {
   const stay = (label: string) => h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, label), on = (label: string, run: () => void) => h('button', { type: 'button', class: 'lv-next', onclick: run }, label);
   const steps = (n: number) => h('p', { class: 'lv-step' }, `${n} / 3`);
   const first = () => body.replaceChildren(steps(1), h('h2', {}, '정말 탈퇴하시겠어요?'), h('p', {}, '탈퇴하면 포인트, 할인권, 게임 기록과 톡 계정이 모두 사라지고 되돌릴 수 없어요.'), h('p', { class: 'muted' }, '잠시 쉬고 싶다면 로그아웃만 해도 돼요. 기록은 그대로 남아요.'), stay('계속 쓸게요'), on('탈퇴 계속하기', second));
-  const second = () => {
+  const second = () => push(body, reason, 1), reason = () => {
     const box = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: '더 알려 주실 말이 있으면 적어 주세요. 이름과 연락처는 적지 마세요.', 'aria-label': '더 알려 주실 말', oninput: () => { note = box.value; } }); box.value = note;
     const next = on('다음', () => { m.close(); void lastStep(why, note); }) as HTMLButtonElement; next.disabled = !why;
     body.replaceChildren(steps(2), h('h2', {}, '떠나는 이유를 알려 주세요'), h('p', { class: 'muted' }, '누가 썼는지 남기지 않고, 앱을 고치는 데만 참고해요.'),

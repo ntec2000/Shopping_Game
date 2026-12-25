@@ -13,6 +13,7 @@ import type { MatrixClient } from '../talk/matrix.ts';
 import { PUBLIC_PROFILE, readProfileExtra, savePublicProfile } from '../talk/profile-extra-data.ts';
 import { claimPerson, idField } from '../talk/nick.ts';
 import { openModal } from '../ui/modal.ts';
+import { push } from '../ui/turn.ts';
 import { actBtn, client, end, message, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
@@ -104,9 +105,9 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
 export function welcomePage(): Page {
   const c = client!, el = h('div', { class: 'talk wel' }); let at = 0;
   const show = (n: number, title: string, ...body: (HTMLElement | null)[]) => {
-    at = n; const head = h('h1', { tabindex: -1 }, title);
-    set(el, h('section', { class: 'sheet wel-step' }, h('p', { class: 'wel-at num', 'aria-label': tr('{0}단계, 모두 4단계').replace('{0}', String(n)) }, raw(`${n} / 4`)), head, ...body.filter((x) => x !== null)));
-    scrollTo(0, 0); head.focus();
+    const by = at && n - at; at = n; const head = h('h1', { tabindex: -1 }, title);
+    push(el, () => { set(el, h('section', { class: 'sheet wel-step' }, h('p', { class: 'wel-at num', 'aria-label': tr('{0}단계, 모두 4단계').replace('{0}', String(n)) }, raw(`${n} / 4`)), head, ...body.filter((x) => x !== null)));
+    scrollTo(0, 0); head.focus(); }, by);
   };
   const survey = () => {
     const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); celebrate(go); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다

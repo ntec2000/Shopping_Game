@@ -3,6 +3,7 @@ import '../talk/settings.css';
 import { h, toast, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { DEPTHS, inkOn, MINE, mineColor, paintSkin, paintTheme, readSkin, readTheme, resetTheme, setMine, setSkin, setTheme, SHAPES, THEME_GROUPS, THEME_SHAPE, THEMES } from '../talk/own-data.ts';
+import { ring } from '../ui/turn.ts';
 import { palette } from '../talk/palette.ts';
 
 /** 지어낸 글로 만든 작은 휴대폰 화면 셋(톡방·홈·쇼핑). 그림 파일 없이 색 변수로만 그린다 */
@@ -27,7 +28,7 @@ export function themePage(): Page {
   const color = (label: string) => h('input', { type: 'color', 'aria-label': label }) as HTMLInputElement;
   const bg = color('바탕'), card = color('카드'), ink = color('글자'), ac = color('단추와 강조'), bub = color('내 말풍선');
   const warn = h('p', { class: 'th-warn', role: 'status', hidden: true }, '고른 색으로는 글자가 잘 안 보여서, 읽히는 가장 가까운 색으로 맞췄어요.');
-  const use = h('button', { class: 'btn', type: 'button', onclick: () => { try { const { c } = look; if (c[0]) setTheme(...c); else resetTheme(); setSkin(look.shape, look.depth); setMine(look.mine); toast('테마를 바꿨어요.'); draw(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } } }, '이 테마 쓰기');
+  const use = h('button', { class: 'btn', type: 'button', onclick: () => ring(() => { try { const { c } = look; if (c[0]) setTheme(...c); else resetTheme(); setSkin(look.shape, look.depth); setMine(look.mine); toast('테마를 바꿨어요.'); draw(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }, use) }, '이 테마 쓰기');
   const undo = h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => { look = now(); draw(); } }, '되돌리기');
   const decide = h('div', { class: 'set-decide' }, undo, use);
   const draw = () => {
@@ -55,7 +56,7 @@ export function themePage(): Page {
     sheet('준비된 테마', ...THEME_GROUPS.map(([g, keys]) => h('div', { class: 'set-tgroup' }, h('h3', {}, g), h('div', { class: 'set-themes' }, ...keys.map(tile))))),
     sheet('내 색 만들기', h('div', { class: 'set-own' }, own(bg, '바탕', '화면 뒤'), own(card, '카드', '상자와 메뉴'), own(ink, '글자', '제목과 본문'), own(ac, '단추와 강조', '누르는 곳'), own(bub, '내 말풍선', '대화방')), h('p', { class: 'muted' }, '어떤 색을 골라도 글자가 읽히도록 나머지 색을 저절로 맞춰요.')),
     sheet('모양', h('div', { class: 'set-skins' }, h('small', {}, '모서리'), pills('s', SHAPES), h('small', {}, '그림자'), pills('d', DEPTHS))),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { resetTheme(); setMine('lime'); look = now(); draw(); toast('처음 색으로 돌렸어요.'); } }, '처음 색으로 되돌리기'),
+    h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: (e: Event) => ring(() => { resetTheme(); setMine('lime'); look = now(); draw(); toast('처음 색으로 돌렸어요.'); }, e.currentTarget as Element) }, '처음 색으로 되돌리기'),
     h('p', { class: 'muted' }, '이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.'));
   draw(); return { el, title: tr('테마와 색') };
 }

@@ -215,7 +215,7 @@ export function roomPage(id: string): Page {
     const b = h('button', { class: `talk-img${st ? ' is-sticker' : ''}`, type: 'button', 'aria-label': '사진 크게 보기' }, img);
     let ready = false;
     const retry = mediaRetry(async () => { b.textContent = tr('사진 불러오는 중'); const data = await dataUrl(await c.image(m.image!.mxc)), end = atEnd(); img.src = data; await img.decode(); b.replaceChildren(img); b.setAttribute('aria-label', tr('사진 크게 보기')); ready = true; if (end) toEnd(); }, () => { ready = false; b.textContent = tr('사진 다시 불러오기'); b.setAttribute('aria-label', tr('사진 다시 불러오기')); });
-    b.addEventListener('click', () => { if (!ready) { retry(); return; } const l = [...c.rooms.values()].find((r) => r.msgs.some((x) => x.id === m.id))?.msgs.filter((x) => x.image && !x.deleted && !isOnce(x)) ?? [m]; void import('../talk/photo-view.ts').then((v) => v.openPhotos(c, l, m.id, jump), (e) => toast(message(e), 'err')); });
+    b.addEventListener('click', () => { if (!ready) { retry(); return; } const l = [...c.rooms.values()].find((r) => r.msgs.some((x) => x.id === m.id))?.msgs.filter((x) => x.image && !x.deleted && !isOnce(x)) ?? [m]; void import('../talk/photo-view.ts').then((v) => v.openPhotos(c, l, m.id, jump, false, undefined, img), (e) => toast(message(e), 'err')); });
     pics.set(m.id, b); retry();
     return b;
   };

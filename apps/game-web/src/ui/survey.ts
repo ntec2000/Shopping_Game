@@ -3,6 +3,7 @@ import '../survey.css';
 import { fmtNum, h, raw, set, tr } from './dom.ts';
 import { lucide } from './lucide.ts';
 import { openModal } from './modal.ts';
+import { push } from './turn.ts';
 import { ASKS, asked, asksPrivate, onlyAsked, type AskRow, type Question } from '../talk/app/club3.ts';
 import { actBtn } from '../talk/session.ts';
 
@@ -97,7 +98,7 @@ export function surveyRun(x: { title: string; questions: readonly Question[]; ha
     bar.max = many; bar.value = now; step.textContent = at < 0 ? '' : `${now}/${many}`;
     set(foot, at > (x.first ? -1 : 0) ? h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => go(near(-1)) }, '이전') : null, actBtn(!last ? at < 0 ? '시작하기' : '다음' : x.label ?? '답 보내기', '', async () => { check(); if (!last) { go(near(1)); return; } await x.send(onlyAsked(x.questions, said).map((s) => s.trim())); m.close(); }));
   }
-  const go = (n: number) => { at = n; draw(); body.querySelector('h3')?.focus(); };
+  const go = (n: number) => { const by = n - at; at = n; push(body, () => { draw(); body.querySelector('h3')?.focus(); }, by); };
   const check = () => { if (at >= 0 && !x.questions[at]!.opt && !said[at]!.trim()) throw new Error('이 질문은 꼭 답해 주세요.'); if (at < 0 && !agree.checked) throw new Error('안내를 읽고 동의에 표시해 주세요.'); };
   function draw() {
     const q = x.questions[at];
