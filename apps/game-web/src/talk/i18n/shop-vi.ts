@@ -15507,4 +15507,9 @@ export const shopVi: Record<string, string> = {
   "송장을 지웠어요.": "Đã xóa mã vận đơn.",
   "계획을 지웠어요.": "Đã xóa kế hoạch.",
   "D-Day를 지웠어요.": "Đã xóa D-Day.",
+  "알림과 대화": "Thông báo và trò chuyện",
+  "화면과 언어": "Màn hình và ngôn ngữ",
+  "데이터와 AI": "Dữ liệu và AI",
+  "도움말과 앱 정보": "Trợ giúp và thông tin ứng dụng",
+  "현재 위치": "Vị trí hiện tại",
 };

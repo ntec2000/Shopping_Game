@@ -9,7 +9,7 @@ import '../guard.css';
 import { acts, fmtNum, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { openModal } from '../ui/modal.ts';
-import { icBack, icon } from '../ui/icons.ts';
+import { icon } from '../ui/icons.ts';
 import { api } from '../api/index.ts';
 import type { Shop } from '../mall/product.ts';
 import { ORDER_STATUS } from './orders.ts';
@@ -29,9 +29,10 @@ import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
 import { memberSheets, openMember } from './admin-members.ts';
+import { crumbs } from '../ui/crumbs.ts';
 import { sure } from '../ui/sure.ts';
 
-const icNext = icon('M9 5l7 7-7 7'), icDown = icon('M6 9l6 6 6-6');
+const icNext = icon('M9 5l7 7-7 7');
 type Role = 'owner' | 'admin' | null;
 interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
 type State = 'open' | 'hold' | 'done';
@@ -386,7 +387,8 @@ export function talkAdminPage(): Page {
     const draw = async () => {
       turn++;
       if (!view.role) { set(root, sheet('관리자', h('p', {}, '관리자만 볼 수 있는 화면이에요.'))); return; }
-      set(head, ...(tab === 'home' ? [] : [h('button', { type: 'button', class: 'am-back', onclick: to('home') }, icBack(), h('span', {}, '대시보드')), h('button', { type: 'button', class: 'am-pick', 'aria-haspopup': 'dialog', onclick: () => { const m = openModal(h('div', { class: 'am-all' }, ...menu(() => { m.close(); })), { label: '관리 메뉴' }); } }, h('span', {}, TABS.find(([k]) => k === tab)![1]), icDown())])); head.hidden = tab === 'home'; set(body, ...SHOW[tab]());
+      const all = () => { const m = openModal(h('div', { class: 'am-all' }, ...menu(() => { m.close(); })), { label: '관리 메뉴' }); };
+      set(head, ...(tab === 'home' ? [] : [crumbs([['대시보드', to('home')], [GROUPS.find(([, ks]) => ks.includes(tab))![0], all], [TABS.find(([k]) => k === tab)![1]]])])); head.hidden = tab === 'home'; set(body, ...SHOW[tab]());
     };
     set(root, note('불러오는 중'));
     const start = (): Promise<void> => load().then(() => { set(root, head, body); return draw(); }).catch((e: Error) => {

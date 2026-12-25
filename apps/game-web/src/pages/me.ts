@@ -1,7 +1,8 @@
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
-import { acts, fmtNum, fmtPoint, h, raw, toast } from '../ui/dom.ts';
+import { acts, fmtNum, fmtPoint, h, raw, toast, tr } from '../ui/dom.ts';
+import { fold } from '../ui/fold.ts';
 import { adTop } from '../ui/ads.ts';
 import { featureOn, loadFeatures, routeOn, talkOnly } from '../ui/features.ts';
 import { installed, openInstall } from '../ui/install.ts';
@@ -80,8 +81,8 @@ export function mePage(): Page {
       ['재미', [TALK ? ['#/fortune', '운세', '오늘의 운세와 다양한 풀이'] : null, TALK ? ['#/lotto', '행운 번호', '번호 조합과 지난 기록 분석'] : null, ['#/ranking', '주간 랭킹', 'TOP 10'], ['#/badges', '내 배지', '놀면서 모은 기록']]],
       ['사장님', [['#/owner', '사장님 화면', '광고·경품·타임세일 신청'], ['#/ad-info', '매장 광고 안내', '사장님용 · 1P = 1원']]],
     ];
-    return h('nav', { class: 'me__links', 'aria-label': '내 정보 메뉴' }, ...groups.map(([title, list]) => h('section', { class: 'sheet' }, h('h2', {}, title),
-      ...list.filter((x) => x !== null).map(([href, name, note, feature]) => h('a', { class: 'me__link', href, 'data-feature': feature }, h('b', {}, name), h('small', {}, note))))));
+    return h('nav', { class: 'me__links', 'aria-label': '내 정보 메뉴' }, ...groups.map(([title, list]) => h('section', {}, fold(h('h2', {}, title), raw(list.filter((x) => x !== null && routeOn(x[0])).slice(0, 3).map((x) => tr(x![1])).join(', ')),
+      list.filter((x) => x !== null).map(([href, name, note, feature]) => h('a', { class: 'me__link', href, 'data-feature': feature }, h('b', {}, name), h('small', {}, note))), { id: `me:${title}` }))));
   }
   function wallet(sum: RewardSummary) {
     return h('section', { class: 'wallet me__wallet', 'aria-label': '내 포인트' },

@@ -8,6 +8,8 @@ import { answer, h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
 import '../alive.css';
+import '../nav.css';
+import { crumbs } from '../ui/crumbs.ts';
 import { COMMUNITY_FEATURES, orders, reports, sanctions, sing, talk, type Ctx, ctxCards } from './community.ts';
 import { week } from './week.ts';
 
@@ -112,10 +114,11 @@ async function showApp() {
     const t = TABS.find((x) => x[0] === id) ?? TABS[0];
     for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.id === t[0]));
     history.replaceState(null, '', `#${t[0]}`);
-    box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-empty' }, '불러오는 중…'));
+    const path = () => t[0] === 'dash' ? [] : [crumbs([['대시보드', () => open('dash')], [GROUPS.find(([, l]) => l.includes(t))![0]], [t[1]]])];
+    box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-empty' }, '불러오는 중…'));
     const body = h('div', {});
-    try { await t[2](body); box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), body); }
-    catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
+    try { await t[2](body); box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), body); }
+    catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
   };
   for (const [g, tabs] of GROUPS) nav.append(h('p', { class: 'ad-nav__group' }, g), ...tabs.map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label)));
   root.replaceChildren(h('header', { class: 'ad-top' },

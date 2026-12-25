@@ -13,6 +13,7 @@ import { h, raw, tr } from '../ui/dom.ts';
 import { TALK } from '../talk/flag.ts';
 import { finder } from '../menu/find.ts';
 import type { Hit } from '../menu/find-all.ts';
+import { chipBar } from '../ui/chipbar.ts';
 import type { Page } from '../ui/shell.ts';
 
 const tile = (i: MenuItem, withPath = false) => {
@@ -66,7 +67,7 @@ export function menuPage(): Page {
   const side = h('nav', { class: 'mn-side', role: 'tablist', 'aria-label': '대분류', 'aria-orientation': 'vertical' }, ...groups.map((g) => {
     const b = h('button', { class: 'mn-side__b', type: 'button', role: 'tab', 'aria-controls': 'mn-pane', 'data-id': g.id }, menuIcon(g.em, 24), h('span', {}, g.name));
     b.addEventListener('click', () => { if (cur === g.id) return; cur = g.id; play('tap'); paint(); history.replaceState(null, '', `#/menu?c=${g.id}`);
-      const top = browse.getBoundingClientRect().top + window.scrollY - 64; if (window.scrollY > top) window.scrollTo({ top }); });
+      if (pane.getBoundingClientRect().top < 64) browse.scrollIntoView({ block: 'start' }); });
     return b;
   }));
   side.addEventListener('keydown', (e) => { // 위·아래 화살표로 대분류 이동
@@ -74,20 +75,23 @@ export function menuPage(): Page {
     const bs = [...side.querySelectorAll<HTMLButtonElement>('button')], i = bs.indexOf(document.activeElement as HTMLButtonElement);
     const n = bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]; n?.focus(); n?.click();
   });
+  let spy: ReturnType<typeof chipBar> | undefined;
   function paint() {
     const g = groups.find((x) => x.id === cur)!;
     side.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { const yes = b.dataset.id === cur; b.setAttribute('aria-selected', String(yes)); b.tabIndex = yes ? 0 : -1; });
     const total = g.subs.reduce((a, s) => a + s.items.length, 0);
     pane.setAttribute('aria-label', g.name);
+    spy?.dispose(); spy = chipBar(g.subs.map((s, i) => ({ id: `mn-s${i}`, label: s.name })), '중분류', 'mn-subnav', 180);
     pane.replaceChildren(
       h('header', { class: 'mn-pane__head' }, menuIcon(g.em, 24), h('h2', {}, g.name), h('span', { class: 'num' }, `${total}개`)),
-      h('nav', { class: 'mn-subnav', 'aria-label': '중분류' }, ...g.subs.map((s, i) => h('a', { href: `#mn-s${i}`, onclick: (e: Event) => { e.preventDefault(); document.getElementById(`mn-s${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, s.name))),
+      spy.el,
       ...g.subs.flatMap((s, i) => {
         const sec = h('section', { class: 'mn-sec', id: `mn-s${i}`, 'aria-labelledby': `mn-sh${i}` },
           h('h3', { class: 'mn-h', id: `mn-sh${i}` }, s.name, h('small', { class: 'num' }, String(s.items.length))),
           h('div', { class: 'mn-grid' }, ...s.items.map((it) => tile(it))));
         return i % 2 === 1 && i < g.subs.length - 1 ? [sec, adFeed(i >> 1)] : [sec];
       }));
+    spy.watch(pane);
   }
   if (cur) paint();
   // 왼쪽 분류 줄은 왼쪽으로 밀면 숨고, 오른쪽으로 밀거나 손잡이를 누르면 다시 나온다 (화면 맨 끝은 휴대폰의 뒤로 가기 몫이라 피한다)
@@ -106,5 +110,5 @@ export function menuPage(): Page {
     h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); clearTimeout(timer); search(); remember(); input.blur(); } }, input),
     past, results, recentRow, adCarousel('top'), browse, sound,
     h('p', { class: 'mn-foot' }, '"광고" 표시는 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요. 3D 그림: Microsoft Fluent Emoji (MIT)'));
-  return { el, title: '전체 메뉴' };
+  return { el, title: '전체 메뉴', dispose: () => spy?.dispose() };
 }
