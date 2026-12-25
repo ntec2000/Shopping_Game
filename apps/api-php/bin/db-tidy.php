@@ -29,6 +29,7 @@ foreach ($jobs as $name => $sql) {
 echo 'auto-received: ' . Kkb\Services\Mall::autoReceive($db, $until) . "\n";
 // 14일 동안 받지 않은 선물은 끝내고 재고를 되돌린다
 try { echo 'expired-gifts: ' . Kkb\Services\MallGifts::expire($db, $until) . "\n"; } catch (PDOException) { echo "expired-gifts: 0\n"; } // 0080 전 DB
+try { Kkb\Services\OpenPolls::tidy($db); echo "open-polls: ok\n"; } catch (PDOException) { echo "open-polls: 0\n"; } // 0083 전 DB
 // 노래방 곡 목록: 매일 새 곡을 더하고 7일마다 전체를 다시 확인한다. 실패하면 이전 목록을 그대로 둔다
 try { $sing = new Kkb\Services\Karaoke($db); $sing->key = trim($conf('KG_YOUTUBE_KEY')); echo 'karaoke: ' . json_encode($sing->refresh(min($until, microtime(true) + 150), true)) . "\n"; } catch (Throwable $e) { echo 'karaoke: failed ' . $e::class . "\n"; }
 // 쇼핑몰 사진: 하루 지난 것 가운데 어디에도 쓰이지 않는 것만 지운다. 사진 올리기 안에서 하면 느려서 여기서만 한다

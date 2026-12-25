@@ -22,6 +22,29 @@ final class LiveFeed
             'shows'=>$this->cached('shows',21600)];
     }
 
+    /** 환율: 유럽중앙은행이 평일 하루 한 번 내는 기준 환율(1유로에 얼마). 출처를 밝히면 무료로 쓸 수 있고, 참고용이라 거래에는 쓰지 않는다 */
+    public function rates(): array
+    {
+        return ['source'=>'European Central Bank'] + ($this->cached('fx',21600) ?? ['date'=>null,'rates'=>null]);
+    }
+
+    private function fx(): ?array
+    {
+        $url = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+        if ($this->fetcher) $raw = (string)(($this->fetcher)($url)['xml'] ?? '');
+        else {
+            $c = curl_init($url);
+            curl_setopt_array($c,[CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_MAXFILESIZE=>100000]);
+            $raw = (string)curl_exec($c);
+            if (curl_getinfo($c,CURLINFO_RESPONSE_CODE) !== 200) return null;
+        }
+        if (!preg_match("/time=['\"](\d{4}-\d\d-\d\d)['\"]/",$raw,$day)) return null;
+        preg_match_all("/currency=['\"]([A-Z]{3})['\"] rate=['\"](\d+(?:\.\d+)?)['\"]/",$raw,$m,PREG_SET_ORDER);
+        $out = ['EUR'=>1.0];
+        foreach ($m as [,$k,$v]) if ((float)$v > 0) $out[$k] = (float)$v;
+        return isset($out['KRW'],$out['USD']) ? ['date'=>$day[1],'rates'=>$out] : null;
+    }
+
     private function cached(string $part, int $ttl): ?array
     {
         $key = "live.$part";

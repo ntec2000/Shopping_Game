@@ -158,7 +158,7 @@ final class App
         $this->admin->events = $this->events;
         $this->bidding = new Services\Bidding($db,$cfg,$ledger,$this->auctionMeta);
         $this->liveFeed = new Services\LiveFeed($db,$this->events);
-        $this->karaoke = new Services\Karaoke($db);
+        $this->karaoke = new Services\Karaoke($db); $this->openPolls = new Services\OpenPolls($db);
     }
 
     private Services\Plans $plans;
@@ -166,6 +166,7 @@ final class App
     public Services\Bidding $bidding;
     public Services\LiveFeed $liveFeed;
     public Services\Karaoke $karaoke;
+    public Services\OpenPolls $openPolls;
     private Services\Activity $activity;
     public Services\Mall $mall;
     public Services\MallQueue $queue;
@@ -228,9 +229,15 @@ final class App
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/news') return [200, $this->news->feed(), ['Cache-Control' => 'public, max-age=60']]; // 공개: 한 줄 뉴스 티커
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/events') return [200, $this->events->feed($req->query), ['Cache-Control' => 'public, max-age=300']]; // 공개: 전국 공연·행사 (서버 캐시)
             if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/live') return [200,$this->liveFeed->feed()];
+            if ($req->method === 'GET' && rtrim($req->path,'/') === '/v1/feed/rates') return [200,$this->liveFeed->rates()];
             $this->guardFeature($req->path);
             $uid = $this->auth->userId($req);
             $this->moderation->assertAllowed($uid);
+            if (preg_match('#^/v1/open-polls(?:/([0-9a-f]{12})(?:/(vote|close|remove))?)?/?$#D', $req->path, $m)) { // 오픈 투표
+                $pid = $m[1] ?? ''; $act = $m[2] ?? '';
+                if ($req->method === 'GET' && $act === '') return [200, $pid === '' ? ['items' => $this->openPolls->mine($uid)] : $this->openPolls->view($uid, $pid)];
+                if ($req->method === 'POST' && ($pid === '' || $act !== '')) return [200, match ($act) { '' => $this->openPolls->create($uid, $req->json()), 'vote' => $this->openPolls->vote($uid, $pid, $req->json()['pick'] ?? null), 'close' => $this->openPolls->close($uid, $pid), 'remove' => $this->openPolls->remove($uid, $pid) }];
+            }
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/karaoke/search') return [200, $this->karaoke->search($uid, (string) ($req->query['q'] ?? ''))]; // 노래방 반주 찾기
             if (rtrim($req->path, '/') === '/v1/karaoke/book') { if ($req->method === 'GET') return [200, $this->karaoke->book($uid)]; if ($req->method === 'POST') return [200, $this->karaoke->grow(($b = $req->json())['list'] ?? null, $b['ids'] ?? null, ($b['last'] ?? false) === true)]; } // 노래방 곡 목록
             if ($req->method === 'POST' && rtrim($req->path, '/') === '/v1/karaoke/refresh') return [200, $this->karaoke->refresh(microtime(true) + 12)]; // 하루에 한 번만 실제로 돈다
