@@ -8,6 +8,7 @@ import { routeOn } from './features.ts';
 import { openModal } from './modal.ts';
 import { lucide } from './lucide.ts';
 import { TALK } from '../talk/flag.ts';
+import type { Sky } from './city-weather.ts';
 import { pool, readPlan, SCREENS, shown, WIDGETS, type Plan, type Screen } from './widget-data.ts';
 import './widgets.css';
 
@@ -23,8 +24,12 @@ const need = () => { if (!client) throw new Error('login'); return client; };
 /** 위젯마다 안쪽을 채운다. 돌려준 것이 비면 '아직 없어요' */
 const FILL: Record<string, (box: HTMLElement) => Promise<Child[]>> = {
   async weather() {
-    if (TALK) try { const m = await import('./city-weather.ts'), c = await m.cityWeather(m.myCities()[0]!), a = c.hours[0]!, d = c.days[0]!, { art } = await import('./art.ts'); return [art(a.sky, 52), big(`${Math.round(a.temp)}°`), sub(`${tr(m.CITIES[c.city]!)} ${tr(a.text)}`), sub(raw(`${Math.round(d.max)}° / ${Math.round(d.min)}°`))]; } catch { /* 아래 한 줄 소식의 서울 날씨로 */ }
-    const w = (await (await import('./livebar.ts')).liveFeed())?.weather; if (!w) return []; const { art } = await import('./art.ts'); return [art(w.sky, 52), big(`${Math.round(w.temp)}°`), sub(`${w.city} ${w.text}`), w.pm10 != null ? sub(tr('미세먼지'), ` ${w.pm10Grade ?? ''} ${w.pm10}`) : null]; },
+    const { arrow, skyArt } = await import('./sky-art.ts'), m = await import('./city-weather.ts'), now = Date.now(), deg = (n: number) => `${Math.round(n) || 0}°`, top = (t: number, sky: Sky, text: string) => [skyArt(sky, 60, m.isNight(now), text), big(deg(t))];
+    if (TALK) try {
+      const c = await m.cityWeather(m.myCities()[0]!), a = c.hours[0]!, d = m.todayOf(c.days, now), edge = (k: string, v: number, up: boolean) => h('span', { role: 'img', 'aria-label': `${tr(k)} ${deg(v)}` }, arrow(up), raw(deg(v)));
+      return [...top(a.temp, a.sky, a.text), sub(`${tr(m.CITIES[c.city]!)} ${tr(a.text)}`), h('small', { class: 'wgt-edge num' }, edge('최고 기온', d.max, true), edge('최저 기온', d.min, false))];
+    } catch { /* 아래 한 줄 소식의 서울 날씨로 */ }
+    const w = (await (await import('./livebar.ts')).liveFeed())?.weather; if (!w) return []; return [...top(w.temp, w.sky, w.text), sub(`${w.city} ${w.text}`), w.pm10 != null ? sub(tr('미세먼지'), ` ${w.pm10Grade ?? ''} ${w.pm10}`) : null]; },
   async clock(box) {
     const [{ clockFace }, { cityOf, clockOf }] = await Promise.all([import('./clock-face.ts'), import('../talk/cities.ts')]), lang = locale(), list = (get('kkb-cities') || 'KR:Seoul,JP:Tokyo,CN:Beijing,US:New York').split(',').map(cityOf).filter((x) => x !== undefined).slice(0, 4);
     box.classList.add(`cf-${get('kkb-clock-face') || 'steel'}`);
