@@ -169,7 +169,8 @@ export function myInfoPage(): Page {
     return h('div', { class: 'wel-page' }, h('section', { class: 'sheet talk-ask' }, h('h2', {}, '내 프로필'), ...profileForm(c, '저장', () => toast('프로필을 저장했어요'))), form, choice, about,
       h('section', { class: 'sheet talk-ask' }, h('h2', {}, '약관과 개인정보처리방침'), at ? h('p', { class: 'muted' }, tr('{0}에 동의했어요.').replace('{0}', day(at))) : h('span', { hidden: true }),
         h('div', { class: 'wel-docs' }, ...(Object.keys(TITLES) as DocKind[]).map((k) => h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => openDoc(k) }, TITLES[k]))),
-        h('p', { class: 'muted' }, '동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.'), actBtn('탈퇴하기', 'btn--ghost btn--block', async () => (await import('../ui/withdraw.ts')).openWithdraw())));
+        actBtn('개인정보 요청', 'btn--ghost btn--block', async () => (await import('../talk/data-ask.ts')).openDataAsk()),
+        h('p', { class: 'muted' }, '필수 동의를 거두려면 탈퇴해 주세요. 탈퇴하면 계정과 정보가 지워지고 되돌릴 수 없어요.'), actBtn('탈퇴하기', 'btn--ghost btn--block', async () => (await import('../ui/withdraw.ts')).openWithdraw())));
   };
   return talkPage('개인정보와 약관', (c) => [box ??= build(c)]);
 }

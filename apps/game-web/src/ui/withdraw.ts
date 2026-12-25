@@ -27,14 +27,13 @@ export function openLogout() {
 export function openWithdraw() {
   let why = '', note = '';
   const body = h('div', { class: 'sheet talk-ask lv-ask' }), m = openModal(body, { label: '탈퇴' });
-  const stay = (label: string) => h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, label), on = (label: string, run: () => void) => h('button', { type: 'button', class: 'lv-next', onclick: run }, label);
+  const two = (stay: string, label: string, run: () => void) => h('div', { class: 'lv-two' }, h('button', { type: 'button', class: 'btn btn--line', onclick: () => m.close() }, stay), h('button', { type: 'button', class: 'btn btn--line', onclick: run }, label)); // 두 단추는 크기와 색이 같다: 탈퇴를 어렵게 보이지 않게
   const steps = (n: number) => h('p', { class: 'lv-step' }, `${n} / 3`);
-  const first = () => body.replaceChildren(steps(1), h('h2', {}, '정말 탈퇴하시겠어요?'), h('p', {}, '탈퇴하면 포인트, 할인권, 게임 기록과 톡 계정이 모두 사라지고 되돌릴 수 없어요.'), h('p', { class: 'muted' }, '잠시 쉬고 싶다면 로그아웃만 해도 돼요. 기록은 그대로 남아요.'), stay('계속 쓸게요'), on('탈퇴 계속하기', second));
+  const first = () => body.replaceChildren(steps(1), h('h2', {}, '정말 탈퇴하시겠어요?'), h('p', {}, '탈퇴하면 포인트, 할인권, 게임 기록과 톡 계정이 모두 사라지고 되돌릴 수 없어요.'), h('p', { class: 'muted' }, '잠시 쉬고 싶다면 로그아웃만 해도 돼요. 기록은 그대로 남아요.'), two('계속 쓸게요', '탈퇴 계속하기', second));
   const second = () => {
     const box = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: '더 알려 주실 말이 있으면 적어 주세요. 이름과 연락처는 적지 마세요.', 'aria-label': '더 알려 주실 말', oninput: () => { note = box.value; } }); box.value = note;
-    const next = on('다음', () => { m.close(); void lastStep(why, note); }) as HTMLButtonElement; next.disabled = !why;
-    body.replaceChildren(steps(2), h('h2', {}, '떠나는 이유를 알려 주세요'), h('p', { class: 'muted' }, '누가 썼는지 남기지 않고, 앱을 고치는 데만 참고해요.'),
-      h('div', { class: 'lv-why', role: 'radiogroup', 'aria-label': '떠나는 이유' }, ...WHY.map(([id, name]) => h('label', {}, h('input', { type: 'radio', name: 'why', value: id, checked: why === id, onchange: () => { why = id; next.disabled = false; } }), h('span', {}, name)))), box, stay('그만두고 계속 쓸게요'), next);
+    body.replaceChildren(steps(2), h('h2', {}, '떠나는 이유를 알려 주세요'), h('p', { class: 'muted' }, '고르지 않아도 돼요. 누가 썼는지 남기지 않고, 앱을 고치는 데만 참고해요.'),
+      h('div', { class: 'lv-why', role: 'radiogroup', 'aria-label': '떠나는 이유' }, ...WHY.map(([id, name]) => h('label', {}, h('input', { type: 'radio', name: 'why', value: id, checked: why === id, onchange: () => { why = id; } }), h('span', {}, name)))), box, two('계속 쓸게요', '다음', () => { m.close(); void lastStep(why || 'skip', note); }));
   };
   first();
 }

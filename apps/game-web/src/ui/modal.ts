@@ -16,6 +16,13 @@ export function openModal(content: HTMLElement, opts: { label: string; onClose?:
     opts.onClose?.(); prev?.focus?.();
   };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && opts.closable !== false && [...document.querySelectorAll('.mdl:not(.is-out)')].at(-1) === root) close(); }; // 창이 겹치면 맨 위 것만
+  /** Tab으로 창 밖의 가려진 화면에 가지 않게, 끝에서 처음으로 돈다 */
+  const trap = (e: KeyboardEvent) => {
+    if (e.key !== 'Tab') return;
+    const all = [...box.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,summary,iframe,video[controls],[contenteditable=true],[tabindex]:not([tabindex="-1"])')].filter((v) => !v.matches(':disabled') && v.tabIndex >= 0 && v.getClientRects().length > 0), first = all[0], last = all.at(-1), now = document.activeElement;
+    if (!first || !last) { e.preventDefault(); box.focus(); } else if (e.shiftKey ? now === first || now === box : now === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  };
+  root.addEventListener('keydown', trap);
   x.addEventListener('click', close);
   root.addEventListener('click', (e) => { if (e.target === root && opts.closable !== false) close(); });
   document.addEventListener('keydown', key);

@@ -57,7 +57,7 @@ export function alertsView(c: MatrixClient, ad: (n: number) => HTMLElement, face
       if ((i + 1) % 10 === 0) rows.push(h('li', { class: 'al-ad' }, h('small', { class: 'al-adtag' }, '광고'), ad(Math.floor(i / 10))));
     });
     const offs = h('details', { class: 'k-part al-set' }, h('summary', {}, '종류별 알림 설정'), ...(Object.keys(KINDS) as Kind[]).map((k) => { const cb = h('input', { type: 'checkbox', checked: !kept.off.includes(k), onchange: () => { const x = load(); x.off = cb.checked ? x.off.filter((y) => y !== k) : [...x.off, k]; save(x); draw(); } }) as HTMLInputElement; return h('label', {}, cb, KINDS[k]); }));
-    set(box, h('div', { class: 'pc-pills', role: 'tablist', 'aria-label': '알림 종류' }, chip('', '모두'), ...(Object.keys(KINDS) as Kind[]).map((k) => chip(k, KINDS[k]))),
+    set(box, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '알림 종류' }, chip('', '모두'), ...(Object.keys(KINDS) as Kind[]).map((k) => chip(k, KINDS[k]))),
       rows.length ? h('ul', { class: 'al-list' }, ...rows) : h('div', { class: 'al-empty' }, h('b', {}, '새 알림이 없어요.'), h('p', {}, pick ? tr('다른 종류를 눌러 보세요.') : tr('댓글, 좋아요, 1촌 신청, 방명록, 문의, 메시지가 오면 여기에 모여요.'))), offs);
     const k = load(); k.seen = Math.max(k.seen, ...all.map((a) => a.ts), 0); save(k); // 본 것으로
   };

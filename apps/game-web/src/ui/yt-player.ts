@@ -3,6 +3,7 @@
  * 바깥 스크립트를 앱에 넣지 않으려고 공식 iframe이 주고받는 알림(postMessage)만 쓴다. 알림이 안 오는 기기에서는 화면의 '다음 곡' 단추로 넘긴다.
  */
 import { h } from './dom.ts';
+import { outsideGate, outsideOk } from './outside.ts';
 
 const HOST = 'https://www.youtube-nocookie.com';
 export type YtEvent = { kind: 'end' | 'play' | 'pause' } | { kind: 'error'; code: number } | { kind: 'list'; ids: string[] };
@@ -10,7 +11,7 @@ export type YtEvent = { kind: 'end' | 'play' | 'pause' } | { kind: 'error'; code
 export const ytWhy = (code: number) => code === 101 || code === 150 ? '영상 주인이 다른 앱에서 트는 것을 막아 둔 영상이에요.' : code === 100 ? '지워졌거나 비공개인 영상이에요.' : code === 153 ? '유튜브가 이 앱의 주소를 확인하지 못했어요. 앱을 새로 고쳐 주세요.' : code === 2 ? '영상 주소가 맞지 않아요.' : '이 기기에서 틀 수 없는 영상이에요.';
 
 export function ytPlayer(on: (e: YtEvent) => void) {
-  const el = h('div', { class: 'yt' }); let frame: HTMLIFrameElement | null = null, at = 0, atWhen = 0, playing = false, hello = 0, heard = false, listing = false, was = -2, rate = 1, loud = 100;
+  const el = h('div', { class: 'yt' }); let frame: HTMLIFrameElement | null = null, said = false, at = 0, atWhen = 0, playing = false, hello = 0, heard = false, listing = false, was = -2, rate = 1, loud = 100;
   const say = (func: string, args: unknown[] = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), HOST);
   const got = (m: MessageEvent) => {
     if (m.origin !== HOST || !frame || m.source !== frame.contentWindow || typeof m.data !== 'string') return;
@@ -26,6 +27,7 @@ export function ytPlayer(on: (e: YtEvent) => void) {
   const time = () => at + (playing ? (performance.now() - atWhen) / 1000 * rate : 0);
   function open(path: string, title: string, auto: boolean) {
     clearInterval(hello); heard = false;
+    if (!said && !outsideOk()) { el.replaceChildren(outsideGate(() => { said = true; open(path, title, auto); return frame!; })); return; } // 한 번 허락하면 이 화면에서는 다음 곡부터 묻지 않는다
     frame = h('iframe', { title, src: `${HOST}/embed/${path}${new URLSearchParams({ enablejsapi: '1', origin: location.origin, ...(auto ? { autoplay: '1' } : {}), playsinline: '1', rel: '0' })}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }) as HTMLIFrameElement;
     frame.addEventListener('load', () => { let n = 0; hello = window.setInterval(() => { if (++n > 40) clearInterval(hello); frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), HOST); }, 250); });
     el.replaceChildren(frame);

@@ -1,6 +1,7 @@
 /** 꾸민 글: 문단과 글 조각(굵게·기울임·밑줄·크기·색·형광펜·링크). 서버 계약 docs/API-RICH-CONTENT.md와 같은 모양.
  *  HTML을 저장하지 않고, 그릴 때도 textContent와 style만 쓴다 */
 import { h, raw } from './dom.ts';
+import { outsideGate } from './outside.ts';
 
 /** 톡 글에 꾸민 글을 함께 담는 이벤트 키. body에는 같은 글이 그대로 있어 다른 앱에서도 읽힌다 */
 export const RICH = 'com.kkakkabatalk.rich';
@@ -70,7 +71,7 @@ const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => voi
 };
 export const cardNode = (c: CardRef) => h('a', { class: 'rich-card', href: cardHref(c), 'data-t': c.t, 'data-id': c.id, contenteditable: 'false' }, h('small', {}, CARD_NAME[c.t]), h('b', {}, c.name));
 /** 글 사이 유튜브 영상: 번호로 만든 공식 주소만 쓰고, 플레이어에 꼭 필요한 것만 열어 준다 */
-export const ytFrame = (id: string) => h('iframe', { title: '유튜브 영상', loading: 'lazy', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`, sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups', allow: 'encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+export const ytFrame = (id: string) => outsideGate(() => h('iframe', { title: '유튜브 영상', loading: 'lazy', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`, sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups', allow: 'encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
 export const ytLink = (id: string) => `https://youtu.be/${id}`;
 /** 꾸민 글을 화면 요소로. 목록 문단이 이어지면 한 목록으로 묶는다. photo가 없으면 글 사이 사진은 건너뛴다 */
 export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string, shown: string) => void, photo?: (url: string) => HTMLElement): HTMLElement {
