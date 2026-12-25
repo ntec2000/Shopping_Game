@@ -35,7 +35,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -70,7 +70,7 @@ final class Admins
                 $r = FraudCases::set($this->cfg['dir'], $me, $q['no'], $q['status'], is_string($q['note'] ?? null) ? $q['note'] : '', $now);
                 if ($r[0] === 200) $this->edit(fn (array $x) => self::note($x, $now, $me, 'fraud', '', $q['no'] . ' ' . $q['status'])); return $r; }
             if ($do === 'sales') return [200, ['shops' => Care::sales($this->cfg['dir'])]];
-            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'square', 'widgets', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
+            if (in_array($do, ['members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'help'], true)) return $this->desk($do, $q, $me, $role, $all, $now);
 
             if ($do === 'release') { // 남이 먼저 적은 이름과 전화번호를 풀어 준다
                 $plain = Person::plain($q['name'] ?? null, $q['phone'] ?? null);
@@ -182,8 +182,8 @@ final class Admins
         if (strlen($secret) < 32) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
         $doc = $q['doc'] ?? null;
         $act = $q['act'] ?? 'view'; // 할 일까지 묶어 보기 표로 지우지 못하게
-        // 대상: 등록증 번호(보기·확인·지우기) 또는 'lineads'(광고줄 저장: 모든 회원에게 보이는 링크라서)
-        $ok = $doc === 'lineads' ? $act === 'save' : is_string($doc) && preg_match('/^[a-f0-9]{32}$/D', $doc) === 1 && in_array($act, ['view', 'check', 'remove'], true);
+        // 대상: 등록증 번호(보기·확인·지우기) 또는 'lineads'(광고줄 저장: 모든 회원에게 보이는 링크라서), 'settings'(운영 설정 저장: 포인트와 기능이 한꺼번에 바뀌어서)
+        $ok = $doc === 'lineads' || $doc === 'settings' ? $act === 'save' : is_string($doc) && preg_match('/^[a-f0-9]{32}$/D', $doc) === 1 && in_array($act, ['view', 'check', 'remove'], true);
         if (!$ok) return [422, self::err('BAD_DOC', '대상과 할 일을 확인해 주세요')];
         $payload = rtrim(strtr(base64_encode((string) json_encode(['a' => $me, 'd' => $doc, 'w' => $act, 'e' => $now + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '=');
         return [200, ['ticket' => $payload . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $payload, $secret)]];
@@ -205,7 +205,13 @@ final class Admins
             foreach (glob($d . '/*.json') ?: [] as $f) { $v = json_decode((string) @file_get_contents($f), true); if (($v['day'] ?? null) === gmdate('Ymd', $now) && is_int($v['count'] ?? null)) $ai += $v['count']; }
         }
         $wait = $x['review'] ? count(array_filter($this->rooms()['shops'] ?? [], fn ($s) => $s['state'] === 'wait')) : 0;
-        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'helpsWaiting' => Care::waiting($this->cfg['dir']), 'tips' => Care::tips($this->cfg['dir'], $now), 'policy' => ['ai' => $x['ai'], 'support' => $x['support'], 'review' => $x['review'], 'talkOnly' => $x['talkOnly'], 'inviteOnly' => $x['inviteOnly'], 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
+        return [200, $o + ['week' => $new === null ? null : $week, 'today' => $seen === null ? null : count($seen), 'aiToday' => $ai, 'shopsWaiting' => $wait, 'helpsWaiting' => Care::waiting($this->cfg['dir']), 'tips' => Care::tips($this->cfg['dir'], $now), 'policy' => ['ai' => $x['ai'], 'support' => $x['support'], 'review' => $x['review'], 'talkOnly' => $x['talkOnly'], 'inviteOnly' => $x['inviteOnly'], 'limits' => $this->limits($x['limits']), 'fee' => (object) $x['fee'], 'words' => (object) $x['words']]]];
+    }
+    /** 지금 쓰이는 AI 한도(관리자가 정한 값이 먼저) */
+    private function limits(array $set): array
+    {
+        $a = Desk::aiCfg(is_array($this->cfg['ai'] ?? null) ? $this->cfg['ai'] : [], $set);
+        return ['aiMinute' => (int) ($a['perMinute'] ?? 6), 'aiDay' => (int) ($a['perDay'] ?? 100)] + (is_array($a['cloud'] ?? null) ? ['cloudDay' => (int) ($a['cloud']['perDay'] ?? 500)] : []);
     }
     /** 이 시각 뒤의 값(밀리초)만. shortcut: 최근 1,000명까지만 센다, 하루 가입이나 사용자가 그보다 많아지면 DB에서 센다 @return ?list<int> */
     private function since(string $by, int $ms): ?array
@@ -284,6 +290,13 @@ final class Admins
             if (($s = Desk::support($q, $all)) === null) return $bad;
             Desk::edit($dir, fn (array $x) => ['support' => $s[0]] + $x);
             return $done($s[0]['user'] ?? '끔');
+        }
+        if ($do === 'company' || $do === 'signup' || $do === 'limits') { // 회사 정보, 가입할 때 묻는 것, AI 한도
+            if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+            if (($v = [Desk::class, $do]($q['v'] ?? null)) === null) return $bad;
+            $was = [];
+            Desk::edit($dir, function (array $x) use ($do, $v, &$was) { $was = $x[$do] ?? []; return [$do => $v] + $x; });
+            return $done(implode(', ', array_keys(array_filter($v, fn ($n, $k) => $n !== ($was[$k] ?? null), ARRAY_FILTER_USE_BOTH)))); // 어느 칸을 바꿨는지만 남긴다
         }
         if ($do === 'notice' || $do === 'notice-del') {
             $id = $q['id'] ?? null;

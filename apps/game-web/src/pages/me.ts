@@ -1,3 +1,4 @@
+import { shownNum } from '../ui/shown.ts';
 import { nickCard } from '../ui/nick.ts';
 import { levelBadge } from '../market/widgets.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
@@ -76,7 +77,7 @@ export function mePage(): Page {
       ...(TALK ? [['일과 모임', [['#/ai', 'AI 비서', '묻기·다듬기·번역·요약'], ['#/memo', '회의·녹음 정리', '받아 적기, 핵심 정리, 파일 저장'], ['#/membership', '월정액 회원', '낙찰 할인과 회원 할인권'], ['#/pay', '결제 내역', '월정액과 환불'], ['#/interests', '내 관심사', '맞춤 소식과 광고 정하기'], ['#/shops?do=ask', '일 맡기기', '청소·수리·과외 견적 받기'], ['#/work?do=clock', '출퇴근 기록', '출근·퇴근과 한 달 근무표'], ['#/work', '업무 공간', '할 일·결재·출퇴근·회의실'], ['#/club', '커뮤니티', '모임과 게시판'], ['#/shorts', '짧은 영상', '친구와 모임의 1분 영상']]],
         ['내 기록과 도구', [['#/namecards', '명함', '찍어서 모으고 QR로 건네기'], ['#/ledger', '가계부', '영수증과 한 달 예산'], ['#/pets', '반려동물', '몸무게·산책·예방접종'], ['#/garden', '습관 정원', '지킨 날만큼 자라는 화분'], ['#/plants', '식물 일지', '물 주는 날과 자란 사진'], ['#/diary', '하루 기록', '기분과 한 줄 일기'], ['#/interpret', '통역 대화', '번갈아 말하면 옮겨 줘요'], ['#/music', '음악', '쉴 때와 집중할 때'], ['#/simple', '쉬운 화면', '큰 글자와 도움 부르기']]],
         ['선물·꾸미기', [['#/gifts', '선물함', '받은 포인트와 할인권'], ['#/emoticons', '이모티콘 샵', '포인트로 받기'], ['#/donate', '기부와 응원', '회사가 대신 기부해요'], ['#/ticker', '흐르는 소식 고르기', '뉴스·날씨·행사']]]] as [string, Link[]][] : []),
-      ['쇼핑·경매', [['#/orders', '내 주문', '매장 픽업 예약'], ['#/favorites', '찜', '단골 매장 소식'], ['#/nearby', '동네 매장', '지역별로 보기'], ['#/stamps', '단골 스탬프', '10개면 1,000P'],
+      ['쇼핑·경매', [['#/orders', '내 주문', '매장 픽업 예약'], ['#/favorites', '찜', '단골 매장 소식'], ['#/nearby', '동네 매장', '지역별로 보기'], ['#/stamps', '단골 스탬프', `${shownNum('rules.stampGoal', 10)}개면 ${shownNum('rules.stampPoints', 1000)}P`],
         TALK ? ['#/live', '실시간 경매', '15분마다 열려요'] : null, ['#/deals', '가격 제안과 견적', '즉시 구매·역경매'], ['#/mybox', '내 경매함', '관심 경매·낙찰 기록']]],
       ['재미', [TALK ? ['#/fortune', '운세', '오늘의 운세와 다양한 풀이'] : null, TALK ? ['#/lotto', '행운 번호', '번호 조합과 지난 기록 분석'] : null, ['#/ranking', '주간 랭킹', 'TOP 10'], ['#/badges', '내 배지', '놀면서 모은 기록']]],
       ['사장님', [['#/owner', '사장님 화면', '광고·경품·타임세일 신청'], ['#/ad-info', '매장 광고 안내', '사장님용 · 1P = 1원']]],
@@ -101,7 +102,7 @@ export function mePage(): Page {
           h('span', {}, CAT[k] ?? k), h('span', { class: 'catbars__bar', 'aria-hidden': 'true' }, fill),
           h('span', { class: 'num' }, `${fmtNum(v.earned)}/${fmtNum(v.cap)}`));
       }))),
-      h('p', { class: 'muted' }, '종류마다 하루 한도가 있고, 모두 합쳐 하루 50,000P까지 모여요. 출석 포인트와 7일 출석 보너스는 따로예요.'));
+      h('p', { class: 'muted' }, `종류마다 하루 한도가 있고, 모두 합쳐 하루 ${shownNum('daily.total', 50000)}P까지 모여요. 출석 포인트와 7일 출석 보너스는 따로예요.`));
   }
   function couponBox(sum: RewardSummary, list: Coupon[]) {
     return h('section', { class: 'sheet', 'aria-labelledby': 'me-cp' },

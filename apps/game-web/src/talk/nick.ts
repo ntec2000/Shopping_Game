@@ -58,8 +58,8 @@ export async function dropNick(c: MatrixClient): Promise<string | null> {
   return old;
 }
 
-/** 이름과 전화번호를 내 것으로 적는다. 다른 계정이 쓰고 있으면 code가 DUPLICATE인 오류. 서버에 아직 없으면(404) 그냥 지나간다 */
-export const claimPerson = (c: MatrixClient, name: string, phone: string, first = false) => ask({ person: { name, phone, first } }, c.session.token);
+/** 이름과 전화번호를 내 것으로 적는다. birth를 주면 서버가 관리자가 정한 가입 항목과 만 14세를 확인한다(생년월일은 저장하지 않는다). 다른 계정이 쓰고 있으면 code가 DUPLICATE인 오류. 서버에 아직 없으면(404) 그냥 지나간다 */
+export const claimPerson = (c: MatrixClient, name: string, phone: string, first = false, birth?: string) => ask({ person: { name, phone, first, ...(birth === undefined ? {} : { birth }) } }, c.session.token);
 /** 중복 확인이 생기기 전에 가입한 사람도 앱을 열 때 적어 둔다. 먼저 적은 계정이 있어도 쓰던 계정은 막지 않는다. 이때 온 정보는 옛것일 수 있어 적어 둔 것이 없을 때만 적는다(first) */
 export function keepPerson(c: MatrixClient) {
   const go = () => {

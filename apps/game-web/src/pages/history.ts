@@ -1,3 +1,4 @@
+import { shownNum } from '../ui/shown.ts';
 import { api } from '../api/index.ts';
 import { fmtNum, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -44,7 +45,7 @@ export function historyPage(): Page {
           h('ul', { class: 'how' },
             h('li', {}, '포인트는 현금으로 바꿀 수 없어요. 출금과 송금도 할 수 없어요.'),
             h('li', {}, '영상은 90% 이상 보면 한 번 적립돼요. 같은 영상은 다시 적립되지 않아요.'),
-            h('li', {}, '하루 50,000P까지 모을 수 있고(출석 포인트는 별도), 비정상적인 이용이 확인되면 적립이 취소될 수 있어요.'),
+            h('li', {}, `하루 ${shownNum('daily.total', 50000)}P까지 모을 수 있고(출석 포인트는 별도), 비정상적인 이용이 확인되면 적립이 취소될 수 있어요.`),
             h('li', {}, '문의: 까까바 고객센터'))));
     } catch { body.replaceChildren(retryView(load)); }
   }

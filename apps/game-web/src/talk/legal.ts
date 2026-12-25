@@ -1,13 +1,14 @@
 /**
  * 약관과 방침 글. 회사 정보는 company.ts에서 가져온다(빈칸은 "추후 기재"로 보인다).
+ * 글은 볼 때마다 새로 만든다: 총괄 관리자가 바꾼 회사 정보와 가입 항목이 바로 보인다.
  * 글을 고치면 ui/access-gate.ts의 TERMS_V도 올린다: 다음에 열 때 모두 다시 동의한다.
  * 바탕: 공정거래위원회 전자상거래 표준약관의 구성과 2026-12-20에 시행 중인 개인정보 보호법, 정보통신망법, 위치정보법, 전자상거래법.
  */
-import { CO } from '../company.ts';
+import { CO, SIGN, type SignKey } from '../company.ts';
 export { CO };
 const START = '2026년 12월 20일';
 const v = (x: string) => x || '추후 기재';
-const COMPANY = `- 상호: ${CO.name}
+const company = () => `- 상호: ${CO.name}
 - 대표자: ${v(CO.ceo)}
 - 주소: ${v(CO.address)}
 - 사업자등록번호: ${v(CO.bizNo)}
@@ -20,7 +21,15 @@ export const TITLES = { terms: '이용약관', privacy: '개인정보처리방�
 export const DRAFTS: readonly DocKind[] = ['refund', 'cookies'];
 export type DocKind = keyof typeof TITLES;
 /** '# '는 제목, '- '는 목록. 법에 쓰는 글이라 번역하지 않고 한국어 그대로 보여 준다 */
-export const DOCS: Record<DocKind, string> = {
+const ITEM: Record<Exclude<SignKey, 'addr'>, string> = { name: '이름', phone: '전화번호', birth: '생년월일' };
+/** 가입할 때 받는 정보. 총괄 관리자가 정한 필수·선택·받지 않음을 그대로 적는다 */
+function items(): string {
+  const of = (w: 'need' | 'ask') => (Object.keys(ITEM) as (keyof typeof ITEM)[]).filter((k) => SIGN[k] === w).map((k) => ITEM[k]).join(', ');
+  const use = '회원과 만 14세 이상 확인, 같은 이름과 전화번호로 거듭 가입하는지 확인(알아볼 수 없게 바꾼 값으로 비교), 고객 문의 때 본인 확인, 내 명함 미리 채우기, 동네 장터 나이 확인, 생일 표시에 씁니다.';
+  return [of('need') && `- 회원 확인(필수): ${of('need')}. ${use} 탈퇴할 때까지 보관합니다.`, of('ask') && `- 회원 확인 보충(선택): ${of('ask')}. ${use} 지우거나 탈퇴할 때까지 보관합니다.`,
+    SIGN.addr !== 'off' && '- 연락처 보충(선택): 우편번호, 주소. 내 명함 미리 채우기와 고객 문의 처리에 씁니다. 지우거나 탈퇴할 때까지 보관합니다.'].filter(Boolean).join('\n') || '- 회원 확인: 가입할 때 이름, 전화번호, 생년월일, 주소를 받지 않습니다.';
+}
+const write = (): Record<DocKind, string> => ({
   terms: `# 제1조 (목적)
 이 약관은 ${CO.name}(이하 "회사")가 운영하는 까까바톡과 까까바 쇼핑게임(이하 "서비스")을 이용할 때 회사와 이용자의 권리, 의무와 책임사항을 정하는 것을 목적으로 합니다.
 # 제2조 (정의)
@@ -126,13 +135,12 @@ export const DOCS: Record<DocKind, string> = {
 - 회사와 이용자 사이의 소송은 민사소송법에 따른 관할법원에 제기합니다. 전자상거래 분쟁의 소송은 제소 당시 이용자의 주소, 주소가 없으면 거소를 관할하는 지방법원의 전속관할로 합니다.
 - 이 약관과 소송에는 대한민국 법을 적용합니다.
 # 회사 정보
-${COMPANY}
+${company()}
 # 부칙
 이 약관은 ${START}부터 시행합니다.`,
   privacy: `${CO.name}(이하 "회사")는 개인정보 보호법 제30조에 따라 이용자의 개인정보를 보호하고 관련 고충을 신속하게 처리하기 위하여 이 방침을 정하여 공개합니다. 까까바톡과 까까바 쇼핑게임에 함께 적용합니다.
 # 1. 동의를 받아 처리하는 개인정보
-- 회원 확인(필수): 이름, 전화번호, 생년월일. 회원과 만 14세 이상 확인, 같은 이름과 전화번호로 거듭 가입하는지 확인(알아볼 수 없게 바꾼 값으로 비교), 고객 문의 때 본인 확인, 내 명함 미리 채우기, 동네 장터 나이 확인, 생일 표시에 씁니다. 탈퇴할 때까지 보관합니다.
-- 연락처 보충(선택): 우편번호, 주소. 내 명함 미리 채우기와 고객 문의 처리에 씁니다. 지우거나 탈퇴할 때까지 보관합니다.
+${items()}
 - 프로필 이력(선택): 회원이 직접 적은 직함, 경력, 학력, 자격증, 보유 기술. 내 스토리를 볼 수 있는 회원에게 보여 주는 데 씁니다. 지우거나 탈퇴할 때까지 보관하고, 지운 내용의 원문은 7일 뒤 삭제합니다.
 - 사람 찾기에 나오기(선택, 19세 이상): 이름, 프로필 사진, 직함, 분야, 보유 기술. 다른 회원이 직함과 기술로 나를 찾게 하는 데 쓰며, 켠 동안 모든 회원이 볼 수 있습니다. 끄거나 탈퇴할 때까지 보관합니다.
 - 생일 공개(선택): 생일의 월과 일. 친구에게 생일을 알리는 데 쓰며, 같은 대화방에 있는 사람만 볼 수 있습니다. 태어난 해는 보이지 않습니다. 공개를 끄거나 탈퇴할 때까지 보관합니다.
@@ -242,7 +250,7 @@ ${COMPANY}
 # 제10조 (분쟁의 조정)
 위치정보와 관련한 분쟁은 방송미디어통신위원회에 재정을 신청하거나 개인정보 분쟁조정위원회에 조정을 신청할 수 있습니다.
 # 제11조 (회사의 상호와 연락처)
-${COMPANY}
+${company()}
 - 위치정보 관리책임자: ${v(CO.officer)} (대표자)
 # 부칙
 이 약관은 ${START}부터 시행합니다.`,
@@ -309,4 +317,5 @@ ${START}부터 시행합니다.`,
 - ${v(CO.name)}, 전자우편 ${v(CO.email)}
 # 시행
 이 글은 법률 확인을 마친 날부터 확정합니다.`,
-};
+});
+export const DOCS = Object.defineProperties({}, Object.fromEntries((Object.keys(TITLES) as DocKind[]).map((k) => [k, { enumerable: true, get: () => write()[k] }]))) as Record<DocKind, string>;

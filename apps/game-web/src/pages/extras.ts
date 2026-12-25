@@ -1,3 +1,4 @@
+import { shownNum } from '../ui/shown.ts';
 import { blank } from '../ui/blank.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { today } from '../ui/today.ts';
@@ -76,7 +77,7 @@ export const rankingPage = () => page('랭킹', async (el, reload) => {
         : h('p', { class: 'muted' }, `아직 ${PERIOD[rankPeriod]} 기록이 없어요. 첫 번째 주인공이 되어 보세요!`),
       h('p', { class: 'rk-me' }, r.me.rank ? `내 순위 ${fmtNum(r.me.rank)}위 · ${fmtNum(r.me.points)}P` : `${PERIOD[rankPeriod]} 포인트를 모으면 순위가 나와요`),
       r.me.rank && r.me.rank <= 10 ? h('p', { class: 'tag' }, '🏅 TOP10 배지 후보') : null),
-    h('p', { class: 'notice' }, featureOn('rankBonus') ? '닉네임이 없으면 아이디를 가려서 보여 줘요. 지난주 1~3위에게 포인트 보너스(1,000·500·300P)를 드려요. 현금·상품은 없어요.' : '랭킹은 재미로 보는 기록이에요. 닉네임으로 보이고(없으면 아이디를 가림), 순위에 따른 상금은 없어요.'));
+    h('p', { class: 'notice' }, featureOn('rankBonus') ? `닉네임이 없으면 아이디를 가려서 보여 줘요. 지난주 1~3위에게 포인트 보너스(${shownNum('rules.rank1', 1000)}·${shownNum('rules.rank2', 500)}·${shownNum('rules.rank3', 300)}P)를 드려요. 현금·상품은 없어요.` : '랭킹은 재미로 보는 기록이에요. 닉네임으로 보이고(없으면 아이디를 가림), 순위에 따른 상금은 없어요.'));
 });
 
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */

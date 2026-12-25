@@ -1,11 +1,13 @@
+import { shown } from '../ui/shown.ts';
 import { APP_FONT } from '../ui/font.ts';
 import { liveOf, PACKS, type LivePack } from './emo-live-data.ts';
 /** 까까바 이모티콘: 직접 그린 캐릭터 열에 표정과 소품을 합쳐 만든다. 그림 파일도 남의 그림도 없다 */
 export const EMOTICON = 'com.kkakkabatalk.emoticon';
 export type Theme = 'day' | 'work' | 'love' | 'meal' | 'hello' | 'cheer' | 'reply' | 'school' | 'trip' | 'play' | 'weather' | 'party' | 'family' | 'deal';
 export const THEME: Record<Theme, string> = { day: '매일', work: '회사', love: '마음', meal: '밥과 가족', hello: '인사', cheer: '응원', reply: '짧은 대답', school: '학교', trip: '나들이', play: '놀이', weather: '날씨', party: '기념일', family: '우리 집', deal: '거래' };
-/** 포인트. 서버 Services/Emoticons.php의 WHO, PRICE와 같아야 한다. 0은 무료 */
+/** 포인트. 처음 값이고, 관리자가 바꾸면 서버가 보낸 값을 쓴다(Services/Emoticons.php의 PRICE와 같은 묶음). 0은 무료 */
 export const PRICE: Record<Theme, number> = { day: 0, hello: 0, cheer: 0, meal: 200, reply: 200, weather: 200, school: 200, family: 200, work: 300, love: 300, trip: 300, play: 300, party: 300, deal: 300 };
+const priceOf = (t: Theme) => PRICE[t] === 0 ? 0 : PRICE[t] === 200 ? shown('rules.emoBasic', 200) : shown('rules.emoSpecial', 300);
 export const WHO: Record<string, string> = { kabi: '까비', posil: '포실이', mungge: '뭉게', kkumul: '꾸물이', mallang: '말랑이', kokkok: '콕콕이', nyang: '냥냥이', tosun: '토순이', gomgom: '곰곰이', ppiyak: '삐약이' };
 export interface EmoSet { id: string; who: string; theme: Theme; name: string; price: number; tone: string; live?: LivePack }
 
@@ -61,7 +63,7 @@ const LINES: Record<Theme, string[]> = {
   family: ['엄마 사랑해요|heart|smile|hearts|hop', '아빠 최고|star|open|thumb|pop', '집에 언제 와?|dot|o|home|sway', '장 보러 가자|happy|smile|bag|hop', '용돈 고마워요|star|open|money|hop', '청소하자|star|smile|spark|shake', '밥 다 됐어|happy|open|bowl|pop', '약 드셨어요?|dot|o|clock|sway', '도착하면 전화해|wide|smile|phone|sway', '아이 재웠어|shut|smile|moon|sway', '우리 가족 최고|happy|open|home|hop', '오래오래 건강하세요|happy|smile|flower|sway'],
   deal: ['아직 있나요?|dot|o|ask|sway', '살게요|star|smile|ok|hop', '팔렸어요|happy|flat|bang|pop', '주문할게요|happy|smile|bag|hop', '택배 보냈어요|star|smile|box|hop', '잘 받았어요|happy|open|box|pop', '감사합니다|happy|smile|flower|sway', '깎아 주세요|heart|sad|money|sway', '예약했어요|dot|smile|clock|hop', '곧 도착해요|star|open|sweat|shake', '마음에 들어요|heart|open|spark|hop', '다음에 또 올게요|happy|smile|hi|sway'],
 };
-const S = (who: string, theme: Theme, name: string, tone: string): EmoSet => ({ id: `${who}-${theme}`, who, theme, name, price: PRICE[theme], tone });
+const S = (who: string, theme: Theme, name: string, tone: string): EmoSet => ({ id: `${who}-${theme}`, who, theme, name, get price() { return priceOf(theme); }, tone });
 const FIRST: readonly EmoSet[] = [
   S('kokkok', 'work', '콕콕이의 회사 생활', '#ffd9c7'), S('mallang', 'love', '말랑이의 고백', '#dcf2cb'), S('kkumul', 'meal', '꾸물이네 밥상', '#ffdcea'), S('kabi', 'work', '까비는 근무 중', '#d8deee'),
   S('mungge', 'love', '뭉게뭉게 마음', '#cfe6ff'), S('posil', 'meal', '포실이 밥 먹자', '#f9e3bd'), S('kkumul', 'love', '꾸물이는 네 편', '#ffd0e2'), S('mallang', 'work', '말랑 직장인', '#e4f5d4'),

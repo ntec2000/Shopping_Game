@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adCheckDue, agreedTo, opted, TERMS_V, welcomed } from '../src/ui/access-gate.ts';
 import { CO, DOCS } from '../src/talk/legal.ts';
-import { BIZ_PAGE } from '../src/company.ts';
+import { bizPage } from '../src/company.ts';
 import { checkInfo, fullAddress, readInfo, under14 } from '../src/talk/terms.ts';
 
 test('동의: 지금 판에 동의하고 끝까지 본 사람만 지나간다', () => {
@@ -27,7 +27,7 @@ test('약관에 서버 이름, 시험·초안 표시, 빈 줄이 없다', () => 
 test('회사 정보: 사업자등록번호 검사 숫자가 맞고 약관에 들어간다', () => {
   const d = [...CO.bizNo.replace(/\D/g, '')].map(Number), w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; // 국세청 검증 규칙
   assert.equal((10 - (w.reduce((s, x, i) => s + x * d[i]!, 0) + Math.floor(d[8]! * 5 / 10)) % 10) % 10, d[9]);
-  assert.ok(BIZ_PAGE.endsWith('=3208803933'));
+  assert.ok(bizPage().endsWith('=3208803933'));
   for (const v of [CO.name, CO.ceo, CO.address, CO.bizNo, CO.mailOrderNo]) assert.ok(DOCS.terms.includes(v) && DOCS.location.includes(v));
 });
 test('광고 받기는 동의하거나 확인한 지 2년마다 다시 묻는다', () => {

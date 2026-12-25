@@ -18,6 +18,7 @@ import { actBtn, client, end, message, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
 import { likes, saveLikes } from '../talk/room-tools.ts';
 import { CO, TITLES, type DocKind } from '../talk/legal.ts';
+import { SIGN, type SignKey } from '../company.ts';
 import { openDoc } from '../talk/legal-view.ts';
 import { checkInfo, INFO, readInfo, under14 } from '../talk/terms.ts';
 import { celebrate } from '../ui/alive.ts';
@@ -59,7 +60,7 @@ function profileForm(c: MatrixClient, label: string, done: () => void) {
     await id.save(); markNamed(c.session.userId); done();
   })];
 }
-const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return !!c.account.get(INFO)?.agreed && !!v.name && !!v.phone; }; // 약관 판이 바뀌어도 넣은 정보는 그대로 둔다
+const infoDone = (c: MatrixClient) => { const v = readInfo(c.account.get(INFO)); return !!c.account.get(INFO)?.agreed && (SIGN.name !== 'need' || !!v.name) && (SIGN.phone !== 'need' || !!v.phone); }; // 약관 판이 바뀌어도 넣은 정보는 그대로 둔다
 /** 같은 이름과 전화번호로 만든 계정이 있을 때. 처음 가입하는 중이면 전에 만든 계정으로 돌아가게 한다 */
 function twice(c: MatrixClient) {
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '이미 가입했어요'), h('p', {}, '같은 이름과 전화번호로 가입한 계정이 이미 있어요.'),
@@ -73,7 +74,7 @@ async function shareBirthday(c: MatrixClient, date: string) {
   const now = await c.profile(c.session.userId), p = readProfileExtra(now.extra), [, m, d] = date.split('-').map(Number);
   await savePublicProfile(c, { links: p.links, status: p.status ?? (now.status ? { text: now.status } : undefined), showcase: p.showcase.map((x) => ({ id: x.id, lv: Number(x.value) })), birthday: date ? { m, d } : undefined });
 }
-/** 이름, 연락처, 생년월일은 꼭, 주소는 선택 */
+/** 이름, 전화번호, 생년월일, 주소. 무엇을 꼭 받을지는 총괄 관리자가 정한다(company.ts의 SIGN). 받지 않기로 한 칸은 묻지 않고, 전에 적은 것은 그대로 둔다 */
 function infoForm(c: MatrixClient, label: string, done: () => void) {
   const old = readInfo(c.account.get(INFO)), prof = (c.account.get(PROFILE2) ?? {}) as { birthday?: { y?: number; m: number; d: number } }, b = prof.birthday;
   const was = b?.y ? `${b.y}-${String(b.m).padStart(2, '0')}-${String(b.d).padStart(2, '0')}` : '';
@@ -84,20 +85,21 @@ function infoForm(c: MatrixClient, label: string, done: () => void) {
   const all = label === '저장' ? null : check('가입한 회원의 추천 친구에 나를 보이기 (선택). 사진과 이름만 보이고 전화번호는 보이지 않아요. 언제든 끌 수 있어요.');
   const find = label === '저장' ? null : check('내 번호로 친구가 나를 찾게 하기 (선택). 내 번호를 저장한 사람의 추천 친구에 내가 나와요. 언제든 끌 수 있어요.'); // 가입할 때만 묻는다. 고치는 곳은 연락처로 친구 찾기
   const ok = check('위 정보를 모으고 쓰는 데 동의해요 (필수)', 'privacy'); ok.box.checked = infoDone(c);
-  const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el);
-  return [row('이름 (실명, 필수)', name), row('전화번호 (필수)', phone), find?.row ?? null, all?.row ?? null, h('div', { class: 'field' }, '생년월일 (필수)', birth.el), show.row, row('우편번호 (선택)', zip), findAddress((a) => { zip.value = a.zip; addr.value = `${a.road}${a.extra}`; addr2.focus(); }), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2),
-    h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. 주소는 비워 두어도 돼요.'), ok.row,
+  const row = (label2: string, el: HTMLElement) => h('label', { class: 'field' }, label2, el), on = (k: SignKey) => SIGN[k] !== 'off', mark = (k: SignKey, need: string, ask: string) => SIGN[k] === 'need' ? need : ask;
+  return [on('name') ? row(mark('name', '이름 (실명, 필수)', '이름 (실명, 선택)'), name) : null, on('phone') ? row(mark('phone', '전화번호 (필수)', '전화번호 (선택)'), phone) : null, on('phone') ? find?.row ?? null : null, all?.row ?? null,
+    ...(on('birth') ? [h('div', { class: 'field' }, mark('birth', '생년월일 (필수)', '생년월일 (선택)'), birth.el), show.row] : []), ...(on('addr') ? [row('우편번호 (선택)', zip), findAddress((a) => { zip.value = a.zip; addr.value = `${a.road}${a.extra}`; addr2.focus(); }), row('주소 (선택)', addr), row('상세 주소 (선택)', addr2)] : []),
+    h('p', { class: 'wel-why' }, '쓰는 곳: 회원과 만 14세 이상 확인, 중복 가입 확인, 고객 문의 때 본인 확인, 내 명함 미리 채우기. 보관: 탈퇴할 때까지. 연락처와 주소는 다른 이용자에게 보이지 않아요. 동의하지 않을 수 있지만 그러면 까까바톡을 쓸 수 없어요. (선택)이라고 적힌 칸은 비워 두어도 돼요.'), ok.row,
     actBtn(label, 'btn--block', async () => {
       const v = checkInfo({ name: name.value, phone: phone.value, zip: zip.value, addr: addr.value, addr2: addr2.value });
-      if (!v.name || !v.phone || !bday()) throw new KitError('invalid', '이름, 전화번호, 생년월일을 모두 적어 주세요.');
-      if (under14(bday())) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
+      if (SIGN.name === 'need' && !v.name || SIGN.phone === 'need' && !v.phone || SIGN.birth === 'need' && !bday()) throw new KitError('invalid', '(필수)라고 적힌 칸을 모두 적어 주세요.');
+      if (bday() && under14(bday())) throw new KitError('invalid', '만 14세 이상만 쓸 수 있어요. 생년월일을 확인해 주세요.');
       if (!ok.box.checked) throw new KitError('invalid', '저장하려면 동의해 주세요.');
-      try { await claimPerson(c, v.name, v.phone); } catch (e) { if ((e as { code?: unknown }).code === 'DUPLICATE') { twice(c); return; } throw e; }
-      if (bday() !== was) { const [y, m, d] = bday().split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: setBirthday(emptyProfile(), m!, d!, y).birthday }); }
-      if (show.box.checked !== shown || shown && bday() !== was) try { await shareBirthday(c, show.box.checked ? bday() : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
+      try { await claimPerson(c, v.name, v.phone, false, bday()); } catch (e) { if ((e as { code?: unknown }).code === 'DUPLICATE') { twice(c); return; } throw e; }
+      if (bday() !== was) { const [y, m, d] = bday().split('-').map(Number); await c.setAccount(PROFILE2, { ...prof, birthday: bday() ? setBirthday(emptyProfile(), m!, d!, y).birthday : undefined }); }
+      const open = show.box.checked && !!bday(); if (open !== shown || shown && bday() !== was) try { await shareBirthday(c, open ? bday() : ''); } catch { toast('생일 공개는 저장하지 못했어요. 나중에 개인정보와 약관에서 다시 해 주세요.', 'err'); } // 선택 항목이라 가입을 막지 않는다
       await c.setAccount(INFO, { ...v, agreed: TERMS_V, at: Date.now() }); // 마지막에 저장한다: 이 기록이 있으면 다 넣은 것으로 본다
       if (all) await (await import('../talk/suggest.ts')).setShowAll(c, all.box.checked).catch(() => toast('추천 친구에 보이기는 저장하지 못했어요. 친구 탭 > 추천 친구에서 다시 골라 주세요.', 'err')); // 고른 대로 저장해 두면 친구 탭에서 다시 묻지 않는다
-      if (find?.box.checked) await (await import('../talk/phonebook.ts')).setFindable(c, true).catch(() => toast('번호로 찾기는 켜지 못했어요. 나중에 연락처로 친구 찾기에서 켜 주세요.', 'err')); // 선택 항목이라 가입을 막지 않는다. 저장한 이름·번호를 쓰므로 뒤에 한다
+      if (find?.box.checked && v.phone) await (await import('../talk/phonebook.ts')).setFindable(c, true).catch(() => toast('번호로 찾기는 켜지 못했어요. 나중에 연락처로 친구 찾기에서 켜 주세요.', 'err')); // 선택 항목이라 가입을 막지 않는다. 저장한 이름·번호를 쓰므로 뒤에 한다
       done();
     })];
 }

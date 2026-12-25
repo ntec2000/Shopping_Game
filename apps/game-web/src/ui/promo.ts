@@ -1,10 +1,11 @@
 // 상단 홍보 문구: 몇 초마다 바꿔 보여 준다. 움직임 줄이기 설정이면 바꾸기만 하고 효과는 뺀다.
+import { shownNum } from './shown.ts';
 import { h } from './dom.ts';
 import { loadInterests, rankByInterest, type Interest } from '../interests/interests.ts';
 
 export const PROMO_LINES: { icon: string; text: string; href: string; tags?: Interest[] }[] = [
   { icon: '🔨', text: '15분마다 실시간 경매가 열려요', href: '#/live' },
-  { icon: '📅', text: '7일 연속 출석하면 70,000P 보너스', href: '#/', tags: ['money'] },
+  { icon: '📅', get text() { return `7일 연속 출석하면 ${shownNum('attendanceWeekBonus', 70000)}P 보너스`; }, href: '#/', tags: ['money'] },
   { icon: '🧠', text: '상식 퀴즈 7만 문제, 맞히면 포인트', href: '#/trivia', tags: ['tech'] },
   { icon: '🎬', text: '까까바 공식 영상 보기', href: '#/video-ads', tags: ['leisure'] },
   { icon: '🏪', text: '동네 매장 할인 소식은 까까바에서', href: '#/play' },

@@ -10,7 +10,7 @@ $cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 
 $asked = []; $ignore = [];
 $http = function (string $m, string $url, string $tok) use (&$profile, &$asked, &$ignore) {
     if (str_ends_with($url, '/accountdata')) return $ignore === null ? [503,null] : [200,['account_data'=>['global'=>['m.ignored_user_list'=>['ignored_users'=>$ignore]],'rooms'=>[]]]];
-    if (str_ends_with($url, '/whoami')) return match ($tok) { 'token-of-minsu' => [200, ['user_id' => '@minsu:talk.test']], 'token-of-kakao' => [200, ['user_id' => '@kakao_123:talk.test']], default => [401, null] };
+    if (str_ends_with($url, '/whoami')) return match ($tok) { 'token-of-minsu' => [200, ['user_id' => '@minsu:talk.test']], 'token-of-kakao' => [200, ['user_id' => '@kakao_123:talk.test']], 'token-of-info' => [200, ['user_id' => '@info:talk.test']], 'token-of-other' => [200, ['user_id' => '@other:talk.test']], default => [401, null] };
     if (str_contains($url, '/username_available')) { $asked[] = $tok; return str_ends_with($url, '=somebody') ? [400, ['errcode' => 'M_USER_IN_USE']] : [200, ['available' => true]]; }
     return [$profile ?? (str_ends_with($url, rawurlencode('@minsu:talk.test')) ? 200 : 403), []]; // 같은 방이 없는 사람의 프로필은 403
 };
@@ -56,6 +56,23 @@ $check($person('홍길동', '010-1234-5678')[0] === 200 && $person('홍길동', 
 foreach (['01012345678', '+82 10-1234-5678', '+82 (0)10 1234 5678', '0082 10 1234 5678'] as $same) $check($person(' 홍 길동', $same, 'kakao')[1]['code'] === 'DUPLICATE', "같은 사람: $same");
 $check($person('홍길순', '010-1234-5678', 'kakao')[0] === 200 && $person('홍길동', '010-1234-5679', 'kakao')[0] === 200, '이름이나 번호 하나만 같으면 다른 사람');
 $check($person('홍길순', '010-1234-5678')[0] === 200 && $person('홍길동', '010-1234-5678', 'kakao')[0] === 200, '번호를 바꾸면 전에 적은 것은 놓음');
+$info = fn (array $v, string $who = 'info') => $run(['person' => $v + ['name' => '가입자', 'phone' => '010-7777-0001', 'birth' => '1990-05-05']], $who);
+$check($info([])[0] === 200 && $info([], 'other')[0] === 409, '가입 항목: 이름, 번호, 생년월일을 받고 같은 사람은 막음');
+foreach ([['birth' => ''], ['birth' => '1990-02-30'], ['birth' => '2999-01-01'], ['birth' => '19900505'], ['birth' => 1990], ['birth' => null], ['name' => ''], ['phone' => ''], ['phone' => 'abc'], ['name' => ['x']]] as $v) $check($info($v)[1]['code'] === 'BAD_PERSON', '가입 항목: 빠지거나 틀린 값 거절');
+$ymd = fn (string $off) => gmdate('Y-m-d', strtotime($off, $now + 32400));
+$check($info(['birth' => $ymd('-14 years +1 day')])[1]['code'] === 'UNDER_14' && $info(['birth' => $ymd('-14 years')])[0] === 200, '가입 항목: 만 14세 되는 날부터');
+$check(!str_contains(implode('', array_map('file_get_contents', array_filter(glob("$dir/*") ?: [], 'is_file'))), '1990-05-05'), '생년월일은 저장하지 않음');
+Desk::edit($dir, fn (array $x) => ['signup' => ['name' => 'need', 'phone' => 'ask', 'birth' => 'off', 'addr' => 'off']] + $x);
+$check($info(['phone' => '', 'birth' => ''], 'other')[0] === 200 && $info(['phone' => '12', 'birth' => ''], 'other')[0] === 422 && $info(['name' => ''], 'other')[0] === 422 && $info([], 'other')[0] === 409, '가입 항목: 꼭이 아닌 칸은 비워도 되고, 적었으면 살핌');
+$run(['findable' => ['name' => '가입자', 'phone' => '010-7777-0001']], 'info'); $seen = fn () => (array) Phonebook::find($dir, '@third:talk.test', [Phonebook::hash(Person::plain('x', '010-7777-0001'))], $now);
+$check($info(['phone' => '', 'birth' => '', 'first' => true])[0] === 200 && count($seen()) === 1, '앱을 열 때 온 빈 번호는 적어 둔 것을 지우지 않음');
+$check($info(['phone' => '', 'birth' => ''])[0] === 200 && $seen() === [] && $run(['findable' => null], 'info')[1] === ['on' => false], '번호를 지우면 번호로 찾아지지 않음');
+$check($info([], 'other')[0] === 200, '지운 번호는 다른 계정이 쓸 수 있음'); $run(['drop' => true], 'other');
+Person::claim($dir, Person::plain('돌아온', '010-7777-0002'), '@back:talk.test'); Person::drop($dir, '@back:talk.test', 30); Person::claim($dir, Person::plain('돌아온', '010-7777-0002'), '@again:talk.test');
+Person::clear($dir, '@again:talk.test'); $was = Person::isBack($dir, '@again:talk.test'); Person::claim($dir, Person::plain('돌아온', '010-7777-0003'), '@again:talk.test');
+$check($was && Person::isBack($dir, '@again:talk.test'), '번호를 지웠다가 다시 적어도 다시 가입한 표시는 남음'); Person::drop($dir, '@again:talk.test');
+unlink("$dir/desk.json");
+$run(['drop' => true], 'info');
 $first = fn (string $n, string $p, string $who) => $run(['person' => ['name' => $n, 'phone' => $p, 'first' => true]], $who);
 $check($first('옛이름', '010-9999-9999', 'kakao')[0] === 200 && $person('홍길동', '010-1234-5678')[0] === 409, '앱을 열 때 온 옛 정보가 새로 적은 것을 밀어내지 않음');
 foreach ([['', '01012345678'], ['홍길동', ''], ['홍길동', '1234'], ['홍길동', '전화없음'], [str_repeat('가', 41), '01012345678']] as [$n, $p]) $check($person($n, $p)[0] === 422, "틀린 값: $n $p");

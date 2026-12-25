@@ -9,6 +9,9 @@ OUT=out/pkg-talk; rm -rf "$OUT"; mkdir -p "$OUT/web/.well-known/matrix"
 (cd apps/game-web && VITE_TALK=1 VITE_API_MODE=http VITE_API_BASE=/api npx vite build --outDir "../../$OUT/web" --emptyOutDir >/dev/null)
 if grep -rqE '[A-Z]:/[^"`]*/api' "$OUT/web/assets"; then echo "API 주소가 잘못 들어갔습니다 (윈도 경로)" >&2; exit 1; fi
 rm -rf "$OUT/web/admin" "$OUT"/web/assets/admin-* # 쇼핑 관리자는 kkakkaba.com에서만
+# 화면이 부르는 파일이 모두 있는지: 관리자 파일을 지우다 이름이 비슷한 화면까지 지우면 그 화면이 열리지 않는다
+miss=$(cd "$OUT/web/assets" && grep -ohE '[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css|wasm)' ./*.js ../index.html | sort -u | while read -r f; do [ -e "$f" ] || echo "$f"; done)
+if [ -n "$miss" ]; then echo "묶음에 없는 화면 파일: $miss" >&2; exit 1; fi
 cp deploy/talk/talk-web.htaccess "$OUT/web/.htaccess"
 mkdir -p "$OUT/web/.well-known/matrix" && cp deploy/talk/well-known-client.json "$OUT/web/.well-known/matrix/client"
 mkdir -p "$OUT/web/talk-api" && cp deploy/talk/talk-api/*.php "$OUT/web/talk-api/" # 설정 파일이 없으면 모두 거절한다
