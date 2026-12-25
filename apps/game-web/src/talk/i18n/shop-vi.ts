@@ -9199,6 +9199,8 @@ export const shopVi: Record<string, string> = {
   "앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.": "Báo tin nhắn mới bằng giọng nói khi dùng ứng dụng.",
   "효과음": "Âm thanh hiệu ứng",
   "단추와 게임의 소리예요.": "Âm thanh nút bấm và trò chơi.",
+  "카드 기울기": "Nghiêng thẻ",
+  "포인트 카드와 명함이 누른 쪽으로 살짝 기울어요.": "Thẻ điểm và danh thiếp nghiêng nhẹ về phía bạn chạm.",
   "경매 긴급 호출 알림": "Thông báo gọi đấu giá",
   "친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.": "Báo khi bạn bè gọi vào đấu giá. Tắt thì thẻ vẫn còn trong phòng chat.",
   "대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.": "Nền, cỡ chữ, thông báo, khóa, xuất được đặt theo từng phòng ở menu trên bên phải.",
