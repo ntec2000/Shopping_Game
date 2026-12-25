@@ -18,7 +18,11 @@ $more=[['kind'=>'h','align'=>'left','lh'=>2,'drop'=>true,'runs'=>[['text'=>'제�
  ['kind'=>'table','align'=>'left','rows'=>[['가','나'],['1','2']],'runs'=>[['text'=>'가 | 나']]],['kind'=>'code','align'=>'left','runs'=>[['text'=>'a = 1']]]];
 check9(RichContent::clean($more)==$more); check9(MallRules::page([['t'=>'rich','paragraphs'=>$more]])[0]['paragraphs']==$more);
 foreach([['kind'=>'p','lh'=>4],['kind'=>'p','drop'=>1],['kind'=>'p','rows'=>[['x']]],['kind'=>'table','rows'=>[['<b>']]],['kind'=>'div']] as $bp) bad9(422,fn()=>RichContent::clean([$bp+['align'=>'left','runs'=>[['text'=>'x']]]]));
-bad9(422,fn()=>RichContent::clean($p(['script'=>'mid'])));
+bad9(422,fn()=>RichContent::clean($p(['script'=>'mid']))); bad9(422,fn()=>RichContent::clean($p(['fx'=>'blink'])));
+// 유튜브 영상은 번호만, 주소·iframe·다른 문단에 붙은 번호는 거절. 글자 효과는 정한 것만
+$vid=[['kind'=>'video','align'=>'center','yt'=>'aaaaaaaaaaa','runs'=>[['text'=>'https://youtu.be/aaaaaaaaaaa','fx'=>'gold']]]];
+check9(RichContent::clean($vid)==$vid); check9(MallRules::page([['t'=>'rich','paragraphs'=>$vid]])[0]['paragraphs']==$vid);
+foreach([['kind'=>'video'],['kind'=>'p','yt'=>'aaaaaaaaaaa'],['kind'=>'video','yt'=>'https://evil.invalid'],['kind'=>'video','yt'=>'"><iframe>'],['kind'=>'video','yt'=>['a']]] as $bv) bad9(422,fn()=>RichContent::clean([$bv+['align'=>'left','runs'=>[['text'=>'x']]]]));
 $card=[['kind'=>'card','align'=>'left','card'=>['t'=>'shop','id'=>'cafe-1','name'=>'골목 카페'],'runs'=>[['text'=>'매장: 골목 카페']]]];
 check9(RichContent::clean($card)==$card); check9(MallRules::page([['t'=>'rich','paragraphs'=>$card]])[0]['paragraphs']==$card);
 foreach([['t'=>'url','id'=>'a','name'=>'a'],['t'=>'shop','id'=>'../x','name'=>'a'],['t'=>'shop','id'=>'a','name'=>'<b>'],['t'=>'shop','id'=>'a','name'=>'a','href'=>'javascript:x']] as $bc) bad9(422,fn()=>RichContent::clean([['kind'=>'card','align'=>'left','card'=>$bc,'runs'=>[['text'=>'x']]]]));

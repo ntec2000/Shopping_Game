@@ -31,10 +31,12 @@ final class RichContent
         $out=[];
         foreach ($paragraphs as $p) {
             self::valid(is_array($p));
-            ContextCards::only($p,['align','kind','runs','lh','deco','drop','rows','card']);
+            ContextCards::only($p,['align','kind','runs','lh','deco','drop','rows','card','yt']);
             $align=$p['align']??'left';
             $kind=$p['kind']??'p';
-            self::valid(in_array($align,['left','right','center','justify'],true) && in_array($kind,['p','quote','ul','ol','h','code','hr','table','math','card'],true));
+            self::valid(in_array($align,['left','right','center','justify'],true) && in_array($kind,['p','quote','ul','ol','h','code','hr','table','math','card','video'],true));
+            // 유튜브 영상: 번호 11자만. 주소나 iframe은 받지 않는다
+            self::valid(($kind==='video')===array_key_exists('yt',$p) && ($kind!=='video' || (is_string($p['yt']) && preg_match(self::YT,$p['yt'])===1)));
             // 우리 앱 카드: 카드 문단에만, 종류·아이디·이름만
             self::valid(($kind==='card')===array_key_exists('card',$p));
             if ($kind==='card') { $c=$p['card']; self::valid(is_array($c) && count($c)===3 && in_array($c['t']??null,['shop','item','event','song'],true) && is_string($c['id']??null) && preg_match(self::ID[$c['t']],$c['id'])===1 && is_string($c['name']??null) && trim($c['name'])!=='' && mb_strlen($c['name'])<=60 && !preg_match('/[<>\x00-\x1f]/u',$c['name']) && self::plain($c['name'])===trim($c['name'])); }
@@ -54,6 +56,7 @@ final class RichContent
                     'script'=>$v==='sup'||$v==='sub',
                     'size'=>is_int($v)&&$v>=10&&$v<=48,
                     'font'=>in_array($v,['gowun','myeongjo','jua','pen'],true), // 글 꾸미기 글꼴(앱 public/post-fonts)
+                    'fx'=>in_array($v,self::FX,true),
                     'color','highlight'=>is_string($v)&&preg_match('/^#[a-fA-F0-9]{6}$/D',$v)===1,
                     'link'=>is_string($v)&&strlen($v)<=1024&&str_starts_with($v,'https://')
                         && !strpbrk($v,"\\<>\"'") && filter_var($v,FILTER_VALIDATE_URL)!==false && parse_url($v,PHP_URL_USER)===null,
@@ -61,7 +64,7 @@ final class RichContent
                 });
                 $runs[]=$r;
             }
-            $out[]=compact('align','kind','runs')+array_intersect_key($p,array_flip(['lh','deco','drop','rows','card']));
+            $out[]=compact('align','kind','runs')+array_intersect_key($p,array_flip(['lh','deco','drop','rows','card','yt']));
         }
         self::valid(strlen(json_encode($out,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))<=48000);
         return $out;
@@ -70,6 +73,8 @@ final class RichContent
     /** 한도: 회원 하루 30개·회원 전체 1,000개·모두 합쳐 50,000개. 동시에 보내도 넘지 않게 이름 잠금 안에서 세고 넣는다 */
     /** 카드 번호 모양: 매장 16자, 상품 20자, 행사·음악은 영문·숫자·기호 몇 가지 */
     public const ID=['shop'=>'/^[a-z0-9_-]{1,16}$/D','item'=>'/^[A-Za-z0-9]{1,20}$/D','event'=>'/^(?:sample:\d{1,4}|kopis:[A-Za-z0-9]{1,20}|tour:\d{1,20})$/D','song'=>'/^[a-z0-9]{1,8}$/D'];
+    /** 글자 효과와 유튜브 영상 번호 (앱 ui/rich.ts와 같다) */
+    public const FX=['shadow', 'outline', 'glow', 'lift', 'gold', 'silver', 'sunset', 'ocean'], YT='/^[A-Za-z0-9_-]{11}$/D';
     public const PER_DAY=30, PER_USER=1000, TOTAL=50000;
     public function create(string $uid,array $b):array
     {
