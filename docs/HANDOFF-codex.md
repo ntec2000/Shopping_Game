@@ -11,13 +11,14 @@
 | 설치 묶음에 들어간 앱 | `claude/release-1b` |
 | 설치 묶음에 들어간 쇼핑 서버 | `claude/release-1b-server` |
 | 운영에 설치된 묶음 | 1303 |
-| 설치를 기다리는 묶음 | 2110 (`kkakkabatalk-add-20261225-2110.zip`과 설치순서 문서) |
+| 설치를 기다리는 묶음 | 2256 (`kkakkabatalk-add-20261225-2256.zip`, `2256-현장설치.md`) |
 
-- 2110는 0046, 0209, 0230, 0400, 0435, 0530, 0601, 0646, 0719, 1203, 1430, 1521, 1642, 1652를 모두 대신합니다. 옛 묶음은 설치하지 않습니다.
-- 2110 뒤에 개발 가지에만 더한 것(2차): 모임 날짜 맞추기 표, 설문 만들기, 앱 전체 설문. 앱 전체 설문은 SQL `0085_surveys`가 먼저 있어야 하고 서버 파일은 `Surveys.php`, `App.php`, `Withdraw.php`, `Link.php`, `bin/db-tidy.php`입니다. 운영 반영은 사용자 승인 뒤입니다.
-- 개발 가지에는 있고 2110에는 없는 것: SQL `0079_emoticons`, `0080_mall_gifts`와 그 기능(포인트로 이모티콘 바꾸기, 선물하기, 굿즈샵). 다음 판(2차)입니다. `0081_auction_types`, `0082_sing_songs`, `0083_open_polls`, `0084_leave_reasons`는 1203에 들어 있습니다.
-- 다음 SQL 번호는 `0086`입니다. 이미 있는 번호 파일은 고치지 않습니다.
-- 운영에서 꺼 둔 채로 두는 기능: pay, apppoints, referralcash, refpayout, passkey.on, couponguard, emoticon, goodsshop, giftshop, liveauction.
+- 2256은 1303 뒤의 모든 묶음(2110, 2232까지)을 대신합니다. 옛 묶음은 설치하지 않습니다.
+- 2256에는 개발 가지의 모든 기능이 들어 있습니다. 출시 가지 두 개는 개발 가지와 내용이 같습니다.
+- 새 SQL: 꼭 필요한 것 0079, 0080, 0082~0089, 선택 0081. 0080은 `kg_mall_orders.gift_id`, 0087은 `kg_ads.per_day`·`max_show` 칸을 더하고 나머지는 새 표입니다.
+- 스위치 없이 바로 달라지는 서버 동작: 포인트 순위에서 선물·봉투로 받은 포인트가 빠짐, 화투 전적(`/v1/hwatu`, 포인트 없음), 설문 조건 질문, 광고 배너 노출 제한(관리자가 값을 넣었을 때만).
+- 다음 SQL 번호는 `0090`입니다. 이미 있는 번호 파일은 고치지 않습니다.
+- 운영에서 꺼 둔 채로 두는 기능: pay, apppoints, referralcash, refpayout, passkey.on, couponguard, emoticon, goodsshop, giftshop, liveauction, shopstamps, boardplay, cardduel, boardrank, surveyplus, pointmini. 상담 톡은 총관리자가 `support` 계정을 정해야 켜지고, 그 전에 Synapse `retention` 설정을 확인합니다.
 
 ## 꼭 지킬 것
 
@@ -41,8 +42,10 @@
 
 | 순서 | 일 | 끝났다고 보는 기준 |
 |---|---|---|
-| 1 | 2110의 쇼핑 서버 따로 검토: `claude/release-1b-server`를 처음 기준(1303)에서 바뀐 곳만 본다. 특히 포인트가 두 번 나가는 길, 남의 것을 고칠 수 있는 길, 진급 축하 포인트를 옛 회원에게 한 번만 주는 처리 | 찾은 문제와 다시 나게 하는 방법을 적은 목록. 없으면 없다고 적기 |
-| 2 | SQL 연습: 1303까지의 표에 새 SQL을 넣고, 되돌리고, 다시 넣기 (MariaDB 10.4 일회용 `kg_test_*`) | 세 번 모두 성공, 걸린 시간 |
+| 1 | 2256의 쇼핑 서버 따로 검토: `claude/release-1b-server`를 처음 기준(1303)에서 바뀐 곳만 본다. 특히 포인트가 두 번 나가는 길, 남의 것을 고칠 수 있는 길, 진급 축하 포인트를 옛 회원에게 한 번만 주는 처리 | 찾은 문제와 다시 나게 하는 방법을 적은 목록. 없으면 없다고 적기 |
+| 2 | SQL 연습: 1303까지의 표에 0079, 0080, 0082~0089를 넣고, 되돌리고, 다시 넣기 (운영과 같은 MariaDB 판의 일회용 `kg_test_*`) | 세 번 모두 성공, 걸린 시간 |
+| 2-1 | 새로 들어온 서버 판정 검토: `BoardPlays`, `Activity::duelFinish`, `MiniPlay`, `Hwatu`, `ShopStamps`, `BoardRank`, `Surveys`(조건·자리), 톡의 `Desk::support`. 틀린 기록을 되풀이해 보내면 다시 돌려 보는 계산이 서버를 느리게 하는지도 잰다 | 찾은 문제와 다시 나게 하는 시험 |
+| 2-2 | `docs/openapi.yaml`에 `/v1/surveys/now`, `/v1/admin/survey-spots` 더하기 | 코드와 같음 |
 | 3 | 활동 포인트 악용 시험: 앱이 보낸 `ref`는 서버가 진짜인지 모른다. 하루 횟수와 하루 한도(5만P)만으로 충분한지, 동시에 여러 번 보내면 한도를 넘는지 | `ActivityEventsTest.php`에 동시 요청 시험 더하기 |
 | 4 | 선물하기(2차) 서버 검토와 문서: `docs/API-MALL.md`에 선물 주소가 빠져 있다. `GET/POST /v1/mall/gifts`, `/receiving`, `/{id}/accept`, `/decline`, `/cancel` | 문서와 `openapi.yaml`이 코드와 같음, 두 번 받기와 취소 뒤 받기 시험 |
 | 5 | 추천 리워드 월말 결산 검토: `ReferralCash.php`와 `ReferralCashTest.php`는 이미 있고 꺼져 있다. 말일 정산, 알림, 1일 지급 기록이 `추천리워드_월말결산_설계.md`와 같은지 본다. 실제 이체는 만들지 않는다 | 같은 달을 두 번 정산해도 한 번만 적히는 시험 |
@@ -57,7 +60,7 @@
 
 | 무엇 | 답이 오면 |
 |---|---|
-| 2110 설치 허락 | 사용자가 회사에 있을 때 설치순서 문서대로. 링크 카드(talk-api의 LinkCard.php·link-card.php)와 톡 서버 예약 한도 366일은 따로 허락 |
+| 2256 설치 허락 | 사용자가 회사에 있을 때 설치순서 문서대로. 링크 카드(talk-api의 LinkCard.php·link-card.php)와 톡 서버 예약 한도 366일은 따로 허락 |
 | 톡 서버 예약 한도 24시간을 1년으로 | 톡 서버 설정 `max_event_delay_duration`과 재시작. 설치와 따로 허락 필요 |
 | 파일 바이러스 검사 프로그램(ClamAV) 설치 | 메모리 약 1.5GB. `deploy/talk/media-scan` 안내대로 |
 | 생방송 볼 수 있는 사람 수 늘리기 | 지금은 8명까지. 중계 서버와 포트 필요 |
