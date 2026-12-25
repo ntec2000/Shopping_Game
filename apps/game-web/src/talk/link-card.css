@@ -1,0 +1,8 @@
+/* 대화 속 링크 카드 */
+.lkc { display: block; width: min(264px, 100%); overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.lkc img { display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover; background: var(--surface-2); }
+.lkc > span { display: grid; gap: 4px; padding: 12px 14px; }
+.lkc b, .lkc span span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; line-height: 1.4; }
+.lkc b { font-size: .9375rem; font-weight: 700; } .lkc span span { color: var(--ink-2); font-size: .8125rem; }
+.lkc small { overflow: hidden; color: var(--ink-2); font-size: .75rem; text-decoration: underline; text-overflow: ellipsis; white-space: nowrap; }
+.lkc:active { background: var(--surface-2); }

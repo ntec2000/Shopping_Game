@@ -32,9 +32,8 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-log li { max-width: 80%; align-self: flex-start; display: grid; gap: 3px; }
 .talk-log li:first-child { margin-top: auto; }
 .talk-log b, .talk-log time { color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
-.talk-log p { margin: 0; padding: 10px 14px; border-radius: 4px 18px 18px; background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-log p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; } /* 말풍선 모양은 말풍선 글에만. 카드 속 글에 걸리면 연두 상자가 생기고 글자가 잘린다 */
 .talk-log .is-me { align-self: flex-end; justify-items: end; }
-.talk-log .is-me p { border-radius: 18px 4px 18px 18px; background: var(--mine, var(--lime)); color: var(--mine-ink, var(--on-lime)); border-color: transparent; }
 .talk-send { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); }
 .talk-send .inp { flex: 1; min-width: 0; margin: 0; resize: none; field-sizing: content; max-height: 140px; }
 .talk-group { display: grid; gap: 8px; padding-bottom: 20px; }
@@ -120,7 +119,7 @@ ul.talk-list:not(.sheet) { padding: 0; }
 .talk-nav { padding: 12px 0; }
 
 .talk-number { margin: 8px 0; text-align: center; font-size: 2.5625rem; font-weight: 700; letter-spacing: .1em; color: var(--ink); }
-.talk-log p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.talk-log p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .talk-log { touch-action: manipulation; }
 .talk-log button.talk-quote { border-width: 0 0 0 3px; background: none; font: inherit; font-size: .8125rem; text-align: start; min-height: 32px; cursor: pointer; }
 .talk-play { display: grid; gap: 6px; max-width: 100%; }
@@ -153,7 +152,7 @@ audio.talk-media { width: 260px; background: none; }
 .talk-look[data-size=lg] { font-size: 1.0625rem; } .talk-look[data-size=xl] { font-size: 1.0625rem; }
 .talk-look[aria-pressed=true] { border: 2px solid var(--lime-ink); font-weight: 600; }
 .talk-people .talk-row > .btn--block { width: auto; flex: none; margin-inline-start: auto; }
-.talk-contact { width: 280px; max-width: 100%; padding: 4px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.talk-contact { width: 280px; max-width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .talk-contact .talk-row { flex-wrap: wrap; }
 .talk-contact p { display: none; }
 .talk-contact .btn { flex: 1 1 100%; }
@@ -225,14 +224,13 @@ li > button.talk-row, .talk-people .talk-row { cursor: pointer; }
 .talk-b > b { color: var(--ink-2); } .talk-role { margin-inline-start: 5px; color: var(--lime-ink); font-weight: 600; }
 .talk-line { position: relative; display: flex; align-items: flex-end; gap: 4px; max-width: 100%; } .is-me .talk-line { flex-direction: row-reverse; }
 .talk-line > :first-child { min-width: 0; }
-.talk-log p { padding: 9px 13px; border: 0; border-radius: 4px 18px 18px; line-height: 1.45; }
-.is-cont.is-you .talk-line > p { border-radius: 16px; } .talk-log .is-me p { border-radius: 18px 4px 18px 18px; } .talk-log .is-me.is-cont p { border-radius: 16px; }
+.is-cont.is-you .talk-line > p { border-radius: 16px; } .talk-log .is-me.is-cont .talk-line > p { border-radius: 16px; }
 .talk-log p.is-gone { border: 1px dashed var(--line); } .talk-log p.is-big, .talk-log .is-me p.is-big { padding: 2px 0; background: none; font-size: 2.375rem; line-height: 1.15; }
 .talk-log .talk-meta { flex: none; display: grid; grid-template-columns: auto; justify-items: start; gap: 0; line-height: 1.25; } .talk-log .is-me .talk-meta { justify-items: end; }
 .talk-log time { font-size: .75rem; font-weight: 600; white-space: nowrap; } .talk-meta i { font-size: .75rem; }
 .talk-log .talk-dots { position: absolute; inset-inline-start: 100%; bottom: 0; display: grid; place-items: center; width: 32px; min-width: 0; height: 100%; min-height: 0; max-height: 44px; margin: 0; padding: 0; opacity: 0; } .talk-log .is-me .talk-dots { inset-inline: auto 100%; } .talk-dots svg { width: 18px; height: 18px; }
 .talk-log li:hover .talk-dots, .talk-log .talk-dots:focus-visible { opacity: 1; } /* 손가락으로는 길게 누르기, 마우스·키보드로는 이 단추 */
-.talk-log .is-called p { box-shadow: inset 3px 0 var(--lime-ink); }
+.talk-log .is-called .talk-line > p { box-shadow: inset 3px 0 var(--lime-ink); }
 .talk-log .talk-day { align-self: center; margin: 14px 0 2px; } .talk-log li.is-reply .talk-line { opacity: .6; }
 .talk-log .is-fresh .talk-line { animation: talk-pop .22s cubic-bezier(.2, .9, .3, 1.2); transform-origin: 0 100%; } .talk-log .is-me.is-fresh .talk-line { transform-origin: 100% 100%; }
 @keyframes talk-pop { from { transform: scale(.9); opacity: 0; } }

@@ -22,6 +22,7 @@ import { guessLang, type Lang, needsTranslate, TRANSLATE, summaryLines, summaryR
 import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 import { lang } from '../talk/i18n/index.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
+import { addCard } from '../talk/link-card.ts';
 import { applyLook, bodyNodes, firstUnread, openLook, player, readTalkLook, talkStyle, TALK_COLORS, TALK_LOOK, type TalkLook } from '../talk/msg-view.ts';
 import { cheerCard } from '../talk/cheer.ts';
 import { giftCard } from '../talk/gift.ts';
@@ -185,7 +186,7 @@ export function roomPage(id: string): Page {
   const paperBox = (c: MatrixClient, m: Msg) => {
     if (m.deleted || !cardOf(m.content)) return null;
     let box = cards.get(m.id);
-    if (!box) { box = h('div', { class: 'talk-contact' }); cards.set(m.id, box); const into = box; void import('./own.ts').then((x) => into.replaceChildren(x.nameCard(c, m) ?? ''), () => { into.textContent = m.body; }); }
+    if (!box) { box = h('div', { class: 'talk-nc' }); cards.set(m.id, box); const into = box; void import('./own.ts').then((x) => into.replaceChildren(x.nameCard(c, m) ?? ''), () => { into.textContent = m.body; }); }
     return box;
   };
   // 여러 개 고르기: 전달·복사·삭제
@@ -443,6 +444,7 @@ export function roomPage(id: string): Page {
         keep(`side${own.root}`, JSON.stringify([count, m.id, m.body, top.body, name(m.sender)]), () => h('li', { class: 'talk-side' }, h('button', { type: 'button', onclick: openSideOf(own.root, room) }, h('b', {}, `작은 대화 ${count}개`), h('span', {}, raw(top.body)), h('small', {}, raw(`${name(m.sender)}: ${m.body}`)))));
         continue;
       }
+      if (m.deleted) { keep(m.id, 'gone', () => h('li', { class: 'talk-day talk-note' }, m.body)); continue; } // 지운 글은 말풍선 없이 가운데 안내 한 줄
       // 같은 사람이 같은 분에 이어 보낸 사진은 한 말풍선에 모은다
       const pic = (x?: { m: Msg }) => !!x && !picked && !!x.m.image && !isSticker(x.m) && !x.m.deleted && !isOnce(x.m) && !x.m.replyTo && !sums.get(x.m.id)?.length && !sideOf.has(x.m.id) && x.m.id !== newFrom && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
       if (pic(msgs[at]) && pic(msgs[at - 1])) continue;
@@ -451,13 +453,14 @@ export function roomPage(id: string): Page {
       try {
       const n = counts[at]!, got = sums.get(m.id), src = m.replyTo ? byId.get(m.replyTo) : undefined, mine = m.sender === me;
       // 같은 사람이 이어 쓴 글은 묶고, 시각은 같은 분의 마지막 글에만 적는다
-      const near = (x?: { m: Msg }) => !!x && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
+      const near = (x?: { m: Msg }) => !!x && !x.m.deleted && x.m.sender === m.sender && Math.floor(x.m.ts / 60_000) === Math.floor(m.ts / 60_000);
       const cont = near(msgs[at - 1]) && m.id !== newFrom && !newDay, tail = !near(msgs[last + 1]) || counts[last + 1] !== n;
       const role = room.encrypted ? '' : roles(room).users[m.sender] ?? '', can = !m.deleted && !picked && !plus?.isState(m);
       const big = !m.deleted && !m.image && !m.file && !m.poll && BIG.test(m.body);
       const ctx = ctxCard(room, m), special = contactBox(c, m) ?? docCard(c, room, m) ?? drawCard(c, room, m) ?? paperBox(c, m) ?? rtcCard(c, room, m) ?? liveCard(c, room, m) ?? splitCard(c, room, m) ?? cheerCard(c, room, m) ?? giftCard(c, room, m) ?? meetCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? orderCard(c, twins(c.rooms, room, me).find((x) => x.msgs.some((y) => y.id === m.id)) ?? room, m) ?? shopGiftCard(m, me) ?? summonCard(m) ?? emoCard(m) ?? plus?.card(c, room, m) ?? null, said = auto && !mine ? translated.get(m.id) : undefined;
       const bot = special ? null : autoAnswer(bots, m);
       const build = () => { const content = special ?? (isOnce(m) ? h('p', {}, '한 번만 보기 사진') : m.image ? (group.length > 1 ? photoGroup(c, group) : picture(c, m)) : m.file ? (m.file.play ? mediaBox(c, m) : fileBox(c, m)) : m.poll ? pollBox(c, room, m) : h('p', { class: m.deleted ? 'is-gone' : big ? 'is-big' : undefined, style: m.deleted ? undefined : talkStyle(readTalkLook(m.content?.[TALK_LOOK])), ondblclick: () => { if (!picked && pickable(room, m)) void heart(c, room, m, got).catch((e) => toast(message(e), 'err')); } }, ...(m.deleted ? [m.body] : bodyNodes(m.body))));
+        if (!special && !m.deleted && !picked && !room.encrypted && !m.image && !m.file && !m.poll && !isOnce(m) && content instanceof HTMLElement) addCard(content, m.body, c.session.token);
       return h('li', { class: [mine ? 'is-me' : 'is-you', m.mentions?.includes(me) && !mine ? 'is-called' : '', cont ? 'is-cont' : '', m.id === fresh ? 'is-fresh' : ''].filter(Boolean).join(' '), 'data-id': m.id },
         picked && pickable(room, m) ? pickBox(m, room) : null,
         mine ? null : cont ? h('span', { class: 'talk-gap' }) : h('button', { class: 'talk-who1', type: 'button', disabled: picked ? true : undefined, 'aria-label': tr('{0} 프로필 보기').replace('{0}', name(m.sender)), onclick: () => openPerson(c, m.sender, r.members[m.sender]?.name ?? m.sender, r.members[m.sender]?.avatar) }, avatar(name(m.sender), r.members[m.sender]?.avatar, m.sender)),
