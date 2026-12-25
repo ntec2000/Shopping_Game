@@ -194,7 +194,7 @@ final class Admin
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/items/([\w-]{1,60})/delete$#', $p, $mm) => $this->logged('store.item.delete', $this->stores->removeItem(self::OWNER, $mm[1], $mm[2])),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/status$#', $p, $mm) => $this->storeStatus($mm[1], $b()['status'] ?? null),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/stores/([\w-]{1,40})/info$#', $p, $mm) => $this->storeInfo($mm[1], $b()),
-            $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
+            $m === 'GET' && $p === '/v1/admin/ads' => $this->adList(),
             $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
             $m === 'GET' && $p === '/v1/admin/videos' => $this->vd()->adminList(),
@@ -487,6 +487,20 @@ final class Admin
         return [$start, $end];
     }
 
+    private function adCaps(): bool { return (bool) $this->db->all("SHOW COLUMNS FROM kg_ads LIKE 'per_day'"); } // SQL 0087을 넣기 전에도 예전처럼 동작한다
+    private function adList(): array
+    {
+        $ads = $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id');
+        if (!$this->adCaps()) return ['ads' => $ads];
+        return ['caps' => true, 'ads' => array_map(function ($a) { $n = Stats::adCount($this->db, (string) $a['id']); return $a + ['show_n' => $n['show'], 'click_n' => $n['click']]; }, $ads)];
+    }
+    private static function adCap(array $b, string $k, int $max, mixed $old): ?int
+    {
+        if (!array_key_exists($k, $b)) return $old === null ? null : (int) $old; // 칸을 모르는 옛 화면이 저장해도 값이 남는다
+        $v = $b[$k]; if ($v === null) return null;
+        if (!is_int($v) || $v < 1 || $v > $max) throw ApiError::badRequest('BAD_AD', '보일 횟수를 확인해 주세요');
+        return $v;
+    }
     private function saveAd(array $b): array
     {
         $id = (string) ($b['id'] ?? '') ?: 'ad-' . bin2hex(random_bytes(4));
@@ -500,8 +514,13 @@ final class Admin
         $tone = in_array($b['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $b['tone'] : null;
         // 시작·끝은 KST로 받아 UTC로 저장 (DB 세션 시간대 UTC)
         [$startsAt, $endsAt] = self::adPeriod($b['startsAt'] ?? null, $b['endsAt'] ?? null);
-        $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0)]);
+        $cap = [];
+        if ($this->adCaps()) {
+            $old = $this->db->one('SELECT per_day, max_show FROM kg_ads WHERE id = ?', [$id]);
+            $cap = [self::adCap($b, 'perDay', 100, $old['per_day'] ?? null), self::adCap($b, 'maxShow', 100_000_000, $old['max_show'] ?? null)];
+        }
+        $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order' . ($cap ? ', per_day, max_show' : '') . ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?' . ($cap ? ',?,?' : '') . ')',
+            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0), ...$cap]);
         $this->audit('ad.save', true, ['id' => $id, 'slot' => $slot, 'title' => $title]);
         return ['ok' => true, 'id' => $id];
     }

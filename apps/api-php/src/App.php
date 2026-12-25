@@ -223,7 +223,7 @@ final class App
             if (str_starts_with($req->path, '/v1/admin/')) return $this->admin->handle($req); // 관리자 (자체 로그인)
             if ($req->path === '/v1/owner' || str_starts_with($req->path, '/v1/owner/')) return $this->owner->handle($req); // 사장님 (매장 코드)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/company') return [200, $this->market->company(), ['Cache-Control' => 'public, max-age=3600']]; // 공개: 운영사 정보
-            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(Services\AdSlots::today($this->db, $this->cfg)), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
+            if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads') return [200, $this->ads->list(Services\AdSlots::today($this->db, $this->cfg), (int) $this->cfg->get('features.stats') === 1), ['Cache-Control' => 'public, max-age=60']]; // 공개 광고·공지
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/ads/points-info') return [200, $this->adPoints->info()]; // 매장 광고 안내 (공개)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/stores') return [200, $this->mini->stores(), ['Cache-Control' => 'public, max-age=300']]; // 공개 동네 매장 카탈로그 (배포 확인용으로도 씀)
             if ($req->method === 'GET' && rtrim($req->path, '/') === '/v1/features') return [200, $this->features()]; // 공개: 켜진 기능 목록
@@ -585,6 +585,9 @@ final class App
             ['POST', '#^/v1/envelopes$#', fn ($u) => $this->envelopes->create($u, $body())],
             ['GET', '#^/v1/envelopes/([a-f0-9]{32})$#', fn ($u, $k, $a) => $this->envelopes->view($u, $a)],
             ['POST', '#^/v1/envelopes/([a-f0-9]{32})/open$#', fn ($u, $k, $a) => $this->envelopes->open($u, $a, $body())],
+            ['GET', '#^/v1/hwatu$#D', fn ($u) => (new Services\Hwatu($this->db))->stats($u)], // 화투 전적과 판 확인: 재미로만, 포인트 없음
+            ['POST', '#^/v1/hwatu/(matgo|gostop|koikoi)$#D', fn ($u, $k, $g) => (new Services\Hwatu($this->db))->start($u, $g, $body())],
+            ['POST', '#^/v1/hwatu/((?:matgo|gostop|koikoi)/[a-f0-9]{32})/finish$#D', fn ($u, $k, $a) => (new Services\Hwatu($this->db))->finish($u, ...[...explode('/', $a), $body()])],
             ['POST','#^/v1/lounge/clear$#',fn($u,$k)=>$this->rewards->lounge($u,$body(),$k)],
             ['GET','#^/v1/prize/wheel$#',fn($u)=>$this->plans->wheel($u,is_string($req->query['store']??null)?$req->query['store']:'')],
             ['POST','#^/v1/prize/draw$#',fn($u)=>$this->plans->draw($u,$body())],

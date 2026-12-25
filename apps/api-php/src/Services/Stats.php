@@ -30,6 +30,13 @@ final class Stats
 
     private static function sc(string $kind, string $scope): string { return substr(hash('sha256', "$kind|$scope", true), 0, 16); }
 
+    /** 운영자 배너의 노출·누름 합계(관리자 목록과 전체 노출 제한에만 쓴다) @return array{show:int,click:int} */
+    public static function adCount(Db $db, string $id): array
+    {
+        $n = array_column($db->all("SELECT what, SUM(n) n FROM kg_stat_n WHERE sc = ? AND what IN ('show','click') GROUP BY what", [self::sc('ad', "b-$id")]), 'n', 'what');
+        return ['show' => (int) ($n['show'] ?? 0), 'click' => (int) ($n['click'] ?? 0)];
+    }
+
     /* ── 세기 ── */
 
     /** POST /v1/stats/seen {items:[{k,s,w,t?,f?}]} */
@@ -72,6 +79,7 @@ final class Stats
     {
         if ($kind === 'app') return true;
         if ($kind === 'shop') return $this->guest($uid, $this->db->one("SELECT owner_id, data FROM kg_mall_shops WHERE id = ? AND status = 'APPROVED'", [$scope]));
+        if ($kind === 'ad' && preg_match('/^b-([\w-]{1,40})$/D', $scope, $m)) return (bool) $this->db->one('SELECT 1 FROM kg_ads WHERE id = ? AND active = 1 AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW())', [$m[1]]); // 운영자 배너: 지금 나가는 것만
         if ($kind === 'ad') return $this->guest($uid, $this->adShop($scope, true)); // 끝난 광고는 세지 않는다
         $owner = match ($kind) {
             'tshop' => $this->db->one("SELECT owner_id o FROM kg_talk_shops WHERE id = ? AND room <> CONCAT('closed-', id)", [$scope]),

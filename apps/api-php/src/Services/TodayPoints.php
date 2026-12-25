@@ -9,7 +9,8 @@ use Kkb\Http\ApiError;
 /** 회원과 승패에 관계없이 한국 날짜마다 한 번 확정한다. */
 final class TodayPoints
 {
-    public const CASINO = ['roulette', 'slot', 'blackjack', 'baccarat', 'vpoker', 'hilo', 'dice', 'keno', 'plinko', 'giftbox'];
+    /** 포인트를 주지 않는 게임: 카지노 모양 게임과, 재미로만 하는 화투(matgo, koikoi) */
+    public const CASINO = ['matgo', 'koikoi', 'roulette', 'slot', 'blackjack', 'baccarat', 'vpoker', 'hilo', 'dice', 'keno', 'plinko', 'giftbox'];
     /** 오늘의 게임: 날마다 고른 게임 몇 개는 그 게임의 최대값(30P) */
     public const TODAY_GAMES = 3;
 
