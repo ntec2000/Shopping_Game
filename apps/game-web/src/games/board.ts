@@ -215,4 +215,12 @@ const chess = G('chess', '체스', '컴퓨터와 체스 한 판 (규칙: chess.j
   c.stage.replaceChildren(el, st, h('p', { class: 'lx-fine' }, '체스 규칙 엔진: chess.js (BSD-2-Clause) · 말 그림은 유니코드 글자'));
 }, 'chess.js — BSD-2-Clause, Copyright (c) Jeff Hlywa');
 
-export const BOARD: GameDef[] = [gomoku, reversi, four, checkers, dots, mancala, go9, matgo, holdem, chess];
+/* 11. 카드 대전: 규칙·화면은 games/duel/. 열 때만 내려받는다 */
+const cardduel = G('cardduel', '카드 대전', '세 나라 카드로 덱을 짜서 겨루는 전략 대결', 'board', (c) => {
+  let gone = false; c.onDispose(() => { gone = true; });
+  const wait = h('p', { class: 'muted gx-note' }, '불러오는 중…'); c.stage.append(wait);
+  import('./duel/view.ts').then((m) => { if (gone) return; wait.remove(); m.run(c, (win) => (win === null ? [0] : winRec('cardduel', win))[0]!); })
+    .catch(() => { wait.textContent = tr('불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'); });
+}, 'OpenDuelyst 그림 — CC0 1.0, Counterplay Games');
+
+export const BOARD: GameDef[] = [cardduel, gomoku, reversi, four, checkers, dots, mancala, go9, matgo, holdem, chess];

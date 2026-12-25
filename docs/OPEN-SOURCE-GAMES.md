@@ -14,6 +14,7 @@
 | 네온 레이싱·볼링·다트·미니 골프 | `src/games/3d/` | 직접 제작 | 우리 코드 | 가능 | 모델은 기본 도형·캔버스 무늬로 직접 만듦 |
 | 3D 그림 145개 (메뉴·게임·퀴즈·운세·홈 아이콘) | `apps/game-web/public/3d/` | Microsoft Fluent Emoji 3D (microsoft/fluentui-emoji) | MIT | 가능 | 128px WebP로 줄임. 저작권 표시 `public/3d/LICENSE.txt`, 받기 스크립트 `apps/game-web/scripts/emoji3d.py` |
 | 솔리테어·프리셀·요트 주사위·해전·네모 로직 | `src/games/world.ts` | 전통·공공 규칙, 직접 제작 | 우리 코드 | 가능 | 다른 회사 상표 이름(Yahtzee·Battleship 등)은 쓰지 않음 |
+| 카드 대전 (부하·마법 그림, 움직임) | `public/duel/`, 규칙·화면은 `src/games/duel/` | [OpenDuelyst](https://github.com/open-duelyst/duelyst) (Counterplay Games) | **CC0 1.0** | 가능 | 그림 40종과 아이콘 12개만 받아 줄여 씀(`scripts/duel/art.py`). 규칙·카드 이름·코드는 우리가 새로 만듦. 원작 이름은 출처에만 적고, 다른 회사 캐릭터(Penny Arcade)는 뺌 |
 
 ## 넣지 않은 것과 이유
 
@@ -27,6 +28,9 @@
 | Vector Playing Cards (Byron Knoll, 공공 도메인)·Kenney 카드 | 라이선스는 문제없음 | 같은 품질의 CC0 카드(Adrian Kennard)를 대신 씀 |
 | SVG-cards (David Bellot) | LGPL 2.1 — 그림에 적용하기 애매함 | 제외 (CC0 카드로 충분) |
 | cardsJS·deck-of-cards | 코드 MIT. cardsJS 안의 카드 그림은 Chris Aguilar 카드(LGPL 3.0) | 제외. 카드 움직임은 우리 CSS로 처리 |
+| Godot Card Game Framework | AGPL 3.0 | 제외 (앱 코드 전체 공개 의무) |
+| Nexus TCG·TCGEngine·The Deck | 코드 MIT. 각각 Phaser, Node·MySQL, Flutter가 필요 | 제외. 규칙을 표(JSON)로 적는 생각만 참고하고 새 부품 없이 만듦 |
+| Colyseus 카드 예제 | 코드 MIT. 실시간 대전용 Node.js 서버가 필요 | **보류.** 사람끼리 하는 대전을 만들 때 다시 검토 |
 | Poki·CrazyGames·GameDistribution·GamePix | 약관상 그대로 넣기 불가, 광고 붙음, 포인트 연결은 따로 허락 필요 | 제외 |
 | Mistplay·Freecash·Swagbucks | 다른 회사 앱 설치형 | 제외 |
 | Hextris 등 GPL 게임 | GPL 3.0은 우리 앱 코드 전체 공개 의무가 생길 수 있음 | 제외 |
