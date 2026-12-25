@@ -98,14 +98,36 @@ function grow(img: HTMLImageElement) {
   const wait = () => { const to = document.querySelector<HTMLImageElement>(INTO); if (to?.complete && to.naturalWidth || performance.now() - began > 1200) off(); else requestAnimationFrame(wait); };
   move.onfinish = wait;
 }
+/** 탭 표시가 누른 탭으로 미끄러진다. [탭, 지금 탭에서 ::before로 표시를 그리는 곳] */
+const TABS = [['.tabbar a', ' .tab__i'], ['.talk-start--top a', ''], ['.tabpills :is(a, button)', '']] as const;
+const calm = () => prefersReducedMotion() || easy(), GLIDE = 'cubic-bezier(.22,1,.36,1)';
+let quit = () => {};
+function slideMark(tab: Element, [sel, at]: typeof TABS[number]) {
+  const now = () => document.querySelector(`${sel}[aria-current=page]${at}`), key = (x: Element) => x.closest('a')?.getAttribute('href') ?? x.textContent, was = now(); quit();
+  if (!was || tab.contains(was)) return;
+  const style = getComputedStyle(was, '::before'), a = was.getBoundingClientRect(), m = new DOMMatrix(style.transform), old = key(was); if (!a.width || style.content === 'none') return;
+  // 화면을 다 불러온 뒤에야 새 탭이 켜지므로 2초까지 기다린다. 미끄러지는 중에 또 누르면 지금 자리에서 이어 간다
+  const mo = new MutationObserver(() => {
+    const to = now(); if (!to || key(to) === old) return; quit(); const b = to.getBoundingClientRect(); if (!b.width) return;
+    to.animate([{ transformOrigin: '0 0', transform: `translate(${a.left + m.e - b.left}px, ${a.top + m.f - b.top}px) scaleX(${a.width * m.a / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 260, easing: GLIDE, pseudoElement: '::before' });
+  }), t = setTimeout(() => quit(), 2000);
+  quit = () => { mo.disconnect(); clearTimeout(t); quit = () => {}; };
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-current'] });
+}
+/** 새 메시지가 왔을 때만 안 읽은 수가 한 번 커졌다 돌아온다: 아래 메뉴의 톡, 톡 목록의 그 방 */
+function ding(href: string) {
+  if (!calm()) for (const n of document.querySelectorAll(`.tabbar .tab__n, .talk-row[href="${CSS.escape(href)}"] .k-n`)) n.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: .35 }, { transform: 'scale(1)' }], { duration: 320, easing: GLIDE });
+}
 let started = false;
 /** 앱을 열 때 한 번: 하트, 사진 자라기, + 단추를 문서 전체에서 듣는다 */
 export function startAlive() {
   if (started) return; started = true;
   document.addEventListener('click', (e) => {
-    const t = e.target as Element; const b = t.closest?.<HTMLElement>(HEART); if (b) { heart(b); return; }
+    const t = e.target as Element, kind = e.detail && !e.ctrlKey && !e.metaKey && !calm() ? TABS.find(([sel]) => t.closest?.(sel)) : undefined; if (kind) slideMark(t.closest(kind[0])!, kind); // 키보드로 옮길 때는 바로 바뀐다
+    const b = t.closest?.<HTMLElement>(HEART); if (b) { heart(b); return; }
     const a = t.closest?.(GROW), img = a?.querySelector('img'); if (img && !e.ctrlKey && !e.metaKey && !prefersReducedMotion() && !easy()) grow(img);
   }, true);
+  addEventListener('kkb-ding', (e) => requestAnimationFrame(() => requestAnimationFrame(() => ding((e as CustomEvent<string>).detail)))); // 안 읽은 수를 다시 그린 뒤에
   let plus: Element | null = null; // 더하기로 연 창이 닫히면 X를 +로 돌린다
   document.addEventListener('click', (e) => { plus = (e.target as Element).closest?.('.talk-pic') ?? plus; });
   document.addEventListener('kkb-modal', (e) => { if ((e as CustomEvent).detail === 'open') plus?.setAttribute('aria-expanded', 'true'); else { plus?.setAttribute('aria-expanded', 'false'); plus = null; } });

@@ -15,6 +15,8 @@ html.kd .k .main li > .btn.btn--sm.btn--sm, html.kd .k .main .row > .btn { borde
 /* 2. 누르는 느낌: 바로 눌리고, 떼면 살짝 튀며 돌아온다 */
 html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .k-fav__go, .d-fast a, .k-reps a, .mn-tile, .tabbar a) { transition: transform .32s var(--spring), background-color .2s var(--glide), color .2s; -webkit-tap-highlight-color: transparent; }
 html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .d-fast a, .k-reps a, .mn-tile):active:not(:disabled, .slide) { transform: scale(.95); transition-duration: .08s; }
+/* 아래 메뉴는 칸이 아니라 아이콘만 눌린다. 연두 표시는 .tab__i::before이고 새 칸으로 미끄러진다(alive.ts의 slideMark) */
+.tab__i { position: relative; display: grid; } .tab__i svg { transition: transform .32s var(--spring); } .tabbar a:active .tab__i svg { transform: scale(.86); transition-duration: .08s; }
 html.kd :is(.btn--ghost, .btn--line):active:not(:disabled) { background-color: var(--line); }
 html.kd .icon-btn:active:not(:disabled) { background-color: var(--surface-2); border-radius: 50%; }
 
@@ -86,6 +88,7 @@ html.kd .btn.hold.hold.hold.hold.hold.is-on, .hold.is-on.is-on.is-on { color: va
 @media (prefers-reduced-motion: reduce) {
   button[data-st=busy]::after { animation: none !important; opacity: 1; } .btn[data-st=fail] { animation: none; }
   html.kd :is(.btn, .icon-btn, .chip, .talk-filter, .od-q, .ml-put, .talk-new-btn, .pm-tile, .d-fast a, .k-reps a, .mn-tile):active { transform: none; }
+  .tabbar a:active .tab__i svg { transform: none; }
   .hold.is-on::before { transition-duration: 1s !important; } .undo::after { animation-duration: 5s !important; }
 }
 html.big-ui button[data-st=busy]::after { animation: st-in .15s .12s forwards, st-spin .7s linear infinite !important; animation-duration: .15s, .7s !important; animation-iteration-count: 1, infinite !important; }

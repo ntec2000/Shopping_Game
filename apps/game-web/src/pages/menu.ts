@@ -9,7 +9,7 @@ import { itemIcon, menuIcon } from '../ui/menu-icon.ts';
 import { adCarousel, adFeed } from '../ui/ads.ts';
 import { routeOn } from '../ui/features.ts';
 import { play, setSfx, sfxOn } from '../ui/sfx.ts';
-import { h, raw, tr } from '../ui/dom.ts';
+import { h, prefersReducedMotion, raw, tr } from '../ui/dom.ts';
 import { TALK } from '../talk/flag.ts';
 import { finder } from '../menu/find.ts';
 import type { Hit } from '../menu/find-all.ts';
@@ -81,7 +81,7 @@ export function menuPage(): Page {
     pane.setAttribute('aria-label', g.name);
     pane.replaceChildren(
       h('header', { class: 'mn-pane__head' }, menuIcon(g.em, 24), h('h2', {}, g.name), h('span', { class: 'num' }, `${total}개`)),
-      h('nav', { class: 'mn-subnav', 'aria-label': '중분류' }, ...g.subs.map((s, i) => h('a', { href: `#mn-s${i}`, onclick: (e: Event) => { e.preventDefault(); document.getElementById(`mn-s${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, s.name))),
+      h('nav', { class: 'mn-subnav', 'aria-label': '중분류' }, ...g.subs.map((s, i) => h('a', { href: `#mn-s${i}`, onclick: (e: Event) => { e.preventDefault(); document.getElementById(`mn-s${i}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }); } }, s.name))),
       ...g.subs.flatMap((s, i) => {
         const sec = h('section', { class: 'mn-sec', id: `mn-s${i}`, 'aria-labelledby': `mn-sh${i}` },
           h('h3', { class: 'mn-h', id: `mn-sh${i}` }, s.name, h('small', { class: 'num' }, String(s.items.length))),

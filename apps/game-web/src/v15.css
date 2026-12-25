@@ -29,7 +29,8 @@ html.kd .talk-rooms .talk-av { width: 52px; height: 52px; border-radius: 20px; }
 html.kd .talk-rooms .talk-row__t b { font-size: .9375rem; font-weight: 600; }
 /* 아래 메뉴: 지금 화면은 아이콘 뒤에 연두 알약(글자는 검정) */
 @media (max-width: 1023px) {
-  html.kd .k .tabbar a[aria-current=page] svg { padding: 3px 14px; box-sizing: content-box; border-radius: 999px; background: var(--lime); color: var(--on-lime); }
+  html.kd .k .tabbar a[aria-current=page] .tab__i { padding: 3px 14px; color: var(--on-lime); }
+  html.kd .k .tabbar a[aria-current=page] .tab__i::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 999px; background: var(--lime); }
 }
 /* 보조 단추: 회색 덩어리 대신 흰 바탕과 얇은 선 */
 html.kd .btn--ghost { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
