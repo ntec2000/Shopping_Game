@@ -8,6 +8,7 @@ import './karaoke.css';
 import { api } from '../api/index.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { mediaGate } from '../ui/media-gate.ts';
+import { lucide, type LucideName } from '../ui/lucide.ts';
 import { qrImg } from '../ui/qr.ts';
 import { ytPlayer, ytWhy } from '../ui/yt-player.ts';
 import { message, paint, talkPage, txnId } from '../talk/session.ts';
@@ -137,11 +138,23 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     set(result, h('p', {}, raw(s.title)), h('strong', { class: 'num' }, raw(tr('{0}점').replace('{0}', String(v)))), notes ? null : h('ul', {}, bar('음이 또렷해요', p.clear), bar('흔들리지 않아요', p.held), bar('열심히 불렀어요', p.sung)), was >= 0 ? h('b', {}, raw(tr(pass ? '연속 {0}곡 성공! 다음 노래가 기다려요' : '연속 도전 {0}곡에서 멈췄어요').replace('{0}', String(pass ? chain : was)))) : null, action(line().length || pass ? '다음 곡' : '확인', again, 'btn--primary'));
     clearTimeout(rest); rest = window.setTimeout(() => { if (!gone && !result.hidden) void again(); }, 9000);
   }
+  /* 조절 단추: 화면 바로 아래 한 줄. 빠르기와 소리는 유튜브 공식 플레이어에 부탁한다 */
+  const SPEEDS = [.75, 1, 1.25]; let speed = 1, loud = 100;
+  const key = (ic: LucideName, name: string, on: () => unknown, pressed?: boolean, off = false) => h('button', { type: 'button', ...(pressed === undefined ? {} : { 'aria-pressed': String(pressed) }), disabled: off, onclick: () => void on() }, lucide(ic), h('span', {}, name));
+  const dial = (name: string, shown: string, down: (() => void) | null, up: (() => void) | null) => h('div', { role: 'group', 'aria-label': name }, h('button', { type: 'button', 'aria-label': tr('{0} 줄이기').replace('{0}', tr(name)), disabled: !down, onclick: () => down?.() }, '−'), h('span', {}, h('small', {}, name), h('b', { class: 'num', 'aria-live': 'polite' }, raw(shown))), h('button', { type: 'button', 'aria-label': tr('{0} 늘리기').replace('{0}', tr(name)), disabled: !up, onclick: () => up?.() }, '+'));
+  const keys = h('div', { class: 'kr-keys' }), dials = h('div', { class: 'kr-dials' });
+  function drawKeys(s: Song | undefined, waiting: number) {
+    keys.hidden = dials.hidden = !isHost(); if (keys.hidden) return; const at = SPEEDS.indexOf(speed), to = (n: number) => () => { speed = SPEEDS[n]!; player.speed(speed); drawKeys(cur(), line().length); }, vol = (n: number) => () => { loud = n; player.volume(n); drawKeys(cur(), line().length); };
+    const had = keys.contains(document.activeElement) ? [...keys.children].indexOf(document.activeElement!) : -1, hadDial = dials.contains(document.activeElement) ? document.activeElement!.getAttribute('aria-label') : null;
+    set(keys, key('mic', closeMic ? '점수 켜짐' : '점수 켜기', async () => { if (closeMic) offMic(); else { voice = new VoiceScore(); await openMic(); } if (!gone) paint(); }, !!closeMic),
+      key('skip-forward', waiting || !s ? '다음 곡' : '노래 끝내기', next, undefined, !s), key('users', '번갈아', () => setNow(nowKey(), !fair()).then(() => paint(), (e: unknown) => toast(message(e), 'err')), fair()), key('list-music', '노래 예약', () => { findBox.scrollIntoView({ block: 'start' }); input.focus({ preventScroll: true }); }));
+    set(dials, dial('빠르기', `${speed}`, at > 0 ? to(at - 1) : null, at < 2 ? to(at + 1) : null), dial('반주 소리', `${loud}`, loud > 0 ? vol(loud - 20) : null, loud < 100 ? vol(loud + 20) : null));
+    if (had >= 0) (keys.children[had] as HTMLElement | undefined)?.focus(); if (hadDial) dials.querySelector<HTMLElement>(`[aria-label="${CSS.escape(hadDial)}"]`)?.focus();
+  }
   function drawSing(s: Song | undefined) {
     singBox.hidden = !isHost(); const k = `${s?.key}|${!!closeMic}|${sheetFor}`; if (singBox.hidden || singBox.dataset.k === k) return; singBox.dataset.k = k;
     const f = h('input', { type: 'file', accept: '.txt,text/plain', hidden: true, onchange: () => void (async () => { const file = f.files?.[0]; if (!file || !s) return; const got = file.size > 400_000 ? null : readSheet(await file.text()); if (!got) { toast('음표 파일이 아니에요. UltraStar 양식(.txt)만 읽어요.', 'err'); return; } sheet = got; sheetFor = s.key; notes = null; if (!closeMic) await openMic(); paint(); })() }) as HTMLInputElement;
-    set(singBox, h('div', { class: 'kr-mic' }, h('div', {}, h('b', {}, '노래 점수'), h('small', {}, closeMic ? '노래가 끝나면 점수가 나와요' : '켜면 마이크로 듣고 점수를 내요')), ...(closeMic ? [h('span', { class: 'kr-me' }, '내 음', mineB)] : []), h('button', { type: 'button', class: 'kr-fair', 'aria-pressed': String(!!closeMic), onclick: () => void (async () => { if (closeMic) offMic(); else { voice = new VoiceScore(); await openMic(); } if (!gone) paint(); })() }, closeMic ? '켜짐' : '점수 켜기')),
-      ...(sheet && closeMic ? [h('div', { class: 'kr-pts' }, h('span', {}, '부를 음', wantB)), words] : []),
+    set(singBox, ...(closeMic ? [h('div', { class: 'kr-pts' }, h('span', {}, '내 음', mineB), ...(sheet ? [h('span', {}, '부를 음', wantB)] : [])), ...(sheet ? [words] : [])] : []),
       h('details', {}, h('summary', {}, '점수는 이렇게 내요'), h('p', { class: 'muted' }, '음이 또렷한지, 흔들리지 않는지, 얼마나 불렀는지로 내는 까까바톡 점수예요. 유튜브 영상에는 음표가 없어서 원래 가락과 맞는지는 재지 않아요. 목소리는 이 기기에서만 재고 바로 버려요. 이어폰을 끼면 반주가 섞이지 않아 더 정확해요.'), ...(s ? [f, h('p', { class: 'muted' }, '이 노래의 음표 파일(UltraStar .txt)이 있으면 원래 가락과 견줘 점수를 내요.'), action('음표 파일 고르기', async () => { f.click(); }, 'btn--line')] : [])));
   }
 
@@ -191,16 +204,16 @@ export function karaokePage(code = ''): ReturnType<typeof talkPage> {
     if (host && player.el.parentElement !== stage) stage.append(player.el);
     if (host && !s && !filling && !asked && need.length && !rest1.length) { asked = true; fillAll = need.length; queueMicrotask(fillNext); }
     stage.hidden = !host || !result.hidden; player.el.hidden = !s && !filling; stage.classList.toggle('is-idle', !s && !filling);
-    if (nowBox.dataset.k !== `${s?.key}|${rest1[0]?.key}`) { nowBox.dataset.k = `${s?.key}|${rest1[0]?.key}`; set(nowBox, h('div', {}, h('small', {}, s ? tr('{0} 차례').replace('{0}', nm(s.who)) : '지금 부르는 노래 없음'), h('b', {}, s ? raw(s.title) : '첫 노래를 예약해 주세요')), ...(host && s ? [action(rest1.length ? '다음 곡' : '노래 끝내기', next, 'btn--line')] : [])); }
-    set(listBox, h('div', { class: 'kr-head' }, h('h2', {}, raw(tr('예약 {0}곡').replace('{0}', String(rest1.length)))), host ? h('button', { type: 'button', class: 'kr-fair', 'aria-pressed': String(fair()), onclick: () => void setNow(nowKey(), !fair()).then(() => paint(), (e: unknown) => toast(message(e), 'err')) }, '번갈아 부르기') : null),
+    if (nowBox.dataset.k !== `${s?.key}|${rest1[0]?.key}`) { nowBox.dataset.k = `${s?.key}|${rest1[0]?.key}`; set(nowBox, h('div', {}, h('small', {}, s ? tr('{0} 차례').replace('{0}', nm(s.who)) : '지금 부르는 노래 없음'), h('b', {}, s ? raw(s.title) : '첫 노래를 예약해 주세요')), rest1[0] ? h('p', {}, h('small', {}, '다음 곡'), h('span', {}, raw(rest1[0].title))) : null); }
+    set(listBox, h('div', { class: 'kr-head' }, h('h2', {}, raw(tr('예약 {0}곡').replace('{0}', String(rest1.length))))),
       rest1.length ? h('ol', {}, ...rest1.map((x) => h('li', {}, h('span', {}, h('b', {}, raw(x.title)), h('small', {}, raw(nm(x.who)))), ...(x.who === me || host ? [h('button', { type: 'button', class: 'kr-x', 'aria-label': tr('{0} 예약 지우기').replace('{0}', x.title), onclick: () => void (async () => { if (r) await c.remove(r.id, x.key, txnId()); else solo = solo.filter((y) => y !== x); paint(); })().catch((e: unknown) => toast(message(e), 'err')) }, '×')] : [])))) : h('p', { class: 'muted' }, '예약한 노래가 없어요.'));
     const past = r ? events(r).filter((e) => e.type === DONE && e.sender === hostOf(r) && Number.isInteger(e.content.score) && Number(e.content.score) >= 0 && Number(e.content.score) <= 100 && new Date(e.origin_server_ts).toDateString() === new Date().toDateString()).map((e) => ({ s: all().find((x) => x.key === e.content.ref), v: Number(e.content.score) })) : [...soloScore].map(([k, v]) => ({ s: all().find((x) => x.key === k), v })), best = past.filter((x) => x.s).sort((a, b) => b.v - a.v).slice(0, 5);
     pastBox.hidden = !best.length; if (best.length) set(pastBox, h('h2', {}, '오늘의 점수'), h('ol', {}, ...best.map((x) => h('li', {}, h('span', {}, h('b', {}, raw(x.s!.title)), h('small', {}, raw(nm(x.s!.who)))), h('b', { class: 'kr-v num' }, raw(tr('{0}점').replace('{0}', String(x.v))))))));
-    drawWith(r); drawSing(s);
+    drawWith(r); drawSing(s); drawKeys(s, rest1.length);
     return [root];
   }
   drawFind(); drawBook();
-  root.append(modeBar(false), h('div', { class: 'kr-main' }, stage, result, fillBox, why, nowBox, singBox, listBox, pastBox), h('div', { class: 'kr-side' }, findBox, bookBox, withBox, h('a', { class: 'kr-game', href: '#/sing?k=score' }, h('b', {}, '노래 점수 놀이'), h('small', {}, '반주 없이 내 음 높이만 재 봐요')),
+  root.append(modeBar(false), h('div', { class: 'kr-main' }, h('div', { class: 'kr-deck' }, stage, result, nowBox, keys, dials), fillBox, why, singBox, listBox, pastBox), h('div', { class: 'kr-side' }, findBox, bookBox, withBox, h('a', { class: 'kr-game', href: '#/sing?k=score' }, h('b', {}, '노래 점수 놀이'), h('small', {}, '반주 없이 내 음 높이만 재 봐요')),
     h('p', { class: 'muted kr-law' }, '반주는 유튜브 공식 플레이어로 나와요. 보는 것으로 포인트를 주지 않아요. ', h('a', { href: 'https://www.youtube.com/t/terms', target: '_blank', rel: 'noopener' }, '유튜브 이용약관'), ' ', h('a', { href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener' }, 'Google 개인정보처리방침'))));
   const page = talkPage('노래방', draw); void loadBook().then(() => { if (!gone && c0) paint(); });
   return { ...page, dispose: () => { gone = true; gate.cancel(); offMic(); clearTimeout(rest); clearTimeout(slow); player.dispose(); page.dispose?.(); } };
