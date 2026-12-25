@@ -523,6 +523,9 @@ components:
       properties:
         itemId: { type: string, pattern: '^[A-Za-z0-9_-]{1,24}$' }
 paths:
+  /v1/hwatu: { get: { summary: '화투 전적(맞고·고스톱·코이코이). 재미로만 하고 포인트를 주지 않음', responses: { '200': { description: 'stats.matgo·gostop·koikoi마다 plays, wins, draws, streak, bestStreak, best, marks, recent' }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/hwatu/{game}: { post: { summary: '새 판. 서버가 화투를 섞음. 끝내지 않은 앞 판은 버림', parameters: [{ name: game, in: path, required: true, schema: { type: string, enum: [matgo, gostop, koikoi] } }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [level], properties: { level: { type: integer, enum: [1, 2], description: 1 쉬움·2 보통 } } } } } }, responses: { '200': { description: 'id, deck(0~47 순서), first(먼저 두는 자리), mult(나가리 배수), level' }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/hwatu/{game}/{id}/finish: { post: { summary: '끝난 판을 서버가 다시 두어 전적에 적음(여러 번 보내도 한 번만). 다른 판이면 409, 규칙에 맞지 않으면 422', parameters: [{ name: game, in: path, required: true, schema: { type: string, enum: [matgo, gostop, koikoi] } }, { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [steps], properties: { steps: { type: array, maxItems: 80, description: '내가 고른 것만 차례로. 고·코이코이 1, 스톱 0, 화투는 [번호, 바닥에서 고른 순서, 뒤집은 뒤 고른 순서, 0 그냥·1 폭탄·2 흔들기]', items: {} } } } } } }, responses: { '200': { description: stats }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/admin/activity-policy:
     get:
       summary: 총관리자의 활동 지급 정책 조회

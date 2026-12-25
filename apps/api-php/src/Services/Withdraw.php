@@ -20,6 +20,7 @@ final class Withdraw
         'kg_deal_joins'=>'uid',
         'kg_ad_views'=>'uid','kg_members'=>'uid',
         'kg_goal_members' => 'user_id', 'kg_goal_claims' => 'user_id', 'kg_goal_clips' => 'user_id',
+        'kg_hwatu' => 'user_id',
         'kg_auction2_awards' => 'user_id',
         'kg_bonus_redeems' => 'user_id', 'kg_coupon_exchange_orders' => 'user_id', 'kg_coupon_holds' => 'user_id', 'kg_coupon_ledger' => 'user_id', 'kg_coupon_wallets' => 'user_id',
         'kg_ctx_sent' => 'user_id', 'kg_daily_reward_counters' => 'user_id', 'kg_envelope_opens' => 'user_id', 'kg_farm' => 'user_id', 'kg_favorites' => 'user_id', 'kg_fun_daily' => 'user_id',

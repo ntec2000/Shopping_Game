@@ -18,7 +18,7 @@ export interface GameCtx {
   /** 정리할 일 등록 (타이머·키 이벤트 등) */
   onDispose(f: () => void): void;
 }
-export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; /** 목록에 보일 실제 게임 화면 */ thumb?: string; /** 공개 게임의 갈래 */ tag?: string; run(c: GameCtx): void }
+export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; /** 재미로만 하는 게임: 포인트를 주지 않고 오늘의 포인트 표시도 없다 */ fun?: true; /** 목록에 보일 실제 게임 화면 */ thumb?: string; /** 공개 게임의 갈래 */ tag?: string; run(c: GameCtx): void }
 
 export const rand = (n: number) => Math.floor(Math.random() * n);
 export const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
