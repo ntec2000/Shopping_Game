@@ -21,3 +21,9 @@ a.gx-tile--open > .gx-tile__art > .og-thumb { position: absolute; inset: 0; bord
 .og-help { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: stretch; gap: 14px; padding: 24px; background: var(--surface); color: var(--ink); overflow: auto; } .og-help h2 { margin: 0; font-size: 1.0625rem; }
 /* 가로로 하는 게임: 휴대폰을 세로로 들고 있으면 화면을 눕혀 보여 준다 */
 @media (orientation: portrait) { .og-play.is-land { inset: 0 auto auto 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top); } }
+/* 포인트 미니게임 */
+.gx-stage:has(> .pm-box) { scroll-margin-top: 72px; }
+.pm-intro { display: grid; gap: 16px; justify-items: center; } .pm-intro ul { margin: 0; padding: 0; list-style: none; text-align: center; line-height: 1.7; } .pm-intro .btn { width: 100%; }
+.pm-goal { margin: 0; padding: 12px 16px; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font-size: .875rem; line-height: 1.5; text-align: center; }
+.pm-box { width: 100%; max-width: 420px; margin: 0 auto; } .pm-box .gx-cv { max-width: none; background: var(--surface-2); }
+.pm-tools { display: flex; gap: 8px; justify-content: center; margin-top: 12px; } .pm-tools .btn { flex: 1; }
