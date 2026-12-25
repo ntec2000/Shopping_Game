@@ -64,7 +64,7 @@ function resolve(hash: string): [string, Page] {
   if (tv) return [route!, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaPlayPage(tv[1]!)))];
   const cn = /^#\/cards\/([a-z]{1,20})$/.exec(route!);
   if (cn) return [route!, lazy('카드 뉴스', () => import('./pages/cards.ts').then((x) => x.cardsPage(cn[1])))];
-  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot)$/.exec(route!);
+  const fm = /^#\/fortune\/(saju|tojeong|match|name|iching|star|tarot|dream)$/.exec(route!);
   const ty = /^#\/type16\/([EI][SN][TF][JP])$/.exec(route!);
   if (ty) return [route!, lazy('16가지 성격 유형', () => import('./pages/type16.ts').then((x) => x.type16Page(ty[1]!)))];
   if (fm) return [route!, lazy('운세', () => import('./pages/fortune-more.ts').then((x) => x.fortuneSubPage(fm[1]!)))];
