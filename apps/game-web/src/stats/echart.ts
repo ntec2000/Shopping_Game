@@ -28,14 +28,14 @@ export interface Shown { el: HTMLElement; redraw(): void }
 /** 그래프 한 칸. option은 그릴 때마다 부른다. onPick을 주면 누른 칸 번호를 알려 준다. 화살표 키로 값 하나씩 본다 */
 export function chart(cls: string, label: string, count: number, option: (l: Look) => EChartsCoreOption, onPick?: (i: number) => void): Shown {
   const el = h('div', { class: `st-chart ${cls}`, role: 'img', tabindex: 0, 'aria-label': label });
-  let c: EChartsType | null = null, at = count - 1, dead = false, drawn = false;
+  let c: EChartsType | null = null, at = count - 1, dead = false, drawn = false, was = false;
   const draw = () => { if (!c) return; c.setOption({ animationDuration: 420, animationDurationUpdate: 220, animation: !calm(), ...option(look(el)) }, { notMerge: true }); drawn = true; };
   const start = async () => {
     try { const L = await (lib ??= import('./echart-lib.ts')); if (dead || !el.isConnected || c) return; c = L.init(el); if (onPick) c.getZr().on('click', (e) => { const i = c!.convertFromPixel({ seriesIndex: 0 }, [e.offsetX, e.offsetY])?.[0]; if (typeof i === 'number') onPick(Math.max(0, Math.min(count - 1, Math.round(i)))); }); draw(); }
     catch { lib = null; if (!dead) el.replaceChildren(h('p', { class: 'muted' }, '그래프를 불러오지 못했어요. 아래 표로 볼 수 있어요.')); }
   };
-  // 크기가 생기면 그리고, 화면에서 빠지면 치운다
-  new ResizeObserver((_, o) => { if (!el.isConnected) { dead = true; o.disconnect(); c?.dispose(); c = null; return; } if (el.clientWidth) c ? drawn && c.resize() : void start(); }).observe(el);
+  // 크기가 생기면 그리고, 화면에서 빠지면 치운다. 화면에 붙기 전에도 한 번 불리므로(자료가 화면 전환보다 먼저 왔을 때) 그때는 기다린다
+  new ResizeObserver((_, o) => { if (!el.isConnected) { if (!was) return; dead = true; o.disconnect(); c?.dispose(); c = null; return; } was = true; if (el.clientWidth) c ? drawn && c.resize() : void start(); }).observe(el);
   el.addEventListener('keydown', (e) => { const d = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key]; if (!d || !c) return; e.preventDefault(); at = Math.max(0, Math.min(count - 1, at + d)); c.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: at }); onPick?.(at); });
   el.addEventListener('blur', () => c?.dispatchAction({ type: 'hideTip' }));
   return { el, redraw: draw };

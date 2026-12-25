@@ -18,7 +18,7 @@ export function pointsPage(): Page {
   const body = h('div', {}), mine = earnedBox();
   const tabs = h('nav', { class: 'lx-tabs', 'aria-label': '기간' }, ...RANGES.map((d) =>
     h('button', { type: 'button', 'aria-selected': String(d === days), onclick: () => { days = d; sync(); void load(); } }, `${d}일`)));
-  const el = h('div', { class: 'points' }, rankCard(), mine, tabs, body);
+  const el = h('div', { class: 'points st-glass' }, rankCard(), mine, tabs, body);
 
   function sync() { [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(RANGES[i] === days))); }
 

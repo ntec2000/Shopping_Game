@@ -44,6 +44,7 @@ ol.st-rows li > :first-child::before { counter-increment: st; content: counter(s
 
 .st-heat { display: grid; grid-template-columns: 24px repeat(12, minmax(0, 1fr)); gap: 2px; align-items: center; font-size: .75rem; color: var(--ink-3); }
 .st-heat button { position: relative; aspect-ratio: 1; min-height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; overflow: hidden; }
+html.kd .k .st-heat button { width: 100%; min-width: 0; min-height: 44px; aspect-ratio: auto; } /* 앱 공통의 '누르는 곳 44px'이 너비에도 걸려 칸이 겹치고 카드 밖으로 나가던 것 */
 .st-heat button::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: var(--o); }
 .st-heat button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; } .st-heat small { grid-column: span 3; }
 .st-tell { min-height: 1.6em; padding-top: 8px; }

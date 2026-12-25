@@ -10,6 +10,8 @@ import { type Shop } from '../mall/product.ts';
 import { afterPartial } from '../mall/ship.ts';
 import { CODES, ROWS, decodeCsv, fillSales, itemRows, orderRows, readItems, readShips, shipRows, type Bad, type Sale } from '../mall/table.ts';
 import { btn } from '../mall/ui.ts';
+import '../stats/glass.css';
+import { rise, settle } from '../stats/rise.ts';
 import { ORDER_STATUS } from './orders.ts';
 
 const today = (back = 0) => new Date(Date.now() + 9 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
@@ -30,11 +32,12 @@ export function salesTab(): HTMLElement {
     const my = ++asked, from = today(days - 1), to = today(); set(chips, ...[7, 30, 90].map((n) => h('button', { type: 'button', 'aria-pressed': String(n === days), onclick: () => { days = n; void load().catch((e: Error) => toast(e.message, 'err')); } }, `${n}일`)));
     const rows = fillSales((await mall.sales(from, to)).rows, from, to); if (my !== asked) return;
     const top = Math.max(1, ...rows.map((r) => r.total)), sum = (k: 'count' | 'total') => rows.reduce((n, r) => n + r[k], 0), shown: Sale[] = rows.filter((r) => days === 7 || r.count).reverse();
-    set(out, h('p', {}, h('b', { class: 'num ml-big-n' }, fmtWon(sum('total'))), h('small', {}, raw(' '), `주문 ${sum('count')}건`)),
+    set(out, h('p', {}, rise(h('b', { class: 'num ml-big-n' }, fmtWon(sum('total'))), 'sales', sum('total'), fmtWon), h('small', {}, raw(' '), `주문 ${sum('count')}건`)),
       shown.length ? h('table', { class: 'ml-sales' }, h('thead', {}, h('tr', {}, h('th', {}, '날짜'), h('th', {}, '주문'), h('th', {}, '매출'))), h('tbody', {}, ...shown.map((r) => h('tr', { style: `--w:${Math.round(r.total / top * 100)}%` }, h('th', { scope: 'row' }, raw(r.date.slice(5).replace('-', '. '))), h('td', { class: 'num' }, raw(String(r.count))), h('td', { class: 'num' }, fmtWon(r.total)))))) : h('p', { class: 'muted' }, '이 기간에는 매출이 없어요.'),
       btn('매출을 표로 저장', 'btn--ghost btn--block', () => down(tr('매출'), heads([['날짜', '주문', '매출'], ...rows.map((r) => [r.date, String(r.count), String(r.total)])]))));
+    if (my > 1) settle(out);
   };
-  set(box, h('h3', {}, '날짜별 매출'), chips, out, h('p', { class: 'muted' }, '손님이 받은 주문만, 주문한 날짜로 세요. 최근 90일까지 볼 수 있어요.')); void load().catch((e: Error) => set(out, h('p', { class: 'muted' }, raw(e.message)))); return box;
+  set(box, h('h3', {}, '날짜별 매출'), chips, out, h('p', { class: 'muted' }, '손님이 받은 주문만, 주문한 날짜로 세요. 최근 90일까지 볼 수 있어요.')); void load().catch((e: Error) => set(out, h('p', { class: 'muted' }, raw(e.message)))); return h('div', { class: 'st-glass' }, box);
 }
 
 /** 표를 골라 줄마다 살핀 뒤, 넣을 줄 수를 보여 주고 보낸다. 받지 않은 줄은 까닭을 남긴다 */

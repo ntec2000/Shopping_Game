@@ -6,6 +6,7 @@ import { APP_FONT } from '../ui/font.ts';
 import { change } from './calc.ts';
 import { buckets, compare, GROUPS, type Earned, type Group, type Unit } from './earned.ts';
 import { axis, chart, PATTERN, tip } from './echart.ts';
+import { rise } from './rise.ts';
 import { dayName, pills, say, short } from './view.ts';
 
 const NAME: Record<Group, string> = { talk: '톡과 친구', post: '글과 반응', game: '게임', video: '영상과 광고', daily: '출석과 미션', etc: '그 밖' };
@@ -33,7 +34,7 @@ export function earnedBox(onMonths?: (m: Earned['months']) => void): HTMLElement
       series: GROUPS.map((g, k) => ({ type: 'bar', stack: 'a', name: tr(NAME[g]), barMaxWidth: 28, data: list.map((b) => ({ value: b.by[k], itemStyle: { borderRadius: b.by.slice(k + 1).every((n) => !n) ? [4, 4, 0, 0] : 0 } })), itemStyle: { color: l.colors[k], borderColor: l.paper, borderWidth: 1, decal: PATTERN[k] } })),
     }), pick);
     set(el, h('div', { class: 'eb-head' }, h('h2', { id: 'eb-h' }, '내 활동 포인트')),
-      h('div', { class: 'eb-now' }, h('span', { class: 'st-name' }, '이번 달에 받은 포인트'), h('b', { class: 'st-big num' }, raw(`${fmtNum(c.now)}P`)),
+      h('div', { class: 'eb-now' }, h('span', { class: 'st-name' }, '이번 달에 받은 포인트'), rise(h('b', { class: 'st-big num' }, raw(`${fmtNum(c.now)}P`)), 'earned', c.now, (n) => `${fmtNum(n)}P`),
         h('small', { class: `st-delta${d ? ` is-${d.dir}` : ''}` }, raw(!d ? tr('지난달 같은 때에는 받은 포인트가 없어요') : d.dir === 'same' ? tr('지난달 같은 때와 같아요') : say(d.dir === 'up' ? '▲ 지난달 같은 때보다 {0}% 많아요' : '▼ 지난달 같은 때보다 {0}% 적어요', d.pct)))),
       h('dl', { class: 'eb-vs' }, h('div', {}, h('dt', {}, '지난달 같은 날까지'), h('dd', { class: 'num' }, raw(`${fmtNum(c.same)}P`))), h('div', {}, h('dt', {}, '지난달 모두'), h('dd', { class: 'num' }, raw(`${fmtNum(c.last)}P`)))),
       pills('기간', UNITS, unit, (k) => { unit = k as Unit; draw(e); }), bars.el, part,
