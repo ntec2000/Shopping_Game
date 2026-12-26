@@ -57,12 +57,12 @@ export function dialog(title: string, fields: HTMLElement[], run: () => Promise<
 }
 /** 긴 글 쓰기: 전체 화면, 위에 취소·올리기, 꾸미기 막대는 키보드 바로 위(보이는 높이에 맞춘다) */
 export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, run: () => Promise<unknown>, ok = '올리기') {
-  const vv = window.visualViewport, box = h('div', { class: 'wr' }), fit = () => { if ((vv?.scale ?? 1) > 1.02) return; box.style.height = `${Math.round(vv?.height ?? innerHeight)}px`; };
+  const vv = window.visualViewport, box = h('div', { class: 'wr' }), fit = () => { if ((vv?.scale ?? 1) > 1.02) return; box.style.height = `${Math.round(vv?.height ?? innerHeight)}px`; box.style.top = `${Math.round(vv?.offsetTop ?? 0)}px`; }; // 자판이 올라오며 화면이 밀려도 보이는 자리에 딱 맞춘다
   const draft = draftOf(`${title}:${(globalThis.location?.hash ?? "").split("?")[0]}`, box);
   const post = action(ok, async () => { await run(); draft.clear(); modal.close(); }, 'btn--primary btn--sm');
-  box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), post), bar, h('div', { class: 'wr__body' }, ...fields.map(tidy)));
-  const modal = openModal(box, { label: title, onClose: () => { vv?.removeEventListener('resize', fit); draft.stop(); } });
-  fit(); vv?.addEventListener('resize', fit); draft.start();
+  box.append(h('header', { class: 'wr__top' }, h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => modal.close() }, '취소'), h('h2', {}, title), ...bar.querySelectorAll<HTMLElement>('.rich-undo'), post), bar, h('div', { class: 'wr__body' }, ...fields.map(tidy)));
+  const modal = openModal(box, { label: title, onClose: () => { for (const k of ['resize', 'scroll']) vv?.removeEventListener(k, fit); draft.stop(); } });
+  fit(); for (const k of ['resize', 'scroll']) vv?.addEventListener(k, fit); draft.start();
 }
 /** 쓰던 글 임시 저장: 이 기기에만 7일. 글자만 남기고(꾸미기는 빠진다) 올리면 지운다. 사진·파일은 남기지 않는다 */
 function draftOf(id: string, box: HTMLElement) {

@@ -1,24 +1,63 @@
-# 안드로이드 시험판 APK. 앱 틀이 바뀔 때만 만들고, Actions 화면의 Artifacts에서 받는다(14일 보관).
-# 시험용 열쇠로 서명하므로 스토어에는 올릴 수 없고, 새로 받은 판은 옛 시험판을 지운 뒤 설치한다.
+# 안드로이드 APK. 앱 틀이 바뀌면 시험판을 만들고 가상 휴대폰에서 업데이트까지 해 본다. Actions 화면의 Artifacts에서 받는다(14일 보관).
+# 시험판은 시험용 열쇠로 서명하므로 나눠 주지 않는다. 정식판은 손으로 실행(workflow_dispatch)할 때만, 'release' 환경에 넣어 둔 열쇠로 서명한다.
 name: apk
 on:
   push: { branches: ['claude/**'], paths: ['apps/talk-android/**', '.github/workflows/apk.yml'] }
   workflow_dispatch:
+    inputs: { notes: { description: '바뀐 점 한두 줄(업데이트 창에 보임)', default: '' } }
 permissions: { contents: read }
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: 9.4.1 }
-      - working-directory: apps/talk-android
+      - name: 빌드
+        working-directory: apps/talk-android
         run: |
-          gradle --no-daemon lintRelease assembleRelease > ../../gradle.log 2>&1 && exit 0
-          tail -60 ../../gradle.log
-          grep -vE '^(> Task|\s*$)' ../../gradle.log | grep -E "error|Error|wrong|warning: \[|^> " | head -9 | sed 's/^/::error::/'
-          exit 1
+          say() { tail -60 "$1"; grep -vE '^(> Task|\s*$)' "$1" | grep -E "error|Error|wrong|warning: \[|^> " | head -9 | sed 's/^/::error::/'; exit 1; }
+          gradle --no-daemon lintDirectRelease lintPlayRelease assembleDirectRelease assemblePlayRelease > ../../gradle.log 2>&1 || say ../../gradle.log
+          sdk=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$sdk/aapt2" dump permissions app/build/outputs/apk/play/release/*.apk | grep -q REQUEST_INSTALL_PACKAGES && { echo '::error::플레이스토어 판에 설치 권한이 있음'; exit 1; }
+          python3 release.py app/build/outputs/apk/direct/release ../../release
+          # 업데이트 시험용: 같은 열쇠의 옛 판과 새 판, 다른 열쇠의 새 판
+          A="-Psite=http://localhost:8000"
+          gradle --no-daemon assembleDirectRelease $A -Pcode=100 > ../../t.log 2>&1 || say ../../t.log; cp app/build/outputs/apk/direct/release/*.apk ../../old.apk
+          gradle --no-daemon assembleDirectRelease $A -Pcode=101 > ../../t.log 2>&1 || say ../../t.log; python3 release.py app/build/outputs/apk/direct/release ../../new '시험'
+          keytool -genkeypair -keystore ../../other.jks -storepass testonly -alias kkakkabatalk -dname CN=other -keyalg RSA -validity 9 > /dev/null 2>&1
+          KKB_KEYSTORE="$PWD/../../other.jks" KKB_KEY_PASS=testonly gradle --no-daemon assembleDirectRelease $A -Pcode=101 > ../../t.log 2>&1 || say ../../t.log; python3 release.py app/build/outputs/apk/direct/release ../../fake '가짜'
+      - name: 가상 휴대폰에서 업데이트
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          B=$ANDROID_HOME/cmdline-tools/latest/bin; I='system-images;android-34;default;x86_64'; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | "$B/sdkmanager" emulator "$I" > /dev/null 2>&1; echo no | "$B/avdmanager" create avd -n t -k "$I" > /dev/null 2>&1
+          (emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 || { tail -3 emu.log | sed 's/^/::error::/'; }) &
+          timeout 900 bash apps/talk-android/update-test.sh old.apk new fake
       - uses: actions/upload-artifact@v4
-        with: { name: kkakkabatalk-test-apk, path: apps/talk-android/app/build/outputs/apk/release/*.apk, retention-days: 14, if-no-files-found: error }
+        with: { name: kkakkabatalk-test-apk, path: release/, retention-days: 14, if-no-files-found: error }
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: 9.4.1, cache-disabled: true }
+      - working-directory: apps/talk-android
+        env: { KEY: '${{ secrets.KKB_KEYSTORE_B64 }}', KKB_KEY_PASS: '${{ secrets.KKB_KEY_PASS }}', NOTES: '${{ inputs.notes }}' }
+        run: |
+          [ -n "$KEY" ] || { echo '::error::release 환경에 KKB_KEYSTORE_B64와 KKB_KEY_PASS가 없습니다'; exit 1; }
+          export KKB_KEYSTORE="$RUNNER_TEMP/k.jks"; trap 'rm -f "$KKB_KEYSTORE"' EXIT; printf %s "$KEY" | base64 -d > "$KKB_KEYSTORE"; unset KEY
+          gradle --no-daemon assembleDirectRelease bundlePlayRelease
+          python3 release.py app/build/outputs/apk/direct/release ../../release "$NOTES"
+      - uses: actions/upload-artifact@v4
+        with: { name: kkakkabatalk-release, path: 'release/', retention-days: 14, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: kkakkabatalk-play, path: 'apps/talk-android/app/build/outputs/bundle/playRelease/*.aab', retention-days: 14, if-no-files-found: error }

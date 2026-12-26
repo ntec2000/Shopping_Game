@@ -57,10 +57,12 @@ public class MainActivity extends Activity {
     private final Map<String, Runnable> taps = new HashMap<>(); // 알림을 눌렀을 때 할 일
     private int askNo = 10;
     private WebView web;
+    private Updater updater;
     private ValueCallback<Uri[]> picking;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        updater = new Updater(this);
         web = new WebView(this);
         FrameLayout box = new FrameLayout(this);
         box.addView(web);
@@ -90,6 +92,7 @@ public class MainActivity extends Activity {
         Runnable tap = taps.remove(String.valueOf(in.getStringExtra("tag")));
         if (tap != null) tap.run(); else if (ours(in.getData())) web.loadUrl(in.getDataString());
     }
+    @Override protected void onStart() { super.onStart(); updater.look(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }

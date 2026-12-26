@@ -120,6 +120,12 @@ export function clubHome(attend?: string) {
       if (admin) root.append(action('채팅방 만들기', async () => {
         const n = field('채팅방 이름', 60);
         dialog('채팅방 만들기', [n], async () => { if (!n.value.trim()) throw new KitError('required', '이름을 넣어 주세요.'); await tie(await c.openGroup(safeText(r, me, n.value), Object.keys(r.members).filter((u) => u !== me && r.members[u]!.membership === 'join').slice(0, 100))); });
+      }), action('소모임 만들기', async () => {
+        const n = field('소모임 이름 (예: 토요 등산조)', 60), checks = Object.entries(r.members).filter(([u, m]) => u !== me && m.membership === 'join').slice(0, 300).map(([u, m]) => ({ u, el: h('input', { type: 'checkbox' }), name: (m.name || u).slice(0, 50) }));
+        dialog('소모임 만들기', [n, h('p', { class: 'muted' }, '고른 회원만 들어오는 대화방이에요.'), ...checks.map((k) => h('label', {}, k.el, raw(k.name)))], async () => {
+          const who = checks.filter((k) => k.el.checked).map((k) => k.u); if (!n.value.trim()) throw new KitError('required', '이름을 넣어 주세요.'); if (!who.length) throw new KitError('required', '회원을 한 명 이상 골라 주세요.');
+          await tie(await c.openGroup(safeText(r, me, n.value), who));
+        });
       }), action('내 단체방 묶기', async () => {
         const checks = [...c.rooms.values()].filter((x) => !x.invite && !x.encrypted && isChat(x) && !childIds.includes(x.id) && joinedCount(x) > 2 && power(x, me) >= 50).map((x) => ({ x, el: h('input', { type: 'checkbox', 'aria-label': roomTitle(x, me) }) }));
         dialog('내 단체방 묶기', checks.length ? checks.map((k) => h('label', {}, k.el, raw(roomTitle(k.x, me)))) : [h('p', {}, '내가 방장인 단체방이 없어요.')], async () => {

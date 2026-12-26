@@ -41,7 +41,8 @@ export const isFull = (i: ClubInfo, joined: number) => i.cap > 0 && joined >= i.
 
 /* ── 글에 붙이는 도구 ── */
 export const TOOL = 'com.kkakkabatalk.tool', ANSWER = 'com.kkakkabatalk.toolanswer', SEEN = 'com.kkakkabatalk.seen';
-export type Tool =
+/** name: 회원이 직접 붙인 이름. 글 카드 맨 위에 보인다 */
+export type Tool = { name?: string } & (
   | { t: 'vote'; options: string[]; multi: boolean; names: boolean; add: boolean; until: number }
   | { t: 'survey'; questions: Question[]; until: number }
   | { t: 'apply'; questions: Question[]; cap: number; until: number }
@@ -50,7 +51,7 @@ export type Tool =
   | { t: 'todo'; items: string[] }
   | { t: 'split'; total: number; people: number; memo: string }
   | { t: 'mission'; title: string; days: number; start: number }
-  | { t: 'gather'; kind: 'do' | 'buy'; at: number; place: string; cap: number; price: number };
+  | { t: 'gather'; kind: 'do' | 'buy'; at: number; place: string; cap: number; price: number });
 /** kind가 없으면 보기에서 하나 고르기, 보기도 없으면 글로 답하기. opt: 건너뛰어도 되는 질문, ends: 점수 양 끝의 뜻, when: 앞 질문(q번째)에서 is 가운데 하나를 고른 사람에게만 묻기 */
 export interface Question { q: string; options: string[]; kind?: 'multi' | 'star' | 'scale'; ends?: [string, string]; opt?: true; when?: { q: number; is: string[] } }
 export const ASKS = 20;
@@ -89,7 +90,15 @@ const SLOT = /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/;
 export const slotAt = (s: string) => new Date(s.length === 10 ? `${s}T00:00` : s);
 const slotOk = (s: string) => { if (!SLOT.test(s)) return false; const d = slotAt(s); return Number.isFinite(+d) && d.getDate() === Number(s.slice(8, 10)); };
 const mean = (n: number[]) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
-export function readTool(v: unknown): Tool | null {
+export function readTool(v: unknown): Tool | null { const t = readKind(v), name = line(obj(v).name, 20); return t && name ? { ...t, name } : t; }
+export interface MyTool { name: string; t: Tool['t'] }
+export const MY_TOOLS = 'com.kkakkabatalk.my_tools', MY_TOOLS_MAX = 20, TOOL_KINDS = ['vote', 'dates', 'survey', 'apply', 'book', 'todo', 'split', 'mission', 'gather'] as const satisfies readonly Tool['t'][];
+/** 회원이 이름을 지어 더한 참여 기능. 내 계정에만 저장된다 */
+export const readMyTools = (v: unknown): MyTool[] => {
+  const list = obj(v).list, seen = new Set<string>();
+  return (Array.isArray(list) ? list : []).map(obj).map((x) => ({ name: line(x.name, 20), t: x.t as Tool['t'] })).filter((x) => x.name && TOOL_KINDS.includes(x.t) && !seen.has(x.name) && seen.add(x.name)).slice(0, MY_TOOLS_MAX);
+};
+function readKind(v: unknown): Tool | null {
   const x = obj(v), until = when(x.until);
   if (x.t === 'vote') { const options = lines(x.options, 10, 40); return options.length > 1 ? { t: 'vote', options, multi: x.multi === true, names: x.names === true, add: x.add === true, until } : null; }
   if (x.t === 'survey') {

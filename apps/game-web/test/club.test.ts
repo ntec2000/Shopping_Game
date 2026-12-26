@@ -139,7 +139,7 @@ test('새 화면 구문과 TALK 지연 경로·안전 DOM', () => {
 });
 
 test('실제 화면 렌더링: 잘못된 이벤트·암호화 방·미상 나이·입력 이름', async () => {
-  class Element {
+  class Element { querySelectorAll() { return []; }
     tagName: string; attributes = new Map<string, string>(); children: (Element | string)[] = []; value = ''; checked = false;
     run?: () => Promise<unknown>;
     classList = { add() {}, toggle() {} }; style: Record<string, string> = {}; childNodes: never[] = [];

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeNotices, bookState, datesState, readQuestions, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, applyState, asked, onlyAsked, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
-import { bumpedAt, findListings, newListing, tradeScores } from '../src/talk/app/market.ts';
+import { activeNotices, bookState, datesState, readQuestions, canNudge, NOTICE, NOTICE_OFF, NUDGE, readNotice, ageFits, albumPhotos, answer, applyState, asked, onlyAsked, ANSWER, clubInfo, CLUB_ALBUM, gatherState, isFull, makeTool, missionState, readMyTools, perPerson, readClub, readFiles, readTool, SEEN, seenBy, sortMembers, splitState, surveyState, todoState, voteState, type Tool } from '../src/talk/app/club3.ts';
+import { bumpedAt, findListings, mannerTemp, newListing, tradeScores } from '../src/talk/app/market.ts';
 import { moneyCaution } from '../src/talk/app/safety.ts';
 import type { TEvent } from '../src/talk/kit/event.ts';
 
@@ -71,6 +71,8 @@ test('장터: 검색과 정렬, 끌어올리기 하루 한 번, 후기는 거래
   assert.equal(bumpedAt(0, [1000, DAY, DAY + 5, 2 * DAY]), 2 * DAY);
   const s = tradeScores([{ event: '1', seller: '@s', buyer: '@b' }], [{ sender: '@b', event: '1', tags: ['친절해요'] }, { sender: '@b', event: '1', tags: ['불친절해요'] }, { sender: '@x', event: '1', tags: ['불친절해요'] }, { sender: '@s', event: '1', tags: ['불친절해요', 'zz'] }]);
   assert.deepEqual([s.get('@s')!.good, s.get('@s')!.bad, s.get('@b')!.bad], [1, 0, 1]);
+  const one = [{ event: '1', seller: '@s', buyer: '@b' }], b = { sender: '@b', event: '1', tags: ['친절해요'] };
+  assert.deepEqual([mannerTemp(one, [b], '@s'), mannerTemp(one, [b, { sender: '@s', event: '1', tags: ['불친절해요'] }], '@s'), mannerTemp(one, [b, { sender: '@s', event: '1', tags: ['불친절해요'] }], '@b')], [36.5, 37, 35.5]); // 한쪽만 남긴 후기는 아직 세지 않는다
 });
 test('계좌번호 주의: 전화번호에는 뜨지 않는다', () => {
   assert.deepEqual(['110-123-456789', '국민 12345678901234로 입금해 주세요', '010-1234-5678', '내일 3시에 봐요', '2026-12-20 송금 말고 만나요'].map(moneyCaution), [true, true, false, false, false]);
@@ -133,4 +135,9 @@ test('앱 안 설문 카드: 정한 화면에서만, 저장소를 못 읽으면 
   assert.deepEqual(['', '#/', '#/mall?x=1', '#/play', '#/talk', '#/mall/cart'].map(spotOf), ['home', 'home', 'mall', 'game', null, null]);
   assert.deepEqual([readSeen(() => null), readSeen(() => '{"day":"2026-12-25","ids":["a",1]}'), readSeen(() => 'null')], [{ day: '', ids: [] }, { day: '2026-12-25', ids: ['a'] }, { day: '', ids: [] }]);
   assert.equal(readSeen(() => { throw new Error('막힘'); }), null); assert.equal(readSeen(() => '{'), null);
+});
+
+test('직접 지은 이름: 글에 함께 실리고, 내 목록은 틀린 것과 겹친 것을 버린다', () => {
+  const t = makeTool({ t: 'todo', items: ['컵'], name: '  준비물 나누기 ' }, T0); assert.equal(t.name, '준비물 나누기'); assert.equal(readTool(t)!.name, '준비물 나누기'); assert.equal('name' in readTool({ t: 'todo', items: ['컵'] })!, false);
+  assert.deepEqual(readMyTools({ list: [{ name: '메뉴', t: 'vote' }, { name: '메뉴', t: 'todo' }, { name: '', t: 'vote' }, { name: 'x', t: '__proto__' }, null] }), [{ name: '메뉴', t: 'vote' }]); assert.deepEqual(readMyTools(undefined), []);
 });

@@ -73,7 +73,7 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const stamps = guest ? h('div', { class: 'cm-emo', role: 'group', 'aria-label': '도장' }, ...['🌸', '⭐', '💌', '🍀', '🎈', '🐾', '☕', '🌈'].map((x) => h('button', { type: 'button', onclick: () => { ed.area.focus(); document.execCommand('insertText', false, x); } }, x))) : null;
   writer(guest ? '흔적 남기기' : '글 쓰기', [...(boards.length > 1 ? [where] : []), ...(guest ? [] : [kind]), title, ed.el, ...(guest ? [stamps!] : []), paper.el, tagRow, ...(canPhoto ? [clip.el, pics.input] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra, ...(later ? [h('section', { class: 'when-box' }, h('h3', {}, '올릴 때'), later.el)] : [])], ed.bar, async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
-    const lv = level(r, me), extraTool = tool.read(), at = later?.value() ?? 0;
+    const lv = level(r, me), extraTool = tool.read(), at = later?.value() ?? 0; if (extraTool?.name) safeText(r, me, extraTool.name);
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');
     const t = safeText(r, c.session.userId, title.value), first = ed.read(), b = safeText(r, c.session.userId, ed.text()) || (photoUrls(first).length ? tr('사진') : clip.has() ? tr('영상') : '');
     const tags = [...picked, ...tag.value.split(',')].map((x) => x.trim().slice(0, 16)).filter(Boolean).slice(0, 5);

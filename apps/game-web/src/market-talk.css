@@ -6,3 +6,4 @@
 .mk-view { display: grid; gap: 10px; } .mk-view h2, .mk-view p { margin: 0; overflow-wrap: anywhere; } .mk-view .mk-price b { font-size: 1.0625rem; } .mk-who { display: grid; gap: 2px; padding: 12px 0; border-block: 1px solid var(--line); } .mk-who small { color: var(--ink-3); } .mk-tips summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; } .mk-tag { display: flex; align-items: center; gap: 10px; min-height: 44px; } .mk-tag input { width: 22px; height: 22px; }
 .mk-offer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mk-offer p { grid-column: 1 / -1; }
 .mk-price em[data-s="down"] { background: var(--lime); color: var(--on-lime); } .mk-price s { font-size: .85em; }
+.mk-who .mk-temp { justify-self: start; padding: 2px 10px; border-radius: 8px; background: var(--lime); color: var(--on-lime); font-size: .8125rem; }

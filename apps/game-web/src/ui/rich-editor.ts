@@ -151,7 +151,7 @@ export function richEditor(opts: EditorOpts) {
   const show = (k: number) => { shut(); heads.forEach((t, i) => t.setAttribute('aria-selected', String(i === k))); boxes.forEach((p, i) => { p.hidden = i !== k; }); };
   const boxes = panels.map(([name, groups]) => h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': name, hidden: true }, ...groups));
   const heads = panels.map(([name], i) => h('button', { type: 'button', role: 'tab', class: 'rich-tab', 'aria-selected': 'false', onmousedown: hold, onclick: () => show(i) }, name));
-  tabs.append(...(opts.light ? [] : heads), h('span', { class: 'rich-tabs__gap' }), b('undo', '되돌리기', () => cmd('undo')), b('redo', '다시 하기', () => cmd('redo')));
+  tabs.append(...(opts.light ? [] : heads), h('span', { class: 'rich-tabs__gap' }), h('div', { class: 'rich-undo' }, b('undo', '되돌리기', () => cmd('undo')), b('redo', '다시 하기', () => cmd('redo'))));
   bar.append(...boxes, sub); show(0);
   /** 커서 자리의 모양을 단추에 켜고 끈다 */
   function sync() { if (!inside()) return; last = getSelection()!.getRangeAt(0).cloneRange(); for (const [el, is] of on) el.setAttribute('aria-pressed', String(is())); sizeNow.textContent = String(Math.round(parseFloat(css('fontSize')) || 15)); }

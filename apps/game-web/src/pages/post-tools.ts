@@ -10,11 +10,11 @@ import { roomHref, time, txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
-import { ANSWER, answer, applyState, bookState, FILES, gatherState, isPost, makeTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
+import { ANSWER, answer, applyState, bookState, FILES, gatherState, isPost, makeTool, MY_TOOLS, MY_TOOLS_MAX, readMyTools, type MyTool, missionState, perPerson, readFiles, readTool, splitState, surveyState, todoState, TOOL, voteState, type ClubFile, type Tool } from '../talk/app/club3.ts';
 import { nameOf, photoGrid, who } from './post-card.ts';
 import { action, confirmAction, dialog, field, isAdult, myAge, photoInput, safeText, uploadPhotos } from './club.ts';
 
-const KINDS = { '': '붙이지 않음', vote: '투표', dates: '날짜 맞추기', survey: '설문', apply: '신청서 받기', book: '예약 받기', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
+const KINDS = { '': '없음', vote: '투표', dates: '날짜 맞추기', survey: '설문', apply: '신청서 받기', book: '예약 받기', todo: '할 일 나누기', split: 'N빵 계산', mission: '미션 인증', gather: '같이해요·같이사요' } as const;
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const check = (label: string) => { const el = h('input', { type: 'checkbox', 'aria-label': label }); return { el, row: h('label', {}, el, label) }; };
 const clock = (label: string) => { const el = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': label }); return { el, row: h('label', {}, label, el) }; };
@@ -23,7 +23,7 @@ const split = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 const amount = (s: string) => Number(s.replace(/[,\s원]/g, '') || 0);
 /** 글쓰기 창에 넣는 도구 고르기. read()는 고른 것이 없으면 null */
 export function toolPicker(c: MatrixClient) {
-  const kind = h('select', { 'aria-label': '글에 붙일 도구' }, ...Object.entries(KINDS).map(([k, label]) => h('option', { value: k }, label))), box = h('div', { class: 'pt-form' });
+  const pills = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '참여 기능' }), box = h('div', { class: 'pt-form' });
   let read: () => Tool | null = () => null;
   const build: Record<keyof typeof KINDS, () => void> = {
     '': () => { read = () => null; set(box); },
@@ -60,8 +60,27 @@ export function toolPicker(c: MatrixClient) {
       read = () => ({ t: 'gather', kind: what.value === 'buy' ? 'buy' : 'do', at: Date.parse(at.el.value) || 0, place: place.value, cap: amount(cap.value), price: what.value === 'buy' ? amount(price.value) : 0 });
     },
   };
-  kind.onchange = () => build[kind.value as keyof typeof KINDS]();
-  return { el: h('div', { class: 'pt-pick' }, h('label', {}, '글에 붙이기', kind), box), read: () => { const t = read(); return t && makeTool(t, Date.now()); } };
+  let now: { t: keyof typeof KINDS; name?: string } = { t: '' }; const mine = () => readMyTools(c.account.get(MY_TOOLS)), keep = (list: MyTool[]) => c.setAccount(MY_TOOLS, { list });
+  const choose = (x: typeof now) => {
+    now = x; build[x.t](); draw();
+    if (x.name) box.append(action('이 항목 지우기', async () => { await keep(mine().filter((y) => y.name !== x.name)); choose({ t: '' }); }));
+  };
+  const add = () => {
+    const name = field('이름 (예: 회식 메뉴 고르기)', 20), how = h('select', { 'aria-label': '회원이 어떻게 참여하나요?' }, ...Object.entries(KINDS).filter(([k]) => k).map(([k, label]) => h('option', { value: k }, label)));
+    dialog('참여 기능 직접 추가', [name, how, h('p', { class: 'muted' }, '지은 이름은 내 목록에 남고, 글에도 이 이름으로 보여요.')], async () => {
+      const x = { name: name.value.trim().replace(/\s+/g, ' '), t: how.value as MyTool['t'] }, had = mine();
+      if (!x.name) throw new KitError('required', '이름을 넣어 주세요.');
+      if (had.some((y) => y.name === x.name) || Object.values(KINDS).some((y) => tr(y) === x.name)) throw new KitError('invalid', '이미 있는 이름이에요.');
+      if (had.length >= MY_TOOLS_MAX) throw new KitError('limit', '직접 추가한 기능은 20개까지예요. 안 쓰는 것을 지워 주세요.');
+      await keep([...had, x]); choose(x);
+    }, '추가');
+  };
+  function draw() {
+    const pill = (x: typeof now, ...label: (string | Node)[]) => { const b = h('button', { type: 'button', role: 'radio', onclick: () => choose(x) }, ...label); b.setAttribute('aria-checked', String(now.t === x.t && now.name === x.name)); return b; };
+    set(pills, ...Object.entries(KINDS).map(([k, label]) => pill({ t: k as keyof typeof KINDS }, label)), ...mine().map((x) => pill(x, raw(x.name))), h('button', { type: 'button', class: 'pt-add', onclick: add }, '+ 직접 추가'));
+  }
+  draw();
+  return { el: h('section', { class: 'pt-tools' }, h('h3', {}, '참여 기능'), h('p', { class: 'muted' }, '투표나 신청처럼 회원이 함께하는 기능을 글에 넣어요.'), pills, box), read: () => { const t = read(); return t && makeTool(now.name ? { ...t, name: now.name } : t, Date.now()); } };
 }
 
 const bar = (n: number, of: number) => h('progress', { max: 100, value: of ? Math.round((n / of) * 100) : 0, 'aria-hidden': 'true' });
@@ -84,7 +103,10 @@ function applicants(r: Room, t: Tool & { t: 'apply' }, read: () => ReturnType<ty
 }
 /** 글 카드 안에 그리는 도구. 붙은 것이 없으면 null */
 export function toolBox(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[]): HTMLElement | null {
-  const t = readTool(e.content[TOOL]); if (!t || !isPost(e)) return null;
+  const t = readTool(e.content[TOOL]); if (!t || !isPost(e)) return null; const el = toolBody(c, r, e, evs, t);
+  if (el && t.name) el.prepend(h('b', { class: 'pt-name' }, raw(t.name))); return el;
+}
+function toolBody(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], t: Tool): HTMLElement | null {
   const me = c.session.userId, id = e.event_id, now = Date.now(), say = (v: Record<string, unknown>) => c.event(r.id, ANSWER, answer(id, v), txnId());
   if (t.t === 'vote') {
     const s = voteState(evs, id, t, me, now);

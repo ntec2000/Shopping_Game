@@ -77,6 +77,11 @@ export function tradeScores(sold: readonly Sold[], reviews: readonly { sender: s
   }
   return out;
 }
+/** 매너 온도: 36.5도에서 시작해 0~99도. 두 사람이 모두 후기를 남긴 거래만 센다(보복·자작 후기 막기). 아직 없으면 36.5 */
+export function mannerTemp(sold: readonly Sold[], reviews: readonly { sender: string; event: unknown; tags: unknown }[], user: string): number {
+  const by = (s: Sold, who: string) => reviews.some((r) => r.event === s.event && r.sender === who), s = tradeScores(sold.filter((x) => by(x, x.seller) && by(x, x.buyer)), reviews).get(user);
+  return Math.round(Math.min(99, Math.max(0, 36.5 + (s ? s.good * 0.5 - s.bad : 0))) * 10) / 10;
+}
 /** 끌어올리기는 하루 한 번. 자주 보낸 것은 세지 않는다 */
 export function bumpedAt(created: number, bumps: readonly number[]) {
   let at = created; for (const t of [...bumps].sort((a, b) => a - b)) if (t - at >= 86_400_000) at = t; return at;

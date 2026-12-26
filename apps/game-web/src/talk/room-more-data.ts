@@ -31,7 +31,7 @@ export function keywordWords(value: unknown): string[] {
   }
   return words;
 }
-export const savedKeywords = (c: Pick<MatrixClient, 'account'>): string[] => keywordWords(c.account.get(KEYWORDS)?.words);
+export const savedKeywords = (c: Pick<MatrixClient, 'account'>): string[] => { const v = c.account.get(KEYWORDS), off = keywordWords(v?.off); return keywordWords(v?.words).filter((w) => !off.includes(w)); }; // 잠시 끈 말은 뺀다
 export function keywordHit(words: readonly string[], body: string): string | null {
   const text = body.toLowerCase();
   return keywordWords(words).find((word) => text.includes(word.toLowerCase())) ?? null;

@@ -40,8 +40,8 @@ export async function blockPerson(c: MatrixClient, id: string, on = true): Promi
   if (failed) toast(tr(on ? '차단은 했지만 내 스토리·흔적 방 {0}곳에서 아직 내보내지 못했어요. 다시 해 주세요.' : '차단은 풀었지만 내 스토리·흔적 방 {0}곳은 아직 막혀 있어요. 다시 해 주세요.').replace('{0}', String(failed)), 'err');
   return !failed;
 }
-/** 앱을 열면 한 번: 이미 차단해 둔 사람도 내 스토리·흔적 방에서 내보낸다 */
-export async function sweepBlocked(c: MatrixClient) { for (const id of Object.keys(c.account.get('m.ignored_user_list')?.ignored_users ?? {})) await banFromMine(c, id); }
+/** 앱을 열면 한 번: 내 방명록을 열어 두고, 이미 차단해 둔 사람은 내 스토리·흔적 방에서 내보낸다 */
+export async function sweepBlocked(c: MatrixClient) { await (await import('../pages/story.ts')).openMine(c).catch(() => {}); for (const id of Object.keys(c.account.get('m.ignored_user_list')?.ignored_users ?? {})) await banFromMine(c, id); }
 export function manage(c: MatrixClient, id: string, name: string, face?: string, back?: () => void) {
   const d = friendsOf(c), f = d.friends[id], about = h('div', { class: 'talk-world' }, '');
   const idLine = h('p', { class: 'muted' }), drawId = () => set(idLine, raw(/^@(kakao|naver|google)_/.test(id) && !nickOf(id) ? '' : shortId(id, c.session.userId))); drawId(); void askNicks([id]).then(drawId); // 간편 로그인 원래 아이디는 보이지 않는다

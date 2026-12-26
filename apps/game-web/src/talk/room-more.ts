@@ -8,7 +8,7 @@ import { actBtn, avatar, jpegBlob, message, roomHref, shortId } from './session.
 import { codeBox } from './invite.ts';
 import { roomTitle, stateOf, type MatrixClient, type Room } from './matrix.ts';
 import { openPerson } from './people.ts';
-import { CONTACT, KEYWORDS, contactOf, savedKeywords, keywordWords, canRoomState, isLinkRoom, canInviteLink, canCloseLink, linkOpen,
+import { CONTACT, KEYWORDS, contactOf, keywordWords, canRoomState, isLinkRoom, canInviteLink, canCloseLink, linkOpen,
   loadedMessages, roomSearch, firstOnDate, exportChatText, type Contact } from './room-more-data.ts';
 
 export { contactOf, keywordHit, savedKeywords } from './room-more-data.ts';
@@ -147,10 +147,10 @@ export function contactCard(c: MatrixClient, contact: Contact): HTMLElement {
 }
 
 export function openKeywords(c: MatrixClient): void {
-  let words = savedKeywords(c);
+  const v = c.account.get(KEYWORDS); let words = keywordWords(v?.words); const off = new Set(keywordWords(v?.off));
   const list = h('div', { class: 'talk-people' }), input = h('input', { class: 'inp', maxlength: 20 });
-  const render = () => set(list, ...words.map((word) => h('div', { class: 'talk-row' }, h('span', {}, raw(word)), button('삭제하기', async () => { words = words.filter((v) => v !== word); render(); }))));
-  const modal = sheet('키워드 알림', h('p', { class: 'muted' }, '1~20자로 최대 10개까지 저장해요.'), list, field('새 키워드', input),
+  const render = () => set(list, ...words.map((word) => h('div', { class: 'talk-row' }, h('span', {}, raw(word)), button(off.has(word) ? '다시 켜기' : '잠시 끄기', async () => { if (!off.delete(word)) off.add(word); render(); }), button('삭제하기', async () => { words = words.filter((v) => v !== word); render(); }))));
+  const modal = sheet('키워드 알림', h('p', { class: 'muted' }, '1~20자로 최대 10개까지 저장해요. 대화와 동네 장터 새 글에 이 말이 있으면 알려 드려요.'), list, field('새 키워드', input),
     button('추가하기', async () => {
       const word = input.value.trim();
       if (words.length >= 10) throw new Error('키워드는 10개까지 저장할 수 있어요.');
@@ -159,7 +159,7 @@ export function openKeywords(c: MatrixClient): void {
       words.push(word); input.value = ''; render();
     }), button('저장하기', async () => {
       if (input.value.trim()) throw new Error('입력한 키워드를 추가하거나 지운 뒤 저장해 주세요.');
-      await c.setAccount(KEYWORDS, { words: [...words] }); modal.close(); toast('바꿨어요');
+      await c.setAccount(KEYWORDS, { words: [...words], off: words.filter((w) => off.has(w)) }); modal.close(); toast('바꿨어요');
     }));
   render();
 }

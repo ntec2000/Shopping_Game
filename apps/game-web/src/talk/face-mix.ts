@@ -152,6 +152,13 @@ function chain(g: CanvasRenderingContext2D, f: Face, kind: number, k: number) {
 }
 /** 옷 그림의 가장자리가 보이지 않게 가운데만 보여 준다 */
 const VIEW = 672;
+/** 만드는 화면의 가로세로 비율. 옷 그림이 옆에서 잘린 자리는 가장자리를 뒤집어 어깨선처럼 내려가게 이어 그린다. 그림은 g의 (x, y)에 n×n으로 놓여 있다 */
+export const WIDE = 1.25;
+function arms(g: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, n: number) {
+  const s = img.width / n, k = n / SIZE; g.save(); g.beginPath(); g.rect(x - n, y + n / 2, n * 3, n / 2); g.clip();
+  for (let d = 0, end = 90 * k; d < end; d++) { const v = d / k, low = y + (1.1 * v + .012 * v * v) * k; g.drawImage(img, (d + 2) * s, 0, s, img.height, Math.round(x) - d, low, 1, n); g.drawImage(img, img.width - (d + 3) * s, 0, s, img.height, Math.round(x + n) + d - 1, low, 1, n); }
+  g.restore();
+}
 /** 얼굴(안경과 귀걸이까지)과 그 앞의 머리를 n×n 그림 두 장으로 만든다. 옷은 그 사이에 들어간다 */
 async function headOf(m: Mix, n: number, body = false) {
   const list = facesOf(m.toon, m.man), f = list[m.face]!, k = n / SIZE, born = lean(m, f), z = (s: Size) => Math.max(-1.6, Math.min(1.6, (m.size[s] ?? 0) + (born[s] ?? 0))), name = (i: number) => id(m, '', i + 1), part = (i: number) => (i < 0 ? null : Promise.all([load(name(i)), load(`${name(i)}b`)] as const));
@@ -193,16 +200,16 @@ async function headOf(m: Mix, n: number, body = false) {
   }
   return { face: g.canvas, front, lift, f };
 }
-/** 고른 대로 size×size 상체 그림을 만든다 */
-export async function drawMix(m: Mix, size: number, back: string): Promise<HTMLCanvasElement> {
-  const n = Math.round(size * SIZE / VIEW), k = n / SIZE, [{ face, front, lift, f }, top] = await Promise.all([headOf(m, n), load(id(m, 'c', m.top))]), g = board(n, n);
+/** 고른 대로 size×size 상체 그림을 만든다. wide면 옷까지 다 보이게 옆으로 넓힌다 */
+export async function drawMix(m: Mix, size: number, back: string, wide = false): Promise<HTMLCanvasElement> {
+  const n = Math.round(size * SIZE / (wide ? SIZE - 8 : VIEW)), k = n / SIZE, [{ face, front, lift, f }, top] = await Promise.all([headOf(m, n), load(id(m, 'c', m.top))]), g = board(n, n);
   g.drawImage(face, 0, 0); const c = board(n, n), at = m.neck ? board(n, n) : null; c.drawImage(top, 0, 0, n, n); if (at) { chain(at, f, m.neck, k); if (m.neck !== 7) { const q = board(n, n); q.drawImage(top, 0, 0, n, n); each(q, (a, e) => { a[e + 3]! *= 1 - flesh(a, e); }); at.globalCompositeOperation = 'destination-out'; at.drawImage(q.canvas, 0, 0); } }
   if (m.tone !== 1) each(c, skin(m.tone, true)); g.drawImage(c.canvas, 0, 0); if (at) { at.globalCompositeOperation = 'destination-in'; at.drawImage(g.canvas, 0, 0); g.drawImage(at.canvas, 0, 0); } if (front) g.drawImage(front, 0, 0);
-  const out = board(size, size); out.fillStyle = back; out.fillRect(0, 0, size, size); out.drawImage(g.canvas, (size - n) / 2, Math.max(-8, 14 - lift) * k); return out.canvas;
+  const w = wide ? size * WIDE : size, out = board(w, size), x = (w - n) / 2, y = Math.max(-8, 14 - lift) * k; out.fillStyle = back; out.fillRect(0, 0, w, size); if (wide) arms(out, c.canvas, x, y, n); out.drawImage(g.canvas, x, y); return out.canvas;
 }
 /** 2D 평면 그림. 완성된 사람 위에 안경만 그린다 */
-export async function drawLine(l: Line, size: number, back: string): Promise<HTMLCanvasElement> {
-  const g = board(size, size), s = l.man ? 'm' : 'w', img = await load(`avatar-flat/${s}${l.who + 1}`); g.fillStyle = back; g.fillRect(0, 0, size, size); g.drawImage(img, 0, 0, size, size); if (l.glasses) specs(g, FLAT[s][l.who]!, l.glasses - 1, size / SIZE); return g.canvas;
+export async function drawLine(l: Line, size: number, back: string, wide = false): Promise<HTMLCanvasElement> {
+  const w = wide ? size * WIDE : size, g = board(w, size), s = l.man ? 'm' : 'w', img = await load(`avatar-flat/${s}${l.who + 1}`); g.fillStyle = back; g.fillRect(0, 0, w, size); if (wide) { arms(g, img, (w - size) / 2, 0, size); g.translate((w - size) / 2, 0); } g.drawImage(img, 0, 0, size, size); if (l.glasses) specs(g, FLAT[s][l.who]!, l.glasses - 1, size / SIZE); return g.canvas;
 }
 /** 전신 그림의 틀: 너비, 높이, 얼굴 가운데, 턱 끝, 얼굴 너비의 반, 발끝. scripts/avatar-photo/body.py와 같은 값 */
 export const BODY = { w: 720, h: 1280, x: 360, chin: 232, half: 50, foot: 1236 } as const;
@@ -223,8 +230,8 @@ export async function drawFull(m: Mix, w: number, back: string): Promise<HTMLCan
   return out.canvas;
 }
 /** 전신 그림에서 얼굴과 가슴께만 크게 */
-export async function drawNear(m: Mix, size: number, back: string): Promise<HTMLCanvasElement> {
-  const side = 400, cv = await drawFull(m, Math.round(size * BODY.w / side), back), g = board(size, size), q = cv.width / BODY.w; g.drawImage(cv, (BODY.x - side / 2) * q, 36 * q, side * q, side * q, 0, 0, size, size); return g.canvas;
+export async function drawNear(m: Mix, size: number, back: string, wide = false): Promise<HTMLCanvasElement> {
+  const side = 400, cv = await drawFull(m, Math.round(size * BODY.w / side), back), r = wide ? WIDE : 1, g = board(size * r, size), q = cv.width / BODY.w; g.drawImage(cv, (BODY.x - side * r / 2) * q, 36 * q, side * r * q, side * q, 0, 0, size * r, size); return g.canvas;
 }
 /** 그림 안에 '가상 인물' 표시를 새긴다. 둥글게 잘려도 남도록 아래 가운데에 둔다 */
 function sign(cv: HTMLCanvasElement, toon = false): string {

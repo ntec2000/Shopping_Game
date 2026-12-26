@@ -317,12 +317,13 @@ html.kd .sh-empty p { margin: 0 0 var(--s2); }
 html.kd .sh-next > div { padding: var(--s4); border-radius: var(--r-card); border: 2px solid var(--ink); background: var(--surface); }
 html.kd .sh-past { margin-top: var(--s4); }
 html.kd .sh-past summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-2); font-weight: 600; cursor: pointer; }
-/* 긴 글 쓰기 창: 화면 가득, 위 줄(취소·제목·올리기), 아래 꾸미기 막대는 키보드 바로 위 */
-html.kd .mdl:has(.wr) { place-items: start stretch; align-content: start; padding: 0; }
+/* 긴 글 쓰기 창: 화면 가득, 위 줄(취소·제목·올리기), 휴대폰의 꾸미기 막대는 키보드 바로 위. 뒤의 화면은 비치지 않는다 */
+html.kd .mdl:has(.wr) { place-items: start stretch; align-content: start; padding: 0; overflow: hidden; background: var(--surface); }
 html.kd .mdl:has(.wr) .mdl__box { width: 100%; max-width: none; max-height: none; height: auto; border-radius: 0; padding: 0; overflow: hidden; }
 html.kd .mdl:has(.wr) .mdl__x { display: none; }
-html.kd .wr { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; background: var(--surface); }
-html.kd .wr__top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
+html.kd .wr { position: relative; display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; background: var(--surface); }
+@media (max-width: 719px) { html.kd .wr { grid-template-rows: auto minmax(0, 1fr) auto; } html.kd .wr > .rich-bar { grid-row: 3; padding-bottom: env(safe-area-inset-bottom); } }
+html.kd .wr__top { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
 html.kd .wr__top h2 { margin: 0; font-size: .9375rem; text-align: center; }
 html.kd .wr__body { overflow-y: auto; display: grid; align-content: start; gap: var(--s3); padding: var(--s4); }
 html.kd .wr__body .rich-ed { min-height: 40vh; }
@@ -368,11 +369,15 @@ html.kd .pc-comments .cm-reply { margin-inline-start: var(--s6); padding-inline-
 html.kd .cm-acts { display: flex; flex-wrap: wrap; gap: var(--s1); } html.kd .cm-acts .btn { min-height: 36px; padding: 0 var(--s3); font-size: .8125rem; }
 html.kd .cm-emo { display: flex; flex-wrap: wrap; gap: var(--s1); } html.kd .cm-emo button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); font-size: 1.0625rem; cursor: pointer; }
 /* 1촌 목록 */
-html.kd .ch { display: grid; gap: var(--s3); } html.kd .ch-bar { display: grid; grid-template-columns: 1fr auto; gap: var(--s2); }
-html.kd .ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-html.kd .ch-list li { display: flex; align-items: center; gap: var(--s2); padding: var(--s3); border-radius: var(--r-card); background: var(--surface); }
-html.kd .ch-list a { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); color: inherit; text-decoration: none; } html.kd .ch-list a > span { display: grid; min-width: 0; } html.kd .ch-list small { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html.kd .ch-list .icon-btn { width: 44px; height: 44px; }
+/* 1촌 목록: 두 칸 전환, 찾기, 인원·새 그룹·정렬, 한 줄에 사진·이름·사이 단추·⋮ */
+html.kd .ch { display: grid; gap: var(--s3); } html.kd .ch-seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+html.kd .ch-seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; } html.kd .ch-seg button[aria-selected=true] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+html.kd .ch-find { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink-3); } html.kd .ch-find:focus-within { box-shadow: inset 0 0 0 2px var(--focus); } html.kd .ch-find svg { flex: none; width: 20px; height: 20px; } html.kd .ch-find input { flex: 1; min-width: 0; height: 48px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
+html.kd .ch-bar { display: flex; align-items: center; gap: 10px; } html.kd .ch-bar b { font-weight: 600; } html.kd .ch-new { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; } html.kd .ch-new[hidden] { display: none; }
+html.kd .ch-bar select { width: auto; min-height: 44px; margin-left: auto; padding: 0 24px 0 4px; border: 0; background-color: transparent; color: var(--ink); font: inherit; font-size: .9375rem; }
+html.kd .ch-list { list-style: none; margin: 0; padding: 0; } html.kd .ch-list li { display: flex; align-items: center; gap: 4px; min-height: 64px; }
+html.kd .ch-list a { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: var(--s3); color: inherit; text-decoration: none; } html.kd .ch-list a > span:last-child { display: grid; gap: 2px; min-width: 0; } html.kd .ch-list :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html.kd .ch-list b { font-size: .9375rem; } html.kd .ch-list small { color: var(--ink-3); font-size: .8125rem; }
+html.kd .ch-list .btn { flex: none; width: auto; min-width: 84px; min-height: 44px; margin: 0; padding: 0 12px; } html.kd .ch-list .icon-btn { flex: none; width: 36px; height: 44px; margin-right: -10px; color: var(--ink-3); }
 /* 스토리 단추 줄은 한 줄로(넘치면 옆으로 밀기), 흔적 남기기 배경 종이 */
 
 html.kd .tr-recent { padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface); } html.kd .tr-recent h3 { margin: 0; font-size: .9375rem; }

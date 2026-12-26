@@ -23,11 +23,11 @@ export function openMeet(c: MatrixClient, r: Room, { first = {}, before, trade, 
   const title = h('input', { class: 'inp', maxlength: 60, value: first.title ?? '', required: true }), at = h('input', { class: 'inp', type: 'datetime-local', min: forInput(Date.now()), value: forInput(first.start ?? new Date().setHours(24 + new Date().getHours() + 1, 0, 0, 0)) });
   const place = h('input', { class: 'inp', maxlength: 80, value: first.place ?? '', placeholder: '예: 지하철역 2번 출구', required: true });
   const m = openModal(h('section', { class: 'sheet talk-ask' }, h('h2', {}, '약속 잡기'), h('label', { class: 'field' }, '무슨 약속인가요?', title), h('label', { class: 'field' }, '언제', at), h('label', { class: 'field' }, '어디서', place),
-    h('p', { class: 'muted' }, '상대가 좋다고 하면 두 사람의 달력에 들어가요. 까까바톡이 열려 있으면 1시간 전과 10분 전에 알려 줘요.'),
+    h('p', { class: 'muted' }, '상대가 좋다고 하면 두 사람의 달력에 들어가요. 까까바톡이 열려 있으면 30분 전과 10분 전에 알려 줘요.'),
     trade ? h('ul', {}, ...SAFE_TIPS.map((t) => h('li', {}, t))) : null,
     actBtn('약속 보내기', 'btn--block', async () => {
       const x = newMeet({ id: txnId(), title: title.value, start: new Date(at.value).getTime(), place: place.value }, Date.now());
-      await put(c, r, x.id, { ...x, kind: 'meetup', remind: [60, 10], meet: true });
+      await put(c, r, x.id, { ...x, kind: 'meetup', remind: [30, 10], meet: true });
       try { await say(c, r, `🗓️ ${x.title}\n${when(x.start)}\n${x.place}`, { [MEET]: x }); } catch (e) { await put(c, r, x.id, null).catch(() => {}); throw e; } // 보내지 못한 약속은 남기지 않는다
       m.close(); await before?.(); after?.();
     })), { label: '약속 잡기' });

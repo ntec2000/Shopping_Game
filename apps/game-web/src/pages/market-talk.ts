@@ -8,7 +8,7 @@ import { dataUrl, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import { maskPii, maskRich } from '../talk/app/safety.ts';
-import { bumpedAt, lowerPrice, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
+import { bumpedAt, lowerPrice, mannerTemp, CATEGORIES, findListings, MANNER_TAGS, newListing, offerContent, offerReply, OFFER, priceLabel, SAFE_TIPS, setStatus, TRADE_REVIEW, tradeReview, tradeScores, type Category, type Listing, type MarketQuery, type Way, WAYS } from '../talk/app/market.ts';
 import { openReport } from '../talk/room-tools.ts';
 import { fraudHidden, openFraud } from '../talk/fraud.ts';
 import { openMeet } from '../talk/meet.ts';
@@ -52,7 +52,11 @@ export function itemsOf(r: Room): Item[] {
   return out;
 }
 const reviewsOf = (r: Room) => events(r).filter((e) => !e.redacted && e.type === TRADE_REVIEW).map((e) => ({ sender: e.sender, event: e.content.event, tags: e.content.tags }));
-const scoresOf = (r: Room) => tradeScores(itemsOf(r).filter((x) => x.buyer && x.listing.status === 'sold').map((x) => ({ event: x.event, seller: x.listing.seller, buyer: x.buyer })), reviewsOf(r));
+const soldOf = (r: Room) => itemsOf(r).filter((x) => x.buyer && x.listing.status === 'sold').map((x) => ({ event: x.event, seller: x.listing.seller, buyer: x.buyer }));
+/** 최근 본 물건과 내 동네는 이 기기에만 둔다(서버로 보내지 않는다) */
+const SEEN = 'kkb-market-seen', DONG = 'kkb-market-dong';
+const seenList = () => { try { return strings(JSON.parse(localStorage.getItem(SEEN) ?? '[]'), 50); } catch { return []; } }, myDong = () => { try { return localStorage.getItem(DONG) ?? ''; } catch { return ''; } };
+const keep = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* 저장할 수 없는 기기면 이번만 쓴다 */ } };
 
 const faces = new Map<string, Promise<string>>();
 function thumb(c: MatrixClient, url: string) {
@@ -62,7 +66,7 @@ function thumb(c: MatrixClient, url: string) {
 function writeForm(c: MatrixClient, rooms: Room[]) {
   const me = c.session.userId, where = h('select', { class: 'inp', 'aria-label': '올릴 장터' }, ...rooms.map((x, i) => h('option', { value: i }, raw((x.title || '장터').slice(0, 50))))); let r = rooms[0]!;
   where.addEventListener('change', () => { r = rooms[Number(where.value)] ?? r; });
-      const title = field('물건 이름', 40), ed = richEditor({ label: '물건 설명', media: { photo: () => file.click() } }), price = field('가격 (나눔은 0)', 9), dong = field('거래할 동네', 40), file = photoInput();
+      const title = field('물건 이름', 40), ed = richEditor({ label: '물건 설명', media: { photo: () => file.click() } }), price = field('가격 (나눔은 0)', 9), dong = field('거래할 동네', 40), file = photoInput(); dong.value = myDong();
       price.setAttribute('inputmode', 'numeric');
       const category = h('select', { 'aria-label': '품목' }, ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
       // 30초 등록: 무엇을(팔아요·구해요·나눔) → 사진 → 이름 → 값 → 동네·받는 방법
@@ -71,7 +75,7 @@ function writeForm(c: MatrixClient, rooms: Room[]) {
       writer('판매 글 쓰기', [...(rooms.length > 1 ? [where] : []), kind, file, title, price, category, dong, way, ed.el], ed.bar, async () => {
         needAdult(c); if (!/^\d{1,9}$/.test(price.value)) throw new KitError('invalid', pick === 'want' ? '생각하는 값을 숫자로 넣어 주세요. 모르면 0' : '가격은 숫자로 넣어 주세요.');
         const input = { id: txnId(), seller: me, title: safeText(r, me, title.value), body: safeText(r, me, ed.text() || title.value), price: pick === 'free' ? 0 : Number(price.value), category: category.value as Category, dong: maskPii(dong.value).text, kind: pick === 'want' ? 'want' as const : 'sell' as const, way: way.value as Way };
-        newListing({ ...input, photos: ['mxc://validation/photo'] }, Date.now());
+        newListing({ ...input, photos: ['mxc://validation/photo'] }, Date.now()); if (input.dong) keep(DONG, input.dong);
         const urls = await uploadPhotos(c, r, file), listing = newListing({ ...input, photos: urls }, Date.now());
         const rich = ed.read(); await c.event(r.id, 'm.room.message', { msgtype: 'm.text', body: `${listing.title}\n${listing.body}`, [LISTING]: listing, ...(styled(rich) ? { [RICH]: maskRich(rich) } : {}) }, txnId());
       });
@@ -79,10 +83,11 @@ function writeForm(c: MatrixClient, rooms: Room[]) {
 /** 꾸민 설명이 있으면 그대로(읽을 때 다시 거른다), 없으면 null */
 const richOf = (r: Room, id: string) => { const ps = maskRich(readRich(events(r).find((e) => e.event_id === id)?.content[RICH])); return ps.length ? renderRich(ps, guardLink) : null; };
 function openItem(c: MatrixClient, item: Item) {
-  const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, score = scoresOf(r).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
+  const { room: r, event, listing: l, buyer } = item, me = c.session.userId, id = r.id, sold = soldOf(r), reviews = reviewsOf(r), score = tradeScores(sold, reviews).get(l.seller), close = () => m.close(), box = h('div', { class: 'club mk-view' });
   const now = () => { const x = itemsOf(r).find((y) => y.event === event); if (!x) throw new KitError('invalid', '물건을 찾을 수 없어요.'); return x; };
+  keep(SEEN, JSON.stringify([event, ...seenList().filter((x) => x !== event)].slice(0, 50)));
   box.append(photos(c, l.photos), h('h2', {}, raw(l.title)), h('p', { class: 'mk-price' }, l.was ? h('s', { class: 'muted' }, priceLabel(l.was)) : null, h('b', {}, priceLabel(l.price)), h('em', { 'data-s': l.status }, STATE[l.status])), richOf(r, event) ?? h('p', { class: 'club-body' }, raw(l.body)), h('p', { class: 'muted' }, raw([l.kind === 'want' ? tr('구해요') : '', l.way ? tr(WAYS[l.way]) : '', l.dong, labels[CATEGORIES.indexOf(l.category)]].filter(Boolean).join(' · '))),
-    h('p', { class: 'mk-who' }, h('b', {}, raw(nameOf(r, l.seller))), h('small', {}, score ? `거래 후기 좋아요 ${score.good} · 아쉬워요 ${score.bad}` : '아직 거래 후기가 없어요')),
+    h('p', { class: 'mk-who' }, h('b', {}, raw(nameOf(r, l.seller))), h('b', { class: 'num mk-temp' }, `매너 온도 ${mannerTemp(sold, reviews, l.seller).toFixed(1)}°`), h('small', {}, score ? `거래 후기 좋아요 ${score.good} · 아쉬워요 ${score.bad}` : '아직 거래 후기가 없어요')),
     score ? h('p', { class: 'muted' }, [...score.tags].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t} ${n}`).join(', ')) : '', h('details', { class: 'mk-tips' }, h('summary', {}, '안전하게 거래하기'), ...SAFE_TIPS.map((t) => h('p', {}, t))));
   const add = (label: string, fn: () => Promise<unknown>, look?: string) => box.append(action(label, fn, look));
   if (l.seller === me) {
@@ -144,19 +149,23 @@ function offersTo(c: MatrixClient, { listing: l }: Item, now: () => Item) {
 /** id가 없으면 내가 들어간 모든 장터를 모아 본다 */
 export function marketTalkPage(id = '') {
   const find = h('input', { class: 'inp', type: 'search', placeholder: '물건 이름, 동네', 'aria-label': '물건 찾기' }), cat = h('select', { class: 'inp', 'aria-label': '품목' }, h('option', { value: '' }, '모든 품목'), ...CATEGORIES.map((x, i) => h('option', { value: x }, labels[i]!)));
-  const sort = h('select', { class: 'inp', 'aria-label': '순서' }, h('option', { value: 'new' }, '새로 올린 순'), h('option', { value: 'low' }, '낮은 가격순'), h('option', { value: 'high' }, '높은 가격순')), on = { open: true, want: false, free: false, like: false };
+  const sort = h('select', { class: 'inp', 'aria-label': '순서' }, h('option', { value: 'new' }, '새로 올린 순'), h('option', { value: 'low' }, '낮은 가격순'), h('option', { value: 'high' }, '높은 가격순')), on = { open: true, near: false, want: false, free: false, like: false, seen: false };
   const pills = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '보기' }), head = h('div', { class: 'mk-head' }), list = h('ul', { class: 'mk-list' }), more = h('div', {}), root = h('div', { class: 'club mk' }, head, find, h('div', { class: 'mk-sel' }, cat, sort), pills, list, more); let cur: MatrixClient | null = null, seen = '', top = '';
   let hidden: ReadonlySet<string> = new Set(), hiddenAsked = false; // 여러 사람이 사기로 신고해 잠시 가린 글
+  const setDong = () => { const f = field('동네 이름 (예: 역삼동)', 40); f.value = myDong(); dialog('내 동네 정하기', [f, h('p', { class: 'muted' }, '적은 이름이 들어간 물건만 보여요. 이 기기에만 저장해요.')], async () => { const v = f.value.trim(); if (!v) throw new KitError('required', '동네 이름을 적어 주세요.'); keep(DONG, v); on.near = !!myDong(); draw(); }, '보기'); };
   const draw = () => {
     const c = cur; if (!c) return; const me = c.session.userId, rooms = (id ? [c.rooms.get(id)] : [...c.rooms.values()]).filter((r): r is Room => !!r && !r.encrypted && !r.invite && kindOf(r) === 'market' && !clubGate(c, r)), adult = isAdult(c);
     const headSig = `${adult}|${rooms.map((r) => r.id)}`; if (headSig !== top) { top = headSig; set(head, adult ? rooms.length ? action('판매 글 쓰기', async () => writeForm(c, rooms), '') : null : h('p', {}, '나이를 알 수 없거나 19세 미만이면 판매·가격 제안을 할 수 없어요. 프로필 생년월일 기준이며 본인 인증은 아니에요.')); }
-    set(pills, ...([['open', '거래할 수 있는 것만'], ['want', '구해요'], ['free', '나눔'], ['like', '찜한 물건']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(on[k]), onclick: () => { on[k] = !on[k]; draw(); } }, t)));
-    const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, want: on.want, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf).filter((x) => !hidden.has(x.event)), q);
+    set(pills, ...([['open', '거래할 수 있는 것만'], ['near', '내 동네'], ['want', '구해요'], ['free', '나눔'], ['like', '찜한 물건'], ['seen', '최근 본 물건']] as const).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(on[k]), onclick: () => { if (k === 'near' && !on.near) return setDong(); on[k] = !on[k]; draw(); } }, k === 'near' && on.near ? raw(myDong()) : t)),
+      h('button', { type: 'button', onclick: () => void import('../talk/room-more.ts').then((m) => m.openKeywords(c)) }, '키워드 알림'));
+    const seenIds = seenList(), dong = myDong();
+    const likes = new Set(likesOf(c)), q: MarketQuery = { text: find.value, category: cat.value, sort: sort.value as MarketQuery['sort'], open: on.open, want: on.want, free: on.free, liked: on.like ? likes : null }, got = findListings(rooms.flatMap(itemsOf).filter((x) => !hidden.has(x.event) && (!on.seen || seenIds.includes(x.event)) && (!on.near || x.listing.dong.includes(dong))), q);
+    if (on.seen) got.sort((a, b) => seenIds.indexOf(a.event) - seenIds.indexOf(b.event));
     if (!hiddenAsked) { hiddenAsked = true; void fraudHidden(c).then((s) => { if (s.size) { hidden = s; draw(); } }); }
     const sig = JSON.stringify([got.map((x) => [x.event, x.listing.status, x.at, likes.has(x.event)]), !got.length && [find.value, cat.value, on]]); if (sig !== seen) { seen = sig;
       set(list, ...got.slice(0, 200).map((x) => { const l = x.listing, liked = likes.has(x.event);
         return h('li', {}, h('button', { type: 'button', class: 'mk-row', onclick: () => openItem(c, x) }, thumb(c, l.photos[0]!), h('span', {}, h('b', {}, raw(l.title)), h('small', {}, raw(`${l.dong ? `${l.dong} · ` : ''}${new Date(x.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}`)), h('span', { class: 'mk-price' }, l.kind === 'want' ? h('em', { 'data-s': 'want' }, '구해요') : null, l.status === 'selling' ? null : h('em', { 'data-s': l.status }, STATE[l.status]), l.was && l.status !== 'sold' ? h('em', { 'data-s': 'down' }, '값 내림') : null, h('b', {}, l.kind === 'want' && !l.price ? tr('값 제안') : priceLabel(l.price))))),
-          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, icHeart())); }), got.length ? null : h('li', { class: 'blank-li' }, blank(icSearch, '조건에 맞는 물건이 없어요.', '', find.value.trim() || cat.value || on.want || on.free || on.like ? clearBtn(() => { find.value = cat.value = ''; Object.assign(on, { want: false, free: false, like: false }); draw(); }) : null))); }
+          l.seller === me ? null : h('button', { type: 'button', class: 'mk-like', 'aria-pressed': String(liked), 'aria-label': `${l.title} 찜`, onclick: () => { const ids = likesOf(c).filter((v) => v !== x.event); void c.setAccount(LIKES, { ids: liked ? ids : [x.event, ...ids].slice(0, 300) }).then(draw, () => toast('저장하지 못했어요. 다시 눌러 주세요.', 'err')); } }, icHeart())); }), got.length ? null : h('li', { class: 'blank-li' }, blank(icSearch, '조건에 맞는 물건이 없어요.', '', find.value.trim() || cat.value || on.near || on.want || on.free || on.like || on.seen ? clearBtn(() => { find.value = cat.value = ''; Object.assign(on, { near: false, want: false, free: false, like: false, seen: false }); draw(); }) : null))); }
     const older = rooms.filter((r) => r.prev); set(more, older.length ? action('지난 글 더 보기', async () => { await Promise.all(older.map((r) => c.older(r))); }) : null);
   };
   for (const x of [find, cat, sort]) x.addEventListener('input', draw);
