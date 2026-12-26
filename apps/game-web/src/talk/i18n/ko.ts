@@ -77,7 +77,6 @@ export const ko = {
   'ctx.ad': '광고',
   'ctx.info': '관련 정보',
   'ctx.mute': '이런 카드 그만 보기',
-  'ctx.consent': '대화 글을 이 휴대폰 안에서만 읽고 관련 매장·행사 카드를 보여 줘요. 대화 내용은 서버로 보내지 않아요. 광고가 섞여 있어요.',
   'menu.calendar': '캘린더',
   'menu.local': '우리 동네',
   'menu.market': '중고 거래·나눔',

@@ -293,7 +293,7 @@ export function talkAdminPage(): Page {
       }, () => {});
       return box;
     };
-    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 키워드가 대화에 나오면 작은 광고가 보여요(대화 글은 서버로 보내지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
+    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 광고는 키워드에 맞는 관심사를 직접 고른 회원에게 작게 보여요(대화 글은 읽지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
     const coupons = () => [reviewBox('couponBoxes'), note('할인권을 가상자산으로 바꾸는 교환은 두지 않아요. 포인트는 까까바 앱으로만 보내요.')];
     const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => brow(h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
     const aiTrip = () => [tips(), orderBox('trip'), sheet('AI 조언 정책', note('AI 기능을 켜고 끄는 일과 답장 조언 낱말은 공지 · 정책 설정에서 정해요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '공지 · 정책 설정 열기'))];

@@ -1,7 +1,7 @@
 /** 쇼핑몰 서버와 주고받는 것. 서버 약속은 docs/API-MALL.md */
 import { api } from '../api/index.ts';
 import type { Shipping } from './ship.ts';
-import type { Benefits, CartLine, Product, Shop, Tree } from './product.ts';
+import { withCoupons, type Benefits, type CartLine, type Product, type Shop, type Tree } from './product.ts';
 import type { Sale } from './table.ts';
 
 export interface Front { now: number; shops: Shop[]; products: Product[]; coupons: string[] }
@@ -14,8 +14,6 @@ export interface Showcase { banners: { title: string; image: string; itemId: str
 export interface Alerts { orders: string[]; stock: { itemId: string; key: string; stock: number }[] }
 export type BulkRow = { row: number; ok: boolean; id?: string; code?: string };
 const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall${path}`), post = <T>(path: string, body: unknown = {}) => api.raw<T>('POST', `/v1/mall${path}`, body);
-/** 할인권 칸이 없는 가게 자료 하나 때문에 쇼핑몰 전체가 멈추지 않게 빈 칸으로 채운다 */
-export const withCoupons = <S extends Shop | null>(s: S): S => s && { ...s, coupons: s.coupons ?? [] };
 export const mall = {
   front: async () => { const f = await get<Front>(''); return { ...f, shops: f.shops.map(withCoupons) }; }, item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`).then((d) => ({ ...d, shop: withCoupons(d.shop) })), mine: () => get<Mine>('/mine').then((m) => ({ ...m, shop: withCoupons(m.shop) })),
   saveShop: (s: Shop) => post<Shop>('/shop', s), saveItem: (p: Product) => post<Product>('/items', p), removeItem: (id: string) => post(`/items/${id}/remove`), photo: (image: string) => post<{ src: string }>('/photos', { image }),

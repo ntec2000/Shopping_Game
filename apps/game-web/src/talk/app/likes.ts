@@ -1,8 +1,8 @@
 /**
- * 내 관심사: 직접 고른 것과, 동의한 뒤 내가 쓴 말에서 이 기기가 찾은 것.
+ * 내 관심사: 직접 고른 것만. 대화 글에서는 찾지 않는다.
  * 이 기기에만 두고 서버로 보내지 않는다. 카드 목록을 통째로 받아 여기서 고른다.
  */
-import { CTX_DEFAULT, matchText, type CtxEntry, type CtxPrefs } from './context-ads.ts';
+import type { CtxEntry, CtxPrefs } from './context-ads.ts';
 import type { AgeBand } from './safety.ts';
 
 type Hobby = readonly [id: string, icon: string, label: string, words: readonly string[]];
@@ -62,26 +62,15 @@ export const HOBBY_GROUPS: readonly (readonly [name: string, items: readonly Hob
 ];
 export const HOBBIES: readonly Hobby[] = HOBBY_GROUPS.flatMap(([, items]) => items);
 const IDS = new Set<string>(HOBBIES.map((x) => x[0]));
-export interface Likes { picked: string[]; seen: Record<string, number>; at: number; asked: boolean }
-export const NO_LIKES: Likes = { picked: [], seen: {}, at: 0, asked: false };
+export interface Likes { picked: string[]; asked: boolean }
+export const NO_LIKES: Likes = { picked: [], asked: false };
 export function readLikes(raw: unknown): Likes {
   const v = raw && typeof raw === 'object' ? raw as Partial<Likes> : {};
-  return { picked: Array.isArray(v.picked) ? [...new Set(v.picked)].filter((x) => IDS.has(x)) : [], at: typeof v.at === 'number' ? v.at : 0, asked: v.asked === true,
-    seen: Object.fromEntries(Object.entries(v.seen && typeof v.seen === 'object' ? v.seen : {}).filter(([k, n]) => IDS.has(k) && Number.isInteger(n) && n > 0)) };
+  return { picked: Array.isArray(v.picked) ? [...new Set(v.picked)].filter((x) => IDS.has(x)) : [], asked: v.asked === true };
 }
-const WORDS: CtxEntry[] = HOBBIES.map(([id, , title, words]) => ({ id, kind: 'info', topic: id, words: [...words], title, route: '#/stores' }));
-/** 내가 쓴 말에서 관심사 하나를 센다. 민감한 말과 개인 정보가 든 말은 matchText가 거른다. 글은 남기지 않는다 */
-export function learn(l: Likes, text: string, ts: number, p: CtxPrefs, band: AgeBand): Likes {
-  if (ts <= l.at) return l; // 같은 글을 두 번 세지 않는다
-  const topic = matchText(text, WORDS, { ...CTX_DEFAULT, muted: p.muted }, band, ts)?.entry.topic;
-  return { ...l, at: ts, seen: topic ? { ...l.seen, [topic]: Math.min(999, (l.seen[topic] ?? 0) + 1) } : l.seen };
-}
-/** 세 번 넘게 말한 것만 관심사로 본다 */
-export const liked = (l: Likes) => [...new Set([...l.picked, ...Object.entries(l.seen).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).map(([k]) => k)])];
-/** 관심사에 맞는 카드가 먼저 걸리게 */
-export const boost = (cards: readonly CtxEntry[], l: Likes): CtxEntry[] => { const on = new Set(liked(l)); return cards.map((e) => on.has(e.topic) ? { ...e, weight: (e.weight ?? 1) + 3 } : e); };
+/** 고른 관심사에 맞는 카드. 카드 분류가 같거나, 광고주가 낸 키워드에 고른 관심사의 낱말이 들어 있으면 맞는 것('수제 돈가스'는 맛집·요리) */
 export function forMe(cards: readonly CtxEntry[], l: Likes, p: CtxPrefs, band: AgeBand, now: number, max = 3): CtxEntry[] {
-  const order = liked(l);
-  return cards.filter((e) => order.includes(e.topic) && !p.muted.includes(e.topic) && (e.kind === 'info' || p.ads) && (!e.adultOnly || band === 'adult') && (e.until === undefined || e.until > now))
-    .sort((a, b) => order.indexOf(a.topic) - order.indexOf(b.topic) || (b.weight ?? 1) - (a.weight ?? 1)).slice(0, max);
+  const mine = l.picked.map((id) => [id, ...HOBBIES.find((x) => x[0] === id)![3]]), rank = (e: CtxEntry) => mine.findIndex(([id, ...words]) => e.topic === id || e.words.some((w) => words.some((x) => w.includes(x))));
+  return cards.filter((e) => rank(e) >= 0 && !p.muted.includes(e.topic) && (e.kind === 'info' || p.ads) && (!e.adultOnly || band === 'adult') && (e.until === undefined || e.until > now))
+    .sort((a, b) => rank(a) - rank(b) || (b.weight ?? 1) - (a.weight ?? 1)).slice(0, max);
 }

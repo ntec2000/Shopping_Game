@@ -181,7 +181,6 @@ export const es: Dict = {
   'ctx.ad': 'Anuncio',
   'ctx.info': 'Relacionado',
   'ctx.mute': 'No mostrar más',
-  'ctx.consent': 'Leemos tus mensajes solo en este teléfono para mostrar tiendas y eventos relacionados. No se envía nada al servidor. Incluye anuncios.',
   'menu.calendar': 'Calendario',
   'menu.local': 'Mi barrio',
   'menu.market': 'Segunda mano y regalos',

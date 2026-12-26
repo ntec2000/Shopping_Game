@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { forMe, NO_LIKES } from '../src/talk/app/likes.ts';
 import {
-  CTX_DEFAULT, CTX_SAMPLE, giveCtxConsent, withdrawCtxConsent, muteTopic, loadCatalog, roomAllows, matchText, isSensitive,
+  CTX_DEFAULT, CTX_SAMPLE, giveCtxConsent, withdrawCtxConsent, muteTopic, loadCatalog, roomAllows,
   canShow, cardFor, safeOpen, tally, impressionBatch, CTX_LIMITS, type CtxInput,
 } from '../src/talk/app/context-ads.ts';
 
@@ -9,50 +11,48 @@ const T0 = Date.UTC(2026, 11, 19, 3);
 const on = giveCtxConsent(CTX_DEFAULT, T0);
 const cat = loadCatalog(CTX_SAMPLE, T0);
 const room = { encrypted: false, ttl: false, hidden: false };
-const base = (text: string, extra: Partial<CtxInput> = {}): CtxInput =>
-  ({ text, room: '!a', roomInfo: room, band: 'adult', prefs: on, catalog: cat, log: [], now: T0, ...extra });
+/** 고른 관심사로 추린 카드. 글은 어디에도 넣지 않는다 */
+const base = (picked: string[], extra: Partial<CtxInput> = {}): CtxInput => {
+  const prefs = extra.prefs ?? on;
+  return { room: '!a', roomInfo: room, band: 'adult', prefs, picks: forMe(cat, { ...NO_LIKES, picked }, prefs, 'adult', T0, 20), log: [], now: T0, ...extra };
+};
 
-test('동의 전에는 꺼짐, 동의하면 켜지고 철회하면 다시 꺼짐', () => {
-  assert.equal(cardFor(base('돈가스 먹고 싶다', { prefs: CTX_DEFAULT })).card, null);
-  assert.ok(cardFor(base('오늘 돈가스를 먹고 싶은데')).card);
-  assert.equal(cardFor(base('돈가스', { prefs: withdrawCtxConsent(on) })).card, null);
+test('동의 전에는 꺼짐, 동의하면 켜지고 철회하면 다시 꺼짐. 대화를 읽던 옛 동의는 다시 묻는다', () => {
+  assert.equal(cardFor(base(['food'], { prefs: CTX_DEFAULT })).card, null);
+  assert.equal(cardFor(base(['food'])).card!.id, 'food-donkatsu');
+  assert.equal(cardFor(base(['food'], { prefs: withdrawCtxConsent(on) })).card, null);
+  assert.equal(cardFor(base(['food'], { prefs: { ...on, consentVersion: 2 } })).card, null);
 });
 
-test('사용자 예시: 돈가스 → 매장, 영화 → 행사. 보내는 쪽·받는 쪽 앱이 같은 글로 같은 카드', () => {
-  const a = cardFor(base('나 오늘 돈가스 먹고 싶어')).card!;
-  assert.equal(a.id, 'food-donkatsu'); assert.equal(a.label, 'info');
-  assert.ok(a.url.startsWith('https://kkakkaba.com/reward/#/stores?q='));
-  const b = cardFor(base('오늘 영화 보고 싶은데', { room: '!b' })).card!;
-  assert.equal(b.id, 'movie-week');
-  const recv = cardFor(base('나 오늘 돈가스 먹고 싶어', { band: 'teen' })).card!;   // 받는 사람 기기
-  assert.equal(recv.id, a.id);
+test('직접 고른 관심사로만 고르고, 고른 것이 없으면 아무것도 붙지 않는다', () => {
+  assert.equal(cardFor(base([])).card, null);
+  const c = cardFor(base(['movie'])).card!;
+  assert.deepEqual([c.id, c.label], ['movie-week', 'info']); assert.ok(c.url.startsWith('https://kkakkaba.com/reward/#/events?q='));
+});
+
+test('대화 글은 광고를 고르는 코드에 들어가지 않는다(2026-12-26 사용자 결정)', () => {
+  const src = (f: string) => readFileSync(new URL(`../src/talk/${f}`, import.meta.url), 'utf8');
+  const at = src('room-tools.ts'), fn = at.slice(at.indexOf('export function ctxCard('), at.indexOf('export function openCtxSetting('));
+  assert.ok(fn.length > 100); assert.doesNotMatch(fn, /\.body|content\??\.(body|formatted_body)/);
+  assert.match(fn, /m\.sender === client\?\.session\.userId\) return null/, '보낸 사람에게는 붙이지 않는다');
+  for (const f of ['app/context-ads.ts', 'app/likes.ts']) assert.doesNotMatch(src(f), /\btext: string|\.body\b/, f);
 });
 
 test('비밀방·사라지는 방·숨긴 방·14세 미만은 꺼짐', () => {
   for (const r of [{ ...room, encrypted: true }, { ...room, ttl: true }, { ...room, hidden: true }]) assert.equal(roomAllows(on, r, 'adult'), false);
   assert.equal(roomAllows(on, room, 'child'), false);
-  assert.equal(cardFor(base('돈가스', { senderBlocked: true })).card, null);
 });
 
-test('민감한 글·개인정보가 든 글에는 안 붙음', () => {
-  assert.ok(isSensitive('병원 갔다가 돈가스'));
-  assert.equal(cardFor(base('대출 받아서 영화 볼까')).card, null);
-  assert.equal(cardFor(base('돈가스 010-1234-5678 로 연락')).card, null);
-});
-
-test('광고 끄기·주제 그만 보기·영문 단어 경계', () => {
-  const noAds = { ...on, ads: false };
-  assert.equal(cardFor(base('커피 마시자', { prefs: noAds })).card, null);
-  assert.equal(cardFor(base('커피 마시자')).card!.label, 'ad');
-  assert.equal(cardFor(base('영화 보자', { prefs: muteTopic(on, 'movie') })).card, null);
-  assert.equal(matchText('cafeteria food', cat, on, 'adult', T0), null);
-  assert.ok(matchText('want coffee', cat, on, 'adult', T0));
+test('광고 끄기와 주제 그만 보기', () => {
+  assert.equal(cardFor(base(['cafe'], { prefs: { ...on, ads: false } })).card, null);
+  assert.equal(cardFor(base(['cafe'])).card!.label, 'ad');
+  assert.equal(cardFor(base(['movie'], { prefs: muteTopic(on, 'movie') })).card, null);
 });
 
 test('횟수 제한: 같은 방 3분 간격, 같은 카드 30분, 한 시간 6개', () => {
-  const r1 = cardFor(base('돈가스'));
-  assert.equal(cardFor(base('영화', { log: r1.log, now: T0 + 60_000 })).card, null);
-  assert.ok(cardFor(base('영화', { log: r1.log, now: T0 + CTX_LIMITS.perRoomGapMs })).card);
+  const r1 = cardFor(base(['food', 'movie']));
+  assert.equal(cardFor(base(['food', 'movie'], { log: r1.log, now: T0 + 60_000 })).card, null);
+  assert.equal(cardFor(base(['food', 'movie'], { log: r1.log, now: T0 + CTX_LIMITS.perRoomGapMs })).card!.id, 'movie-week', '같은 카드 대신 다음 카드');
   assert.equal(canShow(r1.log, 'food-donkatsu', '!z', T0 + 10 * 60_000), false);
   const many = Array.from({ length: 6 }, (_, i) => ({ at: T0 + i, id: 'x' + i, room: 'r' + i }));
   assert.equal(canShow(many, 'y', 'q', T0 + 100), false);
@@ -79,10 +79,6 @@ test('집계는 카드 번호·날짜·횟수만, 지난 날짜만 올림', () =
   assert.deepEqual(l, [{ id: 'food-donkatsu', day: '2026-12-19', shown: 1, clicked: 1 }]);
   assert.equal(impressionBatch(l, T0).length, 0);
   assert.deepEqual(Object.keys(impressionBatch(l, T0 + 86_400_000)[0]!).sort(), ['clicked', 'day', 'id', 'shown']);
-});
-test('같은 단어에 정보와 승인된 광고가 함께 걸리면 광고가 먼저', () => {
-  const both = loadCatalog([...CTX_SAMPLE, { id: 'c-1', kind: 'ad', topic: 'food', words: ['돈가스'], title: '광고 골목 수제 돈가스', sub: '오늘만', emoji: '🍽️', route: '#/stores?q=돈가스' }], T0);
-  assert.equal(matchText('오늘 돈가스 먹을래', both, on, 'adult', T0)?.entry.id, 'c-1');
 });
 import { officialName } from '../src/talk/app/community2.ts';
 test('공식 광장과 헷갈리는 모임 이름은 막는다', () => {

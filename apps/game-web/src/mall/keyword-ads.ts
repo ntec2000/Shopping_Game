@@ -1,4 +1,4 @@
-/** 판매자센터 '키워드 광고': 말과 광고 글을 신청하면 관리자가 승인한다. 승인되면 대화에 그 말이 나올 때 가게 광고가 보이고, 검색에서도 보인다 */
+/** 판매자센터 '키워드 광고': 말과 광고 글을 신청하면 관리자가 승인한다. 승인되면 그 말과 맞는 관심사를 직접 고른 회원에게 보이고, 검색에서도 보인다. 대화 글은 보지 않는다 */
 import { api, ApiFailure } from '../api/index.ts';
 import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { inp } from './editor.ts';
@@ -40,7 +40,7 @@ export function keywordAds(): HTMLElement {
       const c = Number(cpc.value), d = Number(limit.value); if (!Number.isInteger(c) || c < 1 || !Number.isInteger(d) || d < c) throw new Error('포인트 값을 다시 확인해 주세요.');
       await api.raw('POST', '/v1/mall/ads/campaigns', { title: t, url: '#/mall', keywords: k, cpc: c, dailyLimit: d }); title.value = words.value = ''; toast('신청했어요. 관리자가 확인하면 광고가 시작돼요.'); await load();
     });
-    set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '대화에 이 키워드가 나오면 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 관리자가 확인한 뒤 시작돼요.'), title, words, cpc, limit, send),
+    set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '이 키워드에 맞는 관심사를 직접 고르고 광고를 받겠다고 한 회원에게 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 대화 내용은 읽지 않아요. 관리자가 확인한 뒤 시작돼요.'), title, words, cpc, limit, send),
       h('section', { class: 'sheet' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'ml-lines' }, ...list.map((c) => h('li', {}, h('div', {}, h('b', {}, raw(c.title)), h('small', {}, tr(STATE[c.state] ?? c.state), raw(` · ${c.keywords.join(', ')}`))),
         c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null, featureOn('stats') && ['active', 'paused'].includes(c.state) ? h('a', { class: 'btn btn--ghost btn--sm', href: adHref(`c-${c.id.slice(0, 30)}`) }, '통계') : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')), list.length ? report() : null, featureOn('stats') && list.length > 1 ? pairBox() : null);
   };
