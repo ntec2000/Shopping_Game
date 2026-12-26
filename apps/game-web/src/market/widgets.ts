@@ -1,4 +1,4 @@
-/** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
+/** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 운영사 정보 */
 import { reviewRule } from '../ui/review-rule.ts';
 import { api } from '../api/index.ts';
 import { savedTalkSession } from '../api/talk-shop.ts';
@@ -10,7 +10,7 @@ import { showError } from '../pages/common.ts';
 import { bizPage, CO } from '../company.ts';
 import { deskInfo } from '../talk/desk.ts';
 import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
-import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
+import type { Company, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
 import { icHeart } from '../ui/icons.ts';
 
 const kst = (ms = Date.now()) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -151,21 +151,6 @@ function reviewBlock(storeId: string, x: StoreExtras, reload: () => void) {
     r.list.length ? h('ul', { class: 'rv-list' }, ...r.list.slice(0, 10).map((v) => h('li', {}, h('p', {}, h('b', {}, v.name), ' ', v.keywords.join(' · ')), v.body ? h('p', {}, v.body) : null,
       v.reply ? h('p', { class: 'rv-reply' }, '사장님: ', v.reply) : null, v.mine ? null : reportButton('review', v.id)))) : null,
     reviewRule('store'));
-}
-
-/** 내 정보 화면 레벨 배지 (꾸미기만, 혜택 없음) */
-export function levelBadge(): HTMLElement {
-  const el = h('div', { class: 'lv', hidden: true });
-  if (featureOn('levels')) void api.raw<Level>('GET', '/v1/level').then((l) => {
-    const pct = l.next ? Math.min(100, Math.round((l.score / l.next) * 100)) : 100;
-    const bar = h('span', { class: 'lv__bar' }, h('span', { class: 'lv__fill' }));
-    (bar.firstChild as HTMLElement).style.width = `${pct}%`;
-    el.replaceChildren(h('span', { class: `lv__badge lv--${Math.min(l.level, 10)}`, 'aria-hidden': 'true' }, `Lv.${l.level}`),
-      h('span', { class: 'lv__t' }, h('b', {}, l.name), h('small', {}, l.next ? `다음 레벨까지 ${l.next - l.score}점` : '최고 레벨'), bar),
-      h('details', { class: 'lv__rule' }, h('summary', {}, '점수 규칙'), h('p', {}, l.rule ?? '')));
-    el.hidden = false;
-  }, () => {});
-  return el;
 }
 
 /** 하단 운영사 정보 (전자상거래법 사이버몰 운영자 표시) */

@@ -9,12 +9,25 @@ import { openModal } from './modal.ts';
 import { lucide } from './lucide.ts';
 import { TALK } from '../talk/flag.ts';
 import type { Sky } from './city-weather.ts';
-import { pool, readPlan, SCREENS, shown, WIDGETS, type Plan, type Screen } from './widget-data.ts';
+import { minePlan, pool, SCREENS, shown, WIDGETS, type Plan, type Screen } from './widget-data.ts';
 import './widgets.css';
 
-const KEY = 'kkb-widgets', MEMO = 'kkb-widget-memo';
+const KEY = 'kkb-widgets', DATA = 'com.kkakkabatalk.widgets', MEMO = 'kkb-widget-memo';
 const get = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, put = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* 이번만 */ } };
-const mine = (): Plan | null => { try { return readPlan(JSON.parse(get(KEY) || 'null')); } catch { return null; } };
+/** 계정에 아직 못 올린 것이 있으면 회원 아이디가 적힌다. 그동안은 이 기기 것이 기준이다 */
+const DIRTY = 'kkb-widgets-dirty', dirty = () => !!client && get(DIRTY) === client.session.userId;
+const mine = (): Plan | null => minePlan(client?.account.get(DATA), get(KEY), dirty());
+let busy = false, failed = 0;
+/** 고른 것을 계정에도 적어 다른 기기에서도 보이게 한다. 못 올리면 나중에 다시 올린다 */
+const upload = () => {
+  const c = client; if (!c?.ready || busy) return;
+  const sent = get(KEY); busy = true;
+  void c.setAccount(DATA, minePlan(undefined, sent) ?? {}).then(
+    () => { busy = false; if (get(KEY) === sent) put(DIRTY, ''); else upload(); },
+    () => { busy = false; if (!failed) toast('고른 위젯을 계정에 저장하지 못했어요. 이 기기에는 남아 있어요.', 'err'); failed = Date.now(); });
+};
+/** 못 올린 것, 전에 이 기기에만 저장한 것을 올린다. 실패하면 30초 뒤부터 다시 */
+const lift = () => { if (!client?.ready || Date.now() - failed < 30_000) return; if (dirty() || (!client.account.has(DATA) && get(KEY))) upload(); };
 const big = (v: Child, cls = '') => h('b', { class: `wgt-v num ${cls}` }, v), sub = (...v: Child[]) => h('small', {}, ...v);
 const day = (ms: number, o: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', weekday: 'short' }) => new Intl.DateTimeFormat(locale(), o).format(ms), hm = (ms: number) => day(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 /** 화면에 있는 동안만 1초마다 */
@@ -90,10 +103,18 @@ export function widgetPicker(on: readonly string[], all: readonly string[]): { e
 export function widgetBoard(at: Screen): HTMLElement {
   const el = h('section', { class: 'wgs', 'aria-label': '내 위젯' }); let admin: Plan | null = null;
   const usable = (id: string) => { const to = WIDGETS[id]!.to; return !to || routeOn(to); };
-  const draw = () => { const l = shown(at, admin, mine()).filter(usable); set(el, h('div', { class: 'wgs-h' }, h('h2', {}, '내 위젯'), h('button', { type: 'button', class: 'wgs-edit', onclick: edit }, lucide('sliders-horizontal'), h('span', {}, '위젯 고르기'))), l.length ? h('div', { class: 'wgs-g' }, ...l.map((id) => card(id, draw))) : null); };
+  let last = '', seen = false; // 다른 기기에서 바꾼 것이 뒤늦게 오면 다시 그린다
+  const off = () => { removeEventListener('kkb-talk', sync); removeEventListener('hashchange', left); };
+  const sync = () => { if (!el.isConnected && seen) return off(); lift(); if (JSON.stringify(mine()) !== last) draw(); };
+  const left = () => { setTimeout(() => { if (!el.isConnected) off(); }, 1000); }; // 다른 화면으로 가면 그만 듣는다
+  addEventListener('kkb-talk', sync); addEventListener('hashchange', left);
+  const draw = () => { seen ||= el.isConnected; lift(); last = JSON.stringify(mine()); const l = shown(at, admin, mine()).filter(usable); set(el, h('div', { class: 'wgs-h' }, h('h2', {}, '내 위젯'), h('button', { type: 'button', class: 'wgs-edit', onclick: edit }, lucide('sliders-horizontal'), h('span', {}, '위젯 고르기'))), l.length ? h('div', { class: 'wgs-g' }, ...l.map((id) => card(id, draw))) : null); };
   const edit = () => {
-    const p = widgetPicker(shown(at, admin, mine()), pool(admin).filter(usable)), keep = (l: string[] | undefined) => { const now = { ...mine() }; if (l) now[at] = l; else delete now[at]; put(KEY, Object.keys(now).length ? JSON.stringify(now) : ''); m.close(); draw(); };
-    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('{0} 화면 위젯').replace('{0}', tr(SCREENS[at]))), h('p', { class: 'muted' }, '보고 싶은 것을 고르고 차례를 바꿔요. 고른 것은 이 기기에만 남아요.'), mine()?.[at] ? h('button', { type: 'button', class: 'wgs-edit', onclick: () => keep(undefined) }, '처음 배치로') : null, p.el, h('button', { type: 'button', class: 'btn btn--block', onclick: () => { keep(p.get()); toast('위젯을 바꿨어요.'); } }, '저장')), { label: '위젯 고르기' });
+    const before = shown(at, admin, mine()), p = widgetPicker(before, pool(admin).filter(usable)); let reset = false;
+    const keep = (l: string[] | undefined) => { const now = { ...mine() }; if (l) now[at] = l; else delete now[at]; put(KEY, Object.keys(now).length ? JSON.stringify(now) : ''); if (client) put(DIRTY, client.session.userId); failed = 0; upload(); draw(); };
+    // 저장을 누르지 않고 닫아도 고른 것은 남는다. 지금 꺼 둔 기능의 위젯은 지우지 않는다
+    const done = () => { const l = p.get(); if (reset || l.join() === before.filter(usable).join()) return; keep([...l, ...before.filter((x) => !usable(x))]); toast('위젯을 바꿨어요.'); };
+    const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('{0} 화면 위젯').replace('{0}', tr(SCREENS[at]))), h('p', { class: 'muted' }, '보고 싶은 것을 고르고 차례를 바꿔요. 고른 것은 내 계정에 저장돼 다른 기기에서도 보여요.'), mine()?.[at] ? h('button', { type: 'button', class: 'wgs-edit', onclick: () => { reset = true; keep(undefined); m.close(); } }, '처음 배치로') : null, p.el, h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, '저장')), { label: '위젯 고르기', onClose: done });
   };
   void deskInfo().then((d) => { admin = d.widgets; draw(); }, draw); return el;
 }

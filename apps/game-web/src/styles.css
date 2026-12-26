@@ -700,11 +700,9 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .lv { margin-top: 12px; padding: 18px 20px 20px; border-radius: var(--r-sheet); background: var(--deep); color: #fff; display: grid; gap: 14px; }
 .lv--done { background: var(--surface); color: var(--ink); }
 .lv--done.is-me { background: linear-gradient(160deg, var(--mint-wash), var(--surface) 60%); }
-.lv__top { display: flex; justify-content: space-between; align-items: center; font-size: .8125rem; font-weight: 600; }
 .lv__dot { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
 .lv__dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 0 rgb(48 209 180 / .6); }
 .lv__clock { color: rgb(255 255 255 / .8); }
-.lv__tag { color: var(--ink-2); }
 .lv__body { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; }
 .lv__art { width: 112px; }
 .lv__name { margin: 0; font-size: 1.0625rem; font-weight: 700; letter-spacing: -.02em; }
@@ -740,7 +738,6 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .lv-log .is-user span { color: var(--mint-ink); font-weight: 600; }
 .lv-log .is-win span { color: var(--purple-ink); font-weight: 600; }
 .lv-log .is-sys span { font-weight: 600; }
-.lv__rules .link { display: inline-block; margin-bottom: 16px; }
 @media (min-width: 1024px) {
   .live { display: grid; grid-template-columns: 1.2fr 1fr; gap: 0 16px; align-items: start; }
   .live > .lv { grid-row: span 2; }
@@ -1422,16 +1419,9 @@ textarea.inp { resize: vertical; }
 .seller__map { grid-column: 1 / -1; }
 .rp { display: grid; gap: 8px; }
 
-/* 레벨 (꾸미기만) */
+/* 실시간 경매 카드(.lv) */
 .lv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; margin-top: 12px; padding: 14px 18px; border-radius: 20px; background: var(--surface); }
-.lv__badge { font-weight: 600; padding: 10px 12px; border-radius: 12px; background: var(--grad-cta); color: #fff; }
-.lv--5, .lv--6, .lv--7 { background: var(--deep); }
-.lv--8, .lv--9, .lv--10 { background: var(--deep); }
-.lv__t { display: grid; gap: 4px; }
-.lv__t small { color: var(--ink-3); }
 .lv__bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.lv__fill { display: block; height: 100%; background: var(--mint); }
-.lv__rule { grid-column: 1 / -1; font-size: .8125rem; color: var(--ink-3); }
 
 /* 포인트 내역 월별 합계 */
 .mon { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }

@@ -150,6 +150,7 @@ export class MockApi implements Api {
       try { return donateMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p.startsWith('/v1/points/app') || p === '/v1/link/unlink') { await delay(); const { pointSendMock } = await import('./point-send-mock.ts');
       try { return pointSendMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), coded: !!this.s.link, points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/ranks' || p === '/v1/points/guide') { await delay(); return (await import('./rank-mock.ts')).rankMock(p, this.s.ledger.reduce((n, e) => n + Math.max(0, e.amount), 0)) as T; }
     if (p.startsWith('/v1/activity/mini-')) { await delay(); const { miniMock } = await import('./mini-mock.ts');
       try { return miniMock(p, (body ?? {}) as Record<string, unknown>, { day: kstDay(this.now()), points: () => this.s.points, has: (k) => this.s.ledger.some((e) => e.id === k), credit: (a, r, k) => { const n = this.credit(a, r, k); this.save(); return n; } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
     if (p === '/v1/activity') { await delay(); const { activityMock } = await import('./activity-mock.ts');
@@ -620,7 +621,7 @@ export class MockApi implements Api {
   async news() {
     return { on: true, speed: 'normal' as const, items: [
       { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
-      { title: '7일 연속 출석하면 70,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '7일 연속 출석하면 400P 보너스', href: '#/', source: '', urgent: false },
       { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
     ] };
   }
