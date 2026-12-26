@@ -5,7 +5,7 @@ import { modalOpen, openModal } from './modal.ts';
 import { insignia, RANKS } from './rank.ts';
 import './promotion.css';
 
-export interface RankView { rank: number; earned: number; at: number[]; bonus: number[]; due: number[] }
+export interface RankView { rank: number; earned: number; at: number[]; bonus: number[]; due: number[]; extra?: number[]; extraDay?: number; extraToday?: number }
 let busy = false, last = 0, off = false;
 /** 포인트가 바뀐 뒤 부른다. 1분에 한 번까지. 서버에 계급 기능이 없으면 이번에는 다시 묻지 않는다 */
 export async function checkPromotion(): Promise<void> {
@@ -19,17 +19,18 @@ export async function checkPromotion(): Promise<void> {
     void import('./shell.ts').then((x) => x.refreshPoints());
   } catch (e) { if ((e as { status?: number }).status === 404) off = true; } finally { busy = false; }
 }
-/** 내 계급, 다음 계급까지, 계급표 */
+/** 큰 계급장, 이름, 다음 계급까지. 마이의 카드와 계급 화면이 같이 쓴다 */
+export function rankNow(v: RankView): HTMLElement[] {
+  const next = v.at[v.rank + 1], from = v.at[v.rank]!, pct = next === undefined ? 100 : Math.max(0, Math.min(100, Math.round((v.earned - from) / (next - from) * 100)));
+  return [h('div', { class: 'rk' }, insignia(v.rank), h('span', {}, h('small', {}, '내 계급'), h('b', {}, RANKS[v.rank]![0]), h('small', { class: 'num' }, tr('활동으로 모은 포인트 {0}P').replace('{0}', fmtNum(v.earned))))),
+    h('progress', { max: 100, value: pct, 'aria-label': '다음 계급까지' }),
+    h('p', { class: 'num rk-next' }, next === undefined ? '가장 높은 계급이에요' : tr('{0}까지 {1}P 남았어요').replace('{0}', tr(RANKS[v.rank + 1]![0])).replace('{1}', fmtNum(Math.max(0, next - v.earned))))];
+}
+/** 내 계급 카드: 누르면 진급 보상과 활동별 포인트 안내로 */
 export function rankCard(): HTMLElement {
-  const box = h('section', { class: 'sheet rkc', hidden: true });
+  const box = h('a', { class: 'sheet rkc rkc--go', href: '#/my-rank', hidden: true });
   void api.raw<RankView>('GET', '/v1/ranks').then((v) => {
-    const next = v.at[v.rank + 1], from = v.at[v.rank]!, pct = next === undefined ? 100 : Math.max(0, Math.min(100, Math.round((v.earned - from) / (next - from) * 100)));
-    box.replaceChildren(h('div', { class: 'rk' }, insignia(v.rank), h('span', {}, h('small', {}, '까까바톡 활동 계급'), h('b', {}, RANKS[v.rank]![0]))),
-      h('progress', { max: 100, value: pct, 'aria-label': '다음 계급까지' }),
-      h('p', { class: 'num' }, next === undefined ? '가장 높은 계급이에요' : tr('{0}까지 {1}P 남았어요').replace('{0}', tr(RANKS[v.rank + 1]![0])).replace('{1}', fmtNum(Math.max(0, next - v.earned)))),
-      h('p', { class: 'muted' }, '계급은 활동으로 모은 포인트로 올라가요. 포인트를 할인권으로 바꾸거나 써도 내려가지 않아요.'),
-      h('details', {}, h('summary', {}, '계급표 보기'), h('table', { class: 'rkt' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '계급'), h('th', { scope: 'col' }, '모은 포인트'), h('th', { scope: 'col' }, '축하 포인트'))),
-        h('tbody', {}, ...RANKS.map(([n], i) => h('tr', { 'aria-current': i === v.rank ? 'true' : undefined }, h('th', { scope: 'row' }, insignia(i, true), h('span', {}, n)), h('td', { class: 'num' }, `${fmtNum(v.at[i] ?? 0)}P`), h('td', { class: 'num' }, v.bonus[i] ? `${fmtNum(v.bonus[i]!)}P` : '-')))))));
+    box.replaceChildren(...rankNow(v), h('span', { class: 'rk-go' }, '진급 보상과 활동별 포인트', h('i', { class: 'go', 'aria-hidden': 'true' })));
     box.hidden = false;
   }, () => {});
   return box;
