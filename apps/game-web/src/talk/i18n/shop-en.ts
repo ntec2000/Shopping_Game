@@ -7533,7 +7533,7 @@ export const shopEn: Record<string, string> = {
   "아이디와 이름 정하기": "Choose ID and name",
   "정하고 시작하기": "Save and start",
   "내가 쓸 아이디": "Your new ID",
-  "예: hong_1004": "e.g. hong_1004",
+  "예: 홍길동 → 이니셜과 숫자로 hgd1234": "e.g. Hong Gildong → hgd1234 (initials and numbers)",
   "예: 홍길동": "e.g. Hong Gildong",
   "자동으로 붙은 이름은 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.": "You can't use an automatic name. Enter a name your friends will recognize.",
   "kakao_, naver_, google_로 시작하는 아이디는 쓸 수 없어요.": "IDs that start with kakao_, naver_ or google_ can't be used.",
