@@ -1,4 +1,5 @@
 /** 첫 로그인: 까까바톡 안내와 약관 동의 → 프로필 → 내 정보 → 선호도 조사. 앞 단계를 마쳐야 다음이 열리고, 넷을 마쳐야 앱이 열린다. 나중에는 '개인정보와 약관'에서 고친다 */
+import { nameKind } from '../talk/name-kind.ts';
 import { datePick } from '../ui/date-pick.ts';
 import { findAddress } from '../ui/address.ts';
 import '../talk.css';
@@ -54,7 +55,7 @@ export async function confirmAds(c: MatrixClient) {
 /** 이름과 사진 */
 function profileForm(c: MatrixClient, label: string, done: () => void) {
   const name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: noName(c.session.userId, c.me.name) ? '' : c.me.name }), id = idField(c);
-  return [...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el, actBtn(label, 'btn--block', async () => {
+  return [...facePicker(c), nameKind(c, name), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el, actBtn(label, 'btn--block', async () => {
     const v = name.value.trim(); if (!v) throw new KitError('invalid', '이름을 적어 주세요.');
     if (v !== c.me.name || noName(c.session.userId, v)) await c.setName(v);
     await id.save(); markNamed(c.session.userId); done();

@@ -21,7 +21,7 @@ test('모든 언어가 모든 문구를 같은 자리표시와 함께 가진다'
 
 test('기기 언어 고르기', () => {
   assert.equal(pickLang(['zh-TW']), 'zhTW'); assert.equal(pickLang(['zh-Hant-HK']), 'zhTW'); assert.equal(pickLang(['zh-CN']), 'zh');
-  assert.equal(pickLang(['tl-PH']), 'fil'); assert.equal(pickLang(['de-DE', 'vi-VN']), 'vi'); assert.equal(pickLang(['de']), 'en'); assert.equal(pickLang([]), 'ko');
+  assert.equal(pickLang(['tl-PH']), 'fil'); assert.equal(pickLang(['sv-SE', 'vi-VN']), 'vi'); assert.equal(pickLang(['sv']), 'en'); assert.equal(pickLang([]), 'ko');
 });
 
 test('문구·오류·날짜가 고른 언어로', async () => {

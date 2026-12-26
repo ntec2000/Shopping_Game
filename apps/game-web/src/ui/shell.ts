@@ -124,8 +124,8 @@ function cookieSlot(route: string) {
   if (outsideChoice() || !(route === '#/' || route === '#/talk')) return null;
   const at = h('div', { hidden: true }); void import('./cookie-note.ts').then((x) => at.replaceWith(x.cookieNote())).catch(() => {}); return at;
 }
-/** 까까바 앱 받기 단추를 아래에 두는 화면: 가게와 할인권을 보는 곳 */
-const APP_ROW = ['#/', '#/me', '#/shops', '#/perks', '#/wallet', '#/bookings'];
+/** 까까바 앱 받기를 아래에 두는 화면: 메뉴와 설정, 가게와 할인권, 포인트를 보는 곳. 대화방과 글 쓰는 화면에는 두지 않는다 */
+const APP_ROW = ['#/', '#/me', '#/shops', '#/perks', '#/wallet', '#/bookings', '#/menu', '#/settings', '#/about', '#/friends', '#/points', '#/history', '#/exchange', '#/missions', '#/invite', '#/events', '#/stamps', '#/deals', '#/nearby', '#/stores', '#/mall', '#/notices', '#/help'];
 /** 흐르는 소식 한 줄. 모든 화면이 같은 줄을 함께 써서, 화면을 옮겨도 머리줄 바로 아래에 붙어 이어서 흐른다 */
 const newsLine = () => { const b = talkLiveBar(); b.classList.add('newsline'); return b; };
 
@@ -152,7 +152,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const admin = !TALK && (route === '#/' || route === '#/me') && showAdminLink()
     ? h('footer', { class: 'site-foot' }, h('span', {}, raw(`© ${CO.name}`)), h('a', { href: './admin/', rel: 'nofollow' }, '관리자')) : null;
   const talk = tab || talkOnly() || /^#\/(talk|friends|join|settings|shop-center|shops|gifts|orders|parcels|pay|my-info|work|memo)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
-  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, cookieSlot(route), route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
+  const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, cookieSlot(route), route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route.split('?')[0]!) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
   root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, pills, main, tabs));
   watchFeatures(root); watchScrollRows(root);

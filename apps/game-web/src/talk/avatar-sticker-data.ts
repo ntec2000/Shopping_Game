@@ -1,19 +1,18 @@
 /** 내 아바타 스티커의 종류와 움직이는 PNG(APNG) 묶기. 화면이 없어 시험하기 쉽다 */
 import type { MotionKey } from './avatar3d/motion.ts';
-import type { Person2 } from './avatar2d.ts';
 
 export type Mark = 'heart' | 'drop' | 'zzz' | 'anger' | 'bang' | 'spark' | 'dots';
-/** 몸짓, 글, 옆에 그릴 표시, 한 바퀴 도는 시간(초), 2D 얼굴, 2D 움직임 */
-export interface Sticker { key: MotionKey; text: string; mark?: Mark; loop: number; face: Partial<Pick<Person2, 'eyes' | 'brow'>> & { lips: string }; move: 'sway' | 'hop' | 'shake' | 'pop' }
+/** 몸짓, 글, 옆에 그릴 표시, 한 바퀴 도는 시간(초), 그림이 움직이는 모양 */
+export interface Sticker { key: MotionKey; text: string; mark?: Mark; loop: number; move: 'sway' | 'hop' | 'shake' | 'pop' }
 export const STICKERS: readonly Sticker[] = [
-  { key: 'hello', text: '안녕!', loop: 1.25, face: { lips: 'happy05' }, move: 'sway' }, { key: 'laugh', text: 'ㅋㅋㅋ', loop: 1, face: { eyes: 19, lips: 'happy16' }, move: 'hop' },
-  { key: 'best', text: '최고!', mark: 'spark', loop: 2 / 3, face: { eyes: 18, lips: 'happy03' }, move: 'pop' }, { key: 'heart', text: '사랑해', mark: 'heart', loop: 1.25, face: { eyes: 19, lips: 'happy02' }, move: 'pop' },
-  { key: 'thanks', text: '고마워요', loop: 2, face: { eyes: 19, lips: 'happy04' }, move: 'sway' }, { key: 'cheer', text: '파이팅!', mark: 'spark', loop: .5, face: { lips: 'happy05' }, move: 'hop' },
-  { key: 'clap', text: '짝짝짝', loop: 4 / 3, face: { eyes: 19, lips: 'happy05' }, move: 'hop' }, { key: 'finger', text: '좋아해', mark: 'heart', loop: 2 / 3, face: { eyes: 18, lips: 'happy02' }, move: 'sway' },
-  { key: 'wow', text: '헉!', mark: 'bang', loop: 1 / 3, face: { eyes: 9, lips: 'sad01' }, move: 'shake' }, { key: 'think', text: '음…', mark: 'dots', loop: 2, face: { eyes: 5, lips: 'sad03' }, move: 'sway' },
-  { key: 'sad', text: '힝…', mark: 'drop', loop: 1, face: { eyes: 1, brow: 4, lips: 'sad04' }, move: 'sway' }, { key: 'angry', text: '흥!', mark: 'anger', loop: .5, face: { eyes: 8, brow: 13, lips: 'sad06' }, move: 'shake' },
-  { key: 'sleepy', text: '잘 자요', mark: 'zzz', loop: 2.5, face: { eyes: 19, lips: 'sad03' }, move: 'sway' }, { key: 'no', text: '안 돼요', loop: 1 / 1.4, face: { eyes: 3, lips: 'sad05' }, move: 'shake' },
-  { key: 'shy', text: '부끄러워', mark: 'heart', loop: 1 / .7, face: { eyes: 19, lips: 'happy13' }, move: 'sway' },
+  { key: 'hello', text: '안녕!', loop: 1.25, move: 'sway' }, { key: 'laugh', text: 'ㅋㅋㅋ', loop: 1, move: 'hop' },
+  { key: 'best', text: '최고!', mark: 'spark', loop: 2 / 3, move: 'pop' }, { key: 'heart', text: '사랑해', mark: 'heart', loop: 1.25, move: 'pop' },
+  { key: 'thanks', text: '고마워요', loop: 2, move: 'sway' }, { key: 'cheer', text: '파이팅!', mark: 'spark', loop: .5, move: 'hop' },
+  { key: 'clap', text: '짝짝짝', loop: 4 / 3, move: 'hop' }, { key: 'finger', text: '좋아해', mark: 'heart', loop: 2 / 3, move: 'sway' },
+  { key: 'wow', text: '헉!', mark: 'bang', loop: 1 / 3, move: 'shake' }, { key: 'think', text: '음…', mark: 'dots', loop: 2, move: 'sway' },
+  { key: 'sad', text: '힝…', mark: 'drop', loop: 1, move: 'sway' }, { key: 'angry', text: '흥!', mark: 'anger', loop: .5, move: 'shake' },
+  { key: 'sleepy', text: '잘 자요', mark: 'zzz', loop: 2.5, move: 'sway' }, { key: 'no', text: '안 돼요', loop: 1 / 1.4, move: 'shake' },
+  { key: 'shy', text: '부끄러워', mark: 'heart', loop: 1 / .7, move: 'sway' },
 ];
 /** 한 바퀴를 몇 장으로 나눌까. 1초에 8장쯤, 파일이 커지지 않게 14장까지 */
 export const framesOf = (s: Sticker) => Math.min(14, Math.max(4, Math.round(s.loop * 8)));

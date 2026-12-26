@@ -21,12 +21,12 @@ export function historyPage(): Page {
       // 모음·사용 나눠 보기: 받은 내역을 기기 안에서 거른다
       const KINDS = [['all', '전체'], ['plus', '모음'], ['minus', '사용']] as const;
       const list = h('div', {});
-      const show = (k: string) => {
+      const show = (k: string, upto = 30) => { // 최근 500건을 한꺼번에 그리지 않는다
         const pick = rows.filter((r) => k === 'all' || (k === 'plus' ? r.amount >= 0 : r.amount < 0));
-        list.replaceChildren(pick.length ? h('ol', { class: 'log ledger' }, ...pick.map((r) => h('li', {},
+        list.replaceChildren(...(pick.length ? [h('ol', { class: 'log ledger' }, ...pick.slice(0, upto).map((r) => h('li', {},
           h('span', {}, h('b', {}, r.reason), h('br', {}), h('small', { class: 'num' }, dt.format(new Date(r.at)))),
-          h('span', { class: `num ${r.amount >= 0 ? 'plus' : 'minus'}` }, `${r.amount >= 0 ? '+' : ''}${fmtNum(r.amount)}P`))))
-          : h('p', { class: 'muted' }, '이 종류의 내역이 없어요.'));
+          h('span', { class: `num ${r.amount >= 0 ? 'plus' : 'minus'}` }, `${r.amount >= 0 ? '+' : ''}${fmtNum(r.amount)}P`)))), ...(pick.length > upto ? [h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: () => show(k, upto + 30) }, '더 보기')] : [])]
+          : [h('p', { class: 'muted' }, '이 종류의 내역이 없어요.')]));
       };
       const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': '내역 종류' }, ...KINDS.map(([k, label]) => {
         const b = h('button', { type: 'button', role: 'tab', class: 'seg__b', 'aria-selected': String(k === 'all') }, label);

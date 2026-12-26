@@ -13,8 +13,8 @@ import { forwardContent } from './kit/extras.ts';
 import { drawer, type DrawerItem } from './kit/drawer.ts';
 import { suggest, type Member } from './kit/mention.ts';
 import { reportBody, type ReportReason } from './app/safety.ts';
-import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActive, giveCtxConsent, loadCatalog, muteTopic, roomAllows, withdrawCtxConsent, type CtxCard, type CtxPrefs, type ShownLog } from './app/context-ads.ts';
-import { boost, forMe, learn, NO_LIKES, readLikes, type Likes } from './app/likes.ts';
+import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActive, giveCtxConsent, loadCatalog, muteTopic, withdrawCtxConsent, type CtxCard, type CtxPrefs, type ShownLog } from './app/context-ads.ts';
+import { forMe, NO_LIKES, readLikes, type Likes } from './app/likes.ts';
 import { roomHidden } from './list-settings.ts';
 import { TTL } from './kit/secure.ts';
 import { pairOnly } from '../stats/calc.ts';
@@ -155,7 +155,7 @@ export function mentionBar(input: HTMLTextAreaElement, members: () => Member[]):
   return bar;
 }
 
-/* ── 대화 속 추천 카드: 처음엔 꺼짐. 글은 이 기기 안에서만 읽는다 ── */
+/* ── 받은 메시지 아래 맞춤 카드: 처음엔 꺼짐. 직접 고른 관심사로만 고르고 대화 글은 읽지 않는다 ── */
 // 앱에 든 예시 광고는 연습용에서만 보인다. 진짜 광고는 총관리자가 서버에 올린 것만 내려온다
 let catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info' || api.mode !== 'http'), asked = false;
 /** 광고 두 개를 비교할 때 이 기기에 어느 쪽을 보일지 정하는 값. 서버로 보내지 않는다 */
@@ -170,22 +170,28 @@ const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 export function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
 function savePrefs(p: CtxPrefs) { try { localStorage.setItem(key(), JSON.stringify(p)); } catch { toast('이 브라우저에는 설정을 저장할 수 없어요.', 'err'); } cards.clear(); paint(); }
 const likeKey = () => `kkb-like:${client?.session.userId ?? ''}`;
-export function likes(): Likes { try { return readLikes(JSON.parse(localStorage.getItem(likeKey()) ?? 'null')); } catch { return NO_LIKES; } }
+export function likes(): Likes {
+  try {
+    const old = localStorage.getItem(likeKey()), l = readLikes(JSON.parse(old ?? 'null'));
+    if (old?.includes('"seen"')) localStorage.setItem(likeKey(), JSON.stringify(l)); // 옛 판이 대화에서 센 관심사는 지운다
+    return l;
+  } catch { return NO_LIKES; }
+}
 export function saveLikes(l: Likes) { try { localStorage.setItem(likeKey(), JSON.stringify(l)); } catch { toast('이 브라우저에는 설정을 저장할 수 없어요.', 'err'); } }
-export const mine = () => { loadCards(); return forMe(catalog, likes(), ctxPrefs(), 'teen', Date.now()); };
+export const mine = (max?: number) => { loadCards(); return forMe(catalog, likes(), ctxPrefs(), 'teen', Date.now(), max); };
 const cards = new Map<string, CtxCard | null>(); // 메시지마다 한 번만 정한다: 다시 그려도 카드가 바뀌지 않게
 let shown: ShownLog[] = [];
 export function ctxCard(room: Room, m: Msg): HTMLElement | null {
   const prefs = ctxPrefs();
   if (!ctxActive(prefs)) return null;
-  loadCards(); // 방을 열 때 바로 받아 두어야 첫 글부터 광고를 찾는다
-  if (m.deleted || m.image || m.file || m.poll || m.ts < prefs.consentAt) return null; // 켜기 전 대화는 읽지 않는다
+  if (m.deleted || m.sender === client?.session.userId) return null; // 보낸 사람에게는 붙이지 않는다
   const id = `${key()} ${m.id}`;
   if (!cards.has(id)) {
+    if (room.msgs.at(-1)?.id !== m.id) return null; // 방금 받은 글에만 새로 붙인다
+    const picks = mine(20); if (!picks.length) return null; // 목록을 아직 받는 중일 수 있어 '없음'으로 적어 두지 않는다
     // 나이를 아직 모르므로 청소년 기준으로 거른다. 14세 미만은 켤 때 확인한다
     const info = { encrypted: room.encrypted, ttl: typeof m.content?.[TTL] === 'number', hidden: !!client && roomHidden(client, room) };
-    if (m.sender === client?.session.userId && roomAllows(prefs, info, 'teen')) { const l = likes(), next = learn(l, m.body, m.ts, prefs, 'teen'); if (next !== l) saveLikes(next); }
-    const r = cardFor({ text: m.body, room: room.id, roomInfo: info, band: 'teen', prefs, catalog: boost(catalog, likes()), log: shown, now: Date.now() });
+    const r = cardFor({ room: room.id, roomInfo: info, band: 'teen', prefs, picks, log: shown, now: Date.now() });
     cards.set(id, r.card); shown = r.log;
   }
   const card = cards.get(id);
@@ -202,9 +208,9 @@ export function ctxCard(room: Room, m: Msg): HTMLElement | null {
 export function openCtxSetting(after: () => void = () => {}) {
   const p = ctxPrefs(), age = h('input', { type: 'checkbox' }), ads = h('input', { type: 'checkbox' }); ads.checked = ctxActive(p) && p.ads;
   const box = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '맞춤 소식과 광고'), h('p', {}, CTX_CONSENT_TEXT), h('label', { class: 'talk-check' }, ads, '광고도 받을게요 (선택, 광고라고 표시돼요)'),
-    ...(ctxActive(p) ? [actBtn('저장', 'btn--block', async () => { savePrefs({ ...p, ads: ads.checked }); box.close(); after(); }), actBtn('맞춤 소식 끄기', 'btn--ghost btn--block', async () => { savePrefs(withdrawCtxConsent(p)); saveLikes({ ...likes(), seen: {} }); box.close(); after(); toast('맞춤 소식을 끄고 대화에서 찾은 관심사를 지웠어요.'); })]
+    ...(ctxActive(p) ? [actBtn('저장', 'btn--block', async () => { savePrefs({ ...p, ads: ads.checked }); box.close(); after(); }), actBtn('맞춤 소식 끄기', 'btn--ghost btn--block', async () => { savePrefs(withdrawCtxConsent(p)); box.close(); after(); toast('맞춤 소식을 껐어요.'); })]
       : [h('label', { class: 'talk-check' }, age, '만 14세 이상이에요'), actBtn('동의하고 켜기', 'btn--block', async () => {
         if (!age.checked) { toast('만 14세 이상만 켤 수 있어요.', 'err'); return; }
-        savePrefs(giveCtxConsent({ ...p, ads: ads.checked, muted: [] }, Date.now())); saveLikes({ ...likes(), at: Date.now() }); box.close(); after(); toast('지금부터 나누는 대화에 카드를 보여 드려요');
+        savePrefs(giveCtxConsent({ ...p, ads: ads.checked, muted: [] }, Date.now())); box.close(); after(); toast(likes().picked.length ? '맞춤 소식을 켰어요.' : '맞춤 소식을 켰어요. 좋아하는 것을 고르면 소식이 보여요.');
       })])), { label: '맞춤 소식과 광고' });
 }

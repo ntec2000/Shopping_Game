@@ -17,7 +17,7 @@ export function stampDates(todayIdx: number, now = Date.now()): string[] {
   });
 }
 
-export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: number; bonus: number; dates?: string[]; onStamp: () => Promise<number | null> }): StampBoard {
+export function stampBoard(opts: { filled: number; todayDone: boolean; today: number; bonus: number; dates?: string[]; onStamp: () => Promise<number | null> }): StampBoard {
   const slots = Array.from({ length: 7 }, (_, i) => {
     const ink = h('span', { class: 'u353-ink' }, logo('u353-logo'), h('b', { class: 'num' }, `${i + 1}일`));
     ink.style.setProperty('--r', `${((i * 37) % 30) - 15}deg`);
@@ -35,7 +35,7 @@ export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: n
   const root = h('div', { class: `u353${n >= 7 ? ' is-done' : ''}` },
     h('div', { class: 'u353-cd' }, h('div', { class: 'u353-in' },
       h('div', { class: 'u353-fr' },
-        h('div', { class: 'u353-tt' }, h('b', {}, '7일 출석 도장'), h('span', {}, `매일 ${fmtNum(opts.perDay)}P · 7일 완성하면 ${fmtNum(opts.bonus)}P 더`)),
+        h('div', { class: 'u353-tt' }, h('b', {}, '7일 출석 도장'), h('span', {}, `오늘 ${fmtNum(opts.today)}P · 7일 완성하면 ${fmtNum(opts.bonus)}P 더`)),
         h('div', { class: 'u353-gd' }, ...slots)),
       h('div', { class: 'u353-bk', 'aria-live': 'polite' }, logo('u353-biglogo'), h('b', { class: 'num' }, `+${fmtNum(opts.bonus)}P`), h('span', {}, '7일 출석 완성! 내일부터 새 도장판이 시작돼요')))),
     tool,

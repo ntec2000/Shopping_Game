@@ -281,7 +281,6 @@ export const screensEn: Record<string, string> = {
   '만 14세 이상이에요': 'I am 14 or older',
   '동의하고 켜기': 'Agree and turn on',
   '만 14세 이상만 켤 수 있어요.': 'Only people aged 14 or older can turn this on.',
-  '지금부터 나누는 대화에 카드를 보여 드려요': 'Cards will appear in chats from now on',
   '새 폴더 이름': 'New folder name',
   '기존 폴더': 'Existing folder',
   '폴더 선택': 'Choose a folder',

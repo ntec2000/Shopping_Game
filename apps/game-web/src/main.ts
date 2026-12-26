@@ -132,6 +132,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/security') return [route, lazy('보안 점검', () => import('./pages/security.ts').then((x) => x.securityPage()))];
     if (TALK && route === '#/photos') return [route, lazy('사진첩', () => import('./pages/photos.ts').then((x) => x.photosPage(new URLSearchParams(query).get('a') ?? '')))];
     if (TALK && route === '#/onair') return [route, lazy('라이브', () => import('./pages/onair.ts').then((x) => x.onairPage(new URLSearchParams(query).get('room') ?? '')))];
+    if (TALK && route === '#/about') return [route, lazy('앱 정보', () => import('./pages/about.ts').then((x) => x.aboutPage()))];
     if (TALK && route === '#/notices') return [route, lazy('소식', () => import('./pages/notices.ts').then((x) => x.noticesPage()))];
     if (route === '#/guide') { void import('./ui/guide.ts').then((x) => x.openAllGuides()); history.replaceState(null, '', '#/me'); return resolve('#/me'); }
     if (TALK && route === '#/help') return [route, lazy('도움 요청', () => import('./pages/help.ts').then((x) => x.helpPage()))];
@@ -213,6 +214,7 @@ function resolve(hash: string): [string, Page] {
     case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
     case '#/mybox': return [route, lazy('내 경매함', () => import('./pages/mybox.ts').then((x) => x.myboxPage()))];
     case '#/points': return [route, lazy('포인트 현황', () => import('./pages/points.ts').then((x) => x.pointsPage()))];
+    case '#/my-rank': return [route, lazy('계급과 포인트', () => import('./pages/rank-guide.ts').then((x) => x.rankGuidePage(new URLSearchParams(query).get('tab') ?? '')))];
     case '#/history': return [route, lazy('포인트 내역', () => import('./pages/history.ts').then((x) => x.historyPage()))];
     case '#/exchange': if (TALK) return [route, lazy('까까바 앱으로 보내기', () => import('./pages/point-send.ts').then((x) => x.pointSendPage()))]; return [route, lazy('포인트 교환', () => import('./pages/exchange.ts').then((x) => x.exchangePage()))];
     default: return ['#/', homePage()];
@@ -241,7 +243,7 @@ function askAds() {
   adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
 }
 /** 안드로이드 앱: 연락처에 있는 회원을 친구로 */
-function syncPhone() { const c = talk?.client; if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
+function syncPhone() { const c = talk?.client; if (inApp()) void import('./talk/app-notes.ts').then((x) => x.appNotes()).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
    if (at === 'open' && c?.ready && (inApp() || localStorage.getItem(`kkb-sync:${c.session.userId}`))) void import('./talk/phone-sync.ts').then((x) => x.startSync(c)).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/profile-nudge.ts').then((x) => x.nudgeProfile(c)).catch(() => {}); }
 let joinedNow = false;
 async function navigate() {

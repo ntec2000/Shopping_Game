@@ -181,7 +181,6 @@ export const fr: Dict = {
   'ctx.ad': 'Pub',
   'ctx.info': 'En rapport',
   'ctx.mute': 'Ne plus afficher',
-  'ctx.consent': 'Vos messages sont lus uniquement sur ce téléphone pour afficher des boutiques et événements liés. Rien n’est envoyé au serveur. Contient des pubs.',
   'menu.calendar': 'Calendrier',
   'menu.local': 'Mon quartier',
   'menu.market': 'Occasion et dons',

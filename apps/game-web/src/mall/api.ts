@@ -1,7 +1,7 @@
 /** 쇼핑몰 서버와 주고받는 것. 서버 약속은 docs/API-MALL.md */
 import { api } from '../api/index.ts';
 import type { Shipping } from './ship.ts';
-import type { Benefits, CartLine, Product, Shop, Tree } from './product.ts';
+import { withCoupons, type Benefits, type CartLine, type Product, type Shop, type Tree } from './product.ts';
 import type { Sale } from './table.ts';
 
 export interface Front { now: number; shops: Shop[]; products: Product[]; coupons: string[] }
@@ -15,7 +15,7 @@ export interface Alerts { orders: string[]; stock: { itemId: string; key: string
 export type BulkRow = { row: number; ok: boolean; id?: string; code?: string };
 const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall${path}`), post = <T>(path: string, body: unknown = {}) => api.raw<T>('POST', `/v1/mall${path}`, body);
 export const mall = {
-  front: () => get<Front>(''), item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`), mine: () => get<Mine>('/mine'),
+  front: async () => { const f = await get<Front>(''); return { ...f, shops: f.shops.map(withCoupons) }; }, item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`).then((d) => ({ ...d, shop: withCoupons(d.shop) })), mine: () => get<Mine>('/mine').then((m) => ({ ...m, shop: withCoupons(m.shop) })),
   saveShop: (s: Shop) => post<Shop>('/shop', s), saveItem: (p: Product) => post<Product>('/items', p), removeItem: (id: string) => post(`/items/${id}/remove`), photo: (image: string) => post<{ src: string }>('/photos', { image }),
   claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, text: string, secret: boolean) => post(`/items/${id}/ask`, { text, secret }), answer: (id: string, text: string) => post(`/asks/${id}/answer`, { text }), review: (id: string, stars: number, text: string, photos: string[]) => post(`/items/${id}/review`, { stars, text, ...(photos.length ? { photos } : {}) }), categories: () => get<{ tree: Tree }>('/categories'),
   order: (o: { shopId: string; lines: CartLine[]; couponId: string; expectTotal: number; pickupAt?: string; shipping?: { zip: string }; table?: string; tableKey?: string; place?: string; memo: string }) => post<MallOrder>('/orders', o), move: (id: string, action: string, body: object = {}) => post<MallOrder>(`/orders/${id}/${action}`, body),

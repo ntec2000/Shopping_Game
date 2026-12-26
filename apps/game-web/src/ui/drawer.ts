@@ -6,6 +6,7 @@ import { routeOn } from './features.ts';
 import { fold } from './fold.ts';
 import { icBell, icGear, icSearch, icUser } from './icons.ts';
 import { itemIcon, menuIcon } from './menu-icon.ts';
+import { appRow } from './kkakkaba-app.ts';
 import { openModal } from './modal.ts';
 
 export function openDrawer(from: HTMLElement) {
@@ -21,7 +22,7 @@ export function openDrawer(from: HTMLElement) {
     c ? h('a', { class: 'drw__me', href: '#/me' }, avatar(c.me.name, c.me.avatar, c.session.userId), h('span', {}, h('b', {}, raw(c.me.name)), h('small', {}, raw(shortId(c.session.userId, c.session.userId))))) : h('p', { class: 'drw__me' }, h('b', {}, '전체 메뉴')),
     h('a', { class: 'drw__find', href: '#/menu' }, icSearch(), h('span', {}, '앱 전체에서 찾기')),
     h('div', { class: 'drw__qs' }, link('#/settings', icGear(), '앱 설정'), friends ?? link('#/me', icUser(), '마이페이지'), routeOn('#/inbox') ? link('#/inbox', icBell(), '알림함') : null),
-    h('nav', { 'aria-label': '전체 메뉴' }, ...list), h('a', { class: 'drw__all', href: '#/menu' }, '전체 메뉴 보기'));
+    h('nav', { 'aria-label': '전체 메뉴' }, ...list), appRow(), h('a', { class: 'drw__all', href: '#/menu' }, '전체 메뉴 보기'));
   // 지금 화면으로 가는 줄은 주소가 바뀌지 않으니 여기서 닫는다
   body.addEventListener('click', (e) => { const a = (e.target as Element).closest('a'); if (a && a.getAttribute('href') === (location.hash || '#/')) { e.preventDefault(); m.close(); } });
   const app = document.getElementById('app')!; app.inert = true; from.setAttribute('aria-expanded', 'true');

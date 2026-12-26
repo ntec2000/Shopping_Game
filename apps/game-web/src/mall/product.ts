@@ -21,6 +21,8 @@ export interface Coupon { id: string; title: string; off: number; pct: number; m
 /** 이 가게에서의 첫 주문인지, 지금까지 산 금액 */
 export interface Benefits { first: boolean; spent: number }
 export interface Shop { id: string; name: string; intro: string; logo: string; cover: string; address: string; phone: string; owner: string; bizNo: string; mailOrderNo: string; open: number; close: number; offDays: number[]; /** 테이블 QR 주문 테이블 수(0이면 끔) */ tables?: number; /** 테이블 QR 열쇠(가게 주인에게만 옴) */ tableKeys?: string[]; /** 제휴 가게(서로 올려야 제휴 할인권이 쓰인다) */ partners?: string[]; /** 줄서기를 받는지 */ queue?: boolean; /** 매장 톡: 상품 페이지에서 톡 문의 받기 */ talkAsk?: boolean; /** 업종 */ biz?: string; /** 가게 첫 화면 모양 */ layout?: 'grid' | 'menu' | 'gallery' | 'list'; /** 매장 스킨(mall/skins.ts의 이름) */ skin?: 'basic' | 'food' | 'cafe' | 'fashion' | 'beauty' | 'market'; /** 직원 톡 아이디 */ staff?: string[]; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note?: string; coupons: Coupon[]; notice: string; /** 없으면 사업자 */ sellerType?: 'personal' | 'business'; shipping?: Ship | null }
+/** 할인권 칸이 없는 가게 자료 하나 때문에 쇼핑몰 전체가 멈추지 않게 빈 칸으로 채운다 */
+export const withCoupons = <S extends Shop | null>(s: S): S => s && { ...s, coupons: s.coupons ?? [] };
 /** 배송비 규칙. 무료 기준이 0이면 무료 배송이 없다 */
 export interface Ship { base: number; freeFrom: number; jeju: number; island: number; islandZips: string[] }
 

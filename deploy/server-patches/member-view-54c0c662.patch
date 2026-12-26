@@ -1,0 +1,226 @@
+From 91c3b82004c205dac186543fb26efd79dc09a08a Mon Sep 17 00:00:00 2001
+From: ntec2000 <45743076+ntec2000@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:58:35 +0900
+Subject: [PATCH] Draft: member view for the admin, masked by consent and
+ logged
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ apps/api-php/src/App.php              |  7 ++--
+ apps/api-php/src/Services/Members.php | 51 ++++++++++++++++++++++++---
+ apps/api-php/src/Services/Rewards.php | 11 +++---
+ apps/api-php/tests/MembersTest.php    | 25 ++++++++++---
+ 4 files changed, 78 insertions(+), 16 deletions(-)
+
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index 0f790d78..3c7760ae 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -317,6 +317,8 @@ final class App
+                 }
+                 // 등록증 관리: 보기 응답(사진)을 멱등 기록에 남기지 않는다. 서명표는 한 번만 받는다
+                 if (preg_match('#^/v1/mall/review/shop-docs/#', $req->path)) return [200, $fn($uid, '')];
++                // 회원 상세: 개인정보가 든 답을 멱등 기록에 남기지 않는다. 거절한 기록도 남게 거래로 묶지 않는다
++                if (preg_match('#^/v1/mall/review/members/view/?$#D', $req->path)) return [200, $fn($uid, '')];
+                 // 사진, 가게, 상품 저장은 다시 보내도 결과가 같고 본문이 커서 멱등 기록을 남기지 않는다
+                 if (preg_match('#^/v1/mall/(photos|shop|items|review/\w+)/?$#D', $req->path)) return [200, $fn($uid, '')];
+                 return $this->idempotent($uid, $req, $name, fn (string $key) => $fn($uid, $key));
+@@ -408,7 +410,7 @@ final class App
+         $lineAds = fn () => new Services\LineAds($this->db, $this->cfg);
+         $refs = fn () => new Services\Referrals($this->db, new Ledger($this->db, $this->cfg), $this->cfg, $this->extras->returningCheck());
+         $campaign=fn()=>new Services\Campaigns($this->db,$this->cfg,$this->mall,$this->ads);
+-        $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg));
++        $members = fn () => new Services\Members($this->db, $this->mall, new Ledger($this->db, $this->cfg), new Services\Ranks($this->db, $this->cfg));
+         $stats = fn () => new Services\Stats($this->db, $this->cfg, $this->mall, $this->admin->talk ?? null);
+         $care = fn () => new Pay\MemberCare($this->db, $this->cfg, $this->mall);
+         // 일이 끝난 뒤 통계에 한 번 센다(실패해도 본래 일은 그대로)
+@@ -549,9 +551,8 @@ final class App
+             ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
+             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
+             ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+-            ['GET', '#^/v1/mall/review/members/by-talk$#D', fn ($u) => $members()->detail($u, (string) ($req->query['id'] ?? ''))],
++            ['POST', '#^/v1/mall/review/members/view$#D', fn ($u) => $members()->view($u, $body())],
+             ['GET', '#^/v1/mall/review/members/csv$#D', fn ($u) => ['csv' => $members()->csv($u, $req->query)]],
+-            ['GET', '#^/v1/mall/review/members/([0-9a-f-]{36})$#D', fn ($u, $k, $a) => $members()->detail($u, $a)],
+             ['POST', '#^/v1/mall/review/members/([0-9a-f-]{36})/memo$#D', fn ($u, $k, $a) => $members()->memo($u, $a, $body())],
+             ['POST', '#^/v1/mall/review/members/points$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'amount', 'reason']); return $members()->points($u, Services\Members::ids($b['ids'] ?? null), $b['amount'] ?? null, $b['reason'] ?? null); })($body())],
+             ['POST', '#^/v1/mall/review/members/suspend$#D', fn ($u) => (function (array $b) use ($u, $members) { Services\ContextCards::only($b, ['ids', 'on', 'reason', 'days']); return $members()->suspend($u, Services\Members::ids($b['ids'] ?? null), ($b['on'] ?? null) === true, $b['reason'] ?? null, $b['days'] ?? 0); })($body())],
+diff --git a/apps/api-php/src/Services/Members.php b/apps/api-php/src/Services/Members.php
+index 11cc3421..8d7e2295 100644
+--- a/apps/api-php/src/Services/Members.php
++++ b/apps/api-php/src/Services/Members.php
+@@ -12,17 +12,23 @@ use Kkb\Http\ApiError;
+  * - 총괄 관리자(owner): 모두. 부관리자(admins): 보기·메모·이용 정지. 포인트 고치기·CSV는 총괄만.
+  * - 부관리자는 총괄 관리자를 정지하지 못한다.
+  * - 톡 대화 내용·비밀번호는 이 서버에 없고, 보여 주지도 않는다. 전화번호·이메일도 이 서버에 저장하지 않는다.
++ * - 한 사람 상세는 2단계 인증을 맞힌 관리자만(톡 서버가 서명한 60초 표, 한 번).
+  * - 보기와 바꾸기는 모두 kg_admin_audit(ip_hash='members')에 남긴다(지우거나 고치는 코드가 없다).
+  */
+ final class Members
+ {
+     public const PAGE = 50;
++    /**
++     * 성별·태어난 해·지역·관심사 값은 이 시각 뒤에 동의한 것만 보인다. 0이면 값은 숨기고 동의했는지만 보인다.
++     * 지금 처리방침은 이 값들을 통계와 광고에만 쓴다고 약속했다. 처리방침에 '관리자가 회원 문의를 처리할 때 봄'을 넣고 다시 동의받은 날로 바꾼다.
++     */
++    public const FACTS_SINCE_MS = 0;
+     private const FILTERS = ['', 'new', 'inactive', 'reported', 'suspended', 'seller', 'admin'];
+     private const SORTS = ['join' => 'a.created_at DESC', 'last' => 'a.last_seen_at IS NULL, a.last_seen_at DESC', 'points' => 'balance DESC', 'name' => 'name ASC'];
+     private const MX = '(SELECT MIN(matrix_user_id) FROM kg_matrix_accounts x WHERE x.user_id = a.user_id)';
+     private const ACTIVE_BAN = "EXISTS (SELECT 1 FROM kg_sanctions s WHERE s.user_id = a.user_id AND s.kind IN ('suspend','ban') AND s.lifted_at IS NULL AND (s.until_at IS NULL OR s.until_at > UTC_TIMESTAMP(3)))";
+ 
+-    public function __construct(private readonly Db $db, private readonly Mall $mall, private readonly Ledger $ledger) {}
++    public function __construct(private readonly Db $db, private readonly Mall $mall, private readonly Ledger $ledger, private readonly ?Ranks $ranks = null, private readonly int $factsSince = self::FACTS_SINCE_MS) {}
+ 
+     /** [내 톡 아이디, 총괄인지, 관리자 톡 아이디 목록] */
+     private function who(string $uid, bool $ownerOnly = false): array
+@@ -116,12 +122,49 @@ final class Members
+         return $r;
+     }
+ 
+-    public function detail(string $uid, string $id): array
++    /** 표의 대상: 회원 번호나 톡 아이디를 섞은 값 앞 32자. 다른 회원을 여는 데 쓸 수 없다 */
++    public static function ticketFor(string $id): string { return substr(hash('sha256', 'member:' . $id), 0, 32); }
++
++    /** 한 사람 상세. 연 기록과 거절한 기록을 모두 남긴다 */
++    public function view(string $uid, array $b): array
++    {
++        [$me] = $this->who($uid);
++        ContextCards::only($b, ['id', 'ticket']);
++        $id = is_string($b['id'] ?? null) ? $b['id'] : '';
++        if (!ShopDocs::ticket($this->db, $b['ticket'] ?? null, $me, self::ticketFor($id), 'view')) {
++            $this->db->run("INSERT INTO kg_admin_audit (ip_hash, action, ok, detail) VALUES ('members', 'members.view', 0, ?)", [json_encode(['by' => $me], JSON_UNESCAPED_UNICODE)]);
++            throw new ApiError(403, 'TICKET_REQUIRED', '2단계 인증을 다시 확인해 주세요');
++        }
++        return $this->detail($uid, $id);
++    }
++
++    /** 회원이 항목마다 동의한 것. 동의하지 않은 항목은 agreedMs가 null이고 값은 아예 보내지 않는다 */
++    private function facts(string $id): array
++    {
++        $r = $this->db->one('SELECT sex, sex_ms, born, born_ms, region, region_ms, interests, interests_ms FROM kg_people WHERE uid = ?', [$id]) ?? [];
++        $out = [];
++        foreach (['sex', 'born', 'region', 'interests'] as $k) {
++            $at = isset($r["{$k}_ms"]) && $r[$k] !== null ? (int) $r["{$k}_ms"] : null;
++            $out[] = ['key' => $k, 'agreedMs' => $at] + ($at !== null && $this->factsSince > 0 && $at >= $this->factsSince ? ['value' => (string) $r[$k]] : []);
++        }
++        return $out;
++    }
++
++    /** 이 회원을 누가 언제 열어 봤는지 최근 10번 */
++    private function seen(string $id): array
++    {
++        return array_map(fn ($x) => ['by' => $x['who'], 'at' => Db::dtToMs($x['at'])], $this->db->all("SELECT at, JSON_UNQUOTE(JSON_EXTRACT(detail, '$.by')) who FROM kg_admin_audit
++            WHERE ip_hash = 'members' AND action = 'members.view' AND ok = 1 AND JSON_UNQUOTE(JSON_EXTRACT(detail, '$.user')) = ? ORDER BY id DESC LIMIT 10", [$id]));
++    }
++
++    private function detail(string $uid, string $id): array
+     {
+         [$me, $owner, $admins] = $this->who($uid);
+-        $r = $this->account($id); $id = $r['user_id'];
+-        $this->log($me, 'members.view', ['user' => $id]);
++        $r = $this->account($id); $id = $r['user_id']; $facts = $this->facts($id);
++        $this->log($me, 'members.view', ['user' => $id, 'what' => ['profile', 'rank', 'points', 'orders', 'reports', 'sanctions', ...array_column(array_filter($facts, fn ($f) => isset($f['value'])), 'key')]]);
+         return ['member' => $this->row($r, $admins) + ['bio' => $r['bio'] ?? ''],
++            'rank' => $this->ranks ? array_intersect_key($this->ranks->view($id), ['rank' => 1, 'earned' => 1, 'at' => 1]) : null,
++            'earned' => Rewards::earnedOf($this->db, $id), 'facts' => $facts, 'seen' => $this->seen($id),
+             'points' => array_map(fn ($x) => ['amount' => (int) $x['amount'], 'reason' => $x['reason'], 'at' => Db::dtToMs($x['created_at'])], $this->db->all('SELECT amount, reason, created_at FROM kg_reward_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 30', [$id])),
+             'shop' => $this->db->one('SELECT id, status, JSON_UNQUOTE(JSON_EXTRACT(data, \'$.name\')) name FROM kg_mall_shops WHERE owner_id = ? LIMIT 1', [$id]),
+             'orders' => (int) $this->db->one('SELECT COUNT(*) n FROM kg_mall_orders WHERE user_id = ?', [$id])['n'],
+diff --git a/apps/api-php/src/Services/Rewards.php b/apps/api-php/src/Services/Rewards.php
+index c1d24fb3..589e77ae 100644
+--- a/apps/api-php/src/Services/Rewards.php
++++ b/apps/api-php/src/Services/Rewards.php
+@@ -112,11 +112,14 @@ final class Rewards
+     ];
+ 
+     /** GET /v1/rewards/earned 내가 활동해서 받은 포인트(본인 것만): 이번 달과 앞선 다섯 달을 날짜·묶음별로 합친다. 합치기, 주고받은 선물, 돌려받은 포인트, 관리자 조정은 활동이 아니라서 뺀다 */
+-    public function earned(string $userId): array
++    public function earned(string $userId): array { return self::earnedOf($this->db, $userId); }
++
++    /** 관리자 회원 상세도 같은 계산을 쓴다 */
++    public static function earnedOf(Db $db, string $userId): array
+     {
+-        $today = Db::kstDay($this->db->nowMs()); $from = gmdate('Y-m-d', strtotime(substr($today, 0, 7) . '-01 -5 month'));
++        $today = Db::kstDay($db->nowMs()); $from = gmdate('Y-m-d', strtotime(substr($today, 0, 7) . '-01 -5 month'));
+         $since = Db::msToDt(strtotime("$from 00:00:00 UTC") * 1000 - 9 * 3_600_000);
+-        $rows = $this->db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d, SUBSTRING_INDEX(source_key, ':', 1) p, IF(source_key LIKE 'evt:%' OR source_key LIKE 'activity:%', SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 3), ':', -1), '') k, SUM(amount) s
++        $rows = $db->all("SELECT DATE(created_at + INTERVAL 9 HOUR) d, SUBSTRING_INDEX(source_key, ':', 1) p, IF(source_key LIKE 'evt:%' OR source_key LIKE 'activity:%', SUBSTRING_INDEX(SUBSTRING_INDEX(source_key, ':', 3), ':', -1), '') k, SUM(amount) s
+             FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount > 0 GROUP BY d, p, k", [$userId, $since]);
+         $of = []; foreach (self::EARN_GROUP as $g => $names) foreach ($names as $n) $of[$n] = $g;
+         $sum = [];
+@@ -126,7 +129,7 @@ final class Rewards
+         }
+         ksort($sum); $out = [];
+         foreach ($sum as $d => $by) foreach ($by as $g => $n) $out[] = ['date' => (string) $d, 'group' => $g, 'points' => $n];
+-        $months = $this->db->all("SELECT DATE_FORMAT(created_at + INTERVAL 9 HOUR, '%Y-%m') m, SUM(GREATEST(amount, 0)) plus, SUM(LEAST(amount, 0)) minus FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount <> 0 GROUP BY m ORDER BY m DESC", [$userId, $since]);
++        $months = $db->all("SELECT DATE_FORMAT(created_at + INTERVAL 9 HOUR, '%Y-%m') m, SUM(GREATEST(amount, 0)) plus, SUM(LEAST(amount, 0)) minus FROM kg_reward_ledger WHERE user_id = ? AND created_at >= ? AND amount <> 0 GROUP BY m ORDER BY m DESC", [$userId, $since]);
+         return ['today' => $today, 'from' => $from, 'rows' => $out, 'months' => array_map(fn ($r) => ['month' => $r['m'], 'plus' => (int) $r['plus'], 'minus' => (int) $r['minus']], $months)];
+     }
+ 
+diff --git a/apps/api-php/tests/MembersTest.php b/apps/api-php/tests/MembersTest.php
+index 400200cd..35f1e959 100644
+--- a/apps/api-php/tests/MembersTest.php
++++ b/apps/api-php/tests/MembersTest.php
+@@ -6,14 +6,16 @@ require __DIR__ . '/../src/autoload.php';
+ use Kkb\{Config, Db, Ledger};
+ use Kkb\Auth\GuestCookieAuth;
+ use Kkb\Http\{ApiError, Request};
+-use Kkb\Services\{Mall, Members, Stores};
++use Kkb\Services\{Mall, Members, Ranks, ShopDocs, Stores};
+ 
+ $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+ if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
+ $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
+ (new ReflectionProperty(Config::class, 'values'))->setValue($cfg, Config::DEFAULTS);
+ $mall = new Mall($db, $cfg, new Stores($db, $cfg));
+-$m = new Members($db, $mall, new Ledger($db, $cfg));
++$m = new Members($db, $mall, new Ledger($db, $cfg), new Ranks($db, $cfg));
++ShopDocs::$ticketSecret = str_repeat('s', 40);
++$tk = function (string $a, string $id, string $w = 'view') { $p = rtrim(strtr(base64_encode(json_encode(['a' => $a, 'd' => Members::ticketFor($id), 'w' => $w, 'e' => time() + 60, 'n' => bin2hex(random_bytes(16))])), '+/', '-_'), '='); return $p . '.' . hash_hmac('sha256', "shopdoc-ticket\n" . $p, ShopDocs::$ticketSecret); };
+ $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+ $code = function (callable $f) { try { $f(); return 'OK'; } catch (ApiError $e) { return $e->codeName; } };
+ $auth = new GuestCookieAuth($db, str_repeat('m', 40), 'https://talk.test', '/api', true);
+@@ -33,23 +35,36 @@ try {
+     $check($m->list($sub, ['q' => '%'])['total'] === 0, '% 글자는 그대로 찾기');
+     $s = $m->stats($sub); $check($s['week'] >= 5 && count($s['recent']) >= 5, '가입 현황');
+     $check($code(fn () => $m->points($sub, [$a], 100, '이벤트 상')) === 'NOT_ADMIN', '부관리자는 포인트 못 고침');
+-    $check($m->points($boss, [$a, $b], 100, '이벤트 상')['done'] === 2 && $m->detail($sub, $a)['member']['points'] === 100, '총괄은 여러 명에게 포인트');
++    $check($m->points($boss, [$a, $b], 100, '이벤트 상')['done'] === 2 && $m->view($sub, ['id' => $a, 'ticket' => $tk($mx($sub), $a)])['member']['points'] === 100, '총괄은 여러 명에게 포인트');
+     $check($code(fn () => $m->points($boss, [$a], 100, '')) === 'BAD_REASON' && $code(fn () => $m->points($boss, [$a], 0, '이벤트')) === 'BAD_AMOUNT', '까닭과 금액 확인');
+     $check($code(fn () => $m->suspend($sub, [$boss], true, '시험 정지', 1)) === 'NOT_OWNER', '부관리자는 총괄을 정지 못 함');
+     $check($code(fn () => $m->suspend($sub, [$a, $boss], true, '시험 정지', 1)) === 'NOT_OWNER' && $m->list($sub, ['filter' => 'suspended'])['total'] === 0, '여러 명 중 하나라도 안 되면 아무도 바뀌지 않음');
+     $check($m->suspend($sub, [$a], true, '도배 신고', 3)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 1, '정지하면 정지 목록에');
+     $check($m->suspend($sub, [$a], false, '오해 풀림', 0)['done'] === 1 && $m->list($sub, ['filter' => 'suspended'])['total'] === 0, '정지 풀기');
+-    $check($m->memo($sub, $a, ['memo' => '첫 주문 도움'])['ok'] && $m->detail($boss, $a)['memo'] === '첫 주문 도움', '관리자 메모');
+-    $check($m->detail($sub, $mx($a))['member']['id'] === $a && $code(fn () => $m->detail($sub, '@nobody:test.invalid')) === 'NOT_FOUND', '톡 아이디로 한 명 보기');
++    $check($m->memo($sub, $a, ['memo' => '첫 주문 도움'])['ok'] && $m->view($boss, ['id' => $a, 'ticket' => $tk($mx($boss), $a)])['memo'] === '첫 주문 도움', '관리자 메모');
++    $check($m->view($sub, ['id' => $mx($a), 'ticket' => $tk($mx($sub), $mx($a))])['member']['id'] === $a && $code(fn () => $m->view($sub, ['id' => '@nobody:test.invalid', 'ticket' => $tk($mx($sub), '@nobody:test.invalid')])) === 'NOT_FOUND', '톡 아이디로 한 명 보기');
+     $check($code(fn () => $m->csv($sub, [])) === 'NOT_ADMIN' && str_contains($m->csv($boss, []), '김하나') && !str_contains($m->csv($boss, []), 'phone'), '표로 받기는 총괄만');
+     $db->run('UPDATE kg_reward_wallets SET nickname = ? WHERE user_id = ?', ['=HYPERLINK("x")', $b]);
+     $check(str_contains($m->csv($boss, []), "\"'=HYPERLINK"), '표 수식 막기');
+     $check($code(fn () => Members::ids(array_fill(0, 101, $a))) === 'BAD_USERS' && $code(fn () => Members::ids(['x'])) === 'BAD_USERS', '여러 명은 100명까지, 번호 확인');
++    // 상세: 2단계 인증 표, 열람 기록, 동의한 것만
++    $t = $tk($mx($sub), $a); $m->view($sub, ['id' => $a, 'ticket' => $t]);
++    $check($code(fn () => $m->view($sub, ['id' => $a, 'ticket' => $t])) === 'TICKET_REQUIRED' && $code(fn () => $m->view($sub, ['id' => $a])) === 'TICKET_REQUIRED', '표가 없거나 다시 쓰면 못 봄');
++    $check($code(fn () => $m->view($sub, ['id' => $b, 'ticket' => $tk($mx($sub), $a)])) === 'TICKET_REQUIRED' && $code(fn () => $m->view($sub, ['id' => $a, 'ticket' => $tk($mx($boss), $a)])) === 'TICKET_REQUIRED', '다른 회원이나 다른 관리자의 표는 안 됨');
++    $check($code(fn () => $m->view($plain, ['id' => $a, 'ticket' => $tk($mx($plain), $a)])) === 'NOT_ADMIN', '관리자가 아니면 표가 있어도 못 봄');
++    $db->run("INSERT INTO kg_people (uid, agreed_ms, sex, sex_ms, born, interests, interests_ms) VALUES (?, 5000, 'f', 5000, 1990, 'food,pets', 9000)", [$a]);
++    $d = $m->view($sub, ['id' => $a, 'ticket' => $tk($mx($sub), $a)]); $f = array_column($d['facts'], null, 'key');
++    $check($f['sex']['agreedMs'] === 5000 && !isset($f['sex']['value']) && $f['region']['agreedMs'] === null && !str_contains(json_encode($d), 'food,pets'), '처음에는 동의했는지만 보이고 값은 없음');
++    $late = new Members($db, $mall, new Ledger($db, $cfg), null, 8000); $f = array_column($late->view($sub, ['id' => $a, 'ticket' => $tk($mx($sub), $a)])['facts'], null, 'key');
++    $check($f['interests']['value'] === 'food,pets' && !isset($f['sex']['value']) && !str_contains(json_encode($f), '1990'), '새 처리방침 뒤에 동의한 값만 보이고, 동의 시각이 없는 값은 안 보임');
++    $check($d['rank']['rank'] >= 0 && count($d['rank']['at']) === 19 && isset($d['earned']['months']) && $d['seen'][0]['by'] === $mx($sub) && count($d['seen']) > 1, '계급, 활동 포인트, 열람 기록');
++    $check((int) $db->one("SELECT COUNT(*) n FROM kg_admin_audit WHERE ip_hash = 'members' AND action = 'members.view' AND ok = 0")['n'] === 4, '거절한 보기도 기록');
+     $logs = array_column($db->all("SELECT action FROM kg_admin_audit WHERE ip_hash = 'members'"), 'action');
+     $check(in_array('members.view', $logs, true) && in_array('members.points', $logs, true) && in_array('members.suspend', $logs, true) && in_array('members.csv', $logs, true), '보기와 바꾸기 기록');
+ } finally {
+     @unlink($file);
+     $db->run("DELETE FROM kg_admin_audit WHERE ip_hash = 'members'");
++    foreach ($users as $uid) $db->run('DELETE FROM kg_people WHERE uid = ?', [$uid]);
+     foreach ($users as $uid) foreach (['kg_member_notes', 'kg_sanctions', 'kg_idempotency', 'kg_daily_reward_counters', 'kg_reward_ledger', 'kg_reward_wallets', 'kg_matrix_accounts', 'kg_accounts'] as $t) $db->run("DELETE FROM $t WHERE user_id = ?", [$uid]);
+ }
+ echo "members: $pass passed, $fail failed\n";
+-- 
+2.56.1.windows.1
+

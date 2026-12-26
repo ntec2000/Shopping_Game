@@ -2,18 +2,30 @@ package com.kkakkabatalk.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Notification;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -42,6 +54,7 @@ public class MainActivity extends Activity {
     private static final int FILE = 1;
     private final Uri site = Uri.parse(BuildConfig.SITE);
     private final Map<Integer, Runnable> asked = new HashMap<>();
+    private final Map<String, Runnable> taps = new HashMap<>(); // 알림을 눌렀을 때 할 일
     private int askNo = 10;
     private WebView web;
     private ValueCallback<Uri[]> picking;
@@ -52,6 +65,7 @@ public class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.addView(web);
         box.setOnApplyWindowInsetsListener((v, in) -> { // 상태 표시줄과 키보드에 가리지 않게
+            if (Build.VERSION.SDK_INT < 30) { v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom()); return in.consumeSystemWindowInsets(); } // 안드로이드 10
             Insets x = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(x.left, x.top, x.right, x.bottom);
             return WindowInsets.CONSUMED;
@@ -67,7 +81,14 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Asks());
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             WebViewCompat.addWebMessageListener(web, "KkbApp", Set.of(BuildConfig.SITE), (v, m, origin, main, reply) -> { if (main && m.getData() != null) answer(m.getData(), reply); });
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.SITE + "/");
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("talk", "메시지와 전화", NotificationManager.IMPORTANCE_HIGH));
+        if (state == null || web.restoreState(state) == null) web.loadUrl(ours(getIntent().getData()) ? getIntent().getDataString() : BuildConfig.SITE + "/");
+    }
+    /** 앱이 떠 있을 때 초대 링크나 알림을 눌렀다 */
+    @Override protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        Runnable tap = taps.remove(String.valueOf(in.getStringExtra("tag")));
+        if (tap != null) tap.run(); else if (ours(in.getData())) web.loadUrl(in.getDataString());
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
@@ -85,6 +106,20 @@ public class MainActivity extends Activity {
                     };
                     if (q.optBoolean("ask")) need(read, Manifest.permission.READ_CONTACTS); else read.run();
                 }
+                case "note-ok" -> {
+                    Runnable say = () -> send(reply, a, "ok", getSystemService(NotificationManager.class).areNotificationsEnabled());
+                    if (q.optBoolean("ask") && Build.VERSION.SDK_INT >= 33) need(say, Manifest.permission.POST_NOTIFICATIONS); else say.run();
+                }
+                case "note" -> note(q, () -> send(reply, a, "tap", true));
+                case "note-off" -> { taps.remove(q.optString("tag")); getSystemService(NotificationManager.class).cancel(q.optString("tag"), 1); send(reply, a, "ok", true); }
+                case "steps" -> {
+                    Runnable read = () -> steps(n -> send(reply, a, n == null ? "denied" : "steps", n == null ? true : n));
+                    if (q.optBoolean("ask")) need(read, Manifest.permission.ACTIVITY_RECOGNITION); else read.run();
+                }
+                case "secure" -> { // 회원 신상을 보는 동안 화면 캡처와 녹화를 막는다
+                    if (q.optBoolean("on")) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    send(reply, a, "ok", true);
+                }
                 case "save" -> new Thread(() -> send(reply, a, "ok", save(q))).start();
                 default -> send(reply, a, "ok", false);
             }
@@ -93,6 +128,31 @@ public class MainActivity extends Activity {
     private void send(JavaScriptReplyProxy reply, JSONObject a, String key, Object value) {
         try { a.put(key, value); } catch (JSONException e) { return; }
         runOnUiThread(() -> { if (!isDestroyed()) reply.postMessage(a.toString()); });
+    }
+    /** 같은 방(tag)의 알림은 하나로 바꿔 끼운다 */
+    private void note(JSONObject q, Runnable tap) {
+        String tag = q.optString("tag", "kkb");
+        taps.put(tag, tap);
+        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("tag", tag);
+        PendingIntent go = PendingIntent.getActivity(this, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        getSystemService(NotificationManager.class).notify(tag, 1, new Notification.Builder(this, "talk").setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setContentTitle(q.optString("title")).setContentText(q.optString("body")).setContentIntent(go).setAutoCancel(true).build());
+    }
+    private interface Steps { void got(Integer n); }
+    /** 휴대폰을 켠 뒤로 걸은 수. 센서가 없거나 허락이 없거나 3초 안에 답이 없으면 null */
+    private void steps(Steps done) {
+        SensorManager m = getSystemService(SensorManager.class);
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (s == null || !has(Manifest.permission.ACTIVITY_RECOGNITION)) { done.got(null); return; }
+        Handler h = new Handler(Looper.getMainLooper());
+        SensorEventListener[] me = new SensorEventListener[1];
+        Runnable late = () -> { m.unregisterListener(me[0]); done.got(null); };
+        me[0] = new SensorEventListener() {
+            @Override public void onSensorChanged(SensorEvent e) { m.unregisterListener(this); h.removeCallbacks(late); done.got((int) e.values[0]); }
+            @Override public void onAccuracyChanged(Sensor x, int n) { }
+        };
+        if (!m.registerListener(me[0], s, SensorManager.SENSOR_DELAY_UI, h)) { done.got(null); return; }
+        h.postDelayed(late, 3000);
     }
     private JSONArray contacts() throws JSONException {
         Map<Long, JSONObject> people = new LinkedHashMap<>();

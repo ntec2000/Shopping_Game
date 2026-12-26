@@ -8,8 +8,10 @@ import { isChat, roomTitle, type MatrixClient, type Msg, type Room } from './mat
 import { bannedWord } from './app/safety.ts';
 import { CARD, DESIGNS, readCard, WISH, wishesOf, type Card, type Design } from './app/anniv.ts';
 import { ALIGNS, FACES, fromDesign, FX, GROUPS, INKS, PLAIN, quiet, readLook, SIZES, TPL, TPLS, type Look, type Tpl } from './app/greet.ts';
+import { LINES_PAGE, linesFor, toggleLine } from './app/greet-lines.ts';
 import { loadPostFonts } from '../ui/rich.ts';
 import { whenPick, whenText } from '../ui/when-pick.ts';
+import { lang } from './i18n/index.ts';
 import { book } from './later.ts';
 
 const COLORS = ['#d8f54a', '#ff7aa8', '#5ec8ff', '#ffd23f', '#b18cff', '#50d9a0'];
@@ -46,15 +48,19 @@ export const celebrate = (design: Design, title: string, text: string) => openCa
 
 const pills = <K extends string>(label: string, list: Readonly<Record<K, string>>, now: () => K, put: (k: K) => void) => { const el = h('div', { class: 'gc-pills', role: 'group', 'aria-label': label }), draw = () => set(el, h('span', {}, label), ...(Object.entries(list) as [K, string][]).map(([k, v]) => h('button', { type: 'button', 'aria-pressed': String(now() === k), onclick: () => { put(k); draw(); } }, v))); draw(); return el; };
 /** 축하 카드 쓰기. room이나 user가 없으면 보낼 곳을 고른다. at을 주면 그 시각 예약으로 시작한다 */
-export function writeCard(c: MatrixClient, o: { room?: Room; user?: string; to?: string; tpl?: Tpl; at?: number } = {}) {
-  let tpl: Tpl = o.tpl ?? 'cake', group: string = TPL[tpl][0], st: Look = { ...PLAIN }, when: ReturnType<typeof whenPick> | null = null;
-  const to = h('input', { class: 'inp', maxlength: 30, value: o.to ?? '', placeholder: '받는 사람', 'aria-label': '받는 사람', oninput: () => look() }), text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '축하 글', placeholder: '축하 글', oninput: () => look() }), open = h('input', { type: 'checkbox' }), gift = h('input', { type: 'checkbox' }), giftRow = h('label', { class: 'cheer-check' }, gift, '별을 눌러야 열리는 깜짝 카드로 보내기');
+export function writeCard(c: MatrixClient, o: { room?: Room; user?: string; to?: string; tpl?: Tpl; at?: number; /** 예약을 마친 뒤 */ booked?: () => void } = {}) {
+  let tpl: Tpl = o.tpl ?? 'cake', group: string = TPL[tpl][0], from = 0, st: Look = { ...PLAIN }, when: ReturnType<typeof whenPick> | null = null;
+  const to = h('input', { class: 'inp', maxlength: 30, value: o.to ?? '', placeholder: '받는 사람', 'aria-label': '받는 사람', oninput: () => look() }), text = h('textarea', { class: 'inp', rows: 3, maxlength: 300, 'aria-label': '축하 글', placeholder: '축하 글', oninput: () => { look(); picks(); } }), open = h('input', { type: 'checkbox' }), gift = h('input', { type: 'checkbox' }), giftRow = h('label', { class: 'cheer-check' }, gift, '별을 눌러야 열리는 깜짝 카드로 보내기');
   const rooms = [...c.rooms.values()].filter((r) => isChat(r) && !r.invite && !r.encrypted), where = o.room || o.user ? null : h('select', { class: 'inp', 'aria-label': '보낼 대화방' }, ...rooms.map((r) => h('option', { value: r.id }, raw(roomTitle(r, c.session.userId)))));
-  const see = h('div', { class: 'gc-see' }), groups = h('div', { class: 'gc-pills', role: 'group', 'aria-label': '카드 종류' }), pics = h('div', { class: 'gc-pick', role: 'group', 'aria-label': '카드 그림' }), ready = h('div', { class: 'cheer-ready' }), tools = h('div', {}), later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '보낼 때'));
+  const see = h('div', { class: 'gc-see' }), groups = h('div', { class: 'gc-pills', role: 'group', 'aria-label': '카드 종류' }), pics = h('div', { class: 'gc-pick', role: 'group', 'aria-label': '카드 그림' }), ready = h('div', { class: 'cheer-ready', role: 'group', 'aria-label': '추천 글' }), tools = h('div', {}), later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '보낼 때'));
+  /** 추천 글 열 개씩. 누르면 글에 더하고 다시 누르면 뺀다 */
+  const picks = () => { const all = linesFor(tpl).filter((t, i) => i < 2 || lang() === 'ko' || tr(t) !== t), rows = text.value.split('\n'); if (from >= all.length) from = 0;
+    set(ready, h('b', {}, '추천 글'), h('small', {}, '누르면 글에 더해지고, 다시 누르면 빠져요.'), ...all.slice(from, from + LINES_PAGE).map((t) => h('button', { type: 'button', class: 'gc-line', 'aria-pressed': String(rows.includes(tr(t))), onclick: () => { const v = toggleLine(text.value, tr(t)); if (v === null) { toast('축하 글은 300자까지 쓸 수 있어요.', 'err'); return; } text.value = v; look(); picks(); } }, t)),
+      all.length > LINES_PAGE ? h('button', { type: 'button', class: 'btn btn--line btn--sm', onclick: () => { from += LINES_PAGE; picks(); } }, '다른 글 보기') : null); };
   const look = () => set(see, face(tpl, to.value.trim(), text.value.trim() || tr(TPL[tpl][3][0]), st)), draw = () => {
-    set(groups, ...GROUPS.map((g) => h('button', { type: 'button', 'aria-pressed': String(g === group), onclick: () => { group = g; draw(); } }, g)));
-    set(pics, ...TPLS.filter((k) => TPL[k][0] === group).map((k) => h('button', { type: 'button', 'aria-pressed': String(k === tpl), onclick: () => { tpl = k; st = readLook(st, k); draw(); } }, art(k), h('span', {}, TPL[k][1]))));
-    set(ready, ...TPL[tpl][3].map((t) => h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: () => { text.value = tr(t); look(); } }, t))); giftRow.hidden = quiet(tpl);
+    set(groups, ...GROUPS.map((g) => h('button', { type: 'button', 'aria-pressed': String(g === group), onclick: () => { group = g; if (TPL[tpl][0] !== g) { tpl = TPLS.find((k) => TPL[k][0] === g)!; st = readLook(st, tpl); from = 0; } draw(); } }, g)));
+    set(pics, ...TPLS.filter((k) => TPL[k][0] === group).map((k) => h('button', { type: 'button', 'aria-pressed': String(k === tpl), onclick: () => { tpl = k; st = readLook(st, k); from = 0; draw(); } }, art(k), h('span', {}, TPL[k][1]))));
+    picks(); giftRow.hidden = quiet(tpl);
     const pick = <K extends keyof Look>(k: K) => (v: Look[K]) => { st = { ...st, [k]: v }; look(); };
     set(tools, pills('글꼴', FACES, () => st.font, pick('font')), pills('크기', SIZES, () => st.size, pick('size')), pills('굵기', { '': '보통', b: '굵게' }, () => st.bold ? 'b' : '', (v) => pick('bold')(v === 'b')), pills('자리', ALIGNS, () => st.align, pick('align')), ...(tpl === 'star' ? [] : [pills('글자색', INKS, () => st.ink, pick('ink'))]), ...(quiet(tpl) ? [] : [pills('움직임', FX, () => st.fx, pick('fx'))])); look();
   };
@@ -65,7 +71,7 @@ export function writeCard(c: MatrixClient, o: { room?: Room; user?: string; to?:
       const card = readCard({ id: txnId().replace('kkb', 'card'), design: TPL[tpl][2], tpl, st, gift: gift.checked, to: to.value, text: text.value, open: open.checked }); if (!card) throw new Error('축하 글을 넣어 주세요.'); if (bannedWord(card.text)) throw new Error('내용을 확인해 주세요.');
       const at = when?.value() ?? 0, id = o.room?.id ?? (o.user ? await c.openDm(o.user) : where!.value); if (!id) throw new Error('보낼 대화방을 골라 주세요.');
       const content = { msgtype: 'm.text', body: card.gift ? ['🌟', tr('깜짝 카드가 왔어요')].join(' ') : `${DESIGNS[card.design][1]} ${card.to ? `${card.to} · ` : ''}${card.text}`, [CARD]: card };
-      if (at) { await book(c, id, content, at); m.close(); toast(tr('{0}에 보내요').replace('{0}', whenText(at))); return; }
+      if (at) { await book(c, id, content, at); m.close(); toast(tr('{0}에 보내요').replace('{0}', whenText(at))); o.booked?.(); return; }
       await c.event(id, 'm.room.message', content, txnId()); m.close(); toast('축하 카드를 보냈어요.'); if (!o.room) location.hash = roomHref(id);
     }))), { label: '축하 카드' });
 }

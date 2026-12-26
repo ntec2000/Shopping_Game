@@ -2,10 +2,10 @@ import { shownNum } from '../ui/shown.ts';
 import { blank } from '../ui/blank.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
 import { today } from '../ui/today.ts';
-import { EFFORT, type Period } from '../perks/rules.ts';
+import { effort, type Period } from '../perks/rules.ts';
 import { myPrizesSheet } from './market.ts';
 import type { Favorites } from '../market/types.ts';
-import { api, type Coupon, type InviteView, type MissionsView, type ShopStampCard, type StampsView } from '../api/index.ts';
+import { api, type Coupon, type InviteView, type MissionsView, type RewardSummary, type ShopStampCard, type StampsView } from '../api/index.ts';
 import { raw, fmtNum, h, toast, locale, tr } from '../ui/dom.ts';
 import { copyBtn } from '../ui/alive.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
@@ -30,12 +30,12 @@ const sheet = (id: string, title: string, side: Node | string | null, ...body: (
   h('section', { class: 'sheet', 'aria-labelledby': id }, h('div', { class: 'sheet__head' }, h('h2', { id }, title), side), ...body);
 
 /** 오늘의 미션 3개 → 모두 하면 보너스 */
-export function missionCard(m: MissionsView, reload: () => void) {
+export function missionCard(m: MissionsView, reload: () => void, sum: RewardSummary | null) {
   const n = m.missions.filter((x) => x.done).length;
   return sheet('ms-h', '오늘의 미션', h('span', { class: 'muted num' }, `${n}/3`),
     h('ol', { class: 'ms-list' }, ...m.missions.map((x) => h('li', { class: x.done ? 'is-done' : undefined },
       h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: x.href }, x.name),
-      EFFORT[x.id] && !x.done ? h('span', { class: 'effort num' }, `약 ${EFFORT[x.id]![0]} · ${EFFORT[x.id]![1]}`) : null, h('small', {}, x.done ? '완료' : '하러 가기')))),
+      !x.done && effort(x.id, sum) ? h('span', { class: 'effort num' }, effort(x.id, sum)) : null, h('small', {}, x.done ? '완료' : '하러 가기')))),
     claimBtn(m.claimed ? '오늘 보너스 받음' : n < 3 ? `3개 모두 하면 +${m.bonus}P` : `보너스 ${m.bonus}P 받기`, m.claimed || n < 3, async () => {
       const r = await api.missionsClaim(); play('coin'); toast(`미션 보너스 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
     }));
@@ -52,7 +52,7 @@ async function todayHot() {
 }
 export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
   const acts = featureOn('activity') ? await api.raw<{ rows: { id: string; points: number; done: boolean }[] }>('GET', '/v1/activity').catch(() => null) : null, names = acts && (await import('../talk/earn-data.ts')).ACTS, more = acts && featureOn('actevents') ? await api.raw<{ rows: { id: string; points: number; hot: boolean }[] }>('GET', '/v1/activity/events').catch(() => null) : null, each = (await import('../talk/earn-data.ts')).EVENTS;
-  el.replaceChildren(await todayHot(), missionCard(await api.missions(), reload), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
+  el.replaceChildren(await todayHot(), missionCard(await api.missions(), reload, await api.summary().catch(() => null)), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
     h('ol', { class: 'ms-list' }, ...acts.rows.filter((x) => Object.hasOwn(names, x.id) && routeOn(names[x.id as Act][1])).map((x) => h('li', { class: x.done ? 'is-done' : undefined }, h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: names[x.id as Act][1] }, names[x.id as Act][0]), h('small', {}, x.done ? '완료' : `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 한 번 받아요. 무엇을 썼는지는 쇼핑 서버로 보내지 않아요.')) : '', more ? sheet('evt-h', '할 때마다 받는 포인트', '', h('ul', { class: 'ms-each' }, ...more.rows.filter((x) => Object.hasOwn(each, x.id) && x.points > 0).sort((a, b) => b.points - a.points).map((x) => h('li', {}, h('span', {}, each[x.id as keyof typeof each]), x.hot ? h('em', {}, '오늘 두 배') : null, h('b', { class: 'num' }, `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 받을 수 있는 횟수가 있어요. 보내거나 쓴 내용은 쇼핑 서버로 가지 않아요.')) : '', h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 

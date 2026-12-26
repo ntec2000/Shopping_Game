@@ -4,6 +4,7 @@ import { h, prefersReducedMotion, set, toast, tr } from '../ui/dom.ts';
 import { APP_FONT } from '../ui/font.ts';
 import { message } from './session.ts';
 import { loadMine, type Mine } from './avatar-mine.ts';
+import { line } from './avatar-photo.ts';
 import { apng, framesOf, STICKERS, type Mark, type Sticker } from './avatar-sticker-data.ts';
 import { poseAt } from './avatar3d/motion.ts';
 import type { Stage } from './avatar3d/stage.ts';
@@ -25,20 +26,19 @@ function mark(g: CanvasRenderingContext2D, m: Mark, k: number) {
 }
 /** 스티커를 그리는 사람. 3D를 못 여는 기기에서는 2D로 그린다 */
 export class StickerPress {
-  private st: Stage | null = null; private flat = new Map<string, HTMLImageElement>(); private mine: Mine; private me: HTMLCanvasElement | null = null; private cut = h('canvas', { width: S, height: S });
+  private st: Stage | null = null; private mine: Mine; private me: HTMLCanvasElement | null = null; private cut = h('canvas', { width: S, height: S });
   constructor(m: Mine) { this.mine = m; }
   /** 카툰·2D·실사는 만든 모습 그대로 움직인다. 예전 3D만 몸짓이 있다 */
   async ready() {
-    const { photo, mix, flat, line } = this.mine;
-    if (photo || (flat && line)) { const F = await import('./face-mix.ts'); this.me = photo ? await F.drawMix(mix, 540, 'transparent') : await F.drawLine(line!, 540, 'transparent'); return; }
-    if (!flat) try { const { Stage } = await import('./avatar3d/stage.ts'); this.st = new Stage(S, true); await this.st.set(this.mine.a); } catch { this.st?.dispose(); this.st = null; }
+    const { photo, mix, flat, a } = this.mine;
+    if (!photo && !flat) try { const { Stage } = await import('./avatar3d/stage.ts'); this.st = new Stage(S, true); await this.st.set(a); return; } catch { this.st?.dispose(); this.st = null; }
+    const F = await import('./face-mix.ts'); this.me = photo ? await F.drawMix(mix, 540, 'transparent') : await F.drawLine(this.mine.line ?? line(a.man, 0), 540, 'transparent');
   }
-  private async face(s: Sticker) { if (this.me) return this.me; let i = this.flat.get(s.key); if (!i) { const { draw2 } = await import('./avatar2d.ts'); i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(draw2({ ...this.mine.p, eyes: s.face.eyes ?? this.mine.p.eyes, brow: s.face.brow ?? this.mine.p.brow }, s.face.lips))}`; await i.decode(); this.flat.set(s.key, i); } return i; }
   /** k(0~1) 때의 한 장 */
   async draw(cv: HTMLCanvasElement, s: Sticker, k: number) {
     const g = cv.getContext('2d')!, c = this.cut.getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S, S);
     if (this.st) { this.st.pose(poseAt(s.key, k * s.loop, 1, false), false); this.st.frame('act'); this.st.draw(); c.drawImage(this.st.renderer.domElement, 14, 6, S - 28, S - 28); }
-    else { const i = await this.face(s), w = Math.sin(k * Math.PI * 2), up = Math.abs(Math.sin(k * Math.PI)); c.translate(S / 2, S - 30); if (s.move === 'sway') c.rotate(w * .05); else if (s.move === 'hop') c.translate(0, -up * 14); else if (s.move === 'shake') c.translate(w * 5, 0); else c.scale(1 + up * .05, 1 + up * .05); c.drawImage(i, -120, -240, 240, 240); if (this.me && this.mine.photo && !this.mine.mix.toon) { c.font = `700 13px ${APP_FONT}`; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.fillStyle = PAPER; c.strokeText(tr('가상 인물'), 0, -46); c.fillText(tr('가상 인물'), 0, -46); } }
+    else { const w = Math.sin(k * Math.PI * 2), up = Math.abs(Math.sin(k * Math.PI)); c.translate(S / 2, S - 30); if (s.move === 'sway') c.rotate(w * .05); else if (s.move === 'hop') c.translate(0, -up * 14); else if (s.move === 'shake') c.translate(w * 5, 0); else c.scale(1 + up * .05, 1 + up * .05); c.drawImage(this.me!, -120, -240, 240, 240); if (this.mine.photo && !this.mine.mix.toon) { c.font = `700 13px ${APP_FONT}`; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.fillStyle = PAPER; c.strokeText(tr('가상 인물'), 0, -46); c.fillText(tr('가상 인물'), 0, -46); } }
     // 흰 테두리: 같은 모양을 조금씩 옮겨 희게 깔고 그 위에 그린다
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, S, S); for (let i = 0; i < 12; i++) g.drawImage(this.cut, Math.cos(i * Math.PI / 6) * 4, Math.sin(i * Math.PI / 6) * 4); g.globalCompositeOperation = 'source-in'; g.fillStyle = PAPER; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'source-over'; g.drawImage(this.cut, 0, 0);
     if (s.mark) mark(g, s.mark, k);

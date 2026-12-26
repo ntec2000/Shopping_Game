@@ -28,24 +28,24 @@ import { WEEK } from './shops.ts';
 import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
-import { memberSheets, openMember } from './admin-members.ts';
+import { memberSheets } from './admin-members.ts';
 import { crumbs } from '../ui/crumbs.ts';
 import { sure } from '../ui/sure.ts';
 
 const icNext = icon('M9 5l7 7-7 7');
 type Role = 'owner' | 'admin' | null;
-interface View { role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
+interface View { /** 아이디·이름 안내 알림 설정. 옛 서버에는 없다 */ nudge?: { auto: boolean; days: number }; role: Role; /** 2단계 인증을 켰는지. 옛 서버는 주지 않는다 */ two?: boolean; admins: { user: string | null; role: 'owner' | 'admin' }[]; log: { at: number; by: string; do: string; user: string; what?: string }[] }
 type State = 'open' | 'hold' | 'done';
 interface Report { key: string; state: State; at: string | null; roomId: string | null; reporter: string | null; sender?: string | null; reason: string | null }
 interface Status { server: Record<'users' | 'rooms' | 'mediaMb', number | null>; reports: Report[] | null; week: number[] | null; today: number | null; aiToday: number | null; shopsWaiting: number; helpsWaiting: number; tips: Record<'show' | 'pick' | 'ai' | 'link', number>; policy: unknown }
 interface Sale { room: string; owner: string; name: string; wait: number; at: number; months: Record<string, Share> }
 type Ask = Help & { user: string };
-interface Members { total: number; next: number | null; users: { user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
+interface Members { total: number; next: number | null; users: { /** 아직 정하지 않은 것. 옛 서버에는 없다 */ lacks?: ('id' | 'name')[]; nudged?: number | null; user: string; name: string; at: number | null; seen: number | null; stopped: boolean; wait?: boolean; role: Role | 'server' }[] }
 interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; locked: number; shops: { room: string; name: string; owner: string | null; fans: number; state: 'ok' | 'hold' | 'wait' }[] }
 type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'widgets' | 'company' | 'values' | 'desk' | 'helps' | 'fraud' | 'admins';
 const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['widgets', '화면 위젯'], ['company', '회사 · 가입 설정'], ['values', '모든 설정'], ['desk', '상담 톡'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', company: '회사 정보 바꿈', signup: '가입 항목 바꿈', limits: 'AI 한도 바꿈', support: '상담 톡 설정 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', person: '회원 신상 봄 (가린 값)', nudge: '아이디·이름 안내 알림', 'nudge-all': '안내 알림 모두에게', 'nudge-set': '안내 알림 설정 바꿈', 'person-open': '회원 신상 펼쳐 봄', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', company: '회사 정보 바꿈', signup: '가입 항목 바꿈', limits: 'AI 한도 바꿈', support: '상담 톡 설정 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
 /** 관리 메뉴 묶음. 첫 화면과 '관리 메뉴' 창에서 같은 목록을 쓴다 */
 const GROUPS: [string, Tab[]][] = [['회원과 안전', ['members', 'desk', 'helps', 'fraud', 'admins']], ['포인트와 통계', ['ads', 'coupons', 'stats']], ['가게와 거래', ['shops', 'gifts', 'sales']], ['화면과 알림', ['policy', 'widgets', 'ai']], ['앱 전체 설정', ['company', 'values']]];
@@ -55,7 +55,7 @@ async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
   const v = await r.json().catch(() => null) as T & { message?: unknown; code?: unknown } | null;
   if (v?.code === 'NEED_CODE') throw new NeedCode();
-  if (!r.ok || !v) throw new Error(typeof v?.message === 'string' ? tr(v.message) : '관리자 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+  if (!r.ok || !v) throw Object.assign(new Error(typeof v?.message === 'string' ? tr(v.message) : '관리자 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'), { code: v?.code });
   return v;
 }
 /** 서버가 준 "[scam] 모임 이름 (목록에서 내림)"의 코드를 말로 바꾼다 */
@@ -83,6 +83,9 @@ export function talkAdminPage(): Page {
     const again = async () => { await load(); await draw(); };
     const to = (k: Tab) => () => { tab = k; void draw(); };
 
+    /** 회원 상세는 2단계 인증을 맞힌 관리자만. 열어 본 기록은 서버가 남긴다 */
+    const openMember = async (u: string, done?: () => void) => (await import('./member-detail.ts')).openMember({ me, photo: async (x) => (await c.profile(x)).avatar,
+      ask: async (q) => { try { return await ask(c, q); } catch (e) { throw e instanceof NeedCode ? new Error('관리자 화면을 다시 열어 2단계 인증 숫자를 넣어 주세요.') : e; } } }, u, done);
     const tile = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
     const tips = () => sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, tile('보여 준 횟수', st.tips.show), tile('문구를 고른 횟수', st.tips.pick), tile('AI에게 부탁한 횟수', st.tips.ai), tile('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.'));
     /** 상담 계정으로 들어와 있을 때만 상담 방이 보인다. 다른 관리자는 내용을 볼 수 없다 */
@@ -98,26 +101,40 @@ export function talkAdminPage(): Page {
         ...menu(),
         note('주문, 배달, 선물, 예약은 손님과 가게의 대화 안에만 있어서 관리자도 볼 수 없어요. 문제가 생긴 주문은 도움 요청으로 들어와요.')];
     };
+    /** 아이디나 이름을 정하지 않은 회원에게 보내는 안내 알림. 그 회원이 앱을 열면 정하는 화면이 먼저 나온다 */
+    const nudgeSheet = () => {
+      const n = view.nudge; if (!n) return sheet('아이디·이름 안내 알림', note('업데이트 중이에요. 새 서버를 설치하면 아이디나 이름을 정하지 않은 회원에게 알림을 보낼 수 있어요.'));
+      const auto = h('input', { type: 'checkbox', checked: n.auto, disabled: !owner() }), days = h('select', { class: 'inp', disabled: !owner() }, ...[7, 14, 30, 60].map((d) => h('option', { value: d }, tr('{0}일에 한 번').replace('{0}', String(d))))), said = h('p', { class: 'muted', role: 'status' }); days.value = String(n.days);
+      return sheet('아이디·이름 안내 알림', note('간편 로그인이 붙인 아이디를 그대로 쓰거나 이름이 없는 회원에게만 가요. 낮(아침 9시~밤 9시)에만, 같은 회원에게는 정한 날수에 한 번만 보내요.'),
+        h('label', { class: 'adm-check' }, auto, '날마다 저절로 보내기'), h('label', { class: 'field' }, '같은 회원에게 다시 보내는 때', days),
+        owner() ? acts(actBtn('저장', 'btn--ghost btn--block', async () => { view.nudge = await ask(c, { do: 'nudge-set', auto: auto.checked, days: Number(days.value) }); toast('저장했어요.'); }),
+          actBtn('지금 모두에게 보내기', 'btn--block', async () => {
+            if (!await sure(tr('아이디나 이름을 정하지 않은 회원 모두에게 안내 알림을 보낼까요?'))) return; let sent = 0, none = 0;
+            for (let at = 0; ;) { const r = await ask<{ done: boolean; at: number; total: number; sent: number; none: number }>(c, { do: 'nudge-all', from: at }); sent += r.sent; none += r.none; at = r.at; set(said, raw(tr('{0}명 가운데 {1}명까지 봤어요.').replace('{0}', num(r.total)).replace('{1}', num(at)))); if (r.done) break; }
+            set(said, raw(tr('{0}명에게 보냈어요. 알림을 켜지 않은 {1}명은 앱을 열 때 정하는 화면이 나와요.').replace('{0}', num(sent)).replace('{1}', num(none))));
+          })) : note('총관리자만 바꿀 수 있어요.'), said);
+    };
     const members = () => {
-      const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' = '', n = 0;
+      const find = h('input', { class: 'inp', type: 'search', maxlength: 60, placeholder: '이름이나 아이디', 'aria-label': '회원 찾기', autocomplete: 'off' }), list = h('div', {}), kinds = h('div', {}), name = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off' }), phone = h('input', { class: 'inp', type: 'tel', maxlength: 20, autocomplete: 'off' }); let only: '' | 'wait' | 'stopped' | 'id' | 'name' = '', n = 0;
       /** 오늘이면 시각, 아니면 날짜만 */
       const short = (at?: number | null) => { if (!at) return '-'; const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : d.toLocaleDateString(locale(), { month: '2-digit', day: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: '2-digit' }) }); };
       const state = (u: Members['users'][number]) => u.role ? tag(ROLE[u.role], 'ok') : tag(u.stopped ? '이용 정지' : u.wait ? '가입 대기' : '정상', u.stopped ? 'stop' : u.wait ? 'wait' : 'ok');
-      const row = (u: Members['users'][number], no: number) => ({ cells: [bcell(raw(num(no))), bcell(h('b', {}, raw(u.name || id(u.user)))), bcell(raw(id(u.user)), true), bcell(raw(short(u.at)), true), bcell(raw(short(u.seen))), state(u)], more: [bfacts([['이름', raw(u.name || '-')], ['아이디', raw(id(u.user))], ['가입', raw(u.at ? when(u.at) : '-')], ['최근 사용', raw(u.seen ? when(u.seen) : '-')]]),
+      const row = (u: Members['users'][number], no: number) => ({ cells: [bcell(raw(num(no))), bcell(h('b', {}, raw(u.name || id(u.user)))), bcell(raw(id(u.user)), true), bcell(raw(short(u.at)), true), bcell(raw(short(u.seen))), state(u)], more: [bfacts([['이름', raw(u.name || '-')], ['아이디', raw(id(u.user))], ['가입', raw(u.at ? when(u.at) : '-')], ['최근 사용', raw(u.seen ? when(u.seen) : '-')], ...(u.lacks?.length ? [['정하지 않은 것', u.lacks.map((x) => tr(x === 'id' ? '아이디' : '이름')).join(', ')], ['안내 알림', raw(u.nudged ? when(u.nudged) : tr('보낸 적 없음'))]] as [string, Child][] : [])]),
         acts(u.wait ? null : actBtn('자세히', 'btn--ghost btn--sm', () => openMember(u.user, () => void get())),
+        u.lacks?.length ? actBtn('아이디 바꾸기 알림', 'btn--sm', async () => { await ask(c, { do: 'nudge', user: u.user }); toast('안내 알림을 보냈어요.'); await get(); }) : null,
         u.wait ? actBtn('가입 허락', 'btn--sm', async () => { if (!await really('{0}님의 가입을 허락할까요? 초대 코드 없이 바로 쓸 수 있게 돼요.', u.user)) return; await ask(c, { do: 'admit', user: u.user }); toast('가입을 허락했어요. 그 사람이 앱을 다시 열면 쓸 수 있어요.'); await get(); }) : null,
         u.role || u.user === me ? null : actBtn(u.stopped ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { if (await limit(u.stopped ? 'lift' : 'suspend', u.user)) await get(); }),
         owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('임시 번호', 'btn--ghost btn--sm', async () => { (await import('../talk/temp-pass-ui.ts')).adminTempPass((q) => ask(c, q), u.user, u.name || id(u.user)); }) : null, // 서버 스위치가 꺼져 있으면 만들 때 '꺼져 있어요'가 나온다
         // 총관리자만: 이름으로 찾은 회원을 바로 관리자로 (같은 이름이 있을 수 있어 확인 창에 이름과 아이디를 함께 적는다. 서버도 총관리자인지 다시 본다)
         owner() && !u.role && !u.wait && !u.stopped && u.user !== me ? actBtn('관리자로 지정', 'btn--ghost btn--sm', async () => { if (!await sure(tr('{0}님을 관리자로 지정할까요? 회원의 이용을 멈추고, 가게를 보류하고, 공지를 쓸 수 있게 돼요.').replace('{0}', () => `${u.name ? `${u.name} (${id(u.user)})` : id(u.user)}${u.at ? `, ${tr('가입')} ${when(u.at)}` : ''}`))) return; await ask(c, { do: 'add', user: u.user }); toast('관리자로 지정했어요.'); await get(); }) : null)] });
       const get = async (from = 0) => {
-        const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지']], only, (k) => { only = k; void get(); }));
+        const t = ++n; set(kinds, pills('회원 상태', [['', '전체'], ['wait', '가입 대기'], ['stopped', '이용 정지'], ...(view.nudge ? [['id', '아이디 안 정함'], ['name', '이름 없음']] as const : [])], only, (k) => { only = k; void get(); }));
         try { const r = await ask<Members>(c, { do: 'members', q: find.value, only, from }); await askNicks(r.users.map((u) => u.user)); if (t !== n) return;
           set(list, h('p', { class: 'muted', role: 'status' }, `${num(r.total)}명`), r.users.length ? btable('is-talk', [['번호'], ['이름'], ['아이디', true], ['가입', true], ['최근 사용'], ['상태']], r.users.map((u, i) => row(u, r.total - from - i))) : null, r.users.length ? null : note('찾는 회원이 없어요.'), h('div', { class: 'adm-acts' }, from ? actBtn('이전', 'btn--ghost btn--sm', () => get(from - 20)) : null, r.next !== null ? actBtn('다음', 'btn--ghost btn--sm', () => get(r.next!)) : null));
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), nudgeSheet(), ...memberSheets(owner(), openMember, async (x) => (await c.profile(x)).name), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!await sure(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
@@ -293,7 +310,7 @@ export function talkAdminPage(): Page {
       }, () => {});
       return box;
     };
-    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 키워드가 대화에 나오면 작은 광고가 보여요(대화 글은 서버로 보내지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
+    const ads = () => [sheet('광고 캠페인', note('매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 광고는 키워드에 맞는 관심사를 직접 고른 회원에게 작게 보여요(대화 글은 읽지 않아요).'), h('a', { class: 'btn btn--ghost btn--block', href: '#/ad-info' }, '매장 광고 안내 보기')), lineBox(), showBox(), reviewBox('blockBoxes')];
     const coupons = () => [reviewBox('couponBoxes'), note('할인권을 가상자산으로 바꾸는 교환은 두지 않아요. 포인트는 까까바 앱으로만 보내요.')];
     const gifts = () => [roomsBox((r) => sheet('선물 상품', note('가게마다 선물할 수 있는 상품을 켜고 꺼요. 이미 받은 선물은 그대로예요.'), r.shops.length ? h('ul', { class: 'gd-devices' }, ...r.shops.map((s) => brow(h('b', {}, raw(s.name || '-')), h('div', { class: 'adm-acts' }, featureOn('shoporders') ? actBtn('노출 정하기', 'btn--ghost btn--sm', async () => (await import('./mall-review.ts')).giftSheet(c, s.room)) : null)))) : note('아직 가게가 없어요.'))), orderBox('gift')];
     const aiTrip = () => [tips(), orderBox('trip'), sheet('AI 조언 정책', note('AI 기능을 켜고 끄는 일과 답장 조언 낱말은 공지 · 정책 설정에서 정해요.'), h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: to('policy') }, '공지 · 정책 설정 열기'))];

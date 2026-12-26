@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { csv } from '../src/talk/app/own.ts';
-import { cleanProduct, couponCut, bestCoupon, findProducts, type Coupon, type Product, type Query } from '../src/mall/product.ts';
+import { cleanProduct, couponCut, bestCoupon, findProducts, withCoupons, type Coupon, type Product, type Query } from '../src/mall/product.ts';
 import { decodeCsv, fillSales, fresh, itemRows, readCsv, readItems, readShips, shipRows } from '../src/mall/table.ts';
 import { afterPartial } from '../src/mall/ship.ts';
 import type { MallOrder } from '../src/mall/api.ts';
@@ -47,4 +47,11 @@ test('일부 취소한 뒤의 합계', () => {
 test('매출 빈 날, 새 주문', () => {
   assert.deepEqual(fillSales([{ date: '2026-12-21', count: 1, total: 5 }], '2026-12-20', '2026-12-22').map((x) => x.total), [0, 5, 0]);
   assert.deepEqual([fresh(['a', 'b'], '-,a'), fresh(['a'], null), fresh(['a'], '-')], [['b'], [], ['a']]);
+});
+
+test('할인권 칸이 없는 가게 자료도 빈 칸으로 채워 쇼핑몰이 멈추지 않는다', () => {
+  const old = { id: 's1' } as NonNullable<Parameters<typeof withCoupons>[0]>;
+  assert.deepEqual(withCoupons(old).coupons, []);
+  assert.equal(withCoupons({ ...old, coupons: [{ id: 'c1' }] } as typeof old).coupons.length, 1);
+  assert.equal(withCoupons(null), null);
 });

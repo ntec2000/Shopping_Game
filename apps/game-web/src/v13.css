@@ -43,7 +43,7 @@ body { background: var(--bg); color: var(--ink); }
 .tabbar a[aria-current='page'] { color: #f5f5f2; }
 .tabbar a[aria-current='page']::before { background: var(--lime); }
 .tab-live__btn { background: var(--lime); color: var(--on-lime); box-shadow: none; }
-.tabbar .tab-live__clock:not(.is-live) { color: inherit; } .lv__badge { background: var(--lime); }
+.tabbar .tab-live__clock:not(.is-live) { color: inherit; }
 .sheet { background: var(--surface); border-color: var(--line); }
 
 /* ── 맨 위 실시간 줄: 뉴스·공연 흐름 + 날씨 칩 ── */
@@ -343,7 +343,7 @@ body { background: var(--bg); color: var(--ink); }
 .xf__legal { display: flex; flex-wrap: wrap; gap: 0 14px; } .xf__legal a, .xf__legal button { padding: 0; border: 0; background: none; font: inherit; color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
 .xf__fine { margin: 0; font-size: .8125rem; line-height: 1.6; color: #7c7c84; }
 .corp { display: none; }
-.x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
+.x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
 .x-games .gx-tile { flex: 0 0 140px; scroll-snap-align: start; min-height: 140px; }
 
 /* v14: 실제 까까바 로고(보라·민트) 그대로 — 흰색 처리 금지 */
@@ -370,7 +370,7 @@ body { background: var(--bg); color: var(--ink); }
 /* v14: 테두리 버튼은 흰 바탕 위 진한 글자, 라임 위 글자는 항상 검정 */
 .btn.btn--line, .btn--line { background: var(--surface); color: var(--ink) !important; border: 1.5px solid var(--ink-3); }
 /* v14: 라임(옛 보라) 바탕 위 흰 글자 → 검정 */
-.wallet { color: var(--ink); } .coin, .day--today .day__dot, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip, .lv__badge { color: var(--on-lime); }
+.wallet { color: var(--ink); } .coin, .day--today .day__dot, .u353-go:not(:disabled), .tm-dot.is-done, .arc-pad.is-bad, .lcell[data-mark='fix'], .skip { color: var(--on-lime); }
 .wallet .btn--line, .wallet__actions .btn--line { color: var(--ink) !important; border-color: var(--ink); background: transparent; }
 .ft-fun { background: var(--surface-2); color: var(--ink); }
 .adclock { margin: 6px 4px 0; font-size: .8125rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px; }

@@ -181,7 +181,6 @@ export const vi: Dict = {
   'ctx.ad': 'Quảng cáo',
   'ctx.info': 'Liên quan',
   'ctx.mute': 'Không hiện loại này nữa',
-  'ctx.consent': 'Tin nhắn chỉ được đọc trên điện thoại này để hiện cửa hàng và sự kiện liên quan. Không gửi nội dung lên máy chủ. Có quảng cáo.',
   'menu.calendar': 'Lịch',
   'menu.local': 'Khu phố của tôi',
   'menu.market': 'Đồ cũ & cho tặng',
