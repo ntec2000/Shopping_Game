@@ -47,6 +47,7 @@ test('여행: 날 수와 예상 금액', () => {
 });
 test('답장 조언: 가장 최근 이야기를 고른다', () => {
   assert.equal(adviceOf(['강릉 여행 갈래?', '생일 축하해']).kind, 'birthday'); assert.equal(adviceOf(['생일 축하해', '숙소는 어디로 할까']).kind, 'trip'); assert.equal(adviceOf(['점심 먹을래?']).kind, 'meal'); assert.equal(adviceOf([]).kind, 'none'); assert.equal(adviceOf(['여행', 'ㅇ', 'ㅇ', 'ㅇ', 'ㅇ', 'ㅇ', 'ㅇ']).kind, 'none');
+  for (const l of ['여행', '생일', '견적', '고마워', '점심', '']) for (const [to] of adviceOf([l]).links) assert.ok(['#/travel', '#/anniv'].includes(to), `${l}: 가게로 잇지 않는다 (${to})`);
   assert.deepEqual(repliesOf('1. 좋아!\n- "나도 갈래"\n\n좋아!\n세 번째\n네 번째'), ['좋아!', '나도 갈래', '세 번째']);
 });
 test('까까바 앱으로 보낼 포인트', () => {
