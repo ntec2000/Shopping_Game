@@ -1,4 +1,4 @@
-From 15386ecdc97208ff1a625e6ff797227e767c1358 Mon Sep 17 00:00:00 2001
+From b2a5537c2fca51554e288fa0f8825ec18a287ee7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 03:57:42 +0000
 Subject: [PATCH] =?UTF-8?q?=EA=B3=84=EA=B8=89=EB=B3=84=20=ED=95=98?=
@@ -44,21 +44,21 @@ index a5421600..910a9491 100644
              ['POST', '#^/v1/badges/marks$#D', fn ($u) => (new Badges($this->db, $this->cfg, $this->mall->adminsFile))->marks($u, $body())],
              ['POST', '#^/v1/badges/show$#D', fn ($u) => $this->badges->show($u, $body())],
 diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
-index 17de6262..f1e1b251 100644
+index e55bfad7..98e495d5 100644
 --- a/apps/api-php/src/Config.php
 +++ b/apps/api-php/src/Config.php
 @@ -96,10 +96,12 @@ final class Config
          'referralcash' => ['pct1' => 10, 'pct2' => 10, 'holdDays' => 14], // 소비 % 보상 비율(합 20%, 최대 30%)과 보류 날수. 기록만 한다
-         // 활동 계급(사용자 12-25, 12-26 속도 늦춤): 부사관까지는 빨리, 장교부터는 더 모아야 오른다. 하루 10,000P면 원사 12일, 소위 한 달, 대장 1년 3개월. at: 그 계급이 시작되는 누적 포인트, bonus: 진급 축하 포인트
-         'rank' => ['at' => [1 => 3000, 2 => 10000, 3 => 20000, 4 => 35000, 5 => 55000, 6 => 80000, 7 => 120000, 8 => 200000, 9 => 300000, 10 => 450000, 11 => 650000, 12 => 900000, 13 => 1200000, 14 => 1600000, 15 => 2100000, 16 => 2700000, 17 => 3500000, 18 => 4500000],
--            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
-+            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500],
-+            // 계급별 하루 보너스(사용자 12-26): 그날 활동으로 모은 포인트의 몇 %를 더 주는지. extraDay: 한 사람이 하루에 더 받는 최대. 이 보너스는 계급·랭킹에 세지 않고 할인권으로 바꿀 수 없다
+         // 활동 계급(사용자 12-26이 정한 진급 기준과 하사~준위 축하 포인트). 관리자 '모든 설정'의 계급 표에서 바꾼다. at: 그 계급이 시작되는 누적 포인트, bonus: 진급 축하 포인트
+         'rank' => ['at' => [1 => 10000, 2 => 20000, 3 => 30000, 4 => 50000, 5 => 60000, 6 => 70000, 7 => 80000, 8 => 100000, 9 => 120000, 10 => 130000, 11 => 150000, 12 => 170000, 13 => 180000, 14 => 200000, 15 => 230000, 16 => 250000, 17 => 280000, 18 => 300000],
+-            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 200, 5 => 300, 6 => 500, 7 => 600, 8 => 700, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
++            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 200, 5 => 300, 6 => 500, 7 => 600, 8 => 700, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500],
++            // 계급별 하루 보너스(rankday, 처음에는 꺼짐): 그날 활동으로 모은 포인트의 몇 %를 더 주는지. extraDay: 한 사람이 하루에 더 받는 최대. 이 보너스는 계급·랭킹에 세지 않고 할인권으로 바꿀 수 없다
 +            'extra' => [1 => 2, 2 => 4, 3 => 6, 4 => 8, 5 => 10, 6 => 12, 7 => 14, 8 => 16, 9 => 18, 10 => 20, 11 => 22, 12 => 25, 13 => 28, 14 => 31, 15 => 35, 16 => 40, 17 => 45, 18 => 50], 'extraDay' => 2000],
          'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
          'member' => ['price' => 9900, 'winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
 -        'features' => ['pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
-+        'features' => ['rankday'=>1,'pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
++        'features' => ['rankday'=>0,'pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
              'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
              'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
      ];
@@ -320,7 +320,7 @@ index ef899720..c8828579 100644
              'features.returncheck' => ['다시 가입한 계정 확인', 0, 1, '', self::ON . '서버 설정 파일의 비밀값이 있어야 동작해요.'],
 diff --git a/apps/api-php/tests/RankDayTest.php b/apps/api-php/tests/RankDayTest.php
 new file mode 100644
-index 00000000..4a9d9808
+index 00000000..7a226def
 --- /dev/null
 +++ b/apps/api-php/tests/RankDayTest.php
 @@ -0,0 +1,52 @@
@@ -338,7 +338,7 @@ index 00000000..4a9d9808
 +$mk = function (array $over = []) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, $over)); return $c; };
 +$pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
 +$u = fn (int $n) => sprintf('4a9cda70-0000-4000-8000-%012d', $n);
-+$cfg = $mk(); $led = new Ledger($db, $cfg); $ranks = new Ranks($db, $cfg, $led); $day = Db::kstDay($db->nowMs());
++$on = ['features' => ['rankday' => 1]]; $cfg = $mk($on); $led = new Ledger($db, $cfg); $ranks = new Ranks($db, $cfg, $led); $day = Db::kstDay($db->nowMs());
 +$old = function (int $n, int $earned) use ($db, $u): void { // 어제까지 모은 포인트
 +    $db->run('INSERT IGNORE INTO kg_accounts (user_id, kind) VALUES (?, ?)', [$u($n), 'GUEST']);
 +    if ($earned) $db->run("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after, created_at) VALUES (?, ?, 't', 'activity:old', 'v', 0, UTC_TIMESTAMP(3) - INTERVAL 3 DAY)", [$u($n), $earned]);
@@ -347,7 +347,7 @@ index 00000000..4a9d9808
 +$extra = fn (int $n) => (int) $db->one("SELECT COALESCE(SUM(amount), 0) s FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'rankday:%'", [$u($n)])['s'];
 +$balance = fn (int $n) => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$u($n)])['balance'];
 +
-+$old(1, 0); $old(2, 35000); $old(3, 4500000);
++$old(1, 0); $old(2, 50000); $old(3, 300000);
 +foreach ([1, 2, 3] as $n) for ($i = 0; $i < 100; $i++) $give($led, $n, 1, "talkmsg:x:$i");
 +$check([$extra(1), $extra(2), $extra(3)] === [0, 8, 50], '1P씩 100번: 이등병 0, 하사 8, 대장 50');
 +$check([$balance(1), $balance(2), $balance(3)] === [100, 108, 150], '지갑에도 들어간다');
@@ -356,15 +356,15 @@ index 00000000..4a9d9808
 +foreach (['invite:x', 'stamp:x:1', 'cashback:x', 'ctxad:show:x', 'bonuscode:x', 'welcome:1', 'admin:x', 'pgift:in:1', 'attendance-week:x'] as $k) $give($led, 3, 100, $k);
 +$check($extra(3) === 55, '초대·도장·구매·광고비·쿠폰·선물에는 더 주지 않는다');
 +$give($led, 3, 100, 'attendance:x'); $check($extra(3) === 105, '출석에는 더 준다');
-+$v = $ranks->view($u(3)); $check($v['rank'] === 18 && $v['earned'] === 4500000 + 100 + 10 + 100 + 900 - 100 - 100 - 100 && $v['extraToday'] === 105 && $v['extra'][18] === 50 && $v['extra'][0] === 0 && count($v['extra']) === 19, '보너스는 계급에 세지 않고, 오늘 받은 보너스를 보여 준다: ' . $v['earned']);
++$v = $ranks->view($u(3)); $check($v['rank'] === 18 && $v['earned'] === 300000 + 100 + 10 + 100 + 900 - 100 - 100 - 100 && $v['extraToday'] === 105 && $v['extra'][18] === 50 && $v['extra'][0] === 0 && count($v['extra']) === 19, '보너스는 계급에 세지 않고, 오늘 받은 보너스를 보여 준다: ' . $v['earned']);
 +$check((new AppSend($db, $cfg, $led))->exchangeable($u(2)) === 0 && (new AppSend($db, $cfg, $led))->exchangeable($u(3)) <= $balance(3) - 105, '보너스는 할인권으로 바꿀 수 없다');
 +
 +// 하루 최대
-+$small = $mk(['rank' => ['extraDay' => 120]]); $l2 = new Ledger($db, $small); $give($l2, 3, 100, 'health:x'); $give($l2, 3, 50, 'health:y'); $check($extra(3) === 120, '하루 최대까지만');
++$small = $mk($on + ['rank' => ['extraDay' => 120]]); $l2 = new Ledger($db, $small); $give($l2, 3, 100, 'health:x'); $give($l2, 3, 50, 'health:y'); $check($extra(3) === 120, '하루 최대까지만');
 +// 끄기
-+$off = $mk(['features' => ['rankday' => 0]]); $old(4, 4500000); $give(new Ledger($db, $off), 4, 100, 'evt:x:a:1'); $check($extra(4) === 0 && !isset((new Ranks($db, $off))->view($u(4))['extra']), '끄면 주지 않고 화면에도 보내지 않는다');
++$off = $mk(); $old(4, 300000); $give(new Ledger($db, $off), 4, 100, 'evt:x:a:1'); $check($extra(4) === 0 && !isset((new Ranks($db, $off))->view($u(4))['extra']), '처음에는 꺼져 있어 주지 않고 화면에도 보내지 않는다');
 +// 진급하면 그때부터 새 비율
-+$old(5, 2950); $give($led, 5, 50, 'evt:x:a:1'); $check($extra(5) === 0, '진급 전');
++$old(5, 9950); $give($led, 5, 50, 'evt:x:a:1'); $check($extra(5) === 0, '진급 전');
 +$c = $ranks->claim($u(5)); $check($c['rank'] === 1 && $extra(5) === 0, '일등병 진급, 축하 포인트에는 보너스가 없다'); $give($led, 5, 50, 'evt:x:a:2'); $check($extra(5) === 1, '진급한 뒤 50P의 2%');
 +// 처음 값: 오를수록 커진다
 +$up = true; for ($i = 1; $i <= Ranks::TOP; $i++) $up = $up && $ranks->extra($i) > $ranks->extra($i - 1); $check($up, '계급마다 비율이 다르고 오를수록 크다');
@@ -402,5 +402,5 @@ index 81874581..dad047d8 100644
    /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
    /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
 -- 
-2.43.0
+2.56.1.windows.1
 
