@@ -33,11 +33,11 @@ test('활동 하나마다: 좋아요·댓글·글 종류를 가르고 고친 글
   assert.deepEqual(eventOf('m.room.message', { body: '사진 1장', 'com.kkakkabatalk.story': { photos: [{ url: 'mxc://a/b' }] }, [A]: { tags: [] } }), { kind: 'media' });
   assert.deepEqual(eventOf('m.room.message', { body: 'x', [A]: { body: '가'.repeat(300) } }), { kind: 'blog' });
 });
-test('활동 계급: 이등병부터 대장까지 19단계, 부사관까지는 좁고 장교부터 넓다', async () => {
+test('활동 계급: 이등병부터 대장까지 19단계, 기본값은 사용자가 정한 표', async () => {
   const { RANKS } = await import('../src/ui/rank.ts');
   assert.equal(RANKS.length, 19); assert.equal(RANKS.at(-1)![0], '대장'); assert.ok(RANKS.every(([, n], i) => i === 0 || n > RANKS[i - 1]![1]));
-  assert.ok(RANKS[7]![1] <= 120_000); // 원사까지는 하루 10,000P로 2주 안
-  assert.ok(RANKS.at(-1)![1] >= 4_000_000); // 대장은 하루 10,000P로 1년 넘게 for (let i = 10; i < 19; i++) assert.ok(RANKS[i]![1] - RANKS[i - 1]![1] >= RANKS[8]![1] - RANKS[7]![1], RANKS[i]![0]);
+  assert.deepEqual(RANKS.slice(1).map((r) => r[1]), [10_000, 20_000, 30_000, 50_000, 60_000, 70_000, 80_000, 100_000, 120_000, 130_000, 150_000, 170_000, 180_000, 200_000, 230_000, 250_000, 280_000, 300_000]); // 사용자가 정한 진급 기준(12-26)
+  assert.deepEqual(RANKS.slice(4, 9).map((r) => r[2]), [200, 300, 500, 600, 700]); // 하사~준위 축하 포인트
 });
 test('통화, 사진첩, 축하 카드도 활동으로 센다', async () => {
   const { eventOf, EVENTS } = await import('../src/talk/earn-data.ts');
