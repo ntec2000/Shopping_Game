@@ -35,7 +35,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log', 'person'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -83,6 +83,7 @@ final class Admins
             }
             $user = $q['user'] ?? null;
             if (!is_string($user) || strlen($user) > 255 || preg_match('/^@[a-z0-9._=\/+-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $user) !== 1) return [422, self::err('BAD_USER', '아이디를 다시 확인해 주세요')];
+            if ($do === 'person') return $this->person($q, $me, $role, $two, $user, $now);
             if ($do === 'tp-person' || $do === 'tp-issue') return $this->tempPass($do, $q, $me, $role, $user, $all, $m[1], $now);
             if ($do === 'admit') { // 초대 코드 없이 가입한 사람을 들여보낸다
                 if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 적으면 볼 수 있어요.')];
@@ -119,6 +120,38 @@ final class Admins
             return [503, self::err('SERVER_ERROR', '잠시 후 다시 시도하세요')];
         }
     }
+
+    /**
+     * 회원 상세의 신상(이름·전화번호·생년월일·주소)과 동의 상태. 고객 문의 때 본인을 확인하는 데만 쓴다(처리방침).
+     * 2단계 인증을 맞힌 관리자만. 처음에는 가린 값만 주고, 다 보는 것(open)은 총관리자가 까닭을 적을 때만. 볼 때마다 기록한다.
+     * 회원이 '위 정보를 모으고 쓰는 데 동의'하지 않았으면 값을 주지 않는다. 주민등록번호는 받지 않는다.
+     */
+    private function person(array $q, string $me, string $role, string $two, string $user, int $now): array
+    {
+        if ($two !== 'ok') return [403, self::err('NEED_TWO_STEP', '이 화면을 보려면 먼저 2단계 인증을 켜 주세요.')];
+        if ((string) ($this->cfg['adminToken'] ?? '') === '') return [503, self::err('DISABLED', '톡 서버에 관리자 토큰을 적으면 볼 수 있어요.')];
+        $open = ($q['open'] ?? null) === true; $why = is_string($q['why'] ?? null) ? trim($q['why']) : '';
+        if ($open && $role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+        if ($open && (!LocalHttp::text($why, 60, 2) || preg_match('/\p{Cc}/u', $why))) return [422, self::err('BAD_REASON', '까닭을 2~60자로 적어 주세요.')];
+        [$s, $r] = $this->admin('GET', '/v1/users/' . rawurlencode($user) . '/accountdata');
+        if ($s === 404) return [404, self::err('NOT_FOUND', '없는 아이디예요')];
+        if ($s !== 200) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+        $g = $r['account_data']['global'] ?? []; $info = $g['com.kkakkabatalk.my_info'] ?? []; $ok = $g['com.kkakkabatalk.consent'] ?? []; $b = $g['com.kkakkabatalk.profile2']['birthday'] ?? null;
+        $t = fn (string $k) => is_string($info[$k] ?? null) ? trim($info[$k]) : ''; $at = fn (mixed $v) => is_int($v) && $v > 0 ? $v : null;
+        $agreed = is_string($info['agreed'] ?? null) && $info['agreed'] !== '';
+        $birth = is_array($b) && is_int($b['y'] ?? null) ? sprintf('%04d-%02d-%02d', $b['y'], (int) ($b['m'] ?? 0), (int) ($b['d'] ?? 0)) : '';
+        $row = ['name' => $t('name'), 'phone' => $t('phone'), 'birth' => $birth, 'addr' => trim($t('zip') . ' ' . $t('addr') . ' ' . $t('addr2'))];
+        if (!$open) $row = ['name' => self::veilName($row['name']), 'phone' => self::veilPhone($row['phone']), 'birth' => $birth === '' ? '' : substr($birth, 0, 4) . '-**-**', 'addr' => $row['addr'] === '' ? '' : implode(' ', array_slice(explode(' ', $t('addr')), 0, 2)) . ' ***'];
+        // 관리 기록은 최근 500개만 두어서, 개인정보를 본 기록은 잘리지 않는 파일에 따로 쌓는다. 적지 못하면 보여 주지 않는다
+        if (@file_put_contents($this->cfg['dir'] . '/person-views.jsonl', json_encode(['at' => $now, 'by' => $me, 'user' => $user, 'open' => $open, 'why' => $open ? $why : ''], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX) === false) return [503, self::err('LOG_FAILED', '열람 기록을 남기지 못해 열지 않았어요.')];
+        $this->edit(fn (array $x) => self::note($x, $now, $me, $open ? 'person-open' : 'person', $user, $open ? $why : ''));
+        return [200, ['agreedMs' => $agreed ? $at($info['at'] ?? null) : null, 'agreed' => $agreed, 'row' => $agreed ? $row : null, 'open' => $open, 'canOpen' => $role === 'owner',
+            'terms' => ['v' => is_string($ok['v'] ?? null) ? $ok['v'] : null, 'at' => $at($ok['at'] ?? null)], 'opt' => array_map($at, ['loc' => $ok['loc'] ?? null, 'mkt' => $ok['mkt'] ?? null, 'ads' => $ok['ads'] ?? null, 'night' => $ok['night'] ?? null])]];
+    }
+    /** 홍길동 → 홍*동, 두 글자는 홍* */
+    private static function veilName(string $n): string { $c = mb_str_split($n); $k = count($c); return $k < 2 ? ($k ? '*' : '') : $c[0] . str_repeat('*', max(1, $k - 2)) . ($k > 2 ? $c[$k - 1] : ''); }
+    /** 뒤 네 자리만 남긴다 */
+    private static function veilPhone(string $p): string { $d = preg_replace('/\D/', '', $p) ?? ''; return $d === '' ? '' : '***-****-' . (strlen($d) > 7 ? substr($d, -4) : '****'); }
 
     /**
      * 임시 번호. 총관리자만, 스위치가 켜졌을 때만, 2단계 인증을 켠 지 72시간이 지난 뒤, 발행할 때마다 인증 앱 숫자를 새로 맞혀야 한다.
@@ -177,7 +210,7 @@ final class Admins
      */
     private function shopDocTicket(array $q, string $me, string $two, int $now): array
     {
-        if ($two !== 'ok') return [403, self::err($two === 'off' ? 'NEED_TWO_STEP' : 'NEED_CODE', $two === 'off' ? '등록증을 보려면 먼저 2단계 인증을 켜 주세요.' : '인증 앱의 여섯 자리 숫자를 적어 주세요.')];
+        if ($two !== 'ok') return [403, self::err($two === 'off' ? 'NEED_TWO_STEP' : 'NEED_CODE', $two === 'off' ? '이 화면을 보려면 먼저 2단계 인증을 켜 주세요.' : '인증 앱의 여섯 자리 숫자를 적어 주세요.')];
         $secret = (string) ($this->cfg['talkAdmin']['secret'] ?? '');
         if (strlen($secret) < 32) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
         $doc = $q['doc'] ?? null;

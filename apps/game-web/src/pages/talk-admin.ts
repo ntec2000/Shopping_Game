@@ -28,7 +28,7 @@ import { WEEK } from './shops.ts';
 import { helpOrder, helpWhen } from './help.ts';
 import { KINDS, type Help } from '../talk/care.ts';
 import { CHANNELS, FEE_OF, monthOf, type Channel, type Share } from '../talk/app/shop-center.ts';
-import { memberSheets, openMember } from './admin-members.ts';
+import { memberSheets } from './admin-members.ts';
 import { crumbs } from '../ui/crumbs.ts';
 import { sure } from '../ui/sure.ts';
 
@@ -45,7 +45,7 @@ interface Rooms { count: Record<'one' | 'group' | 'club' | 'shop', number>; lock
 type Tab = 'home' | 'stats' | 'members' | 'ads' | 'coupons' | 'shops' | 'gifts' | 'ai' | 'sales' | 'policy' | 'widgets' | 'company' | 'values' | 'desk' | 'helps' | 'fraud' | 'admins';
 const TABS: [Tab, string][] = [['home', '대시보드'], ['stats', '통계 · 월정액'], ['members', '회원 · 채팅방 관리'], ['ads', '광고 · 리워드 관리'], ['coupons', '할인권 교환'], ['shops', '배달 · 택배 · 판매자'], ['gifts', '선물하기 관리'], ['ai', 'AI 조언 · 여행 예약'], ['sales', '정산 · 수수료 설정'], ['policy', '공지 · 정책 설정'], ['widgets', '화면 위젯'], ['company', '회사 · 가입 설정'], ['values', '모든 설정'], ['desk', '상담 톡'], ['helps', '도움 요청'], ['fraud', '사기 신고'], ['admins', '관리자']];
 const ROLE = { owner: '총관리자', admin: '관리자', server: '톡 서버 관리용' }, REPORT: Record<State, string> = { open: '처리 대기', hold: '보류', done: '처리 완료' }, SHOPS = { ok: '정상', hold: '보류', wait: '승인 대기' }, ROOMS = { one: '1:1과 나만의 방', group: '단톡방', club: '모임', shop: '가게' };
-const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', company: '회사 정보 바꿈', signup: '가입 항목 바꿈', limits: 'AI 한도 바꿈', support: '상담 톡 설정 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
+const DID: Record<string, string> = { owner: '총관리자로 정함', '2fa-on': '2단계 인증 켬', '2fa-off': '2단계 인증 끔', add: '관리자로 지정', remove: '관리자 해제', suspend: '이용 정지', lift: '정지 풀기', person: '회원 신상 봄 (가린 값)', 'person-open': '회원 신상 펼쳐 봄', admit: '가입 허락', release: '이름·전화번호 중복 풀기', widgets: '화면 위젯 바꿈', company: '회사 정보 바꿈', signup: '가입 항목 바꿈', limits: 'AI 한도 바꿈', support: '상담 톡 설정 바꿈', notice: '공지 올림', 'notice-del': '공지 지움', 'report-open': '신고를 대기로 되돌림', 'report-hold': '신고 보류', 'report-done': '신고 처리 완료', 'shop-ok': '가게 정상', 'shop-hold': '가게 보류', policy: '정책 바꿈', 'help-done': '도움 요청에 답함', 'help-open': '도움 요청을 대기로 되돌림' };
 
 /** 관리 메뉴 묶음. 첫 화면과 '관리 메뉴' 창에서 같은 목록을 쓴다 */
 const GROUPS: [string, Tab[]][] = [['회원과 안전', ['members', 'desk', 'helps', 'fraud', 'admins']], ['포인트와 통계', ['ads', 'coupons', 'stats']], ['가게와 거래', ['shops', 'gifts', 'sales']], ['화면과 알림', ['policy', 'widgets', 'ai']], ['앱 전체 설정', ['company', 'values']]];
@@ -55,7 +55,7 @@ async function ask<T>(c: MatrixClient, q: Record<string, unknown>): Promise<T> {
   const r = await fetch('/talk-api/my-admin.php', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.session.token}` }, body: JSON.stringify(q), signal: AbortSignal.timeout(30000) });
   const v = await r.json().catch(() => null) as T & { message?: unknown; code?: unknown } | null;
   if (v?.code === 'NEED_CODE') throw new NeedCode();
-  if (!r.ok || !v) throw new Error(typeof v?.message === 'string' ? tr(v.message) : '관리자 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+  if (!r.ok || !v) throw Object.assign(new Error(typeof v?.message === 'string' ? tr(v.message) : '관리자 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'), { code: v?.code });
   return v;
 }
 /** 서버가 준 "[scam] 모임 이름 (목록에서 내림)"의 코드를 말로 바꾼다 */
@@ -83,6 +83,9 @@ export function talkAdminPage(): Page {
     const again = async () => { await load(); await draw(); };
     const to = (k: Tab) => () => { tab = k; void draw(); };
 
+    /** 회원 상세는 2단계 인증을 맞힌 관리자만. 열어 본 기록은 서버가 남긴다 */
+    const openMember = async (u: string, done?: () => void) => (await import('./member-detail.ts')).openMember({ me, photo: async (x) => (await c.call<{ avatar_url?: string }>('GET', `/profile/${encodeURIComponent(x)}`)).avatar_url,
+      ask: async (q) => { try { return await ask(c, q); } catch (e) { throw e instanceof NeedCode ? new Error('관리자 화면을 다시 열어 2단계 인증 숫자를 넣어 주세요.') : e; } } }, u, done);
     const tile = (k: string, v: number | null, unit = '') => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, raw(`${num(v)}${unit}`)));
     const tips = () => sheet('답장 조언 (최근 7일)', h('div', { class: 'sc-kpis' }, tile('보여 준 횟수', st.tips.show), tile('문구를 고른 횟수', st.tips.pick), tile('AI에게 부탁한 횟수', st.tips.ai), tile('바로 가기를 누른 횟수', st.tips.link)), note('누가 썼는지는 남기지 않고 횟수만 세요.'));
     /** 상담 계정으로 들어와 있을 때만 상담 방이 보인다. 다른 관리자는 내용을 볼 수 없다 */
@@ -117,7 +120,7 @@ export function talkAdminPage(): Page {
         } catch (e) { if (t === n) set(list, h('p', { role: 'alert' }, (e as Error).message)); }
       };
       let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void get(), 500); }; void get();
-      return [sheet('회원', find, kinds, list), ...memberSheets(owner()), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
+      return [sheet('회원', find, kinds, list), ...memberSheets(owner(), openMember), featureOn('referral2') ? refBox() : null, featureOn('referralcash') ? cashBox() : null, sheet('이름·전화번호 중복 풀기', note('본인인지 확인한 뒤에만 풀어 주세요. 풀면 그 이름과 전화번호로 새로 가입할 수 있어요.'), h('label', { class: 'field' }, '이름 (실명)', name), h('label', { class: 'field' }, '전화번호', phone),
         actBtn('중복 풀기', 'btn--ghost btn--block', async () => {
           if (!name.value.trim() || !phone.value.trim()) throw new Error('이름과 전화번호를 확인해 주세요.');
           if (!await sure(tr('이 이름과 전화번호의 중복을 풀까요?'))) return;
