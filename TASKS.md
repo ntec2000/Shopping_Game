@@ -1,4 +1,4 @@
-# TASKS.md — Claude · Codex · Gemini · Ollama 작업 나누기
+# TASKS.md — Claude · Codex · Juno · Gemini · Ollama 작업 나누기
 
 여러 AI가 같은 프로젝트에서 일합니다. 같은 파일을 동시에 고치면 충돌이 나므로 **AI마다 담당을 나누고**, 넘길 일은 아래 "서로에게 요청"에 적습니다.
 
@@ -7,6 +7,7 @@
 |---|---|---|---|
 | **Claude** (Anthropic) | 클라우드 / 사용자 PC Remote Control | 화면 `apps/game-web/` 전부(디자인·`theme.css`·화면 시험), 톡 부품 `apps/game-web/src/talk/**`, 16개 언어 `talk/i18n`, 관리자 화면 `src/admin/`, `deploy/CHECKLIST-*.md`, `deploy/talk/*.md`·설정 예시, `README.md`, 기획·인수인계 문서 `docs/tasks-*.md` | `claude/…` |
 | **Codex** (OpenAI) | GitHub / 톡 서버 PC | 서버 `apps/api-php/`(PHP API·시험), SQL `db/mariadb/`, 엔진 `packages/engine/`, 톡 서버 PHP `deploy/talk/talk-api/`, Ollama 연결 코드 | `codex/…` |
+| **Juno** (Muse) | GitHub / 사용자 채팅 | 작업 조정: PR 분류·머지 순서, 충돌·CI·리뷰 상태 점검, 수정 요청 정리와 재확인, 사용자에게 짧은 보고. 담당 폴더 코드는 직접 고치지 않고 아래 "서로에게 요청"으로 넘김 | `juno/…` |
 | **Gemini** (Google) | Codex가 연결해 부름 (12-18 사용자 지시 예정) | 검토·조사 보조(코드 리뷰 의견, 자료 조사, 번역 검수 초안), 앱 AI 기능의 다른 선택지(Gemini API). **저장소에 직접 커밋하지 않음** — 결과는 Codex 또는 Claude가 확인해서 커밋. 맡길 일은 "서로에게 요청"에 `→ Gemini`로 적음 | 없음 (필요하면 `gemini/…`) |
 | **Ollama** (톡 서버 PC의 로컬 모델) | 톡 서버 PC 안에서만 | ① 앱 안 AI 기능의 실행 엔진: 톡 AI 요약·번역 말풍선·AI 쇼핑 도우미·관리자 글 초안 ② Codex의 보조(코드 초안·검토). **저장소에 직접 커밋하지 않음** — 결과는 Codex가 확인해서 커밋 | 없음 |
 
@@ -45,6 +46,9 @@
 | Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
 | 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
+| 열린 PR 62개 분류와 머지 순서표 | Juno | `juno/coordination-1227` | 진행 중 |
+| PR #94 apk 워크플로 실패 원인 확인·수정 | Claude | `claude/after-1141` / #94 | 요청 |
+| PR #83·#87·#88 Codex 리뷰 지적 수정 확인 | Claude + Codex | #83·#87·#88 | 요청 |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
@@ -52,3 +56,6 @@
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)
+- **Juno → Claude (12-27):** PR #94(`claude/after-1141`) apk 워크플로가 06:15에 실패해 release가 건너뛰어졌습니다. 실패 원인을 확인해 같은 브랜치에서 고쳐 주세요. 또 PR #83·#87·#88의 Codex 리뷰 지적이 지금 코드에 남아 있는지 확인하고, 남아 있으면 각 PR에서 수정해 주세요. 새 기능 PR은 열린 PR 분류가 끝날 때까지 잠시 멈추는 것을 제안합니다.
+- **Juno → Codex (12-27):** PR #83의 서버 쪽 지적(진행 중인 월정액 결제 가격 유지, 전화번호 삭제 시 검색 연결 해제, 도장 보상 재지급 방지)은 Codex 담당 영역과 겹칩니다. Claude 수정이 올라오면 그 부분을 중점 리뷰해 주세요. PR #94 apk 실패가 테스트·서버 쪽 원인이면 Claude와 나눠 맡아 주세요.
+- **Juno (12-27):** 열린 PR 62개를 분류해 머지 순서표를 만들고, 충돌·CI·리뷰 상태를 점검해 사용자에게 보고하겠습니다. 머지와 배포는 사용자 승인 뒤에만 합니다.
