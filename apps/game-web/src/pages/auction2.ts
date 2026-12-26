@@ -23,7 +23,7 @@ export function auction2Page(): Page {
   if (!featureOn('auction2')) return { el: h('p', {}, '업데이트 중이에요'), title: '이색 경매' };
   const panel = h('section', { id: 'a2-panel', role: 'tabpanel', 'aria-labelledby': 'a2-tab-sealed' });
   const message = h('p', { role: 'status', 'aria-live': 'polite' });
-  const refresh = h('button', { class: 'btn btn--ghost', type: 'button' }, '새로고침');
+  const refresh = h('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, '새로고침');
   let selected: Auction2Mode = 'sealed', data: Auction2Rooms | null = null, gone = false, pending = false, sending = false;
   const drafts = new Map<string, string>(), commitments = new Map<string, string>(); let skew = 0;
   const buttons = modes.map((mode, i) => {
@@ -107,14 +107,14 @@ export function auction2Page(): Page {
           finally { sending = false; await load(); }
         });
       });
-      children.push(h('section', { class: 'sheet' }, h('h2', {}, `${r.item.emoji} ${r.item.name}`),
+      children.push(h('section', { class: 'sheet' }, h('h2', {}, `${r.item.emoji} ${r.item.name}`), h('div', { class: 'a2-facts' },
         h('p', {}, `참가자 ${fmtNum(r.participantCount)}명 · 낙찰 포인트 최대 ${fmtNum(r.winPoints)}P`),
         r.mode === 'japan' ? null : h('p', {}, secret(r.mode) ? `${time(r.windowAt)} ~ ${time(r.latestAt)} 사이 깜짝 마감 (한국 시각)` : `${time(r.latestAt)} 마감 (한국 시각)`),
-        r.mode === 'japan' ? holding(r) : secret(r.mode) ? h('p', {}, r.top == null ? `시작 ${fmtWon(r.startPrice)}` : last ? `지금 가장 낮은 값 ${fmtWon(r.top)} · ${r.leaderMe ? '나' : r.leader}` : `현재 최고 ${fmtWon(r.top)} · ${r.leaderMe ? '나' : r.leader}`) : h('p', {}, '마감 전에는 남의 금액과 순위를 보여 주지 않아요.'),
-        r.mode === 'japan' ? null : h('p', {}, r.myAmounts.length ? `내 입찰: ${r.myAmounts.map(fmtWon).join(', ')}` : '아직 입찰하지 않았어요.'), r.mode === 'japan' ? null : form,
+        r.mode === 'japan' ? null : secret(r.mode) ? h('p', {}, r.top == null ? `시작 ${fmtWon(r.startPrice)}` : last ? `지금 가장 낮은 값 ${fmtWon(r.top)} · ${r.leaderMe ? '나' : r.leader}` : `현재 최고 ${fmtWon(r.top)} · ${r.leaderMe ? '나' : r.leader}`) : h('p', {}, '마감 전에는 남의 금액과 순위를 보여 주지 않아요.'),
+        r.mode === 'japan' ? null : h('p', {}, r.myAmounts.length ? `내 입찰: ${r.myAmounts.map(fmtWon).join(', ')}` : '아직 입찰하지 않았어요.')), r.mode === 'japan' ? holding(r) : form,
         secret(r.mode) ? proof(r) : null));
     } else children.push(h('p', {}, '지금은 열린 상품이 없어요. 잠시 뒤 다시 확인해 주세요.'));
-    children.push(h('section', { class: 'sheet' }, h('h2', {}, '지난 회차 · 최근 5개'),
+    children.push(h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, '지난 회차 · 최근 5개'), refresh),
       ...(data.history[selected]?.length ? data.history[selected]!.map((past) => h('article', { class: 'a2-result' },
         h('h3', {}, past.item.name), h('p', {}, time(past.endsAt!)), h('p', {}, past.winner ? `${past.winnerMe ? '나' : past.winner} · 표시 금액 ${fmtWon(past.price!)}` : '낙찰자가 없어요.'),
         past.winner ? h('p', {}, `지급 포인트 ${fmtNum(past.awardedPoints ?? 0)}P`) : null, secret(past.mode) ? proof(past) : null)) : [h('p', {}, '아직 지난 회차가 없어요.')])));
@@ -139,7 +139,7 @@ export function auction2Page(): Page {
   refresh.addEventListener('click', () => void withBusy(refresh, () => load()));
   set(el, h('p', { class: 'notice' }, '입찰·참여는 무료예요. 실제 결제·배송은 없어요. 낙찰 포인트는 모든 방식을 합쳐 한국 날짜로 하루 한 번, 하루 적립 상한 안에서 받아요.'),
     api.mode === 'mock' ? h('p', {}, '기기 안 미리보기예요. 실제 포인트는 적립되지 않아요.') : null,
-    h('div', { class: 'a2-tabs', role: 'tablist', 'aria-label': '이색 경매 방식' }, ...buttons), refresh, message, panel);
+    h('div', { class: 'a2-tabs', role: 'tablist', 'aria-label': '이색 경매 방식' }, ...buttons), message, panel);
   set(panel, loading(2)); void load(); let beats = 0;
   const timer = window.setInterval(() => { count(); if (!document.hidden && ++beats % (selected === 'japan' ? 2 : 5) === 0) void load(true); }, 1000);
   return { el, title: '이색 경매', dispose: () => { gone = true; clearInterval(timer); } };

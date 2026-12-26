@@ -343,7 +343,7 @@ body { background: var(--bg); color: var(--ink); }
 .xf__legal { display: flex; flex-wrap: wrap; gap: 0 14px; } .xf__legal a, .xf__legal button { padding: 0; border: 0; background: none; font: inherit; color: #c8c8ce; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
 .xf__fine { margin: 0; font-size: .8125rem; line-height: 1.6; color: #7c7c84; }
 .corp { display: none; }
-.x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
+.x-games { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px 20px; padding: 0 16px 4px; scrollbar-width: none; }
 .x-games .gx-tile { flex: 0 0 140px; scroll-snap-align: start; min-height: 140px; }
 
 /* v14: 실제 까까바 로고(보라·민트) 그대로 — 흰색 처리 금지 */

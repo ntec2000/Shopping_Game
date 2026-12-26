@@ -8,7 +8,7 @@ const pick = (ok: boolean, done: () => void) => h('button', { type: 'button', cl
 export function cookieChoice(): HTMLElement { const box = h('div', { class: 'ck-two', role: 'group', 'aria-label': '쿠키 고르기' }), draw = () => set(box, pick(false, draw), pick(true, draw)); draw(); return box; }
 /** 첫 화면 위 안내. 고르면 사라지고 다시 묻지 않는다. 글을 가리지 않게 화면 안에 둔다 */
 export function cookieNote(): HTMLElement {
-  const el: HTMLElement = h('section', { class: 'ck', 'aria-label': '쿠키 안내' }, h('p', {}, '로그인과 화면 설정에 꼭 필요한 것만 이 기기에 저장해요. 광고 추적 쿠키는 쓰지 않아요. 글 속 유튜브 영상을 바로 보여 드려도 될까요?'),
-    h('div', { class: 'ck-two' }, pick(false, () => el.remove()), pick(true, () => el.remove())), h('button', { type: 'button', class: 'link', onclick: openCookies }, '쿠키 정책 보기'));
+  const el: HTMLElement = h('section', { class: 'ck', 'aria-label': '쿠키 안내' }, h('p', {}, '로그인과 화면 설정에 꼭 필요한 것만 이 기기에 저장해요. 광고 추적 쿠키는 쓰지 않아요. 글 속 유튜브 영상을 바로 보여 드려도 될까요?'), h('button', { type: 'button', class: 'link', onclick: openCookies }, '쿠키 정책 보기'),
+    h('div', { class: 'ck-two' }, pick(false, () => el.remove()), pick(true, () => el.remove())));
   return el;
 }

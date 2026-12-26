@@ -264,7 +264,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .store-chip small { color: var(--ink-3); font-size: .8125rem; }
 .store-chip__art { width: 100%; aspect-ratio: 1; border-radius: 20px; object-fit: cover; margin-bottom: 4px; }
 .store-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding: 8px 0 18px; }
-.notice { color: var(--ink-3); font-size: .8125rem; margin: 16px 4px 24px; }
+.notice { color: var(--ink-3); font-size: .8125rem; margin: 16px 0 24px; }
 .tag { font-size: .8125rem; font-weight: 600; color: var(--mint-ink); background: var(--mint-wash); padding: 4px 10px; border-radius: 999px; }
 .thumb--art { padding: 0; object-fit: cover; overflow: hidden; }
 .art--drawn { --hue: 260; display: grid; place-items: center; text-align: center; padding: 8px; color: #fff; font-weight: 600; line-height: 1.25; letter-spacing: -0.03em;
@@ -1111,8 +1111,8 @@ button.link { background: none; border: 0; cursor: pointer; font: inherit; font-
 
 /* ── 무료 게임 ── */
 .tv-banner--arc { background: var(--deep); }
-.arc-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 12px 16px; }
-.arc-item { display: grid; gap: 2px; padding: 16px; border-radius: 20px; background: var(--surface); text-decoration: none; color: var(--ink); border: 2px solid var(--line); }
+.arc-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 0 16px; }
+.arc-item { display: grid; gap: 2px; padding: 16px; border-radius: 20px; background: var(--surface); text-decoration: none; color: var(--ink); border: 1px solid var(--line); }
 .arc-item__icon { font-size: 1.5rem; }
 .arc-item small { color: var(--ink-2); font-size: .8125rem; }
 .arc-item .arc-item__best { color: var(--purple-ink); font-weight: 600; }

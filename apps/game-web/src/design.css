@@ -8,7 +8,7 @@ html.kd {
 .kd .art { --lime: #d8f34e; } /* 메뉴 그림은 짙은 선이 보이게 연두 */
 
 /* 위쪽 줄 */
-.kd .tabhead { background: var(--surface); } .kd .tabhead + .main { padding-top: 14px; }
+.kd .tabhead { background: var(--surface); } .kd .tabhead + .main { padding-top: 8px; }
 .kd .tabhead__in { display: flex; align-items: center; gap: 9px; min-width: 0; } .kd .tabhead__in img { flex: none; width: 34px; height: 33px; }
 .kd .tabhead__in span { display: grid; min-width: 0; line-height: 1.2; } .kd .tabhead__in small { overflow: hidden; color: var(--ink-3); font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; text-overflow: ellipsis; }
 .kd .pill { background: var(--warm); color: var(--warm-ink); } .kd .pill .coin { border: 1.5px solid currentColor; background: none; color: inherit; }
@@ -174,7 +174,7 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 .pb-discount { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 14px 16px; border-radius: 16px; background: #111; color: #d8f34e; font-size: 1.0625rem; font-weight: 700; } .pb-discount b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #d8f34e; color: #111; }
 html.kd .talk-send .inp:focus-visible { outline: 0; } /* 초점은 입력 상자의 위쪽 검은 선으로 보여 준다 */
 .k-today { display: inline-block; justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: .8125rem; font-weight: 600; } .k-today.is-hot { background: var(--lime); color: var(--on-lime); }
-.k-hot { display: grid; gap: 8px; } .k-hot ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .k-hot li a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink); font-weight: 600; text-decoration: none; } .k-hot .num { color: var(--purple-ink); }
+.k-hot { display: grid; gap: 8px; } .k-hot p { margin: 0; } .k-hot ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .k-hot li a { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink); font-weight: 600; text-decoration: none; } .k-hot .num { color: var(--purple-ink); }
 
 /* ── 디자인 규칙 v15 (docs/디자인규칙.md). 색·간격·모서리·움직임은 이 변수만 쓴다 ── */
 html.kd {
