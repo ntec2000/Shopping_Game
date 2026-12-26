@@ -13796,7 +13796,6 @@ export const shopVi: Record<string, string> = {
   "글 사이에 사진 넣기": "Chèn ảnh giữa bài viết",
   "사진 빼기": "Bỏ ảnh",
   "사진 설명 (선택)": "Chú thích ảnh (tùy chọn)",
-  "예전 2D": "2D cũ",
   "얼굴 비율이 가장 비슷한 사람을 골랐어요. 사진은 남기지 않았어요.": "Đã chọn người có tỷ lệ khuôn mặt giống nhất. Ảnh không được lưu lại.",
   "모두 그림 모델로 만든 가상 인물이에요. 머리와 옷까지 하나씩 바꾸려면 위에서 3D나 실사를 골라 주세요.": "Tất cả là nhân vật hư cấu do mô hình hình ảnh tạo ra. Để đổi từng kiểu tóc và quần áo, hãy chọn 3D hoặc Ảnh thật ở trên.",
   "이미 안경을 쓴 사람이에요. 다른 안경을 씌우려면 안경이 없는 사람을 골라 주세요.": "Người này đã đeo kính. Để thử kính khác, hãy chọn người không đeo kính.",

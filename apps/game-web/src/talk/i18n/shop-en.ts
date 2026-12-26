@@ -12961,7 +12961,6 @@ export const shopEn: Record<string, string> = {
   "글 사이에 사진 넣기": "Add photos between text",
   "사진 빼기": "Remove photo",
   "사진 설명 (선택)": "Caption (optional)",
-  "예전 2D": "Old 2D",
   "얼굴 비율이 가장 비슷한 사람을 골랐어요. 사진은 남기지 않았어요.": "We picked the person with the closest face proportions. Your photo was not kept.",
   "모두 그림 모델로 만든 가상 인물이에요. 머리와 옷까지 하나씩 바꾸려면 위에서 3D나 실사를 골라 주세요.": "All are fictional people made with an image model. To change hair and clothes one by one, choose 3D or Photo above.",
   "이미 안경을 쓴 사람이에요. 다른 안경을 씌우려면 안경이 없는 사람을 골라 주세요.": "This person already wears glasses. To try other glasses, choose someone without them.",

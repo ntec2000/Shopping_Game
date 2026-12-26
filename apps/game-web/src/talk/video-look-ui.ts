@@ -11,7 +11,7 @@ import { openFx, type Fx } from './video-fx.ts';
 import { BEAUTY, PLAIN, saveVideoLook, STICKERS, strength, TONES, videoLook, type VideoLook } from './video-look.ts';
 
 /** 내 아바타의 작은 그림: 2D 얼굴로 보여 준다(3D는 고른 뒤에 받는다) */
-const myFace = async () => { const [{ draw2 }, { loadMine, safe }] = await Promise.all([import('./avatar2d.ts'), import('./avatar-mine.ts')]); return `data:image/svg+xml,${encodeURIComponent(draw2((loadMine() ?? safe({})).p, 'happy05'))}`; };
+const myFace = async () => { const [F, { line }, { loadMine, safe }] = await Promise.all([import('./face-mix.ts'), import('./avatar-photo.ts'), import('./avatar-mine.ts')]), m = loadMine() ?? safe({}); return (await F.drawLine(m.line ?? line(m.a.man, 0), 192, 'transparent')).toDataURL(); };
 const FACE: Record<string, LucideName> = { '': 'user-round', soft: 'sparkles', young: 'smile', pretty: 'heart', fresh: 'lightbulb', mine: 'sliders-horizontal' };
 const thumb = (draw: (g: CanvasRenderingContext2D) => void) => { const c = h('canvas', { width: 96, height: 96, 'aria-hidden': 'true' }); draw(c.getContext('2d')!); return c; };
 /** 이미 켜진 꾸미기를 바꾼다. 바꾸는 즉시 상대에게도 바뀐 모습이 간다 */

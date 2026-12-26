@@ -13796,7 +13796,6 @@ export const shopFil: Record<string, string> = {
   "글 사이에 사진 넣기": "Maglagay ng larawan sa pagitan ng teksto",
   "사진 빼기": "Alisin ang larawan",
   "사진 설명 (선택)": "Paliwanag ng larawan (opsyonal)",
-  "예전 2D": "Lumang 2D",
   "얼굴 비율이 가장 비슷한 사람을 골랐어요. 사진은 남기지 않았어요.": "Napili ang taong may pinakakatulad na proporsyon ng mukha. Hindi itinago ang larawan mo.",
   "모두 그림 모델로 만든 가상 인물이에요. 머리와 옷까지 하나씩 바꾸려면 위에서 3D나 실사를 골라 주세요.": "Lahat ay kathang-isip na tao na gawa ng image model. Para isa-isang palitan ang buhok at damit, piliin ang 3D o Larawan sa itaas.",
   "이미 안경을 쓴 사람이에요. 다른 안경을 씌우려면 안경이 없는 사람을 골라 주세요.": "May salamin na ang taong ito. Para sumubok ng iba, pumili ng walang salamin.",
