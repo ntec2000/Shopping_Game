@@ -62,7 +62,7 @@ export function insightPage(k: string, scope: string, tab = ''): Page {
     const me = c.session.userId, r = c.rooms.get(scope), no = (s: string) => [h('div', { class: 'club' }, note(s))];
     if (k === 'story') { const s = [...c.rooms.values()].find((x) => !x.invite && !x.encrypted && ownerOf(x) === me && (stateOf(x, 'm.room.create')['com.kkakkabatalk.story'] === true || stateOf(x, KIND).kind === 'story') && stateOf(x, 'm.room.join_rules').join_rule === 'public'); el.append(insight('story', '', { ...t, titleOf: s ? posts(s, 'story') : undefined })); return [box = el]; }
     if (k === 'tshop') { const shop = [...c.rooms.values()].find((x) => ownerOf(x) === me && record(stateOf(x, SHOP)).sid === scope), goods = record(shop ? stateOf(shop, SHOP) : {}).goods; const names = new Map((Array.isArray(goods) ? goods : []).map((g) => str(record(g).name, 60)).map((n) => [nameKey(n), n] as const)); el.append(insight('tshop', scope, { ...t, titleOf: (id) => names.has(id) ? { title: names.get(id)! } : null })); return [box = el]; }
-    if (!r) return no('대화방이나 게시판을 찾지 못했어요.');
+    if (!r) return [...no('대화방이나 게시판을 찾지 못했어요. 통계를 볼 곳에서 메뉴를 눌러 주세요.'), h('a', { class: 'btn btn--primary btn--block', href: '#/story/me' }, '내 스토리로 가기')];
     if (k === 'board') { if (kindOf(r) !== 'board' || power(r, me) < 100) return no('지금 방장만 볼 수 있어요.'); el.append(h('h2', {}, raw(str(r.title, 80))), insight('board', scope, { ...t, titleOf: posts(r, 'board') })); return [box = el]; }
     if (k === 'room') { if (power(r, me) < 50 && ownerOf(r) !== me) return no('방장과 부방장만 볼 수 있어요.'); el.append(h('h2', {}, raw(roomTitle(r, me))), roomBox(c, r)); return [box = el]; }
     return no('없는 통계예요.');

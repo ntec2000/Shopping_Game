@@ -39,3 +39,4 @@
 .va-pic i { position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 12px; background: var(--lime); color: var(--on-lime); font-size: .8125rem; font-style: normal; font-weight: 700; } .va-pic i.is-got { background: white; color: black; } .va-pic time { position: absolute; right: 8px; bottom: 8px; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .72); font-size: .8125rem; font-weight: 600; }
 .va-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 12px; }
 .va-play { display: grid; gap: 12px; } .va-play iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 72dvh; border: 0; border-radius: 12px; background: black; } .va-play iframe.is-tall { aspect-ratio: 9 / 16; } .va-play h2 { padding-right: 44px; }
+@media (max-width: 385px) { .vd-tabs { left: 50px; right: 50px; } .vd-tabs button { flex: none; padding: 0 6px; font-size: .9375rem; } } /* 작은 휴대폰에서 글자가 서로 붙지 않게 */

@@ -225,7 +225,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-over__score { font-family: var(--display); font-size: 2.375rem; color: var(--lime-ink); margin: 0; }
 .gx-msg { margin: 0; text-align: center; font-weight: 600; min-height: 1.5em; }
 .gx-note { text-align: center; }
-.gx-pad { display: grid; grid-template-columns: repeat(4, 1fr) 1.4fr; gap: 6px; }
+.gx-pad { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .gx-stage:has(.gx-pad) .gx-cv { width: auto; max-width: 100%; max-height: max(360px, calc(100dvh - 378px)); } /* 단추까지 한 화면에 들어오게 */
 .gx-pad button { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 1.0625rem; touch-action: manipulation; }
 .gx-pad .gx-pad__act { background: var(--lime); color: var(--on-lime); font-weight: 600; font-size: .9375rem; }
 /* 칩·카드 */
@@ -334,7 +334,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-kalah .pit b { position: relative; z-index: 1; font-size: .9375rem; text-shadow: 0 1px 2px #000; }
 .gx-kalah .seeds { position: absolute; inset: 18%; display: flex; flex-wrap: wrap; gap: 1px; align-content: center; justify-content: center; }
 .gx-kalah .seeds i { width: 6px; height: 6px; border-radius: 50%; background: #9fd0ff; }
-.gx-sc, .gx-mc, .gx-kn, .gx-gem, .gx-board button, .gx-chess button, .gx-pad button, .gx-nums .btn { min-width: 0; min-height: 0; }
+.gx-sc, .gx-mc, .gx-kn, .gx-gem, .gx-board button, .gx-chess button, .gx-pad button, .gx-nums .btn { min-width: 0; min-height: 0; } .gx-pad button { min-height: 52px; }
 .gx-sdk { width: 100%; max-width: 400px; margin: 0 auto; }
 
 /* ── 푸터 ── */
