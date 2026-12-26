@@ -4,7 +4,7 @@ export const GAMES: Record<string, [string, string]> = { memory: ['카드 뒤집
   hilo: ['더 비싼 상품', '#/easy/hilo'], cheapest: ['최저가 찾기', '#/easy/cheapest'], whichstore: ['어느 매장 상품?', '#/easy/whichstore'], budget: ['예산 안에 장보기', '#/easy/budget'], flash: ['순간 기억', '#/easy/flash'] };
 export const POLL_POINTS = 10, PUZZLE_SIZE = 9, PUZZLE_POINTS = 500;
 /** A: 미션·게임 카드의 "약 1분 · 10P" 배지 (시작 전에 시간과 보상 공개) */
-export const EFFORT: Record<string, [string, string]> = { attendance: ['10초', '최대 150P'], video: ['1분', '20P'], quiz: ['1분', '10P'], mini: ['1분', '5P'],
+export const EFFORT: Record<string, [string, string]> = { attendance: ['10초', '최대 210P'], video: ['1분', '20P'], quiz: ['1분', '10P'], mini: ['1분', '5P'],
   roulette: ['10초', '무료'], fortune: ['30초', '10P'], game: ['2분', '할인 게임'], live: ['15분마다', '할인 게임'], gift: ['10초', '무료'] };
 /** I: 오늘 남은 적립 항목 → 화면 */
 export const CAT_LINK: Record<string, [string, string]> = { attendance: ['출석', '#/'], video: ['영상', '#/videos'], quiz: ['퀴즈', '#/trivia'], mini: ['1분 게임', '#/play'],

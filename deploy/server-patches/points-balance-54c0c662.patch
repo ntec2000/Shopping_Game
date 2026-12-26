@@ -1,8 +1,70 @@
+diff --git a/apps/api-php/bin/auto-worker.php b/apps/api-php/bin/auto-worker.php
+index 11c42414..193cba0c 100644
+--- a/apps/api-php/bin/auto-worker.php
++++ b/apps/api-php/bin/auto-worker.php
+@@ -13,7 +13,7 @@ use Kkb\Db;
+ $lock = fopen(sys_get_temp_dir() . '/kg-auto-worker.lock', 'c');
+ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit(0); // 중복 실행 방지
+ $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+-$app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, Config::load($db));
++$app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, Config::load($db)->forDay($db));
+ $app->envelopes->refundExpired();
+ $app->bidding->rooms();
+ $until = time() + 58;
+diff --git a/apps/api-php/public/index.php b/apps/api-php/public/index.php
+index 22355292..f28c64b3 100644
+--- a/apps/api-php/public/index.php
++++ b/apps/api-php/public/index.php
+@@ -72,6 +72,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
+ };
+ $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
+ $cfg = Config::load($db);
++if ((string) $conf('KG_DAY_VARY', '1') !== '0') $cfg = $cfg->forDay($db); // 지급액은 날마다 바뀐다 (시험은 KG_DAY_VARY=0)
+ $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+ $app->gateway = Kkb\Pay\Pick::gateway($conf, $_SERVER);
+ $app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index 0f790d78..a5421600 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -109,7 +109,7 @@ final class App
+         $this->quizBank = new QuizBank($db, $cfg, $ledger);
+         $this->badges = new Badges($db, $cfg);
+         $this->quizBank->metaPath = "$data/quiz-sample.json";
+-        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
++        $this->admin = new Admin($db, $cfg->base(), $ledger, $this->stores, "$data/quiz-sample.json");
+         $this->adPoints = new AdPoints($db, $cfg);
+         $this->admin->adPoints = $this->adPoints;
+         $this->admin->videos = $this->videos;
+@@ -143,7 +143,7 @@ final class App
+         $this->haggle = new Services\Haggle($db,$cfg,$ledger);
+         $this->market = new Market($db, $cfg);
+         $this->owner = new Owner($db, $cfg, $this->market);
+-        $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
++        $this->admin->v10 = new AdminV10($db, $cfg->base(), $this->owner);
+         $this->perks = new Perks($db, $ledger, $cfg);
+         $this->ai = new AiDraft();
+         $this->admin->perks = $this->perks;
+@@ -543,10 +543,10 @@ final class App
+             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
+             ['GET', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall)],
+             ['POST', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall, $body())],
+-            ['GET', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->get($u)],
+-            ['POST', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->save($u, $body())],
+-            ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->get($u)],
+-            ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
++            ['GET', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg->base(), $this->mall))->get($u)],
++            ['POST', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg->base(), $this->mall))->save($u, $body())],
++            ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg->base(), $this->mall))->get($u)],
++            ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg->base(), $this->mall))->save($u, $body())],
+             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
+             ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+             ['GET', '#^/v1/mall/review/members/by-talk$#D', fn ($u) => $members()->detail($u, (string) ($req->query['id'] ?? ''))],
 diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
-index c43f6d3d..5cbadd7a 100644
+index c43f6d3d..216bd869 100644
 --- a/apps/api-php/src/Config.php
 +++ b/apps/api-php/src/Config.php
-@@ -9,77 +9,84 @@ namespace Kkb;
+@@ -9,77 +9,86 @@ namespace Kkb;
   */
  final class Config
  {
@@ -17,6 +79,8 @@ index c43f6d3d..5cbadd7a 100644
 -        'daily' => ['total' => 50000, 'caps' => ['activity'=>50000, 'ctxad'=>1000, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
 -        'activity' => ['points' => 30],
 +        'daily' => ['total' => 50000, 'caps' => ['activity'=>50000, 'ctxad'=>1000, 'goals'=>600, 'timer'=>100, 'video'=>600, 'mini'=>500, 'quiz'=>300, 'auction'=>500, 'gift'=>100, 'roulette'=>100, 'fortune'=>50, 'jackpot'=>100, 'farm'=>500, 'mission'=>100, 'invite'=>3000, 'stamp'=>2000, 'health'=>50, 'perk'=>1000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>100]],
++        // 날마다 바뀌는 지급액(12-26): 처음 값의 min~max% 사이를 서버가 날마다 뽑아 kg_day_points에 적는다. 톡 글·대화 속 광고·약속한 값(초대·가입·도장)은 고정
++        'dayVary' => ['on' => 1, 'min' => 60, 'max' => 140],
 +        'activity' => ['points' => 0, 'daily' => 5], // points: 0이면 actPoints를 쓰고, 0보다 크면 모든 활동이 이 값 하나. daily: 활동 하나를 하루에 받는 횟수
 +        // 활동 하나의 값(game은 게임 한 판). 좋아요·댓글 표(events)와 같은 잣대
 +        'actPoints' => ['talk'=>3,'post'=>10,'comment'=>3,'answer'=>5,'market'=>10,'work'=>5,'news'=>2,'ai'=>2,'card'=>2,'money'=>3,'pet'=>3,'friend'=>10,'game'=>5],
@@ -111,6 +175,77 @@ index c43f6d3d..5cbadd7a 100644
          'decor' => ['flower' => 300, 'star' => 300, 'cake' => 500, 'music' => 500, 'cat' => 800, 'balloon' => 800, 'crown' => 2000, 'rainbow' => 2000, 'castle' => 5000, 'rocket' => 5000], // 프로필 꾸미기 값
          'grade' => [1 => 3000, 2 => 20000, 3 => 100000, 4 => 300000, 5 => 1000000], // 프로필 등급이 시작되는 누적 포인트
          'shopDocs' => ['checkedDays' => 30, 'uncheckedDays' => 90], // 등록증 사진 보관: 확인 뒤 30일, 확인 안 하면 90일
+@@ -107,6 +116,70 @@ final class Config
+ 
+     public static function defaults(): self { return new self(self::DEFAULTS); }
+ 
++    /** 날마다 바뀌는 지급액. 묶음(왼쪽)마다 하루에 비율 하나. *는 그 아래 전부, +면 그 *마다 따로. 가격(아이템 값)은 넣지 않는다 */
++    private const VARIED = [
++        'att+' => ['attendanceRewards.*'], 'attWeek' => ['attendanceWeekBonus'], 'act+' => ['actPoints.*'], 'evt+' => ['events.*'],
++        'lounge' => ['lounge.breakout'], 'timer' => ['timer.reward'], 'video' => ['video.points'], 'videoAd' => ['video.adPoints'], 'reserve' => ['reserveReward'],
++        'auctionWin' => ['game.winReward'], 'bidWin' => ['bid.winPoints'], 'liveJoin' => ['live.joinPoints'], 'liveWin' => ['live.winPoints'],
++        'roulette' => ['fun.roulettePoints'], 'gift' => ['fun.giftPoints'], 'fortune' => ['fun.fortune'], 'spin' => ['fun.spinPoints'], 'trivia' => ['quizBank.pointsPerCorrect'],
++        'memory' => ['mini.memory.pairs.*'], 'quiz' => ['mini.quiz.reward'], 'easy' => ['mini.easy.reward'], 'shoot' => ['mini.shoot.tiers.*.1', 'mini.shoot.comboPoints.*'],
++        'farm+' => ['farm.*'], 'mission' => ['rules.missionPoints'], 'health' => ['rules.healthPoints'], 'puzzle' => ['rules.puzzlePoints'], 'raffle' => ['rules.dailyPoints'], 'poll' => ['rules.pollPoints'],
++        'step+' => ['rules.step1', 'rules.step5', 'rules.step20'], 'goalDay' => ['rules.goalDaily'], 'goalTeam' => ['rules.goalTeam'],
++    ];
++    private const FIXED = ['actPoints.talk', 'events.hot', 'events.invite'];
++
++    /** 처음 값(관리자가 고치는 값). 설정 화면은 늘 이것을 읽는다 */
++    private ?self $base = null;
++    public function base(): self { return $this->base ?? $this; }
++
++    /** 오늘(한국 날짜)의 지급액을 입힌 설정. 오늘 처음 부르면 비율을 뽑아 적고, 그 뒤에는 적힌 것을 쓴다. 표가 아직 없으면 처음 값 그대로 */
++    public function forDay(Db $db): self
++    {
++        if (!$this->get('dayVary.on')) return $this;
++        $min = max(1, min(100, (int) $this->get('dayVary.min'))); $max = max(100, min(300, (int) $this->get('dayVary.max')));
++        $targets = [];
++        foreach (self::VARIED as $group => $paths) {
++            foreach ($paths as $path) {
++                foreach ($this->expand($this->values, explode('.', $path), []) as [$keys, $star]) {
++                    if (in_array(implode('.', $keys), self::FIXED, true)) continue;
++                    $targets[str_ends_with($group, '+') ? rtrim($group, '+') . '.' . ($star ?? end($keys)) : $group][] = $keys;
++                }
++            }
++        }
++        $day = Db::kstDay($db->nowMs());
++        $read = fn () => array_column($db->all('SELECT item, percent FROM kg_day_points WHERE day = ?', [$day]), 'percent', 'item');
++        try {
++            $rows = $read();
++            $new = array_diff(array_keys($targets), array_keys($rows));
++            // 동시에 불러도 먼저 적힌 값 하나만 남는다
++            foreach ($new as $item) $db->run('INSERT IGNORE INTO kg_day_points (day, item, percent) VALUES (?, ?, ?)', [$day, $item, random_int($min, $max)]);
++            if ($new) $rows = $read();
++        } catch (\PDOException $e) {
++            error_log('[kg-api] day points off: ' . $e->getCode());
++            return $this;
++        }
++        $v = $this->values;
++        foreach ($targets as $item => $list) {
++            foreach ($list as $keys) {
++                $ref = &$v;
++                foreach ($keys as $k) $ref = &$ref[$k];
++                if ((int) $ref > 0) $ref = max(1, (int) round((int) $ref * (int) $rows[$item] / 100));
++                unset($ref);
++            }
++        }
++        $out = new self($v); $out->base = $this;
++        return $out;
++    }
++
++    /** @return list<array{0:list<int|string>,1:int|string|null}> 실제 열쇠 길과 *에 들어간 이름 */
++    private function expand(mixed $v, array $rest, array $at, int|string|null $star = null): array
++    {
++        if (!$rest) return [[$at, $star]];
++        $k = array_shift($rest); $out = [];
++        foreach ($k === '*' ? array_keys($v) : [$k] as $key) $out = [...$out, ...$this->expand($v[$key], $rest, [...$at, $key], $k === '*' ? $key : $star)];
++        return $out;
++    }
++
+     /** 앱 글에 적히는 값. 설정을 바꾸면 앱의 글도 따라 바뀌게 공개 기능 목록에 함께 보낸다. 비밀값은 넣지 않는다 */
+     private const SHOWN = ['daily.total', 'attendanceWeekBonus', 'fun.fortune', 'quizBank.pointsPerCorrect', 'mini.memory.pairs.10', 'mini.shoot.tiers.0.1', 'mini.quiz.reward', 'game.winReward',
+         'rules.missionPoints', 'rules.dailyPoints', 'rules.stampGoal', 'rules.stampPoints', 'rules.giftMin', 'rules.giftMax', 'rules.giftDay', 'rules.giftMonth', 'rules.rank1', 'rules.rank2', 'rules.rank3',
 diff --git a/apps/api-php/src/Services/Activity.php b/apps/api-php/src/Services/Activity.php
 index 95ef28e5..0b75e859 100644
 --- a/apps/api-php/src/Services/Activity.php
@@ -170,7 +305,7 @@ index 95ef28e5..0b75e859 100644
      }
  
 diff --git a/apps/api-php/src/Services/Settings.php b/apps/api-php/src/Services/Settings.php
-index 17a26717..ae078cff 100644
+index 17a26717..ef899720 100644
 --- a/apps/api-php/src/Services/Settings.php
 +++ b/apps/api-php/src/Services/Settings.php
 @@ -54,7 +54,7 @@ final class Settings
@@ -178,7 +313,7 @@ index 17a26717..ae078cff 100644
          ],
          '활동마다 주는 포인트' => [
 -            'activity.points' => ['활동 한 번', 0, 1000, 'P'], 'events.like' => ['좋아요', 0, 1000, 'P'], 'events.chonAsk' => ['1촌 신청', 0, 1000, 'P'], 'events.visit' => ['방문', 0, 1000, 'P'], 'events.comment' => ['댓글', 0, 1000, 'P'], 'events.share' => ['공유', 0, 1000, 'P'], 'events.browse' => ['둘러보기', 0, 1000, 'P'],
-+            'activity.points' => ['모든 활동을 한 값으로(0이면 활동별 값)', 0, 1000, 'P'], 'actPoints.talk' => ['활동: 톡', 0, 1000, 'P'], 'actPoints.post' => ['활동: 글쓰기', 0, 1000, 'P'], 'actPoints.comment' => ['활동: 댓글', 0, 1000, 'P'], 'actPoints.answer' => ['활동: 답변', 0, 1000, 'P'], 'actPoints.market' => ['활동: 장터', 0, 1000, 'P'], 'actPoints.work' => ['활동: 일', 0, 1000, 'P'], 'actPoints.news' => ['활동: 소식', 0, 1000, 'P'], 'actPoints.ai' => ['활동: AI', 0, 1000, 'P'], 'actPoints.card' => ['활동: 카드', 0, 1000, 'P'], 'actPoints.money' => ['활동: 가계부', 0, 1000, 'P'], 'actPoints.pet' => ['활동: 펫', 0, 1000, 'P'], 'actPoints.friend' => ['활동: 친구 추가', 0, 1000, 'P'], 'actPoints.game' => ['활동: 게임 한 판', 0, 1000, 'P'], 'activity.daily' => ['활동 하나를 하루에 받는 횟수', 0, 100, '번'], 'talk.msgDaily' => ['톡 글 포인트를 받는 하루 글 수', 0, 10000, '개'], 'events.like' => ['좋아요', 0, 1000, 'P'], 'events.chonAsk' => ['1촌 신청', 0, 1000, 'P'], 'events.visit' => ['방문', 0, 1000, 'P'], 'events.comment' => ['댓글', 0, 1000, 'P'], 'events.share' => ['공유', 0, 1000, 'P'], 'events.browse' => ['둘러보기', 0, 1000, 'P'],
++            'activity.points' => ['모든 활동을 한 값으로(0이면 활동별 값)', 0, 1000, 'P'], 'actPoints.talk' => ['활동: 톡', 0, 1000, 'P'], 'actPoints.post' => ['활동: 글쓰기', 0, 1000, 'P'], 'actPoints.comment' => ['활동: 댓글', 0, 1000, 'P'], 'actPoints.answer' => ['활동: 답변', 0, 1000, 'P'], 'actPoints.market' => ['활동: 장터', 0, 1000, 'P'], 'actPoints.work' => ['활동: 일', 0, 1000, 'P'], 'actPoints.news' => ['활동: 소식', 0, 1000, 'P'], 'actPoints.ai' => ['활동: AI', 0, 1000, 'P'], 'actPoints.card' => ['활동: 카드', 0, 1000, 'P'], 'actPoints.money' => ['활동: 가계부', 0, 1000, 'P'], 'actPoints.pet' => ['활동: 펫', 0, 1000, 'P'], 'actPoints.friend' => ['활동: 친구 추가', 0, 1000, 'P'], 'actPoints.game' => ['활동: 게임 한 판', 0, 1000, 'P'], 'dayVary.on' => ['날마다 지급액 바꾸기 (1 켬)', 0, 1, ''], 'dayVary.min' => ['가장 적은 날 (처음 값의 %)', 1, 100, '%'], 'dayVary.max' => ['가장 많은 날 (처음 값의 %)', 100, 300, '%'], 'activity.daily' => ['활동 하나를 하루에 받는 횟수', 0, 100, '번'], 'talk.msgDaily' => ['톡 글 포인트를 받는 하루 글 수', 0, 10000, '개'], 'events.like' => ['좋아요', 0, 1000, 'P'], 'events.chonAsk' => ['1촌 신청', 0, 1000, 'P'], 'events.visit' => ['방문', 0, 1000, 'P'], 'events.comment' => ['댓글', 0, 1000, 'P'], 'events.share' => ['공유', 0, 1000, 'P'], 'events.browse' => ['둘러보기', 0, 1000, 'P'],
              'events.media' => ['사진·영상 올리기', 0, 1000, 'P'], 'events.post' => ['글쓰기', 0, 1000, 'P'], 'events.chon' => ['1촌 맺기', 0, 1000, 'P'], 'events.friend' => ['친구 추가', 0, 1000, 'P'], 'events.blog' => ['블로그 글', 0, 1000, 'P'], 'events.profile' => ['프로필 완성', 0, 1000, 'P'], 'events.invite' => ['초대', 0, 1000, 'P'],
              'events.gotLike' => ['좋아요 받음', 0, 1000, 'P'], 'events.gotComment' => ['댓글 받음', 0, 1000, 'P'], 'events.gotShare' => ['공유 받음', 0, 1000, 'P'], 'events.likes10' => ['좋아요 10개 받음', 0, 1000, 'P'], 'events.likes50' => ['좋아요 50개 받음', 0, 1000, 'P'], 'events.likes100' => ['좋아요 100개 받음', 0, 1000, 'P'],
              'events.play' => ['놀이', 0, 1000, 'P'], 'events.sing' => ['노래', 0, 1000, 'P'], 'events.walk' => ['걷기', 0, 1000, 'P'], 'events.sleep' => ['잠 기록', 0, 1000, 'P'], 'events.call' => ['통화', 0, 1000, 'P'], 'events.photo' => ['사진 꾸미기', 0, 1000, 'P'], 'events.greet' => ['인사', 0, 1000, 'P'],
@@ -572,6 +707,44 @@ index 5781d2a8..bb85d4c1 100644
  $calm(); for ($i = 0; $i < 12; $i++) $start(3, 'bgland');
  $check($post($on, 3, '/v1/board/start', ['game' => 'bgland'])[0] === 429, '1분에 12번까지');
  $noact = $mk(['boardplay' => 1, 'activity' => 0]); $c = $start(1, 'bgland'); $age(60);
+diff --git a/apps/api-php/tests/DayPointsTest.php b/apps/api-php/tests/DayPointsTest.php
+new file mode 100644
+index 00000000..0067813e
+--- /dev/null
++++ b/apps/api-php/tests/DayPointsTest.php
+@@ -0,0 +1,32 @@
++<?php
++declare(strict_types=1);
++// 날마다 바뀌는 지급액. 시험 DB(kg_test*)에서만 돌린다.
++require __DIR__ . '/../src/autoload.php';
++
++use Kkb\{Config, Db};
++
++$dsn = (string) getenv('KG_ACTIVITY_TEST_DSN');
++if (getenv('KG_ACTIVITY_TEST_ALLOW_DB') !== '1' || !preg_match('/(?:^|;)dbname=kg_test(?:_[a-z0-9_]+)?(?:;|$)/i', $dsn)) { echo "SKIP: 시험 DB가 없습니다.\n"; exit(2); }
++$db = new Db($dsn, (string) getenv('KG_ACTIVITY_TEST_USER'), (string) getenv('KG_ACTIVITY_TEST_PASS'));
++$pass = 0; $fail = 0;
++$check = function (bool $ok, string $name) use (&$pass, &$fail): void { if ($ok) $pass++; else { $fail++; echo "FAIL: $name\n"; } };
++
++$db->run('DELETE FROM kg_day_points');
++$base = Config::defaults();
++$today = $base->forDay($db);
++$check($today->base() === $base && $base->get('attendanceWeekBonus') === 400, '처음 값은 그대로');
++$check($today->get('talk.msgPoints') === 1 && $today->get('actPoints.talk') === 3 && $today->get('ctxAd.showPoints') === 10 && $today->get('rules.stampPoints') === 1000 && $today->get('rules.extendPoints') === 100, '톡·약속한 값·가격은 고정');
++$inRange = function (int $got, int $first): bool { return $got >= max(1, (int) round($first * 0.6)) && $got <= max(1, (int) round($first * 1.4)); };
++foreach (['attendanceWeekBonus', 'video.points', 'game.winReward', 'farm.apple', 'actPoints.post', 'events.blog', 'mini.quiz.reward'] as $k) $check($inRange($today->get($k), $base->get($k)), "범위: $k");
++foreach ($today->get('attendanceRewards') as $i => $p) $check($inRange($p, $base->get('attendanceRewards')[$i]) && $p < $today->get('attendanceWeekBonus'), '출석 하루 값은 7일 보너스보다 작다');
++$check($base->forDay($db)->values === $today->values, '같은 날은 같은 값');
++$check((int) $db->one('SELECT COUNT(*) n FROM kg_day_points')['n'] > 30, '뽑은 비율을 적어 둔다');
++$db->run('UPDATE kg_day_points SET percent = 140');
++$high = $base->forDay($db);
++$check($high->get('attendanceWeekBonus') === 560 && $high->get('video.points') === 28 && $high->get('mini.shoot.tiers.0.1') === 42 && $high->get('mini.shoot.tiers.2.1') === 14, '적힌 비율을 쓴다(상품 격파 단계는 같은 비율)');
++$off = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
++(new ReflectionProperty(Config::class, 'values'))->setValue($off, array_replace_recursive(Config::DEFAULTS, ['dayVary' => ['on' => 0]]));
++$check($off->forDay($db) === $off, '끄면 처음 값 그대로');
++$db->run('DELETE FROM kg_day_points');
++echo "day points: $pass passed, $fail failed\n";
++exit($fail ? 1 : 0);
 diff --git a/apps/api-php/tests/GoalsTest.php b/apps/api-php/tests/GoalsTest.php
 index a401d72b..eda2e618 100644
 --- a/apps/api-php/tests/GoalsTest.php
@@ -723,17 +896,29 @@ index d7edd6f5..fd8f82bb 100644
  $v->blockKey = random_bytes(32);
  $_SERVER['REMOTE_ADDR'] = '192.0.2.1';
 diff --git a/apps/api-php/tests/run-api.sh b/apps/api-php/tests/run-api.sh
-index 45634cae..ed8338a5 100755
+index 45634cae..cf32c8ab 100755
 --- a/apps/api-php/tests/run-api.sh
 +++ b/apps/api-php/tests/run-api.sh
-@@ -90,6 +90,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
+@@ -90,8 +90,10 @@ mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
  mariadb -uroot "$DB" < ../../db/mariadb/0087_ad_caps.sql
  mariadb -uroot "$DB" < ../../db/mariadb/0088_board_plays.sql
  mariadb -uroot "$DB" < ../../db/mariadb/0089_survey_spots.sql
 +mariadb -uroot "$DB" < ../../db/mariadb/0090_point_balance.sql
++mariadb -uroot "$DB" < ../../db/mariadb/0091_day_points.sql
  php tests/TalkAccountGateTest.php
- export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
+-export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
++export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_DAY_VARY=0 KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
  export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
+ PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
+ SERVER=$!
+@@ -129,6 +131,7 @@ php tests/GoalsTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/MiniPlayTest.php
++KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/DayPointsTest.php
+ php tests/Auction2Test.php
+ php tests/SecurityTest.php
+ php tests/StatsTest.php
 diff --git a/db/mariadb/0090_point_balance.sql b/db/mariadb/0090_point_balance.sql
 new file mode 100644
 index 00000000..6bca9695
@@ -760,12 +945,25 @@ index 00000000..6bca9695
 +UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.perk', 1000) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.perk') = 3000;
 +UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.lounge', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.lounge') = 3000;
 +UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.activity.points', 0) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.activity.points') = 30;
+diff --git a/db/mariadb/0091_day_points.sql b/db/mariadb/0091_day_points.sql
+new file mode 100644
+index 00000000..20b40d3c
+--- /dev/null
++++ b/db/mariadb/0091_day_points.sql
+@@ -0,0 +1,7 @@
++-- 0091: 날마다 바뀌는 지급액. 하루에 항목마다 비율 하나를 서버가 뽑아 적는다. 여러 번 실행해도 같다.
++CREATE TABLE IF NOT EXISTS kg_day_points (
++  day DATE NOT NULL,
++  item VARCHAR(48) NOT NULL,
++  percent SMALLINT UNSIGNED NOT NULL,
++  PRIMARY KEY (day, item)
++) ENGINE=InnoDB DEFAULT CHARSET=ascii;
 diff --git "a/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md" "b/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md"
 new file mode 100644
-index 00000000..f26b69ed
+index 00000000..8e2dec78
 --- /dev/null
 +++ "b/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md"
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,79 @@
 +# 포인트 지급 기준 (2026-12-26)
 +
 +1,000P = 1,000원 할인권입니다. 그래서 작게 잡고, 자주 하는 일일수록 적게 줍니다.
@@ -780,7 +978,16 @@ index 00000000..f26b69ed
 +| 하루 한 번 하는 일 (출석, 영상, 미션) | 10~100P |
 +| 드문 일 (프로필 완성, 초대, 도장판) | 50~1,000P |
 +
-+## 바뀐 값 (처음 값)
++## 날마다 바뀌는 지급
++
++- 톡을 뺀 지급액은 날마다 바뀝니다. 아래 표의 값이 가운데 값이고, 서버가 하루에 한 번 **60~140%** 사이에서 항목마다 따로 뽑아 적어 둡니다(한국 시간 0시에 새 값).
++- 같은 날에는 모든 회원이 같은 값입니다. 걸거나 뽑는 것이 아니고, 받는 횟수 제한은 그대로라 같은 것을 두 번 받을 수 없습니다.
++- 출석은 그날의 하루 값을 받고, 7일을 채우면 따로 더 큰 완료 포인트를 받습니다(하루 30~210P, 완료 240~560P).
++- 1~2P짜리 작은 반응은 반올림하면 그대로입니다.
++- **고정:** 톡 글, 첫 대화, 대화 속 광고, 약속한 값(초대·가입 축하·도장판·매장 적립), 아이템 값(쓰는 포인트).
++- 끄기와 폭은 '모든 설정'의 dayVary.on / min / max. 폭을 바꾸면 다음 날부터 적용됩니다.
++
++## 바뀐 값 (가운데 값)
 +
 +| 항목 | 전 | 후 | 하루 횟수·한도 | '모든 설정' 이름 |
 +|---|---|---|---|---|
@@ -805,7 +1012,7 @@ index 00000000..f26b69ed
 +| 건강 체크 | 100 | 20 | 하루 1번 | rules.healthPoints |
 +| 조각 9개 모으기 | 500 | 100 | 9일에 1번 | rules.puzzlePoints |
 +| 오늘의 목표 / 함께 모으기 | 300 / 500 | 50 / 100 | 하루 1번 / 주 1번 | rules.goalDaily, goalTeam |
-+| 시간 단축 / 연장·자동·다시 | 200 / 1,000 | 50 / 100 | 게임 도움 | rules.*Points |
++| (쓰는 값) 시간 단축 / 연장·자동·다시 | 200 / 1,000 | 50 / 100 | 게임 도움을 살 때 내는 포인트 | rules.*Points |
 +
 +항목별 하루 한도도 새 값에 맞춰 낮췄습니다 (daily.caps.*: 목표 600, 타이머 100, 영상 600, 미니게임 500, 퀴즈 300, 경매 500, 선물·룰렛·돌리기 100, 운세 50, 텃밭 500, 미션 100, 건강 50, 단계 보상 1,000, 라운지 100).
 +
@@ -835,4 +1042,4 @@ index 00000000..f26b69ed
 +
 +## 설치
 +
-+SQL `db/mariadb/0090_point_balance.sql` → 서버. 저장해 둔 옛 처음 값만 새 값으로 바꾸고, 관리자가 직접 바꾼 값은 그대로 둡니다. 운영 서버에는 아직 설치하지 않았습니다.
++SQL `db/mariadb/0090_point_balance.sql`, `0091_day_points.sql` → 서버. 저장해 둔 옛 처음 값만 새 값으로 바꾸고, 관리자가 직접 바꾼 값은 그대로 둡니다. 운영 서버에는 아직 설치하지 않았습니다.
