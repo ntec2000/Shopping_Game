@@ -14,8 +14,10 @@ export interface Showcase { banners: { title: string; image: string; itemId: str
 export interface Alerts { orders: string[]; stock: { itemId: string; key: string; stock: number }[] }
 export type BulkRow = { row: number; ok: boolean; id?: string; code?: string };
 const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall${path}`), post = <T>(path: string, body: unknown = {}) => api.raw<T>('POST', `/v1/mall${path}`, body);
+/** 할인권 칸이 없는 가게 자료 하나 때문에 쇼핑몰 전체가 멈추지 않게 빈 칸으로 채운다 */
+export const withCoupons = <S extends Shop | null>(s: S): S => s && { ...s, coupons: s.coupons ?? [] };
 export const mall = {
-  front: () => get<Front>(''), item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`), mine: () => get<Mine>('/mine'),
+  front: async () => { const f = await get<Front>(''); return { ...f, shops: f.shops.map(withCoupons) }; }, item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`).then((d) => ({ ...d, shop: withCoupons(d.shop) })), mine: () => get<Mine>('/mine').then((m) => ({ ...m, shop: withCoupons(m.shop) })),
   saveShop: (s: Shop) => post<Shop>('/shop', s), saveItem: (p: Product) => post<Product>('/items', p), removeItem: (id: string) => post(`/items/${id}/remove`), photo: (image: string) => post<{ src: string }>('/photos', { image }),
   claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, text: string, secret: boolean) => post(`/items/${id}/ask`, { text, secret }), answer: (id: string, text: string) => post(`/asks/${id}/answer`, { text }), review: (id: string, stars: number, text: string, photos: string[]) => post(`/items/${id}/review`, { stars, text, ...(photos.length ? { photos } : {}) }), categories: () => get<{ tree: Tree }>('/categories'),
   order: (o: { shopId: string; lines: CartLine[]; couponId: string; expectTotal: number; pickupAt?: string; shipping?: { zip: string }; table?: string; tableKey?: string; place?: string; memo: string }) => post<MallOrder>('/orders', o), move: (id: string, action: string, body: object = {}) => post<MallOrder>(`/orders/${id}/${action}`, body),
