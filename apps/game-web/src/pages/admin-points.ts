@@ -43,10 +43,10 @@ export function rankSheet(owner: boolean): HTMLElement {
     if (!keys['rank.at.1']) return;
     const cell = (k: string) => { const num = h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: keys[k]!.min, max: keys[k]!.max, step: 1, value: String(vals[k] ?? 0), disabled: !owner, 'aria-label': rankKey(k)! }) as HTMLInputElement; cells.push({ k, num }); return h('td', {}, num); };
     box.replaceChildren(h('h2', {}, '계급 진급 기준'), h('p', { class: 'muted' }, '활동으로 모은 포인트가 진급 기준에 닿으면 올라가고, 축하 포인트는 계급마다 한 번 줘요. 진급 기준은 아래로 갈수록 커야 해요.'),
-      h('p', { class: 'muted' }, '숫자가 클수록 천천히 진급해요. 출석 7일 보너스와 진급 축하 포인트는 계급에 세지 않아요.'),
+      h('p', { class: 'muted' }, '칸마다 직접 고칠 수 있어요. 진급 축하 포인트는 계급에 세지 않아요.'),
       h('table', { class: 'ap-rank' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '계급'), h('th', { scope: 'col' }, '진급 기준'), h('th', { scope: 'col' }, '축하 포인트'))), h('tbody', {}, ...RANKS.map(([n], i) => i ? h('tr', {}, h('th', { scope: 'row' }, insignia(i, true), h('span', {}, n)), cell(`rank.at.${i}`), cell(`rank.bonus.${i}`)) : null))),
-      ...(owner ? [h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { for (const x of cells) { const m = /^rank\.at\.(\d+)$/.exec(x.k); if (m) x.num.value = String(RANKS[Number(m[1])]![1]); } toast(tr('추천 기준을 채웠어요. 저장을 눌러야 적용돼요.')); } }, '진급 기준을 추천값으로 채우기'),
-        actBtn('진급 기준 저장', 'btn--block', async () => {
+      ...(owner ? [h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { for (const x of cells) { const [, kind, i] = x.k.split('.'); x.num.value = String(RANKS[Number(i)]![kind === 'at' ? 1 : 2]); } toast(tr('기본값을 채웠어요. 저장을 눌러야 적용돼요.')); } }, '진급 기준과 축하 포인트를 기본값으로 채우기'),
+        actBtn('계급 표 저장', 'btn--block', async () => {
           const values: Record<string, number> = {};
           for (const x of cells) { const n = Number(x.num.value); if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', rankKey(x.k)!)); values[x.k] = n; }
           await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
