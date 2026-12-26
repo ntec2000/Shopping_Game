@@ -27,12 +27,12 @@ export const week = (c: Ctx) => async (box: HTMLElement) => {
       const events = Object.fromEntries(Object.entries(evIn).map(([k, el]) => [k, Number(el.value)]));
       if (Object.entries(events).some(([k, v]) => !Number.isInteger(v) || v < 0 || v > (k === 'hot' ? 10 : 1000))) throw new Error('활동별 포인트는 0~1,000, 두 배 활동 수는 0~10으로 적어 주세요.');
       const p = Number(ap1.value), d = Number(cap.value); if (!Number.isInteger(p) || p < 0 || p > 1000 || !Number.isInteger(d) || d < 0 || d > 1000000) throw new Error('한 번에 0~1,000P, 하루 0~1,000,000P로 적어 주세요.');
-      if (!confirm(d ? `활동 한 번에 ${p}P, 한 사람 하루 ${n(d)}P까지 줄까요?` : `활동 한 번에 ${p}P, 하루 제한 없이 줄까요?`)) return; const more = has ? { msgPoints: Number(msg.value), adShow: Number(show.value), adView: Number(view.value), adSeconds: Number(secs.value) } : {};
+      if (!confirm(d ? `${p ? `모든 활동에 ${p}P` : '활동마다 정한 값'}, 한 사람 하루 ${n(d)}P까지 줄까요?` : `${p ? `모든 활동에 ${p}P` : '활동마다 정한 값'}, 하루 제한 없이 줄까요?`)) return; const more = has ? { msgPoints: Number(msg.value), adShow: Number(show.value), adView: Number(view.value), adSeconds: Number(secs.value) } : {};
       if (Object.values(more).some((v) => !Number.isInteger(v) || v < 0)) throw new Error('톡 글과 광고 값은 0 이상 정수로 적어 주세요.');
       await c.req('POST', 'activity-policy', { points: p, dayCap: d, ...more, ...(ap.events ? { events } : {}) }); c.toast('저장했어요');
     });
     act.replaceChildren(h('h3', { class: 'ad-h3' }, '활동 포인트와 하루 한도'), h('p', { class: 'ad-sub' }, '친구 추가, 게임 한 판, 글쓰기 같은 활동에 주는 포인트예요. 하루 한도를 0으로 두면 제한이 없어요. 같은 친구를 다시 더하는 것처럼 같은 일은 한 번만 줘요.'),
-      h('div', { class: 'ad-grid' }, c.field('활동 한 번에 (P)', ap1, '0~1,000'), c.field('한 사람 하루 최대 (P)', cap, '0은 제한 없음')),
+      h('div', { class: 'ad-grid' }, c.field('모든 활동 한 값 (P)', ap1, '0이면 활동마다 정한 값'), c.field('한 사람 하루 최대 (P)', cap, '0은 제한 없음')),
       has ? h('div', { class: 'ad-grid' }, c.field('톡 글 하나에 (P)', msg, '0~100, 1분에 20개까지'), c.field('대화 속 광고가 보이면 (P)', show, '같은 광고 하루 한 번'), c.field('광고 화면을 끝까지 보면 (P)', view, '같은 광고 하루 한 번'), c.field('광고 화면 타이머 (초)', secs, '3~60')) : '',
       ap.events ? h('details', {}, h('summary', {}, '활동 하나마다 주는 포인트'), h('div', { class: 'ad-grid' }, ...Object.entries(evIn).map(([k, el]) => c.field(EV[k] ?? k, el, k === 'hot' ? '0~10' : '0~1,000')))) : '',
       h('div', { class: 'ad-actions' }, keep));
