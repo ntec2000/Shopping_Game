@@ -8372,7 +8372,7 @@ export const shopVi: Record<string, string> = {
   "아이디와 이름 정하기": "Chọn ID và tên",
   "정하고 시작하기": "Lưu và bắt đầu",
   "내가 쓸 아이디": "ID của bạn",
-  "예: hong_1004": "VD: hong_1004",
+  "예: 홍길동 → 이니셜과 숫자로 hgd1234": "VD: Nguyễn Văn An → nva1234 (chữ cái đầu và số)",
   "예: 홍길동": "VD: Nguyễn Văn An",
   "자동으로 붙은 이름은 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.": "Không thể dùng tên tự động. Hãy nhập tên mà bạn bè nhận ra.",
   "kakao_, naver_, google_로 시작하는 아이디는 쓸 수 없어요.": "Không thể dùng ID bắt đầu bằng kakao_, naver_ hoặc google_.",

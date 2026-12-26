@@ -8372,7 +8372,7 @@ export const shopFil: Record<string, string> = {
   "아이디와 이름 정하기": "Pumili ng ID at pangalan",
   "정하고 시작하기": "I-save at magsimula",
   "내가 쓸 아이디": "Ang ID mo",
-  "예: hong_1004": "Hal.: hong_1004",
+  "예: 홍길동 → 이니셜과 숫자로 hgd1234": "Hal.: Juan Dela Cruz → jdc1234 (inisyal at numero)",
   "예: 홍길동": "Hal.: Juan Dela Cruz",
   "자동으로 붙은 이름은 쓸 수 없어요. 친구가 알아볼 이름을 적어 주세요.": "Hindi magagamit ang awtomatikong pangalan. Ilagay ang pangalang makikilala ng mga kaibigan mo.",
   "kakao_, naver_, google_로 시작하는 아이디는 쓸 수 없어요.": "Hindi magagamit ang ID na nagsisimula sa kakao_, naver_ o google_.",
