@@ -21,4 +21,4 @@ export function richSheet(c: MatrixClient, r: Room, title: string, start: readon
   ed.area.focus();
 }
 export const writeRich = (c: MatrixClient, r: Room, start: string, done: () => void) => richSheet(c, r, '글 꾸며 보내기', start.trim() ? plainRich(start) : [], '보내기', async (body, extra) => { await c.send(r.id, body, txnId(), undefined, undefined, undefined, extra); done(); });
-export const editRich = (c: MatrixClient, r: Room, m: Msg) => richSheet(c, r, '메시지 수정', readRich(m.content?.[RICH]), '고치기', (body, extra) => c.edit(r.id, m, body, txnId(), { [RICH]: null, ...extra }));
+export const editRich = (c: MatrixClient, r: Room, m: Msg, text = '') => richSheet(c, r, '메시지 수정', text ? plainRich(text) : readRich(m.content?.[RICH]), '고치기', (body, extra) => c.edit(r.id, m, body, txnId(), { [RICH]: null, ...extra }));

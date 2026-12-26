@@ -4,7 +4,7 @@ import { h, raw, set, svg, toast, tr } from './dom.ts';
 import { openModal } from './modal.ts';
 import { canTranslateHere, translateHere } from '../talk/device-translate.ts';
 import { ytIdOf } from '../talk/app/clip-link.ts';
-import { capOf, cardNode, FONTS, FXS, hex, LH, loadPostFonts, readEditor, renderRich, ytFrame, ytLink, type CardRef, type Para } from './rich.ts';
+import { capOf, cardNode, EDITORS, FONTS, FXS, hex, LH, loadPostFonts, readEditor, renderRich, richText, stickerNode, ytFrame, ytLink, type CardRef, type Para } from './rich.ts';
 
 const COLORS = ['#111111', '#6b7280', '#e11d48', '#ea580c', '#a16207', '#16a34a', '#0f766e', '#2563eb', '#9333ea', '#db2777'], MARKS = ['#fef08a', '#fed7aa', '#bbf7d0', '#bfdbfe', '#e9d5ff', '#fbcfe8'], SIZES = [12, 15, 18, 22, 26, 30, 36, 48];
 /* 도구 막대 아이콘 (선 하나 두께로 통일) */
@@ -26,6 +26,7 @@ const I: Record<string, string[]> = {
   tr: ['M4 5h9', 'M8.5 3v2', 'M6 5c0 4 3 7 6 8', 'M11 5c0 4-3 7-6 8', 'M13 21l4-9 4 9', 'M14.5 18h5'], spell: ['M4 17L8 5l4 12', 'M5.5 13h5', 'M14 15l2.5 3L21 11'],
   card: ['M3 6h18v12H3z', 'M7 10h6', 'M7 14h10'], place: ['M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z', 'M12 10h.01'], cal: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
   file: ['M14 3H6v18h12V7z', 'M14 3v4h4'], mine: ['M7 7h13v13H7z', 'M4 17V4h13', 'M7 16l4-4 3 3 2-2 4 4'], review: ['M5 4h14v16l-7-4-7 4z', 'M9 10l2 2 4-4'], idea: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
+  sticker: ['M5 4h14v10l-6 6H5z', 'M19 14h-6v6', 'M9 9h.01', 'M14 9h.01', 'M9 12.5a3 3 0 0 0 5 0'], tpl: ['M4 4h16v16H4z', 'M4 9h16', 'M10 9v11'], tag: ['M9 4L7 20', 'M17 4l-2 16', 'M4 9h16', 'M3 15h16'],
   justify: ['M4 6h16', 'M4 10h16', 'M4 14h16', 'M4 18h16'], fx: ['M4 20L10 5l6 15', 'M6.5 14h7', 'M19 4v4', 'M17 6h4', 'M20 12v2', 'M19 13h2'], html: ['M8 8l-4 4 4 4', 'M16 8l4 4-4 4', 'M13.5 6l-3 12'], down: ['M7 10l5 5 5-5'],
 };
 const icon = (k: string, size = 20) => svg('svg', { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true' }, ...I[k]!.map((d) => svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
@@ -43,8 +44,9 @@ export function richEditor(opts: EditorOpts) {
   const x = (label: string, at: () => HTMLElement) => h('button', { type: 'button', class: 'rich-photo__x', 'aria-label': label, 'data-hint': tr(label), onclick: () => { at().remove(); changed(); } });
   const figure = (key: string, img: HTMLElement, cap = '') => { const f: HTMLElement = h('figure', { class: 'rich-photo', contenteditable: 'false', 'data-photo': key }, img, x('사진 빼기', () => f), media.draw && key.startsWith('local:') ? h('button', { type: 'button', class: 'rich-photo__d', 'aria-label': '그리기', 'data-hint': tr('그리기'), onclick: () => media.draw!(key, img) }) : null, h('figcaption', { contenteditable: 'plaintext-only', 'data-hint': tr('사진 설명 (선택)') }, raw(cap))); return f; };
   const video = (id: string) => { const f: HTMLElement = h('figure', { class: 'rich-video', contenteditable: 'false', 'data-yt': id }, ytFrame(id), x('영상 빼기', () => f)); return f; };
+  const sticker = (emo: { set: string; n: number }, words: string) => { const f = stickerNode(emo, words); f.append(x('스티커 빼기', () => f)); return f; };
   /** 꾸민 글을 쓰는 칸의 요소로. 처음 내용도 붙여넣은 글도 textContent로 만든 요소로만 채운다 */
-  const nodes = (ps: readonly Para[]) => ps.flatMap((p): Node[] => p.kind === 'photo' && p.photo ? media.show ? [figure(p.photo, media.show(p.photo), capOf(p))] : [] : p.kind === 'video' && p.yt ? [video(p.yt)] : [...renderRich([p]).childNodes]);
+  const nodes = (ps: readonly Para[]) => ps.flatMap((p): Node[] => p.kind === 'photo' && p.photo ? media.show ? [figure(p.photo, media.show(p.photo), capOf(p))] : [] : p.kind === 'video' && p.yt ? [video(p.yt)] : p.kind === 'sticker' && p.emo ? [sticker(p.emo, richText([p]))] : [...renderRich([p]).childNodes]);
   if (opts.start?.length) area.append(...nodes(opts.start));
 
   // 고른 자리를 기억한다: 색 고르기나 주소 칸을 눌러도 하던 자리에 적용된다
@@ -125,8 +127,8 @@ export function richEditor(opts: EditorOpts) {
   const videos = () => [...line('유튜브 주소나 퍼가기 코드', { maxlength: 2000 }, '영상 넣기', (v) => { if (tryVideo(v)) shut(); else toast('유튜브 주소나 유튜브 퍼가기 코드만 넣을 수 있어요.', 'err'); }), media.video ? chip('내 영상 올리기', '내 영상 올리기', media.video) : null];
   const place = () => line('장소 이름이나 주소', { maxlength: 80 }, '장소 넣기', (w) => { put(h('p', {}, h('a', { href: `https://www.openstreetmap.org/search?query=${encodeURIComponent(w)}` }, raw(w)))); shut(); });
   const when = () => { const i = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': '일정 날짜와 시각' }); return [i, h('button', { type: 'button', class: 'btn btn--primary btn--sm', onclick: () => { const d = new Date(i.value); if (Number.isNaN(d.getTime())) return; put(h('p', {}, h('span', { style: 'font-weight:700' }, raw(`${tr('일정')}: ${new Intl.DateTimeFormat(document.documentElement.lang || 'ko', { dateStyle: 'full', timeStyle: 'short' }).format(d)}`)))); shut(); } }, '일정 넣기')]; };
-  const quotes = () => ['세로줄', '큰따옴표', '상자'].map((n, i) => chip(n, n, () => { cmd('formatBlock', 'blockquote'); const q = at()?.closest('blockquote'); if (q) q.className = `rich-d${i + 1}`; changed(); }));
-  const rules = () => ['가는 선', '점선', '세 점'].map((n, i) => chip(n, n, () => put(h('hr', { class: `rich-hr rich-d${i + 1}` })))), lines = () => ['좁게', '보통', '넓게'].map((n, i) => chip(n, n, block((el) => { el.style.lineHeight = LH[i]!; })));
+  const quotes = () => [...['세로줄', '큰따옴표', '상자', '말풍선', '메모지', '모서리'].map((n, i) => chip(n, n, () => { cmd('formatBlock', 'blockquote'); const q = at()?.closest('blockquote'); if (q) q.className = `rich-d${i + 1}`; changed(); })), at()?.closest('blockquote') ? chip('인용 풀기', '인용 풀기', () => cmd('formatBlock', 'div')) : null];
+  const rules = () => ['가는 선', '점선', '세 점', '짧은 선', '굵은 선', '마름모'].map((n, i) => chip(n, n, () => put(h('hr', { class: `rich-hr rich-d${i + 1}` })))), lines = () => ['좁게', '보통', '넓게'].map((n, i) => chip(n, n, block((el) => { el.style.lineHeight = LH[i]!; })));
   const chars = () => ['※', '★', '☆', '♥', '♡', '→', '←', '↑', '↓', '①', '②', '③', '℃', '㎡', '㎏', '·', '…', '「', '」', '『', '』', '±', '×', '÷'].map((c) => chip(c, c, () => type(c)));
   const ideas = () => ['오늘 가장 좋았던 순간', '요즘 자주 가는 가게', '써 보고 좋았던 물건', '주말에 한 일', '추천하고 싶은 길', '처음 해 본 일', '다시 가고 싶은 곳', '요즘 빠진 음식'].map((q) => chip(q, q, () => put(h('h3', {}, q))));
   /** 지금 글을 HTML로 보고 고치거나, 다른 곳의 HTML을 붙여 넣는다. 허락한 꾸밈만 남는다 */
@@ -143,19 +145,22 @@ export function richEditor(opts: EditorOpts) {
   const para = [group(b('head', '큰 제목', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); }), inTag('h3'))), group(b('left', '왼쪽 정렬', alignTo('left')), b('center', '가운데 정렬', alignTo('center'), align('center')), b('right', '오른쪽 정렬', alignTo('right'), align('right')), b('justify', '양쪽 정렬', alignTo('justify'), align('justify'))),
     group(b('ul', '점 목록', () => cmd('insertUnorderedList'), inTag('ul')), b('ol', '번호 목록', () => cmd('insertOrderedList'), inTag('ol')), pick('lh', '줄 간격', lines)), group(pick('quote', '인용구', quotes), b('drop', '첫 글자 크게', block((el) => { el.classList.toggle('rich-drop'); }), inTag('.rich-drop')), canTranslateHere() && b('tr', '고른 글 번역(기기 안)', () => void translate()))];
   const n = (ic: string, name: string, run: () => void) => b(ic, name, run, undefined, name), np = (ic: string, name: string, items: () => (HTMLElement | null)[]) => pick(ic, name, items, name);
-  const insert = [group(media.photo && n('photo', '사진', media.photo), media.mine && n('mine', '내 사진', media.mine), np('video', '영상', videos), np('link', '링크', link), np('table', '표', table), np('emoji', '이모티콘', () => EMOJI.map((e) => chip(e, e, () => type(e))))),
-    group(np('hr', '구분선', rules), np('char', '특수 문자', chars), n('code', '코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요'))), np('math', '수식', () => line('수식 (예: a² + b² = c²)', { maxlength: 500 }, '수식 넣기', (t) => { put(h('p', { class: 'rich-math', role: 'math' }, raw(t))); shut(); })), np('place', '장소', place), np('cal', '일정', when)),
+  const insert = [group(media.photo && n('photo', '사진', media.photo), !!opts.media && n('sticker', '스티커', () => void import('./rich-extra.ts').then((m) => m.pickSticker((emo, words) => put(sticker(emo, words))))), n('tpl', '템플릿', () => void import('./rich-extra.ts').then((m) => m.pickTemplate(() => readEditor(area), (ps) => put(...nodes(ps)))))),
+    group( media.mine && n('mine', '내 사진', media.mine), np('video', '영상', videos), np('link', '링크', link), np('table', '표', table), np('emoji', '이모지', () => EMOJI.map((e) => chip(e, e, () => type(e))))),
+    group(n('spell', '맞춤법', () => void import('./rich-extra.ts').then((m) => m.checkSpell(area, changed))), np('quote', '인용구', quotes), np('hr', '구분선', rules), n('tag', '태그', () => type('#')), np('char', '특수 문자', chars), n('code', '코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요'))), np('math', '수식', () => line('수식 (예: a² + b² = c²)', { maxlength: 500 }, '수식 넣기', (t) => { put(h('p', { class: 'rich-math', role: 'math' }, raw(t))); shut(); })), np('place', '장소', place), np('cal', '일정', when)),
     group(media.file && n('file', '파일', media.file), media.review && n('review', '후기', media.review), np('idea', '글감', ideas), n('card', '카드', () => void import('./card-pick.ts').then((m) => m.pickCard(opts.cards)).then((c) => { if (c) put(cardNode(c)); })), n('html', 'HTML', () => void source()))];
 
+  const small = () => matchMedia('(max-width: 719px)').matches; area.addEventListener('focus', () => { if (small() && boxes[2]?.hidden === false) show(0); });
   const panels = opts.light ? [['글자', text] as const] : [['글자', text], ['문단', para], ['넣기', insert]] as const, tabs = h('div', { class: 'rich-tabs', role: 'tablist', 'aria-label': '글쓰기 도구' }), bar = h('div', { class: 'rich-bar' }, tabs);
   const show = (k: number) => { shut(); heads.forEach((t, i) => t.setAttribute('aria-selected', String(i === k))); boxes.forEach((p, i) => { p.hidden = i !== k; }); };
   const boxes = panels.map(([name, groups]) => h('div', { class: 'rich-tools', role: 'toolbar', 'aria-label': name, hidden: true }, ...groups));
-  const heads = panels.map(([name], i) => h('button', { type: 'button', role: 'tab', class: 'rich-tab', 'aria-selected': 'false', onmousedown: hold, onclick: () => show(i) }, name));
+  const heads = panels.map(([name], i) => h('button', { type: 'button', role: 'tab', class: 'rich-tab', 'aria-selected': 'false', onmousedown: hold, onclick: () => { show(i); if (i === 2 && small()) area.blur(); } }, name)); // 휴대폰에서 넣기는 자판을 내리고 판을 편다
   tabs.append(...(opts.light ? [] : heads), h('span', { class: 'rich-tabs__gap' }), h('div', { class: 'rich-undo' }, b('undo', '되돌리기', () => cmd('undo')), b('redo', '다시 하기', () => cmd('redo'))));
   bar.append(...boxes, sub); show(0);
   /** 커서 자리의 모양을 단추에 켜고 끈다 */
   function sync() { if (!inside()) return; last = getSelection()!.getRangeAt(0).cloneRange(); for (const [el, is] of on) el.setAttribute('aria-pressed', String(is())); sizeNow.textContent = String(Math.round(parseFloat(css('fontSize')) || 15)); }
   let shown = false; const watch = () => { if (area.isConnected) { shown = true; sync(); } else if (shown) document.removeEventListener('selectionchange', watch); }; document.addEventListener('selectionchange', watch);
+  EDITORS.set(area, { read: () => readEditor(area), fill: (ps) => area.replaceChildren(...nodes(ps)) });
   const el = h('div', { class: 'rich-box' }, bar, area);
   return { el, area, bar, read: () => readEditor(area), putPhoto: (key: string, img: HTMLElement) => put(figure(key, img)),
     /** 보통 글로 읽은 내용. 영상은 주소로 남겨 꾸밈을 모르는 화면에서도 열 수 있다 */

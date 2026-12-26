@@ -23,7 +23,7 @@ import { filesOf } from './post-tools.ts';
 import { accountHead, personHead, type HeadHooks } from './story-head.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icSearch, icon } from '../ui/icons.ts';
-import { photoUrls, readRich, RICH, richBrief, styled } from '../ui/rich.ts';
+import { photoUrls, plainRich, readRich, RICH, richBrief, styled } from '../ui/rich.ts';
 import { richEditor } from '../ui/rich-editor.ts';
 import { upload as uploadVideo } from './shorts.ts';
 import { boardCard, commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER, paperPick, photoGrid, postCard, storyPhotos } from './post-card.ts';
@@ -42,12 +42,12 @@ const isPublic = (r: Room) => stateOf(r, 'm.room.join_rules').join_rule === 'pub
 /** 글 쓰기. 기본은 전체 공개(pub), 비밀을 고르면 초대한 친구만 있는 방(sec)에 쓴다 */
 export function compose(c: MatrixClient, r: Room, sec?: Room) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
-  const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개 (까까바톡 회원 누구나)'), h('option', { value: 'secret' }, sec ? '비밀 (초대한 친구만)' : '비밀 (볼 친구를 골라요)'));
+  const scope = h('select', { 'aria-label': '공개 범위', hidden: !isPublic(r) }, h('option', { value: 'all' }, '전체 공개'), h('option', { value: 'secret' }, sec ? '초대한 친구만' : '볼 친구 고르기'));
   // 종류는 고르지 않는다: 제목이 있거나 2,000자가 넘으면 블로그 글, 아니면 스토리
   const title = field('제목 (안 써도 돼요)', 80), pics = inlinePhotos(c, () => body), clip = clipSlot(c), body = richEditor({ label: '오늘의 이야기를 적어 보세요', media: { ...pics.media, video: clip.pick } }), paper = paperPick(body.area);
-  let when: ReturnType<typeof whenPick> | null = null; const later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '올릴 때'));
+  title.classList.add('wr-title'); let when: ReturnType<typeof whenPick> | null = null; const later = h('section', { class: 'when-box', hidden: true }, h('h3', {}, '올릴 때'));
   void c.supportsSchedule().then(async (yes) => { if (yes) { when = whenPick(await c.scheduleLimit()); later.append(when.el); later.hidden = false; } }).catch(() => {});
-  writer('내 글 쓰기', [scope, title, body.el, clip.el, paper.el, pics.input, later], body.bar, async () => {
+  writer('내 글 쓰기', [title, body.el, clip.el, scope, paper.el, pics.input, later], body.bar, async () => {
     const me = c.session.userId, at = when?.value() ?? 0, text = safeText(r, me, body.text()), head = title.value.trim() ? safeText(r, me, title.value.trim()) : '', first = body.read();
     if (!text && !head && !photoUrls(first).length && !clip.has()) throw new KitError('required', '글이나 사진, 영상을 넣어 주세요');
     const long = !!head || text.length > 2000, name = head || text.split('\n').find((x) => x.trim())?.trim().slice(0, 40) || '', body2 = text || tr(photoUrls(first).length || !clip.has() ? '사진' : '영상');
@@ -381,10 +381,10 @@ const traceWords = (e: TEvent): Node[] => { const rich = maskRich(readRich(e.con
 /** 방명록으로 간다. 친구가 아니어도 주인이 '회원 누구나'로 열어 두었으면 들어가서 남긴다. 새 앱을 아직 열지 않아 방명록이 없는 회원에게는 흔적을 1:1 채팅으로 전한다 */
 async function leaveTrace(c: MatrixClient, user: string, name: string, guestId: string) {
   if (!roomId(guestId)) {
-    const text = h('textarea', { class: 'inp', rows: 4, maxlength: 500, placeholder: '반가운 인사를 남겨 보세요', 'aria-label': '흔적' });
-    dialog('흔적 남기기', [text, h('p', { class: 'muted' }, tr('{0}님의 방명록은 다음에 앱을 열 때 만들어져요. 이번 흔적은 1:1 채팅으로 전해 드려요.').replace('{0}', () => name))], async () => {
-      const t = text.value.trim(); if (!t) throw new KitError('required', '내용을 넣어 주세요');
-      await c.event(await c.openDm(user), 'm.room.message', { msgtype: 'm.text', body: `${tr('방명록에 남긴 흔적')}\n${t}` }, txnId()); toast('흔적을 전했어요.');
+    const ed = richEditor({ label: '반가운 인사를 남겨 보세요', media: {} });
+    writer('흔적 남기기', [ed.el, h('p', { class: 'muted' }, tr('{0}님의 방명록은 다음에 앱을 열 때 만들어져요. 이번 흔적은 1:1 채팅으로 전해 드려요.').replace('{0}', () => name))], ed.bar, async () => {
+      const t = ed.text(), rich = ed.read(); if (!t) throw new KitError('required', '내용을 넣어 주세요');
+      await c.event(await c.openDm(user), 'm.room.message', { msgtype: 'm.text', body: `${tr('방명록에 남긴 흔적')}\n${t}`, ...(styled(rich) ? { [RICH]: [...plainRich(tr('방명록에 남긴 흔적')), ...rich] } : {}) }, txnId()); toast('흔적을 전했어요.');
     }, '남기기'); return;
   }
   const g = c.rooms.get(guestId);

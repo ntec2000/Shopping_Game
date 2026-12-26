@@ -18,15 +18,18 @@ export const loadPostFonts = () => { if (fontCss || typeof document === 'undefin
 export const FXS = [['shadow', '그림자'], ['outline', '외곽선'], ['glow', '빛남'], ['lift', '입체'], ['gold', '금빛'], ['silver', '은빛'], ['sunset', '노을'], ['ocean', '바다']] as const;
 export type TextFx = typeof FXS[number][0];
 export interface Run { font?: Font; fx?: TextFx; text: string; bold?: true; italic?: true; underline?: true; strike?: true; script?: 'sup' | 'sub'; size?: number; color?: string; highlight?: string; link?: string }
+/** 인용구와 구분선 모양. 모양은 design.css의 rich-d번호 */
+export type Deco = 1 | 2 | 3 | 4 | 5 | 6;
 /** h 제목, code 소스 코드(보여 주기만), hr 구분선, table 표(rows), math 수식(글자로). runs에는 늘 읽을 수 있는 글을 함께 둔다(옛 앱·다른 앱용) */
-export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card' | 'photo' | 'video'; runs: Run[]; /** 글 사이 유튜브 영상 번호. 주소나 퍼가기 코드에서 번호만 남긴다 */ yt?: string; /** 글 사이 사진: 올린 주소(쓰는 동안은 local:번호). 설명은 runs에 */ photo?: string; lh?: 1 | 2 | 3; deco?: 1 | 2 | 3; drop?: true; rows?: string[][]; card?: CardRef }
+export interface Para { align: 'left' | 'right' | 'center' | 'justify'; kind: 'p' | 'quote' | 'ul' | 'ol' | 'h' | 'code' | 'hr' | 'table' | 'math' | 'card' | 'photo' | 'video' | 'sticker'; runs: Run[]; /** 글 사이 유튜브 영상 번호. 주소나 퍼가기 코드에서 번호만 남긴다 */ yt?: string; /** 글 사이 사진: 올린 주소(쓰는 동안은 local:번호). 설명은 runs에 */ photo?: string; lh?: 1 | 2 | 3; deco?: Deco; /** 글 사이 스티커(우리 이모티콘 묶음 이름과 번호) */ emo?: { set: string; n: number }; drop?: true; rows?: string[][]; card?: CardRef }
 /** 우리 앱 카드: 매장·상품·행사·음악. 누르면 정해진 화면으로만 간다 */
 export interface CardRef { t: 'shop' | 'item' | 'event' | 'song'; id: string; name: string }
 const CARD_T = ['shop', 'item', 'event', 'song'] as const, CARD_NAME: Record<CardRef['t'], string> = { shop: '매장', item: '상품', event: '행사', song: '음악' };
 export const cardHref = (c: CardRef) => c.t === 'shop' ? `#/store/${encodeURIComponent(c.id)}` : c.t === 'item' ? `#/mall/i/${encodeURIComponent(c.id)}` : c.t === 'event' ? '#/events' : '#/music';
 const cardOf = (v: unknown): CardRef | undefined => { const o = obj(v); return (CARD_T as readonly unknown[]).includes(o.t) && typeof o.id === 'string' && /^[\w.:-]{1,80}$/.test(o.id) && typeof o.name === 'string' && o.name.trim() && o.name.length <= 60 ? { t: o.t as CardRef['t'], id: o.id, name: o.name } : undefined; };
-const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card', 'photo', 'video'] as const, YT = /^[\w-]{11}$/, PHOTO = /^(mxc:\/\/[\w.:-]+\/[\w-]+|local:\d{1,4})$/, HEX = /^#[0-9a-fA-F]{6}$/;
-export const LH = ['1.4', '1.7', '2.1'], ONE = (v: unknown): 1 | 2 | 3 | undefined => v === 1 || v === 2 || v === 3 ? v : undefined;
+const ALIGN = ['left', 'right', 'center', 'justify'] as const, KIND = ['p', 'quote', 'ul', 'ol', 'h', 'code', 'hr', 'table', 'math', 'card', 'photo', 'video', 'sticker'] as const, YT = /^[\w-]{11}$/, PHOTO = /^(mxc:\/\/[\w.:-]+\/[\w-]+|local:\d{1,4})$/, HEX = /^#[0-9a-fA-F]{6}$/;
+export const LH = ['1.4', '1.7', '2.1'], ONE = (v: unknown): 1 | 2 | 3 | undefined => v === 1 || v === 2 || v === 3 ? v : undefined, DECO = (v: unknown): Deco | undefined => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 6 ? v as Deco : undefined;
+const emoOf = (v: unknown) => { const o = obj(v); return typeof o.set === 'string' && /^[\w-]{1,40}$/.test(o.set) && Number.isInteger(o.n) && (o.n as number) >= 0 && (o.n as number) < 100 ? { set: o.set, n: o.n as number } : undefined; };
 const cells = (v: unknown): string[][] | undefined => { if (!Array.isArray(v)) return undefined; const rows = v.slice(0, 10).map((r) => (Array.isArray(r) ? r : []).slice(0, 6).map((c) => (typeof c === 'string' ? c : '').slice(0, 200))).filter((r) => r.length); return rows.length ? rows : undefined; };
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const https = (v: unknown) => { if (typeof v !== 'string' || v.length > 500) return undefined; try { const u = new URL(v); return u.protocol === 'https:' ? u.href : undefined; } catch { return undefined; } };
@@ -37,7 +40,7 @@ export function readRich(v: unknown): Para[] {
   return (Array.isArray(v) ? v : []).slice(0, 100).map(obj).map((p) => ({
     align: (ALIGN as readonly unknown[]).includes(p.align) ? p.align as Para['align'] : 'left',
     kind: (KIND as readonly unknown[]).includes(p.kind) ? p.kind as Para['kind'] : 'p',
-    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(ONE(p.deco) && { deco: ONE(p.deco) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }), ...(p.kind === 'card' && cardOf(p.card) && { card: cardOf(p.card) }), ...(p.kind === 'photo' && typeof p.photo === 'string' && PHOTO.test(p.photo) && { photo: p.photo }), ...(p.kind === 'video' && typeof p.yt === 'string' && YT.test(p.yt) && { yt: p.yt }),
+    ...(ONE(p.lh) && { lh: ONE(p.lh) }), ...(DECO(p.deco) && { deco: DECO(p.deco) }), ...(p.kind === 'sticker' && emoOf(p.emo) && { emo: emoOf(p.emo) }), ...(p.drop === true && { drop: true as const }), ...(p.kind === 'table' && cells(p.rows) && { rows: cells(p.rows) }), ...(p.kind === 'card' && cardOf(p.card) && { card: cardOf(p.card) }), ...(p.kind === 'photo' && typeof p.photo === 'string' && PHOTO.test(p.photo) && { photo: p.photo }), ...(p.kind === 'video' && typeof p.yt === 'string' && YT.test(p.yt) && { yt: p.yt }),
     runs: (Array.isArray(p.runs) ? p.runs : []).slice(0, 200).map(obj).filter((r) => typeof r.text === 'string' && r.text).map((r) => {
       const text = (r.text as string).slice(0, Math.max(0, left)); left -= text.length; const link = https(r.link);
       return { text, ...(r.bold === true && { bold: true as const }), ...(r.italic === true && { italic: true as const }), ...(r.underline === true && { underline: true as const }),
@@ -45,7 +48,7 @@ export function readRich(v: unknown): Para[] {
         ...(Number.isInteger(r.size) && (r.size as number) >= 10 && (r.size as number) <= 48 && { size: r.size as number }), ...(isFont(r.font) && { font: r.font }), ...(FXS.some(([k]) => k === r.fx) && { fx: r.fx as TextFx }), ...(typeof r.color === 'string' && HEX.test(r.color) && { color: r.color }),
         ...(typeof r.highlight === 'string' && HEX.test(r.highlight) && r.highlight.toLowerCase() !== '#ffffff' && { highlight: r.highlight }), ...(link && { link }) };
     }).filter((r) => r.text),
-  })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card) && (p.kind !== 'photo' || p.photo) && (p.kind !== 'video' || p.yt));
+  })).filter((p) => p.runs.length && (p.kind !== 'card' || p.card) && (p.kind !== 'photo' || p.photo) && (p.kind !== 'video' || p.yt) && (p.kind !== 'sticker' || p.emo));
 }
 /** 설명을 쓰지 않은 사진 자리에 두는 글(글 사이 사진을 모르는 옛 앱용) */
 export const NO_CAP = '[사진]';
@@ -72,6 +75,8 @@ const runNode = (r: Run, onLink?: (e: Event, href: string, shown: string) => voi
 export const cardNode = (c: CardRef) => h('a', { class: 'rich-card', href: cardHref(c), 'data-t': c.t, 'data-id': c.id, contenteditable: 'false' }, h('small', {}, CARD_NAME[c.t]), h('b', {}, c.name));
 /** 글 사이 유튜브 영상: 번호로 만든 공식 주소만 쓰고, 플레이어에 꼭 필요한 것만 열어 준다 */
 export const ytFrame = (id: string) => outsideGate(() => h('iframe', { title: '유튜브 영상', loading: 'lazy', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`, sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups', allow: 'encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
+/** 스티커 그림은 이모티콘 묶음에서 부른다(글쓰기 화면을 무겁게 하지 않으려고 그때 불러온다). 모르는 묶음이면 글로 남는다 */
+export const stickerNode = (e: { set: string; n: number }, words: string) => { const f = h('figure', { class: 'rich-sticker', 'data-set': e.set, 'data-n': e.n, 'data-words': words, contenteditable: 'false' }, raw(words)); void import('../talk/emoticon.ts').then((m) => m.stickerImg(e)).then((x) => { if (x) f.replaceChildren(x, ...f.querySelectorAll('button')); }).catch(() => {}); return f; };
 export const ytLink = (id: string) => `https://youtu.be/${id}`;
 /** 꾸민 글을 화면 요소로. 목록 문단이 이어지면 한 목록으로 묶는다. photo가 없으면 글 사이 사진은 건너뛴다 */
 export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string, shown: string) => void, photo?: (url: string) => HTMLElement): HTMLElement {
@@ -82,6 +87,7 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
     list = null; let el: HTMLElement;
     if (p.kind === 'photo') { if (photo && p.photo) { const cap = capOf(p); box.append(h('figure', { class: 'rich-photo' }, photo(p.photo), cap ? h('figcaption', {}, raw(cap)) : null)); } continue; }
     if (p.kind === 'video' && p.yt) { box.append(h('figure', { class: 'rich-video' }, ytFrame(p.yt))); continue; }
+    if (p.kind === 'sticker' && p.emo) { box.append(stickerNode(p.emo, richText([p]))); continue; }
     if (p.kind === 'hr') el = h('hr', { class: `rich-hr rich-d${p.deco ?? 1}` });
     else if (p.kind === 'card' && p.card) el = cardNode(p.card);
     else if (p.kind === 'code') el = h('pre', { class: 'rich-code' }, h('code', {}, p.runs.map((r) => r.text).join(''))); // 보여 주기만 한다(실행하지 않음)
@@ -93,6 +99,8 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
   return box;
 }
 
+/** 쓰는 칸마다 꾸밈째 읽고 채우는 길: 임시 저장이 쓴다 */
+export const EDITORS = new WeakMap<Element, { read: () => Para[]; fill: (ps: readonly Para[]) => void }>();
 /** 목록과 '최근 흔적'에 줄여 보이는 꾸민 글: 글자 꾸밈만 남기고 링크·영상·표는 글로. one이면 한 줄이라 글자 크기도 뺀다 */
 export const richBrief = (ps: readonly Para[], one = false): Node[] => ps.slice(0, 12).filter((p) => p.kind !== 'photo' || capOf(p)).flatMap((p, i) => [...(i ? [raw(one ? ' ' : '\n')] : []), ...p.runs.map(({ link: _, size, ...r }) => runNode(one || !size ? r : { ...r, size: Math.min(size, 22) }))]);
 
@@ -118,7 +126,7 @@ export function readEditor(root: HTMLElement): Para[] {
   };
   // 문단 요소 밖에 이어진 글자·span·b 등은 한 문단으로 묶는다(굵게 한 낱말마다 줄이 나뉘지 않게)
   const BLOCK = new Set(['DIV', 'P', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'HR', 'TABLE', 'FIGURE']);
-  const deco = (el: Element) => ONE(Number(/rich-d([123])/.exec(String(el.className ?? ''))?.[1])), lh = (el: HTMLElement) => ONE(LH.indexOf(el.style?.lineHeight ?? '') + 1);
+  const deco = (el: Element) => DECO(Number(/rich-d([1-6])/.exec(String(el.className ?? ''))?.[1])), lh = (el: HTMLElement) => ONE(LH.indexOf(el.style?.lineHeight ?? '') + 1);
   const group = (nodes: readonly Node[]) => {
     let inline: Node[] = []; const flush = () => { if (inline.length) para(inline, 'p', 'left'); inline = []; };
     for (const n of nodes) {
@@ -127,6 +135,7 @@ export function readEditor(root: HTMLElement): Para[] {
       if (el.tagName === 'UL' || el.tagName === 'OL') { for (const li of el.children) para(li, el.tagName === 'UL' ? 'ul' : 'ol', align); continue; }
       if (el.tagName === 'HR') { out.push({ align: 'center', kind: 'hr', runs: [{ text: '⸻' }], ...(deco(el) && { deco: deco(el) }) }); continue; }
       if (el.tagName === 'FIGURE' && el.dataset.yt) { out.push({ align: 'center', kind: 'video', yt: el.dataset.yt, runs: [{ text: ytLink(el.dataset.yt) }] }); continue; }
+      if (el.tagName === 'FIGURE' && el.dataset.set) { out.push({ align: 'center', kind: 'sticker', emo: { set: el.dataset.set, n: Number(el.dataset.n) }, runs: [{ text: el.dataset.words || '(스티커)' }] }); continue; }
       if (el.tagName === 'FIGURE') { const cap = (el.querySelector('figcaption')?.textContent ?? '').trim().slice(0, 100); out.push({ align: 'center', kind: 'photo', photo: el.dataset.photo, runs: [{ text: cap || NO_CAP }] }); continue; }
       if (el.tagName === 'PRE') { const t = el.textContent ?? ''; if (t.trim()) out.push({ align: 'left', kind: 'code', runs: [{ text: t }] }); continue; }
       if (el.tagName === 'TABLE') { const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => (c.textContent ?? '').trim())); if (rows.some((r) => r.some(Boolean))) out.push({ align: 'left', kind: 'table', rows, runs: [{ text: rows.map((r) => r.join(' | ')).join('\n') }] }); continue; }

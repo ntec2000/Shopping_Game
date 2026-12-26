@@ -1,3 +1,4 @@
+import { EDITORS, readRich, styled } from '../ui/rich.ts';
 import { noVideoLines } from '../talk/app/clip-link.ts';
 import '../club.css';
 import { h, toast, raw, tr } from '../ui/dom.ts';
@@ -40,6 +41,7 @@ function tidy(el: HTMLElement): HTMLElement {
   const tag = el.tagName; // 시험용 가짜 DOM에는 HTML…Element 클래스가 없어 이름으로 본다
   if (tag === 'SELECT' && (el as HTMLSelectElement).options.length <= 16) return chips(el as HTMLSelectElement);
   if (tag === 'LABEL') { const s = el.querySelector('select'); if (s && s.options.length <= 16) { const p = s.parentNode!, next = s.nextSibling; p.insertBefore(chips(s), next); } return el; } // chips가 s를 품으므로 replaceWith는 오류가 난다
+  if (el.classList.contains?.('wr-title')) return el; // 글쓰기의 제목은 상자 없이 큰 글씨로
   if ((tag === 'INPUT' && !/^(checkbox|radio|file|hidden)$/.test((el as HTMLInputElement).type) || tag === 'TEXTAREA') && el.getAttribute('aria-label')) {
     const name = el.getAttribute('aria-label')!.split(' (')[0]!; el.removeAttribute('aria-label'); return h('label', {}, name, el);
   }
@@ -64,19 +66,21 @@ export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, r
   const modal = openModal(box, { label: title, onClose: () => { for (const k of ['resize', 'scroll']) vv?.removeEventListener(k, fit); draft.stop(); } });
   fit(); for (const k of ['resize', 'scroll']) vv?.addEventListener(k, fit); draft.start();
 }
-/** 쓰던 글 임시 저장: 이 기기에만 7일. 글자만 남기고(꾸미기는 빠진다) 올리면 지운다. 사진·파일은 남기지 않는다 */
+/** 쓰던 글 임시 저장: 이 기기에만 7일. 글자와 꾸밈을 남기고 올리면 지운다. 사진·파일은 남기지 않는다 */
 function draftOf(id: string, box: HTMLElement) {
   const key = `kkb-draft:${id}`, WEEK = 7 * 86_400_000;
   const fields = () => [...box.querySelectorAll<HTMLElement>('.wr__body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=datetime-local]), .wr__body textarea, .wr__body [contenteditable="true"]')].filter((el) => !el.closest('.pt-form'));
   const read = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerText;
+  /** 꾸밈이 있으면 꾸밈째. 아직 올리지 않은 사진은 이 창에만 있어 뺀다 */
+  const keep = (el: HTMLElement) => { const ps = EDITORS.get(el)?.read().filter((p) => p.kind !== 'photo'); return ps && styled(ps) ? ps : read(el); };
   let t = 0;
-  const save = () => { clearTimeout(t); t = window.setTimeout(() => { try { const v = fields().map(read); if (v.some((x) => x.trim())) localStorage.setItem(key, JSON.stringify({ at: Date.now(), v })); else localStorage.removeItem(key); } catch { /* 저장소가 차면 임시 저장만 쉰다 */ } }, 800); };
+  const save = () => { clearTimeout(t); t = window.setTimeout(() => { try { const v = fields().map(keep); if (v.some((x) => typeof x !== 'string' || x.trim())) localStorage.setItem(key, JSON.stringify({ at: Date.now(), v })); else localStorage.removeItem(key); } catch { /* 저장소가 차면 임시 저장만 쉰다 */ } }, 800); };
   return {
     start() {
       try {
         const d = JSON.parse(localStorage.getItem(key) ?? 'null') as { at?: number; v?: unknown } | null;
         if (d && Array.isArray(d.v) && Date.now() - Number(d.at) < WEEK) {
-          fields().forEach((el, i) => { const v = (d.v as unknown[])[i]; if (typeof v !== 'string' || !v || read(el).trim()) return; if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = v; else el.innerText = v; });
+          fields().forEach((el, i) => { const v = (d.v as unknown[])[i]; if (Array.isArray(v) && EDITORS.has(el) && !read(el).trim()) { EDITORS.get(el)!.fill(readRich(v)); return; } if (typeof v !== 'string' || !v || read(el).trim()) return; if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = v; else el.innerText = v; });
           toast('쓰던 글을 불러왔어요.');
         } else if (d) localStorage.removeItem(key);
       } catch { /* 못 읽으면 새로 쓴다 */ }

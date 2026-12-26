@@ -163,8 +163,17 @@ html.kd .k-reps a .e3d { width: 40px; height: 40px; border-radius: 12px; backgro
 .rich h3 { margin: .6em 0 .3em; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 .rich .rich-drop { display: flow-root; } /* 큰 첫 글자가 다음 문단으로 넘치지 않게 */ .rich .rich-drop::first-letter { float: left; margin: .05em .12em 0 0; font-size: 2.6em; font-weight: 700; line-height: .9; }
 
-.rich-hr { margin: 1em auto; border: 0; border-top: 1px solid var(--line); width: 100%; }
 
+/* 꾸민 글의 인용구 여섯 가지, 구분선 여섯 가지, 스티커. 모양 이름(rich-d번호)은 글에 저장된 번호로 만들어지므로 쓰지 않는 것처럼 보여도 지우지 않는다 */
+.rich blockquote.rich-d2 { position: relative; margin: 1.2em 0; padding: 30px 16px; border: 0; color: var(--ink); font-size: 1.0625rem; text-align: center; } .rich blockquote.rich-d2:is(::before, ::after) { position: absolute; left: 0; right: 0; height: 24px; color: var(--ink-3); font-size: 2.5rem; font-weight: 700; line-height: 1; text-align: center; } .rich blockquote.rich-d2::before { content: '“'; top: 0; } .rich blockquote.rich-d2::after { content: '”'; bottom: 0; }
+.rich blockquote.rich-d3 { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); }
+.rich blockquote.rich-d4 { position: relative; margin-bottom: 18px; padding: 14px 16px; border: 1.5px solid var(--ink); border-radius: 16px; color: var(--ink); } .rich blockquote.rich-d4::after { content: ''; position: absolute; bottom: -9px; left: 24px; width: 14px; height: 14px; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; background: var(--surface); transform: rotate(45deg); }
+.rich blockquote.rich-d5 { padding: 16px 18px; border: 0; background: linear-gradient(225deg, transparent 14px, var(--lime-wash) 0); color: var(--ink); }
+.rich blockquote.rich-d6 { padding: 18px 20px; border: 0; background: linear-gradient(var(--ink), var(--ink)) 0 0 / 20px 2px, linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 20px, linear-gradient(var(--ink), var(--ink)) 100% 100% / 20px 2px, linear-gradient(var(--ink), var(--ink)) 100% 100% / 2px 20px; background-repeat: no-repeat; color: var(--ink); }
+.rich-hr { width: 100%; margin: 1.4em auto; border: 0; border-top: 1px solid var(--line); } .rich-hr.rich-d2 { width: 60%; border-top: 2px dotted var(--ink-3); }
+.rich-hr:is(.rich-d3, .rich-d6) { border: 0; text-align: center; } .rich-hr.rich-d3::after { content: '· · ·'; color: var(--ink-3); letter-spacing: .4em; } .rich-hr.rich-d6::after { content: '◆'; color: var(--ink); font-size: .75rem; }
+.rich-hr.rich-d4 { width: 72px; border-top: 2px solid var(--ink); } .rich-hr.rich-d5 { border-top: 4px solid var(--ink); }
+.rich-sticker { position: relative; width: fit-content; margin: .6em auto; color: var(--ink-3); } .rich-sticker img { display: block; width: 128px; max-width: none; height: 128px; }
 .rich-code { margin: 0 0 .6em; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: .8125rem; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .rich-table { width: 100%; margin: 0 0 .6em; border-collapse: collapse; font-size: .9375rem; } .rich-table :is(th, td) { min-width: 3em; padding: 6px 8px; border: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; } .rich-table th { background: var(--surface-2); font-weight: 600; }
 .rich-math { margin: 0 0 .6em; padding: 6px 10px; border-left: 3px solid var(--line); font-style: italic; letter-spacing: .02em; }

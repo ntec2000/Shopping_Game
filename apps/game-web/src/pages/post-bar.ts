@@ -128,9 +128,18 @@ export function commentBox(c: MatrixClient, r: Room, postId: string, big = false
       input.value = ''; photo = null; to = undefined; hint.hidden = true; showPhoto(); grow();
     })().catch(fail).finally(() => { busy = send.disabled = false; });
   } }, big ? '등록' : '게시') as HTMLButtonElement;
+  /** 꾸며 쓰기: 쓰던 글을 그대로 가져가 같은 글쓰기 도구로 */
+  const fancy = async () => {
+    const [{ richEditor }, { writer }, R, { maskRich }, { commentContent }] = await Promise.all([import('../ui/rich-editor.ts'), import('./club.ts'), import('../ui/rich.ts'), import('../talk/app/safety.ts'), import('../talk/kit/community.ts')]);
+    const ed = richEditor({ label: '댓글을 남겨 보세요', start: input.value.trim() ? R.plainRich(input.value) : [], media: {} });
+    writer('댓글 꾸미기', [ed.el], ed.bar, async () => {
+      const text = ed.text().trim(), rich = maskRich(ed.read()); if (!text) throw new KitError('required', '내용을 넣어 주세요.'); if (text.length > 1000) throw new KitError('invalid', '댓글은 1,000자까지 쓸 수 있어요.');
+      await c.event(r.id, 'm.room.message', { ...commentContent(postId, safeText(r, me, text)), ...(R.styled(rich) ? { [R.RICH]: rich } : {}), ...(to ? { [REPLY_TO]: to.id } : {}) }, txnId()); input.value = ''; to = undefined; hint.hidden = true; grow();
+    }, '등록'); ed.area.focus();
+  };
   return {
     parts: [h('div', { class: 'cs-quick', role: 'group', 'aria-label': '빠른 이모티콘' }, ...QUICK.map((x) => h('button', { type: 'button', onclick: () => { input.setRangeText(x, input.selectionStart, input.selectionEnd, 'end'); grow(); } }, x))), hint, shown,
-      h('div', { class: 'cs-write' }, avatar(c.me.name, c.me.avatar, me), input, h('button', { type: 'button', class: 'cs-pic', 'aria-label': '사진 붙이기', onclick: () => file.click() }, icPhoto()), file, send)],
+      h('div', { class: 'cs-write' }, avatar(c.me.name, c.me.avatar, me), input, h('button', { type: 'button', class: 'cs-pic', 'aria-label': '사진 붙이기', onclick: () => file.click() }, icPhoto()), h('button', { type: 'button', class: 'cs-pic cs-fancy', 'aria-label': '글 꾸미기', onclick: () => void fancy().catch(fail) }, '가'), file, send)],
     reply: (id: string, name: string) => { to = { id, name }; hint.hidden = false; hint.replaceChildren(raw(tr('{0}님에게 답글').replace('{0}', name)), h('button', { type: 'button', onclick: () => { to = undefined; hint.hidden = true; } }, '취소')); input.focus(); }, focus: () => input.focus(),
   };
 }

@@ -69,9 +69,9 @@ export async function write(c: MatrixClient, boards: readonly Room[]) {
   const people = Object.keys(r0.members).filter((u) => u !== me && r0.members[u]!.membership === 'join').slice(0, 300).map((u) => ({ u, el: h('input', { type: 'checkbox' }) }));
   const noticeBox = h('div', { class: 'bd-notice', hidden: true }, h('label', {}, must, '필독: 확인 단추를 눌러야 읽은 것으로 세기'), days, h('details', {}, h('summary', {}, '받을 사람 고르기 (안 고르면 모두)'), h('p', {}, '글은 게시판 회원 모두 볼 수 있고, 고른 사람만 읽었는지 세요.'), ...people.map((x) => h('label', {}, x.el, own(nameOf(r0, x.u))))));
   call.addEventListener('change', () => { noticeBox.hidden = !call.checked; });
-  const guest = kindOf(r0) === 'guestbook', paper = paperPick(ed.area);
+  title.classList.add('wr-title'); const guest = kindOf(r0) === 'guestbook', paper = paperPick(ed.area);
   const stamps = guest ? h('div', { class: 'cm-emo', role: 'group', 'aria-label': '도장' }, ...['🌸', '⭐', '💌', '🍀', '🎈', '🐾', '☕', '🌈'].map((x) => h('button', { type: 'button', onclick: () => { ed.area.focus(); document.execCommand('insertText', false, x); } }, x))) : null;
-  writer(guest ? '흔적 남기기' : '글 쓰기', [...(boards.length > 1 ? [where] : []), ...(guest ? [] : [kind]), title, ed.el, ...(guest ? [stamps!] : []), paper.el, tagRow, ...(canPhoto ? [clip.el, pics.input] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra, ...(later ? [h('section', { class: 'when-box' }, h('h3', {}, '올릴 때'), later.el)] : [])], ed.bar, async () => {
+  writer(guest ? '흔적 남기기' : '글 쓰기', [...(boards.length > 1 ? [where] : []), title, ed.el, ...(guest ? [stamps!] : [kind]), paper.el, tagRow, ...(canPhoto ? [clip.el, pics.input] : [h('p', {}, '일반 등급부터 사진을 올릴 수 있어요.')]), tool.el, ...(leader ? [h('label', {}, call, '공지로 올리고 읽은 사람 보기'), noticeBox] : []), extra, ...(later ? [h('section', { class: 'when-box' }, h('h3', {}, '올릴 때'), later.el)] : [])], ed.bar, async () => {
     const r = c.rooms.get(boards.length > 1 ? where.value : r0.id); if (!r) throw new KitError('invalid', '게시판을 찾을 수 없어요.');
     const lv = level(r, me), extraTool = tool.read(), at = later?.value() ?? 0; if (extraTool?.name) safeText(r, me, extraTool.name);
     if (r.encrypted || r.invite) throw new KitError('invalid', '이 방에는 글을 쓸 수 없어요.');

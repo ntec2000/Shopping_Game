@@ -6,20 +6,22 @@ import { whenPick, whenText } from '../ui/when-pick.ts';
 import type { Page } from '../ui/shell.ts';
 import { icPlus, iconBtn } from '../talk/menu-ui.ts';
 import { isChat, isSpace, kindOf, roomTitle, type MatrixClient } from '../talk/matrix.ts';
+import { richEditor } from '../ui/rich-editor.ts';
+import { plainRich, readRich, RICH, styled } from '../ui/rich.ts';
 import { CARD } from '../talk/app/anniv.ts';
 import { book, change, drop, queue, sendNow, type Queued } from '../talk/later.ts';
 import { actBtn, client, message, talkPage } from '../talk/session.ts';
 
 const placeOf = (c: MatrixClient, id: string) => { const r = c.rooms.get(id); if (!r) return tr('나간 대화방'); const club = [...c.rooms.values()].find((x) => isSpace(x) && x.state.has(`m.space.child|${id}`)); return [club && roomTitle(club, c.session.userId), roomTitle(r, c.session.userId)].filter(Boolean).join(' · '); };
-const plain = (q: Queued) => Object.keys(q.content).every((k) => k === 'msgtype' || k === 'body');
+const plain = (q: Queued) => Object.keys(q.content).every((k) => k === 'msgtype' || k === 'body' || k === RICH);
 /** 예약 메시지 쓰기. room을 주면 그 방으로, 없으면 고른다 */
 export async function writeLater(c: MatrixClient, o: { room?: string; text?: string; old?: Queued; done?: () => void; active?: () => boolean } = {}) {
   const limit = await c.scheduleLimit(); if (o.active && !o.active()) return;
-  const text = h('textarea', { class: 'inp', rows: 4, maxlength: 4000, 'aria-label': '보낼 내용', placeholder: '보낼 내용' }); text.value = o.old ? String(o.old.content.body ?? '') : o.text ?? '';
+  const had = readRich(o.old?.content[RICH]), first = o.old ? String(o.old.content.body ?? '') : o.text ?? '', ed = richEditor({ label: '보낼 내용', light: true, start: had.length ? had : first ? plainRich(first) : [] });
   const rooms = [...c.rooms.values()].filter((r) => isChat(r) && !r.invite && !r.encrypted).sort((a, b) => (b.msgs.at(-1)?.ts ?? 0) - (a.msgs.at(-1)?.ts ?? 0)), where = o.room || o.old ? null : h('select', { class: 'inp', 'aria-label': '보낼 대화방' }, ...rooms.map((r) => h('option', { value: r.id }, raw(roomTitle(r, c.session.userId))))), when = whenPick(limit, o.old?.at ?? 0, true), edit = !o.old || plain(o.old);
-  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, o.old ? '예약 고치기' : '예약 메시지'), where, edit ? text : h('p', { class: 'muted' }, '사진, 카드, 게시글은 시각만 고칠 수 있어요.'), when.el, acts(actBtn(o.old ? '저장' : '예약하기', 'btn--primary btn--block', async () => {
-    const body = text.value.trim(), id = o.room ?? where?.value ?? o.old?.room ?? ''; if (edit && !body) throw new Error('내용을 넣어 주세요.'); if (!id) throw new Error('보낼 대화방을 골라 주세요.'); const at = when.value();
-    if (o.old) await change(c, o.old, edit ? { msgtype: 'm.text', body } : o.old.content, at); else await book(c, id, { msgtype: 'm.text', body }, at);
+  const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, o.old ? '예약 고치기' : '예약 메시지'), where, edit ? ed.el : h('p', { class: 'muted' }, '사진, 카드, 게시글은 시각만 고칠 수 있어요.'), when.el, acts(actBtn(o.old ? '저장' : '예약하기', 'btn--primary btn--block', async () => {
+    const body = ed.text(), rich = ed.read(), msg = { msgtype: 'm.text', body, ...(styled(rich) ? { [RICH]: rich } : {}) }, id = o.room ?? where?.value ?? o.old?.room ?? ''; if (edit && !body) throw new Error('내용을 넣어 주세요.'); if (body.length > 4000) throw new Error('4,000자까지 쓸 수 있어요.'); if (!id) throw new Error('보낼 대화방을 골라 주세요.'); const at = when.value();
+    if (o.old) await change(c, o.old, edit ? msg : o.old.content, at); else await book(c, id, msg, at);
     m.close(); toast(tr('{0}에 보내요').replace('{0}', whenText(at))); o.done?.();
   }))), { label: '예약 메시지' });
 }

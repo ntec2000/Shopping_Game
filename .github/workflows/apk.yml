@@ -34,7 +34,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           B=$ANDROID_HOME/cmdline-tools/latest/bin; I='system-images;android-34;default;x86_64'; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          yes | "$B/sdkmanager" emulator "$I" > /dev/null 2>&1; echo no | "$B/avdmanager" create avd -n t -k "$I" > /dev/null 2>&1
+          yes | "$B/sdkmanager" emulator "$I" > /dev/null 2>&1; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; echo no | "$B/avdmanager" create avd -n t -k "$I" # 만드는 쪽과 켜는 쪽이 같은 폴더를 보게 한다
           (emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 || { tail -3 emu.log | sed 's/^/::error::/'; }) &
           timeout 900 bash apps/talk-android/update-test.sh old.apk new fake
       - uses: actions/upload-artifact@v4

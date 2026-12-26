@@ -259,7 +259,7 @@ export function roomPage(id: string): Page {
         const editInput = h('textarea', { class: 'inp', 'aria-label': '수정할 메시지', maxlength: 4000, rows: 4 }); editInput.value = m.body;
         const save = actBtn('수정 내용 보내기', 'btn--block', async () => { const text = editInput.value.trim(); if (!text) { toast('메시지를 입력해 주세요.'); return; } await c.edit(room.id, m, text, txnId()); editor.close(); });
         editInput.addEventListener('keydown', (event) => { if (sendMessageKey(event, false)) { event.preventDefault(); save.click(); } });
-        const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save), { label: '메시지 수정' }); editInput.focus();
+        const editor = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '메시지 수정'), editInput, save, actBtn('글 꾸미기', 'btn--ghost btn--block', async () => { const text = editInput.value; editor.close(); (await import('../talk/write-rich.ts')).editRich(c, room, m, text); })), { label: '메시지 수정' }); editInput.focus();
       }) : null,
       room.encrypted || m.poll || isOnce(m) ? null : menuRow('전달', async () => { box.close(); openForward(c, m); }),
       mine || room.encrypted || plus?.readOnly(room, c.session.userId) ? null : menuRow('콕 찌르기', async () => { box.close(); await (await import('../talk/nudge.ts')).nudge(c, m.sender, room.members[m.sender]?.name ?? who, room.id); }),

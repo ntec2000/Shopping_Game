@@ -1,5 +1,5 @@
 /** HTML ↔ 꾸민 글. HTML은 저장하지 않는다: 허락한 태그와 모양만 꾸민 글 값으로 옮기고 나머지는 버린다 */
-import { NO_CAP, readRich, richText, ytLink, type Para, type Run } from './rich.ts';
+import { NO_CAP, readRich, richText, ytLink, type Deco, type Para, type Run } from './rich.ts';
 import { ytIdOf } from '../talk/app/clip-link.ts';
 
 /** 읽는 데 필요한 만큼의 노드 모양(시험에서는 가짜 노드를 쓴다) */
@@ -34,7 +34,8 @@ export function nodesToRich(root: N): { rich: Para[]; dropped: number } {
     if (t === 'IFRAME') { const yt = ytIdOf(n.getAttribute?.('src') ?? ''); if (!yt) { dropped++; return; } flush(); out.push({ align: 'center', kind: 'video', yt, runs: [{ text: ytLink(yt) }] }); return; }
     if (t === 'IMG') { const photo = n.getAttribute?.('src') ?? ''; if (!/^(mxc:|local:)/.test(photo)) { dropped++; return; } flush(); out.push({ align: 'center', kind: 'photo', photo, runs: [{ text: (n.getAttribute?.('alt') ?? '').slice(0, 100) || NO_CAP }] }); return; }
     if (SKIP.has(t)) { if (!['HEAD', 'META', 'TITLE', 'STYLE', 'LINK'].includes(t)) dropped++; return; }
-    const cls = n.getAttribute?.('class') ?? '', d = Number(/\brich-d([123])/.exec(cls)?.[1]) as 1 | 2 | 3;
+    const cls = n.getAttribute?.('class') ?? '', d = Number(/\brich-d([1-6])/.exec(cls)?.[1]) as Deco;
+    if (t === 'FIGURE' && n.getAttribute?.('data-set')) { flush(); out.push({ align: 'center', kind: 'sticker', emo: { set: n.getAttribute('data-set')!, n: Number(n.getAttribute('data-n')) }, runs: [{ text: (n.textContent ?? '').trim().slice(0, 60) || '(스티커)' }] }); return; }
     if (t === 'HR') { flush(); out.push({ align: 'center', kind: 'hr', runs: [{ text: '⸻' }], ...(d && { deco: d }) }); return; }
     if (t === 'PRE') { flush(); const s = n.textContent ?? ''; if (s.trim()) out.push({ align: 'left', kind: 'code', runs: [{ text: s.slice(0, 4000) }] }); return; }
     if (t === 'TABLE') {
@@ -63,7 +64,7 @@ export function richToHtml(ps: readonly Para[]): string {
   for (const p of ps) {
     const at = p.align === 'left' ? '' : ` style="text-align:${p.align}"`, d = p.deco ? ` class="rich-d${p.deco}"` : '', t = p.runs.map(runHtml).join('');
     if (p.kind === 'ul' || p.kind === 'ol') { if (list !== p.kind) { end(); list = p.kind; out.push(`<${list}>`); } out.push(`<li${at}>${t}</li>`); continue; } end();
-    out.push(p.kind === 'video' ? `<iframe src="https://www.youtube-nocookie.com/embed/${p.yt}"></iframe>` : p.kind === 'photo' ? `<img src="${esc(p.photo ?? '')}" alt="${esc(richText([p]) === NO_CAP ? '' : richText([p]))}">` : p.kind === 'hr' ? `<hr${d}>` : p.kind === 'code' ? `<pre>${esc(richText([p]))}</pre>` : p.kind === 'math' ? `<p class="rich-math">${t}</p>`
+    out.push(p.kind === 'sticker' && p.emo ? `<figure data-set="${p.emo.set}" data-n="${p.emo.n}">${esc(richText([p]))}</figure>` : p.kind === 'video' ? `<iframe src="https://www.youtube-nocookie.com/embed/${p.yt}"></iframe>` : p.kind === 'photo' ? `<img src="${esc(p.photo ?? '')}" alt="${esc(richText([p]) === NO_CAP ? '' : richText([p]))}">` : p.kind === 'hr' ? `<hr${d}>` : p.kind === 'code' ? `<pre>${esc(richText([p]))}</pre>` : p.kind === 'math' ? `<p class="rich-math">${t}</p>`
       : p.kind === 'table' && p.rows ? `<table>\n${p.rows.map((r, i) => `<tr>${r.map((c) => `<${i ? 'td' : 'th'}>${esc(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('\n')}\n</table>` : p.kind === 'quote' ? `<blockquote${d}${at}>${t}</blockquote>` : p.kind === 'h' ? `<h3${at}>${t}</h3>` : `<p${at}>${t}</p>`);
   }
   end(); return out.join('\n');

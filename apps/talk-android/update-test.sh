@@ -4,7 +4,7 @@
 set -u
 P=com.kkakkabatalk.app; WEB=$(mktemp -d); mkdir "$WEB/app"; echo '<!doctype html><title>t</title>ok' > "$WEB/index.html"
 python3 -m http.server 8000 --bind 127.0.0.1 -d "$WEB" > /dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT
-adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+timeout 300 adb wait-for-device || { echo '::error::update-test: 가상 휴대폰이 켜지지 않음'; exit 1; }; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 adb shell input keyevent 82
 fail() { echo "::error::update-test: $1"; dump | tr '>' '\n' | grep -oE 'text="[^"]+"' | head -20 | tr '\n' ' ' | sed 's/^/::error::화면 /'; echo; adb logcat -d -s KkbUpdate AndroidRuntime | tail -15 | tr '\n' '|' | sed 's/^/::error::기록 /'; echo; exit 1; }
 dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml 2> /dev/null; }

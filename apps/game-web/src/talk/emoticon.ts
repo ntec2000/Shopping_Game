@@ -28,6 +28,8 @@ export function emoImg(s: EmoSet, n: number, move = false, secs = 0) {
   if (live) { const x = liveOf(live, n), id = picOf(x); void Promise.all([art ??= import('./emo-live.ts'), id ? picture(id) : '']).then(([a, pic]) => { img.src = `data:image/svg+xml,${encodeURIComponent(a.liveSvg(x, { still: !move, secs, pic }))}`; }, () => { art = undefined; pics.delete(id); }); }
   return img;
 }
+/** 글 사이 스티커: 멈춘 그림 한 장 */
+export const stickerImg = (v: unknown) => { const x = readEmo(v); return x && emoImg(x.set, x.n); };
 /** 대화 속 이모티콘. 움직이는 것은 8초 뒤 멈추고, 누르면 다시 움직인다 */
 export function emoCard(m: Msg): HTMLElement | null {
   const x = m.deleted ? null : readEmo(m.content?.[EMOTICON]); if (!x) return null;
