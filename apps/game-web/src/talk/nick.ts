@@ -72,15 +72,20 @@ export function keepPerson(c: MatrixClient) {
   addEventListener('kkb-talk', go);
 }
 
-/** 가입하거나 이름을 정할 때 함께 적는 아이디 칸. 간편 로그인인데 아직 정하지 않았을 때만 칸이 나오고, 아니면 지금 아이디를 보여 준다 */
+/** 가입하거나 이름을 정할 때 함께 적는 아이디 칸. 간편 로그인인데 아직 정하지 않았으면 처음부터 빈칸을 보인다(자동으로 붙은 아이디는 보이지 않는다). 이미 정했으면 그 아이디를 보여 준다 */
 export function idField(c: MatrixClient): { el: HTMLElement; save(): Promise<void> } {
-  const me = c.session.userId; let input: HTMLInputElement | null = null;
-  const el = h('div', {}, myIdRow(c));
-  const load = async () => social(me) ? ask<{ names?: Record<string, string> }>({ names: [me] }, c.session.token).then((x) => {
-    if (!x || x.names?.[me]) return; // 서버에 아이디 바꾸기가 없거나 이미 정했다
+  const me = c.session.userId, el = h('div', {}); let input: HTMLInputElement | null = null;
+  if (!social(me) || nicks.get(me)) set(el, myIdRow(c));
+  else {
     input = h('input', { class: 'inp', maxlength: 20, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
     set(el, h('label', { class: 'field' }, '내가 쓸 아이디', input), example(), h('p', { class: 'muted' }, RULE), actBtn('중복 확인', 'btn--ghost btn--block', async () => { await ask({ can: read() }, c.session.token); toast('쓸 수 있는 아이디예요.'); }));
-  }) : Promise.resolve();
+  }
+  const load = async () => {
+    if (!input) return;
+    const x = await ask<{ names?: Record<string, string> }>({ names: [me] }, c.session.token);
+    if (x && !x.names?.[me]) return;
+    input = null; if (x) set(el, myIdRow(c)); else set(el); // 이미 정했다 / 서버에 아이디 바꾸기가 아직 없어 물을 것이 없다
+  };
   let ready = load(); ready.catch(() => {});
   const read = () => { const v = bare(input!.value); if (!isNick(v)) throw new Error(RULE); if (autoName(v)) throw new Error(AUTO); return v; };
   return { el, save: async () => { await ready.catch(() => (ready = load())); if (input) await setNick(c, read()); } };
