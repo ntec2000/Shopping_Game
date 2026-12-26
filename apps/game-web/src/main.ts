@@ -243,7 +243,7 @@ function askAds() {
   adsAsked = true; void import('./pages/welcome.ts').then((x) => x.confirmAds(c)).catch(() => { adsAsked = false; });
 }
 /** 안드로이드 앱: 연락처에 있는 회원을 친구로 */
-function syncPhone() { const c = talk?.client; if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
+function syncPhone() { const c = talk?.client; if (inApp()) void import('./talk/app-notes.ts').then((x) => x.appNotes()).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/invited.ts').then((x) => x.syncInvites(c)).catch(() => {}); // 초대로 이어진 사람을 서로 친구로
    if (at === 'open' && c?.ready && (inApp() || localStorage.getItem(`kkb-sync:${c.session.userId}`))) void import('./talk/phone-sync.ts').then((x) => x.startSync(c)).catch(() => {}); if (at === 'open' && c?.ready) void import('./talk/profile-nudge.ts').then((x) => x.nudgeProfile(c)).catch(() => {}); }
 let joinedNow = false;
 async function navigate() {

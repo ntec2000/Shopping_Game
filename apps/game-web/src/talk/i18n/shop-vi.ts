@@ -15938,4 +15938,7 @@ export const shopVi: Record<string, string> = {
   "닉네임 사용": "Dùng biệt danh",
   "닉네임이 아닌 실제 이름을 적어 주세요. 친구가 바로 알아봐요. 다른 사람의 이름은 쓰지 마세요.": "Hãy nhập tên thật, không phải biệt danh, để bạn bè nhận ra. Không dùng tên người khác.",
   "적은 닉네임이 다른 회원에게 보여요. 내 정보에 적은 실제 이름은 보이지 않아요.": "Người khác thấy biệt danh. Tên thật trong Thông tin của tôi không hiển thị.",
+  "휴대폰 알림": "Thông báo điện thoại",
+  "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Báo tin nhắn và cuộc gọi khi ứng dụng chạy nền. Đóng hẳn ứng dụng thì không nhận được.",
+  "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "Hãy tắt trong phần thông báo KkakkabaTalk ở cài đặt điện thoại.",
 };

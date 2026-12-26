@@ -1,0 +1,20 @@
+# 안드로이드 시험판 APK. 앱 틀이 바뀔 때만 만들고, Actions 화면의 Artifacts에서 받는다(14일 보관).
+# 시험용 열쇠로 서명하므로 스토어에는 올릴 수 없고, 새로 받은 판은 옛 시험판을 지운 뒤 설치한다.
+name: apk
+on:
+  push: { branches: ['claude/**'], paths: ['apps/talk-android/**', '.github/workflows/apk.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.4.1 }
+      - working-directory: apps/talk-android
+        run: gradle --no-daemon lintRelease assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: kkakkabatalk-test-apk, path: apps/talk-android/app/build/outputs/apk/release/*.apk, retention-days: 14, if-no-files-found: error }

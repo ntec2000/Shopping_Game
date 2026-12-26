@@ -11,6 +11,7 @@ import { actBtn, avatar } from '../talk/session.ts';
 import { bfacts } from '../ui/board-row.ts';
 import { fmtNum, h, locale, raw, set, toast, tr, type Child } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
+import { askApp, inApp } from '../ui/app-shell.ts';
 import { insignia, RANKS } from '../ui/rank.ts';
 import { BASE, P, day, label, points, suspend, type Row } from './admin-members.ts';
 import { grid, rankStep } from './member-days.ts';
@@ -91,5 +92,6 @@ export async function openMember(desk: Desk, id: string, done: () => void = () =
       actBtn('메모 저장', 'btn--sm', async () => { await api.raw('POST', `${BASE}/${m.id}/memo`, { memo: memo.value }); toast(tr('저장했어요.')); }),
       d.can.points ? actBtn('포인트 더하기·빼기', 'btn--ghost btn--sm', async () => { await points([m.id]); modal.close(); done(); }) : null,
       d.can.suspend ? actBtn(active ? '정지 풀기' : '이용 정지', 'btn--ghost btn--sm', async () => { await suspend([m.id], !active); modal.close(); done(); }) : null));
-  const modal = openModal(box, { label: m.name });
+  if (inApp()) void askApp({ do: 'secure', on: true }); // 앱에서는 이 화면을 캡처할 수 없다. 웹은 막을 방법이 없어 흐린 표시만 넣는다
+  const modal = openModal(box, { label: m.name, onClose: () => { if (inApp()) void askApp({ do: 'secure', on: false }); } });
 }

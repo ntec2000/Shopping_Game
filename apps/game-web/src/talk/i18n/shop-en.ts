@@ -15105,4 +15105,7 @@ export const shopEn: Record<string, string> = {
   "닉네임 사용": "Use nickname",
   "닉네임이 아닌 실제 이름을 적어 주세요. 친구가 바로 알아봐요. 다른 사람의 이름은 쓰지 마세요.": "Enter your real name, not a nickname, so friends recognize you. Do not use someone else’s name.",
   "적은 닉네임이 다른 회원에게 보여요. 내 정보에 적은 실제 이름은 보이지 않아요.": "Others see the nickname. The real name in My info stays hidden.",
+  "휴대폰 알림": "Phone notifications",
+  "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Alerts you to new messages and calls while the app is in the background. They stop when the app is fully closed.",
+  "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "Turn it off in your phone’s settings under KkakkabaTalk notifications.",
 };

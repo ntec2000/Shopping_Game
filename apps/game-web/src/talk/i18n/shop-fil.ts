@@ -15938,4 +15938,7 @@ export const shopFil: Record<string, string> = {
   "닉네임 사용": "Gumamit ng palayaw",
   "닉네임이 아닌 실제 이름을 적어 주세요. 친구가 바로 알아봐요. 다른 사람의 이름은 쓰지 마세요.": "Ilagay ang tunay mong pangalan, hindi palayaw, para makilala ka. Huwag gumamit ng pangalan ng iba.",
   "적은 닉네임이 다른 회원에게 보여요. 내 정보에 적은 실제 이름은 보이지 않아요.": "Ang palayaw ang makikita ng iba. Hindi ipapakita ang tunay na pangalan sa My info.",
+  "휴대폰 알림": "Notification sa telepono",
+  "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Inaabisuhan ka sa bagong mensahe at tawag habang nasa background ang app. Titigil ito kapag tuluyang isinara ang app.",
+  "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "I-off ito sa notifications ng KkakkabaTalk sa settings ng telepono.",
 };
