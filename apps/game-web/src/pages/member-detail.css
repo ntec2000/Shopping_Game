@@ -1,5 +1,6 @@
 /* 관리자 회원 상세. 계급·활동은 그림으로, 신상은 가린 채로 */
 .mv { position: relative; display: grid; gap: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mdl__box > .mv { padding: 16px 16px 24px; } .mv > .muted:first-of-type { padding-inline-end: 48px; }
 .mv > * { min-width: 0; margin: 0; } .mv textarea { user-select: text; -webkit-user-select: text; }
 .mv-wm { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; color: var(--ink); opacity: .05; font-size: .8125rem; line-height: 3.4; word-spacing: 2em; transform: skewY(-12deg); }
 .mv-head { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; } .mv-head .talk-av { width: 72px; height: 72px; font-size: 1.5rem; } .mv-head > div { display: grid; gap: 2px; min-width: 0; }
