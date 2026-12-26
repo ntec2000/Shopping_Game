@@ -6,12 +6,12 @@
 
 | 무엇 | 어디에 | 원작·출처 | 라이선스 | 상업 사용 | 비고 |
 |---|---|---|---|---|---|
-| Phaser 4.3.0 (2D 엔진) | `apps/game-web/src/games/mini/engine.ts` | phaserjs/phaser | MIT | 가능 | 포인트 미니게임 5종. 캔버스 부품만 골라 쓰고, 미니게임을 열 때만 내려받음. 허락 글: `public/licenses/phaser-MIT.txt` |
+| Phaser 4.3.0 (2D 엔진) | `apps/game-web/src/games/mini/engine.ts` | phaserjs/phaser | MIT | 가능 | 포인트 미니게임 5종. 캔버스 부품만 골라 쓰고, 미니게임을 열 때만 내려받음. 허락 글: `public/oss/phaser-MIT.txt` |
 | 종이학 편대·골목 식당·너구리 도둑 잡기 | `src/games/arc/`, 그림 `public/arcade/` | 직접 제작. 그림은 Microsoft Fluent Emoji 3D | 우리 코드, 그림 MIT | 가능 | 게임을 열 때만 받음. 참고한 저장소의 확인 결과는 `게임_장르_설계.md` |
 | 방파제 낚시 대회·한 그릇 라면집·지도 탐험 퀴즈 | `src/games/arc/`, 문제·지도 `public/quizpack/` | 직접 제작. 땅 모양은 Natural Earth, 도시 좌표는 Wikidata, 손님 얼굴은 Fluent Emoji 3D | 우리 코드, 지도 공용(퍼블릭 도메인), 좌표 CC0, 그림 MIT | 가능 | 게임을 열 때만 받음. 참고한 저장소의 확인 결과는 `게임_장르_설계_2.md` |
 | three.js 0.187 (3D 엔진) | `apps/game-web` 의존성 | mrdoob/three.js | MIT | 가능 | 3D 게임을 열 때만 내려받음(첫 화면 묶음에 안 들어감) |
-| cannon-es 0.20 (볼링 물리) | `apps/game-web` 의존성, `src/games/3d/bowl-sim.ts` | pmndrs/cannon-es | MIT | 가능 | 볼링을 열 때만 받음. 원문 `public/licenses/cannon-es.txt` |
-| 3D 자동차·건물·나무·아치·깃발 | `src/games/3d/models/*.glb` | KenneyNL/Starter-Kit-Racing·City-Builder·3D-Platformer | 모델 CC0 1.0 | 가능 | 묶는 도구 `scripts/games3d/pack.py`. 출처 `public/licenses/kenney-3d.txt` |
+| cannon-es 0.20 (볼링 물리) | `apps/game-web` 의존성, `src/games/3d/bowl-sim.ts` | pmndrs/cannon-es | MIT | 가능 | 볼링을 열 때만 받음. 원문 `public/oss/cannon-es.txt` |
+| 3D 자동차·건물·나무·아치·깃발 | `src/games/3d/models/*.glb` | KenneyNL/Starter-Kit-Racing·City-Builder·3D-Platformer | 모델 CC0 1.0 | 가능 | 묶는 도구 `scripts/games3d/pack.py`. 출처 `public/oss/kenney-3d.txt` |
 | 트럼프 카드 56장 | `public/cards/` | Adrian Kennard 카드 (npm `@letele/playing-cards`) | CC0 1.0 | 가능 | 블랙잭·바카라·비디오 포커·하이로우·홀덤·솔리테어·프리셀 |
 | 화투 48장 | `public/hwatu/` | 위키미디어 공용 Hwatu SVG (Louie Mantia Jr., Spenĉjo) | CC BY-SA 4.0 | 가능 (출처 표시) | 맞고, 고스톱, 코이코이. 게임 화면 아래에 출처 표시. 그림을 고치면 같은 라이선스 |
 | 3D 미로 굴리기 | `src/games/3d/maze.ts` | Astray (wwwtyro) 놀이 방식 참고 | 원작 Unlicense(공공 도메인) | 가능 | 코드는 새로 작성(원작 Box2D·그림 안 씀) |

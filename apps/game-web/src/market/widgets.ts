@@ -1,6 +1,7 @@
 /** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
 import { reviewRule } from '../ui/review-rule.ts';
 import { api } from '../api/index.ts';
+import { savedTalkSession } from '../api/talk-shop.ts';
 import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
 import { TALK } from '../talk/flag.ts';
@@ -175,7 +176,8 @@ const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy', 'refund'
   const own = d === 'terms' || d === 'privacy' ? k[d] : null; return own ? h('a', { href: own, target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
   h('button', { type: 'button', onclick: () => void import('../talk/data-ask.ts').then((x) => x.openDataAsk()).catch(showError) }, '개인정보 요청'),
   h('a', { href: bizPage(), target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
-const company = () => companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null);
+/** 톡은 로그인 전에 쇼핑 서버를 부르지 않는다(401). 회사 정보는 앱과 app-info의 값으로 보이고, 실패는 기억하지 않는다 */
+const company = async () => TALK && !savedTalkSession() ? null : companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => companyCache = null);
 const companyLine = () => h('p', {}, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['', CO.address], ['고객센터', CO.phone], ['', CO.email]].filter(([, v]) => v).flatMap(([t, v], i) => [raw(i ? ' · ' : ''), t ? h('span', {}, t) : null, raw(`${t ? ' ' : ''}${v}`)]));
 /** 로그인 화면 아래: 약관과 회사 정보 (가입 전에도 볼 수 있어야 한다) */
 export function legalLinks(): HTMLElement {

@@ -1,4 +1,4 @@
-/** Lucide 아이콘 가운데 쓰는 것만 옮겨 둔 것(1.24.0, ISC 허가, 원문 public/licenses/lucide.txt). 새 아이콘이 필요하면 같은 판에서 같은 모양으로 더한다 */
+/** Lucide 아이콘 가운데 쓰는 것만 옮겨 둔 것(1.24.0, ISC 허가, 원문 public/oss/lucide.txt). 새 아이콘이 필요하면 같은 판에서 같은 모양으로 더한다 */
 import { svg } from './dom.ts';
 
 const SHAPES = {
