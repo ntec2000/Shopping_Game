@@ -9,7 +9,8 @@ import { readQr } from '../ui/qr.ts';
 import '../club.css';
 import '../shops.css';
 import { acts, fmtWon, h, raw, set, toast, tr } from '../ui/dom.ts';
-import { emoji3d } from '../ui/emoji3d.ts';
+import { blank } from '../ui/blank.ts';
+import { icClock, icSlip } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
 import { avatar, roomHref, talkPage, txnId } from '../talk/session.ts';
 import { KIND, kindOf, MatrixError, SHARED, sharedOf, stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
@@ -414,7 +415,7 @@ export function bookingsPage() {
     // 견적 묶음의 단계: 요청 → 받음 → 선택 → 예약
     const steps = (os: Order[]) => { const at = os.some((o) => o.mine.order === 'book' && ['yes', 'cook', 'out', 'done'].includes(o.state)) ? 4 : os.some((o) => o.mine.order === 'book') ? 3 : os.some((o) => o.theirs?.order === 'quote') ? 2 : 1;
       return h('ol', { class: 'sh-steps', 'aria-label': `진행 ${at}/4` }, ...['요청', '받음', '선택', '예약'].map((t, i) => h('li', { 'aria-current': i + 1 === at ? 'step' : undefined, class: i < at ? 'is-done' : undefined }, t))); };
-    const empty = (ic: string, title: string, why: string, go: string, href: string) => h('div', { class: 'd-sheet sh-empty' }, emoji3d(ic, 72), h('b', {}, title), h('p', { class: 'muted' }, why), h('a', { class: 'btn btn--block btn--lg', href }, go));
+    const empty = (ic: () => SVGElement, title: string, why: string, go: string, href: string) => blank(ic, title, why, h('a', { class: 'btn', href }, go));
     set(box, shop ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '보기' }, ...([['me', '내가 보낸 것'], ['shop', '가게로 온 것']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(side === k), onclick: () => { side = k; draw(); } }, n))) : null,
       side === 'me' ? h('nav', { class: 'pc-pills', 'aria-label': '예약과 배송' }, h('a', { href: '#/bookings', 'aria-current': 'page' }, '예약·견적'), h('a', { href: '#/orders' }, '배달'), h('a', { href: '#/parcels' }, '택배'), h('a', { href: '#/gifts' }, '선물')) : null,
       side === 'me' ? h('div', { class: 'sh-tabs', role: 'tablist', 'aria-label': '견적과 예약' }, ...([['quote', '견적', asks.size], ['book', '예약', next.length]] as const).map(([k, n, cnt]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(view === k), onclick: () => { tab = k; draw(); } }, n, cnt ? h('small', { class: 'num' }, cnt) : null))) : action('예약 확인하기', async () => checkCode(c), ''),
@@ -424,12 +425,12 @@ export function bookingsPage() {
         quoted.length > 1 ? h('div', { class: 'pc-pills', role: 'group', 'aria-label': '견적 순서' }, ...([['price', '싼 것부터'], ['date', '빠른 날짜부터'], ['stars', '별점 높은 것부터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(by === k), onclick: async () => { by = k; if (k === 'stars') await Promise.all(quoted.map(async (o) => { if (!stars.has(o.mine.shop)) stars.set(o.mine.shop, await starsOf(c, o.mine.shop)); })); draw(true); } }, n))) : null,
         quoted.length > 1 ? compareTable(quoted, stars) : null,
         ...won.map(card), ...quoted.map((o) => h('div', {}, stars.get(o.mine.shop) ? h('p', { class: 'muted' }, raw(`★ ${stars.get(o.mine.shop)!.toFixed(1)}`)) : null, card(o))), os.some((o) => o.mine.order === 'ask' && (o.state === 'asked' || won.length && o.state === 'quoted')) ? action('견적 그만 받기', async () => confirmAction('아직 고르지 않은 가게에 그만 받는다고 알릴까요?', async () => { await stopAsks(c, group); toast('견적을 그만 받아요.'); draw(true); })) : null, ...os.filter((o) => !won.includes(o) && !quoted.includes(o)).map(card)); }),
-      view === 'quote' && !asks.size ? empty('📋', '아직 받은 견적이 없어요', '여러 가게에 한 번에 물어보고 값과 날짜를 나란히 비교해요.', '견적 요청하기', '#/shops?do=ask') : null,
+      view === 'quote' && !asks.size ? empty(icSlip, '아직 받은 견적이 없어요', '여러 가게에 한 번에 물어보고 값과 날짜를 나란히 비교해요.', '견적 요청하기', '#/shops?do=ask') : null,
       ...(view === 'book' ? [h('div', { class: 'd-h' }, h('h2', {}, '다가오는 예약'), h('small', {}, next.length ? `${next.length}건` : '')), next.length ? bookCalendar(next) : null, ...next.map((o) => h('div', { class: 'sh-next' }, whenLeft(o), card(o))),
-        next.length ? null : empty('🎟️', '다가오는 예약이 없어요', '톡에서 바로 예약하면 여기에 QR 카드가 생겨요.', '톡에서 예약하러 가기', '#/talk'),
+        next.length ? null : empty(icClock, '다가오는 예약이 없어요', '톡에서 바로 예약하면 여기에 QR 카드가 생겨요.', '톡에서 예약하러 가기', '#/talk'),
         past.length ? h('details', { class: 'sh-past' }, h('summary', {}, `지난 예약 ${past.length}건`), ...past.map(card)) : null] : []),
       ...(side === 'shop' ? [h('div', { class: 'd-h' }, h('h2', {}, '받은 예약과 견적'), h('small', {}, rest.length ? `${rest.length}건` : '내역 없음')), ...rest.map(card), rest.length ? null : h('div', { class: 'd-sheet d-none' }, icQrCode(), h('b', {}, '아직 받은 예약이 없어요'), link('톡에서 예약하러 가기', '#/talk'))] : []),
-      h('div', { class: 'd-h' }, h('h2', {}, '배달·택배·여행')), h('div', { class: 'd-sheet d-rows' }, ...([['#/orders', '배달·주문', '주문한 것과 배달 상태'], ['#/parcels', '택배 조회', '송장 번호로 어디쯤인지 보기'], ['#/shops?cat=car', '렌트카 예약', '여행 원스톱 예약'], ['#/shops?cat=stay', '숙소 예약', '여행 원스톱 예약'], ['#/shops?cat=food', '맛집 예약', '여행 원스톱 예약'], ['#/travel', '여행 계획', '날짜와 할 일 정리']] as const).map(([href, n, w]) => h('a', { class: 'd-row', href }, h('span', {}, h('b', {}, n), h('small', {}, w)), raw('›')))));
+      h('div', { class: 'd-h' }, h('h2', {}, '배달·택배·여행')), h('div', { class: 'd-sheet d-rows' }, ...([['#/orders', '배달·주문', '주문한 것과 배달 상태'], ['#/parcels', '택배 조회', '송장 번호로 어디쯤인지 보기'], ['#/shops?cat=car', '렌트카 예약', '여행 원스톱 예약'], ['#/shops?cat=stay', '숙소 예약', '여행 원스톱 예약'], ['#/shops?cat=food', '맛집 예약', '여행 원스톱 예약'], ['#/travel', '여행 계획', '날짜와 할 일 정리']] as const).map(([href, n, w]) => h('a', { class: 'd-row', href }, h('span', {}, h('b', {}, n), h('small', {}, w)), h('i', { class: 'go', 'aria-hidden': 'true' })))));
   };
   const page = talkPage('견적·예약', (c) => { if (!cur) { catchUp(c, true); if (myShop(c)) catchUp(c, false); } cur = c; draw(); return [box]; });
   return { ...page, tools: [pointPill] };

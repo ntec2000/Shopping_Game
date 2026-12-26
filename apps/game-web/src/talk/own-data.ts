@@ -52,9 +52,9 @@ export const DEPTHS: Record<string, [string, string | null]> = { basic: ['기본
 export const readSkin = (): [string, string] => { try { const v = JSON.parse(localStorage.getItem('kkb-skin') ?? 'null') as unknown; if (Array.isArray(v) && Object.hasOwn(SHAPES, String(v[0])) && Object.hasOwn(DEPTHS, String(v[1]))) return [String(v[0]), String(v[1])]; } catch { /* 기본 */ } return ['round', 'basic']; };
 export const setSkin = (shape: string, depth: string) => { if (!Object.hasOwn(SHAPES, shape) || !Object.hasOwn(DEPTHS, depth)) return; if (shape === 'round' && depth === 'basic') localStorage.removeItem('kkb-skin'); else localStorage.setItem('kkb-skin', JSON.stringify([shape, depth])); useTheme(); };
 export function paintSkin(el: HTMLElement, shape: string, depth: string) {
-  const s = el.style; for (const k of ['--r-ctl', '--r-card', '--r-sheet', '--r-field', '--shadow-1']) s.removeProperty(k);
+  const s = el.style; for (const k of ['--r-ctl', '--r-card', '--r-sheet', '--r-field', '--shadow-1', '--sheet-pad', '--sheet-bg', '--sheet-shadow']) s.removeProperty(k);
   for (const [k, v] of Object.entries(SHAPES[shape]?.[1] ?? {})) s.setProperty(k, v);
-  const d = DEPTHS[depth]?.[1]; if (d) s.setProperty('--shadow-1', d);
+  const d = DEPTHS[depth]?.[1]; if (d) { s.setProperty('--shadow-1', d); if (depth === 'deep') for (const [k, v] of [['--sheet-pad', '16px'], ['--sheet-bg', 'var(--surface)'], ['--sheet-shadow', d]] as const) s.setProperty(k, v); } // 입체면 구역도 상자로
 }
 /** 한 요소에 테마 색을 칠한다. bg가 비면 기본색으로(칠한 것을 지운다). 견본 화면도 이것으로 칠해 앱 전체와 같게 보인다. 카드나 글자색을 읽히게 고쳤으면 true */
 export function paintTheme(el: HTMLElement, ...c: Colors): boolean {

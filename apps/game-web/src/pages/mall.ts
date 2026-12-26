@@ -29,7 +29,7 @@ const PICS: Record<Category, string> = { '식품': '🥗', '패션': '👕', '�
 const PLACE = 'kkb-place'; // 받을 곳: 이 기기에만 둔다
 const placeOf = (): { zip: string; addr: string } | null => { try { const v = JSON.parse(localStorage.getItem(PLACE) ?? 'null') as { zip?: unknown; addr?: unknown } | null; return v && isZip(String(v.zip ?? '')) && typeof v.addr === 'string' ? { zip: String(v.zip), addr: v.addr.slice(0, 100) } : null; } catch { return null; } };
 function placeLine() {
-  const b = h('button', { type: 'button', class: 'ml-place' }), draw = () => { const p = placeOf(); set(b, h('span', {}, '배송지'), h('b', {}, p ? raw(p.addr) : '받을 곳을 정해 주세요'), h('i', { 'aria-hidden': 'true' }, '›')); }; draw();
+  const b = h('button', { type: 'button', class: 'ml-place' }), draw = () => { const p = placeOf(); set(b, h('span', {}, '배송지'), h('b', {}, p ? raw(p.addr) : '받을 곳을 정해 주세요'), h('i', { class: 'go', 'aria-hidden': 'true' })); }; draw();
   const keep = (zip: string, addr: string) => { try { localStorage.setItem(PLACE, JSON.stringify({ zip, addr })); } catch { /* 이번만 */ } draw(); };
   b.onclick = () => { const zip = h('input', { class: 'inp', inputmode: 'numeric', maxlength: 5, value: placeOf()?.zip ?? '', autocomplete: 'postal-code' }), m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '배송지'), h('p', { class: 'muted' }, '주소를 고르면 장바구니에 우편번호가 미리 채워져요. 이 기기에만 저장돼요.'), findAddress((a) => { keep(a.zip, a.road); m.close(); }), h('label', { class: 'field' }, '우편번호', zip), btn('저장', 'btn--block', () => { if (!isZip(zip.value)) throw new Error('우편번호 다섯 자리를 적어 주세요.'); keep(zip.value, zip.value); m.close(); })), { label: '배송지' }); };
   return b;

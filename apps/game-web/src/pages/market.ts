@@ -24,8 +24,8 @@ export const favoritesPage = () => page('찜', async (el) => {
   const [f, stores] = await Promise.all([api.raw<Favorites>('GET', '/v1/favorites'), loadStores().catch(() => ({ stores: [] as { id: string; name: string; type: string }[] }))]);
   const name = (id: string) => stores.stores.find((s) => s.id === id);
   set(el,
-    f.alerts.length ? sheet('새 소식', h('span', { class: 'muted num' }, `${f.alerts.length}개`), h('ul', { class: 'ib-list' }, ...f.alerts.map((a) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(a.ref)}` }, h('span', { 'aria-hidden': 'true' }, '🔔'), h('span', {}, a.text), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›')))))) : null,
-    sheet('단골 매장', null, f.stores.length ? h('ul', { class: 'ib-list' }, ...f.stores.map((id) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(id)}` }, h('span', { 'aria-hidden': 'true' }, '🏪'), h('span', {}, name(id)?.name ?? id), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›')))))
+    f.alerts.length ? sheet('새 소식', h('span', { class: 'muted num' }, `${f.alerts.length}개`), h('ul', { class: 'ib-list' }, ...f.alerts.map((a) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(a.ref)}` }, h('span', { 'aria-hidden': 'true' }, '🔔'), h('span', {}, a.text), h('i', { class: 'go', 'aria-hidden': 'true' })))))) : null,
+    sheet('단골 매장', null, f.stores.length ? h('ul', { class: 'ib-list' }, ...f.stores.map((id) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(id)}` }, h('span', { 'aria-hidden': 'true' }, '🏪'), h('span', {}, name(id)?.name ?? id), h('i', { class: 'go', 'aria-hidden': 'true' })))))
       : h('p', { class: 'muted' }, '매장 화면의 ♡를 누르면 경품·타임세일 소식을 모아 보여 줘요.')));
 });
 
@@ -53,7 +53,7 @@ export const nearbyPage = () => page('동네 매장', async (el) => {
     const rows = stores.filter((s) => matchStore(s, area, search.value));
     count.textContent = tr(`매장 ${rows.length}곳`);
     list.replaceChildren(...(rows.length ? rows.map((s) => h('li', {}, h('a', { href: `#/store/${encodeURIComponent(s.id)}` }, h('span', { 'aria-hidden': 'true' }, '🏪'),
-      h('span', {}, h('b', {}, s.name), h('br', {}), h('small', { class: 'muted' }, [s.type, s.address].filter(Boolean).join(' · '))), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›'))))
+      h('span', {}, h('b', {}, s.name), h('br', {}), h('small', { class: 'muted' }, [s.type, s.address].filter(Boolean).join(' · '))), h('i', { class: 'go', 'aria-hidden': 'true' }))))
       : [h('li', { class: 'muted', role: 'status' }, '조건에 맞는 매장이 없어요.')]));
   };
   const sel = h('select', { class: 'inp', 'aria-label': '지역 고르기' }, h('option', { value: '' }, '전체 지역'), ...AREAS.map((a) => h('option', { value: a, selected: a === area }, a)));
