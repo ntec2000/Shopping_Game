@@ -40,3 +40,7 @@ test('공개 게임 번역: 이름·갈래·설명·방법이 모두 영어로 �
   const en: Record<string, string> = { ...shopEn, ...gamesEn };
   for (const g of LIST) for (const t of [g.name, g.tag, g.desc, ...g.how]) assert.ok(en[t] && !/[가-힣]/.test(en[t]!), `${g.id}: ${t}`);
 });
+test('앱의 보안 설정이 앱 안 게임 칸을 막지 않는다', () => { // 2026-12-24 유튜브를 넣으면서 'self'가 빠져 공개 게임이 모두 막혔다
+  const frame = /frame-src ([^;"]+)/.exec(readFileSync(new URL('../index.html', import.meta.url), 'utf8'))?.[1] ?? '';
+  assert.ok(frame.split(' ').includes("'self'"), frame);
+});

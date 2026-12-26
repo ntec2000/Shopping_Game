@@ -4,7 +4,7 @@
  * 목록(open-list.ts)·파일·그림은 scripts/open-games/pack.mjs가 만든다. 출처와 라이선스는 docs/OPEN-SOURCE-GAMES.md.
  */
 import '../open-games.css';
-import { h, toast } from '../ui/dom.ts';
+import { h, toast, tr } from '../ui/dom.ts';
 import { holdBack } from '../ui/back.ts';
 import type { GameCtx, GameDef } from './kit.ts';
 import { LIST, type OpenGame } from './open-list.ts';
@@ -28,7 +28,11 @@ function openGame(g: OpenGame, c: GameCtx) {
   const end = h('button', { class: 'og-bar__end', type: 'button', onclick: () => history.back() }, '끝내기');
   const box = h('div', { class: `og-play${g.land ? ' is-land' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': g.name },
     h('div', { class: 'og-bar' }, h('b', {}, g.name), h('button', { type: 'button', onclick: () => { help.hidden = !help.hidden; } }, '방법'), sound, end), h('div', { class: 'og-box' }, frame, wait, help));
-  const ready = () => { wait.remove(); clearTimeout(timer); frame.focus(); };
+  // 막히거나 파일이 없으면 빈 칸 대신 알린다. 브라우저는 막힌 칸에도 load를 보내므로 따로 확인한다
+  let bad = false; const fail = () => { bad = true; clearTimeout(timer); frame.remove(); sound.remove(); if (!wait.isConnected) box.lastElementChild!.append(wait); wait.lastChild!.textContent = tr('이 게임은 업데이트 중이에요. 다른 게임을 먼저 즐겨 주세요.'); };
+  const blocked = (e: SecurityPolicyViolationEvent) => { if (e.effectiveDirective === 'frame-src') fail(); };
+  document.addEventListener('securitypolicyviolation', blocked); void fetch(src, { method: 'HEAD' }).then((r) => { if (r.status === 404 || r.status === 403) fail(); }, () => { /* 인터넷이 끊긴 때는 저장된 게임이 열릴 수 있다 */ });
+  const ready = () => { if (bad) return; wait.remove(); clearTimeout(timer); frame.focus(); };
   timer = window.setTimeout(() => { if (!closed) wait.lastChild!.textContent = '인터넷이 느려요. 조금만 더 기다려 주세요.'; }, 15_000);
   frame.addEventListener('load', () => { window.setTimeout(ready, 300); });
   const msg = (e: MessageEvent) => {
@@ -39,7 +43,7 @@ function openGame(g: OpenGame, c: GameCtx) {
   const vis = () => { if (document.hidden) { on += performance.now() - since; since = Infinity; } else since = performance.now(); };
   const close = () => {
     if (closed) return; closed = true; clearTimeout(timer);
-    window.removeEventListener('message', msg); off(); document.removeEventListener('visibilitychange', vis);
+    window.removeEventListener('message', msg); document.removeEventListener('securitypolicyviolation', blocked); off(); document.removeEventListener('visibilitychange', vis);
     box.remove(); document.documentElement.style.overflow = '';
     if (since !== Infinity) on += performance.now() - since;
     if (on >= ONE_PLAY) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {});
