@@ -197,17 +197,22 @@ function related(p: Product, f: Front, now: number) {
 }
 
 export function mallCartPage(): Page {
-  const el = h('div', { class: 'ml' }), page: Page = { el, title: '장바구니' }; let kept: Front | null = null;
+  let disposed = false, loadId = 0, ordering = false, jump: ReturnType<typeof setTimeout> | undefined;
+  const el = h('div', { class: 'ml' }), page: Page = { el, title: '장바구니', dispose: () => { disposed = true; loadId++; clearTimeout(jump); } }; let kept: Front | null = null;
   /** 수량을 바꿀 때는 받아 둔 상품 목록으로 바로 다시 그린다(깜박임·맨 위로 튐 없이). 주문 충돌 때만 새로 받는다 */
   async function load(fresh = true) {
-    let f: Front; if (!fresh && kept) f = kept; else { set(el, loading(3)); try { f = kept = await mall.front(); } catch (e) { set(el, isOff(e) ? off() : retryView(() => void load())); return; } }
+    if (disposed || ordering) return;
+    const my = ++loadId, current = () => !disposed && my === loadId;
+    let f: Front; if (!fresh && kept) f = kept; else { set(el, loading(3)); try { f = await mall.front(); } catch (e) { if (current()) set(el, isOff(e) ? off() : retryView(() => void load())); return; } }
+    if (!current()) return; kept = f;
     const products = new Map(f.products.map((p) => [p.id, p])), now = Date.now(), cart = readCart(), gone = cart.filter((l) => !products.has(l.id));
     if (gone.length) { saveCart(cart.filter((l) => products.has(l.id))); toast(`팔지 않게 된 상품 ${gone.length}개를 뺐어요.`); }
-    const change = (l: CartLine, qty: number) => { saveCart(putLine(readCart(), { ...l, qty }, true)); void load(false).then(() => { const n = [...el.querySelectorAll<HTMLElement>('[data-q]')].find((x) => x.dataset.q === l.id + l.key); if (n) roll(n, qty > l.qty); }); };
+    const change = (l: CartLine, qty: number) => { if (disposed || ordering) return; saveCart(putLine(readCart(), { ...l, qty }, true)); void load(false).then(() => { if (disposed) return; const n = [...el.querySelectorAll<HTMLElement>('[data-q]')].find((x) => x.dataset.q === l.id + l.key); if (n) roll(n, qty > l.qty); }); };
     const drop = (l: CartLine) => { const was = readCart(); change(l, 0); undo('장바구니에서 뺐어요.', () => { saveCart(was); void load(false); }); };
     const groups = f.shops.flatMap((s) => { const t = cartTotals(cart.filter((l) => products.get(l.id)?.shopId === s.id), products, now); return t.rows.length ? [{ s, t }] : []; });
     if (!groups.length) { set(el, empty('장바구니가 비어 있어요', '마음에 드는 상품을 담아 보세요.', h('a', { class: 'btn', href: '#/mall' }, '쇼핑몰 보기'))); return; }
     const bens = new Map<string, Benefits>(); await Promise.all(groups.filter(({ s }) => s.coupons.some((c) => f.coupons.includes(c.id) && (c.kind === 'first' || c.kind === 'tier'))).map(async ({ s }) => { const b = await mall.benefits(s.id).catch(() => null); if (b) bens.set(s.id, b); }));
+    if (!current()) return;
     set(el, ...groups.map(({ s, t }) => {
       const mine = s.coupons.filter((c) => f.coupons.includes(c.id)), ben = bens.get(s.id), coupon = h('select', { class: 'inp', 'aria-label': '할인권' }); let picked: string | null = null;
       const soon = pickupFrom(s, Math.max(...t.rows.map((r) => r.p.prep)), now), when = h('input', { class: 'inp', type: 'datetime-local', step: 600, value: soon ? kstInput(soon) : '', min: soon ? kstInput(soon) : '', max: kstInput(now + 7 * 86_400_000) }), memo = h('input', { class: 'inp', maxlength: 100, placeholder: '가게에 남길 말 (선택)', 'aria-label': '가게에 남길 말' }), bill = h('dl', { class: 'ml-bill' }), chosen = () => mine.find((x) => x.id === coupon.value);
@@ -220,8 +225,16 @@ export function mallCartPage(): Page {
       const delivery = () => !!s.shipping && way.value === 'ship', goods = () => { const c = chosen(); return c && c.kind !== 'shipping' ? couponCut(c, t.total, now, 0, ben) : 0; }, fee = () => delivery() ? shipFee(s.shipping!, zip.value, t.total - goods()) : null;
       const whole = () => delivery() && isZip(zip.value) ? shipFee(s.shipping!, zip.value, t.total).total : 0, cut = () => { const c = chosen(); return c ? couponCut(c, t.total, now, whole(), ben) : 0; }; // 배송비 할인권은 배송비 전부를 깎는다
       const drawCoupons = () => { const keep = picked ?? bestCoupon(mine, t.total, now, whole(), ben)?.c.id ?? ''; set(coupon, h('option', { value: '' }, '할인권 쓰지 않기'), ...mine.map((c) => { const v = couponCut(c, t.total, now, whole(), ben); return h('option', { value: c.id, disabled: !v }, raw(c.title), v ? ` (-${fmtWon(v)})` : c.kind === 'shipping' ? ' (택배로 받을 때)' : ' (조건이 안 맞아요)'); })); coupon.value = keep; if (coupon.selectedOptions[0]?.disabled !== false) coupon.value = ''; };
-      const go = slideBtn('밀어서 주문하기', async () => { try { const f = fee(); if (f ? !isZip(zip.value) : !atSeat() && !when.value) throw new Error(f ? '우편번호 다섯 자리를 적어 주세요.' : '찾으러 갈 시각을 골라 주세요.'); try { await mall.order({ shopId: s.id, lines: t.rows.map(({ id, key, qty }) => ({ id, key, qty })), couponId: coupon.value, expectTotal: t.total - cut() + (f?.total ?? 0), ...(f ? { shipping: { zip: zip.value } } : atSeat() ? { table: seat, tableKey: seatOf(s.id).key } : { pickupAt: `${when.value}:00+09:00`, ...(store.value ? { place: store.value } : {}) }), memo: memo.value.trim() }); } catch (e) { if (e instanceof ApiFailure && e.status === 409) void load(); throw e; }
-        saveCart(readCart().filter((l) => !t.rows.some((r) => r.id === l.id && r.key === l.key))); toast('주문했어요. 매장이 확인하면 상태가 바뀌어요'); celebrate(go); setTimeout(() => { location.hash = '#/orders'; }, 700); } catch (e) { if (e instanceof ApiFailure || !(e instanceof Error)) showError(e); else toast(e.message, 'err'); } }, { what: '주문하기', disabled: t.rows.some((r) => !r.ok) || !soon && !s.shipping && !seat });
+      const go = slideBtn('밀어서 주문하기', async () => {
+        if (disposed || ordering || !current()) return;
+        ordering = true; el.inert = true; let reload = false, placed = false;
+        try { const f = fee(); if (f ? !isZip(zip.value) : !atSeat() && !when.value) throw new Error(f ? '우편번호 다섯 자리를 적어 주세요.' : '찾으러 갈 시각을 골라 주세요.'); try { await mall.order({ shopId: s.id, lines: t.rows.map(({ id, key, qty }) => ({ id, key, qty })), couponId: coupon.value, expectTotal: t.total - cut() + (f?.total ?? 0), ...(f ? { shipping: { zip: zip.value } } : atSeat() ? { table: seat, tableKey: seatOf(s.id).key } : { pickupAt: `${when.value}:00+09:00`, ...(store.value ? { place: store.value } : {}) }), memo: memo.value.trim() }); } catch (e) { if (e instanceof ApiFailure && e.status === 409) reload = true; throw e; }
+          placed = true; saveCart(readCart().filter((l) => !t.rows.some((r) => r.id === l.id && r.key === l.key)));
+          if (disposed) return;
+          toast('주문했어요. 매장이 확인하면 상태가 바뀌어요'); celebrate(go); jump = setTimeout(() => { if (!disposed) location.hash = '#/orders'; }, 700);
+        } catch (e) { if (!disposed) { if (e instanceof ApiFailure || !(e instanceof Error)) showError(e); else toast(e.message, 'err'); } }
+        finally { if (!placed) { ordering = false; el.inert = false; } if (reload) void load(); }
+      }, { what: '주문하기', disabled: t.rows.some((r) => !r.ok) || !soon && !s.shipping && !seat });
       const zipRow = h('div', { class: 'field' }, h('label', {}, '받을 곳의 우편번호', zip), findAddress((a) => { zip.value = a.zip; zip.dispatchEvent(new Event('input')); })), whenRow = h('label', { class: 'field' }, '찾으러 갈 시각 (한국 시각)', when), pay = h('p', { class: 'muted' });
       const draw = () => { drawCoupons(); const c = cut(), f = fee(); zipRow.hidden = !f; whenRow.hidden = !!f || atSeat(); storeRow.hidden = !!f || atSeat(); pay.textContent = tr(atSeat() ? '앱에서는 돈을 받지 않아요. 다 먹고 매장에서 결제해요.' : f ? '앱에서는 돈을 받지 않아요. 자세한 주소와 돈 내는 방법은 주문한 뒤 가게와의 대화에서 정해요.' : '앱에서는 돈을 받지 않아요. 매장에서 결제하고 받아 가세요.'); const row = (a: string, v: string, cls = '') => [h('dt', { class: cls }, a), h('dd', { class: `num ${cls}` }, v)]; set(bill, ...row('상품 값', fmtWon(t.list)), ...(t.saved ? row('상품 할인', `-${fmtWon(t.saved)}`) : []), ...(c ? row('할인권', `-${fmtWon(c)}`) : []), ...(f ? row('배송비', isZip(zip.value) ? fmtWon(f.total) : tr('우편번호를 적으면 나와요')) : []), ...row(f ? '가게에 낼 돈' : '매장에서 낼 돈', fmtWon(t.total - c + (f && isZip(zip.value) ? f.total : 0)), 'is-sum')); }; coupon.onchange = () => { picked = coupon.value; draw(); }; way.onchange = zip.oninput = draw; draw();
       return h('section', { class: 'sheet' }, h('h2', {}, raw(s.name)), h('ul', { class: 'ml-lines' }, ...t.rows.map((r) => { const li = h('li', { class: r.ok ? '' : 'is-bad' }, r.p.photos[0] ? h('img', { src: photoSrc(r.p.photos[0]), alt: '' }) : null, h('div', {}, h('a', { href: `#/mall/i/${encodeURIComponent(r.id)}` }, raw(r.p.name)), r.key ? h('small', {}, raw(r.key)) : null, r.ok ? null : h('small', { class: 'ml-bad' }, r.stock ? `${r.stock}개만 남았어요` : '품절이에요'), h('b', { class: 'num' }, fmtWon(r.sum)),

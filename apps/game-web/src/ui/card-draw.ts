@@ -1,17 +1,18 @@
 /** 카드·포스터 그리기. 화면에 보이는 것과 저장한 그림이 같도록 둘 다 이 함수로 그린다. 모두 기기 안에서만 돈다 */
 import { LETTER_FACES } from './font.ts';
+import { chip, LUX, lux, METALS, paint, type Lux } from './card-lux.ts';
 
-export const SIZES = { card: ['카드', 1080, 1350], square: ['정사각', 1080, 1080], story: ['세로 화면', 1080, 1920], a4: ['A4 포스터', 1240, 1754] } as const;
+export const SIZES = { card: ['카드', 1080, 1350], wallet: ['멤버십 카드', 1080, 680], square: ['정사각', 1080, 1080], story: ['세로 화면', 1080, 1920], a4: ['A4 포스터', 1240, 1754] } as const;
 export type Size = keyof typeof SIZES;
-export const LAYOUTS = { top: '그림 위', mid: '그림 가운데', poster: '포스터', full: '사진 가득' } as const;
+export const LAYOUTS = { top: '그림 위', mid: '그림 가운데', poster: '포스터', full: '사진 가득', pass: '멤버십' } as const;
 export type Layout = keyof typeof LAYOUTS;
 export const SHAPES = { round: '둥근 네모', rect: '네모', circle: '동그라미', heart: '하트', arch: '아치', cut: '사람만' } as const;
 export type Shape = keyof typeof SHAPES;
 export type Face = keyof typeof LETTER_FACES;
-export type Deco = 'none' | 'confetti' | 'snow' | 'petals' | 'rays' | 'frame' | 'dots' | 'hearts' | 'leaves' | 'stripe';
-export const DECOS: Record<Deco, string> = { none: '없음', confetti: '종이 가루', snow: '눈', petals: '꽃잎', rays: '햇살', frame: '테두리', dots: '물방울', hearts: '하트', leaves: '잎', stripe: '줄무늬' };
-/** 배경: 두 색 또는 public/bg-photos의 번호(CC0) */
-export type Bg = { a: string; b: string } | { photo: string };
+export type Deco = 'none' | 'confetti' | 'snow' | 'petals' | 'rays' | 'frame' | 'dots' | 'hearts' | 'leaves' | 'stripe' | Lux;
+export const DECOS: Record<Deco, string> = { none: '없음', confetti: '종이 가루', snow: '눈', petals: '꽃잎', rays: '햇살', frame: '테두리', dots: '물방울', hearts: '하트', leaves: '잎', stripe: '줄무늬', ...LUX };
+/** 배경: 두 색 또는 public/bg-photos의 번호(출처는 credits.json). light는 밝은 사진이라 어두운 막을 깔지 않는다 */
+export type Bg = { a: string; b: string } | { photo: string; light?: true };
 export interface Sticker { id: number; pic: string; x: number; y: number; size: number; rot: number }
 export interface CardState { size: Size; layout: Layout; bg: Bg; deco: Deco; art: string; shape: Shape; zoom: number; px: number; py: number; title: string; body: string; date: string; place: string; face: Face; ink: string; point: string; big: number; stickers: Sticker[] }
 export interface Pics { photo: HTMLCanvasElement | null; cut: HTMLCanvasElement | null; get(src: string): HTMLImageElement | null }
@@ -23,7 +24,7 @@ export const artSrc = (n: string) => `./greet/${n}.svg`, bgSrc = (n: string) => 
 /** 이 상태를 그리는 데 필요한 그림 주소 */
 export const needs = (s: CardState, photo: boolean) => [isPhoto(s.bg) ? bgSrc(s.bg.photo) : '', s.art && !photo ? artSrc(s.art) : '', ...s.stickers.map((k) => picSrc(k.pic))].filter(Boolean);
 /** 바탕이 어두운지: 사진 바탕과 사진 가득은 위에 어두운 막을 깔아 늘 밝은 글자가 읽힌다 */
-export const onDark = (s: CardState, photo: boolean) => isPhoto(s.bg) || (s.layout === 'full' && photo);
+export const onDark = (s: CardState, photo: boolean) => (isPhoto(s.bg) && !s.bg.light) || (s.layout === 'full' && photo);
 
 /** 줄바꿈: 낱말 사이에서 나누고, 한 낱말이 너무 길면 글자에서 나눈다 */
 export function wrap(width: (t: string) => number, text: string, max: number): string[] {
@@ -70,14 +71,14 @@ function deco(g: G, kind: Deco, W: number, H: number, point: string, ink: string
 export function drawCard(g: G, s: CardState, p: Pics): Box {
   const [, W, H] = SIZES[s.size], weight = LETTER_FACES[s.face][2], pad = W * .085, wide = W - pad * 2, gap = W * .034;
   const shot = s.shape === 'cut' ? p.cut ?? p.photo : p.photo, full = s.layout === 'full' && !!p.photo, art = !p.photo && s.art ? p.get(artSrc(s.art)) : null, poster = s.layout === 'poster', left = poster, dark = onDark(s, !!p.photo);
-  const ink = dark ? 'white' : s.ink; g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.textBaseline = 'alphabetic';
+  const ink = dark && !METALS[s.ink] ? 'white' : paint(g, s.ink, W, H); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.textBaseline = 'alphabetic';
   // 바탕
   let bgPic: HTMLImageElement | null = null;
   if (full) cover(g, p.photo!, p.photo!.width, p.photo!.height, { x: 0, y: 0, w: W, h: H }, s.zoom, s.px, s.py);
-  else if (isPhoto(s.bg)) { bgPic = p.get(bgSrc(s.bg.photo)); g.fillStyle = 'hsl(220 10% 30%)'; g.fillRect(0, 0, W, H); if (bgPic) cover(g, bgPic, bgPic.naturalWidth, bgPic.naturalHeight, { x: 0, y: 0, w: W, h: H }); g.fillStyle = 'rgb(0 0 0 / .38)'; g.fillRect(0, 0, W, H); }
+  else if (isPhoto(s.bg)) { bgPic = p.get(bgSrc(s.bg.photo)); g.fillStyle = 'hsl(220 10% 30%)'; g.fillRect(0, 0, W, H); if (bgPic) cover(g, bgPic, bgPic.naturalWidth, bgPic.naturalHeight, { x: 0, y: 0, w: W, h: H }); g.fillStyle = s.bg.light ? 'rgb(255 255 255 / .5)' : 'rgb(0 0 0 / .38)'; g.fillRect(0, 0, W, H); }
   else { const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, s.bg.a); f.addColorStop(1, s.bg.b); g.fillStyle = f; g.fillRect(0, 0, W, H); }
   if (full) { const f = g.createLinearGradient(0, H * .35, 0, H); f.addColorStop(0, 'rgb(0 0 0 / 0)'); f.addColorStop(.6, 'rgb(0 0 0 / .6)'); f.addColorStop(1, 'rgb(0 0 0 / .8)'); g.fillStyle = f; g.fillRect(0, H * .35, W, H * .65); }
-  if (!art || s.layout !== 'top') deco(g, s.deco, W, H, s.point, ink);
+  if (!art || s.layout !== 'top') { if (Object.hasOwn(LUX, s.deco)) lux(g, s.deco as Lux, W, H, METALS[s.point] ? paint(g, s.point, W, H) : METALS[s.ink] ? ink : s.point); else deco(g, s.deco, W, H, s.point, typeof ink === 'string' ? ink : METALS[s.ink]![1]!); }
 
   // 글: 자리가 모자라면 조금씩 줄인다
   const font = (size: number, w: number) => { g.font = `${w} ${size}px ${LETTER_FACES[s.face][1]}`; }, lines = (t: string, size: number, w: number) => { font(size, w); return t.trim() ? wrap((x) => g.measureText(x).width, t.trim(), wide) : []; };
@@ -88,7 +89,7 @@ export function drawCard(g: G, s: CardState, p: Pics): Box {
     th = t.length * ts * 1.2; bh = b.length * bs * 1.55; fh = f.length ? f.length * fs * 1.5 + (poster ? gap * 2 : 0) : 0; const used = pad * (poster && f.length ? 1 : 2) + th + bh + fh + gap * ((t.length ? 1 : 0) + (b.length ? 1 : 0) + (f.length ? 1 : 0) + 1); pic = H - used;
     if (pic >= floor) break; k *= .92;
   }
-  const put = (list: string[], size: number, w: number, step: number, y: number, color: string) => { font(size, w); g.fillStyle = color; g.textAlign = left ? 'left' : 'center'; if (dark) { g.shadowColor = 'rgb(0 0 0 / .45)'; g.shadowBlur = W * .012; } list.forEach((x, i) => g.fillText(x, left ? pad : W / 2, y + size * .95 + i * size * step)); g.shadowBlur = 0; return y + list.length * size * step + (list.length ? gap : 0); };
+  const put = (list: string[], size: number, w: number, step: number, y: number, color: string | CanvasGradient) => { font(size, w); g.fillStyle = color; g.textAlign = left ? 'left' : 'center'; if (dark) { g.shadowColor = 'rgb(0 0 0 / .45)'; g.shadowBlur = W * .012; } list.forEach((x, i) => g.fillText(x, left ? pad : W / 2, y + size * .95 + i * size * step)); g.shadowBlur = 0; return y + list.length * size * step + (list.length ? gap : 0); };
   const title = (y: number) => put(t, ts, weight, 1.2, y, ink), body = (y: number) => put(b, bs, bodyW, 1.55, y, ink);
   const info = (y: number) => put(f, fs, s.face === 'app' ? 600 : weight, 1.5, y, ink);
   let spot: Box = { x: 0, y: 0, w: W, h: H };
@@ -102,7 +103,13 @@ export function drawCard(g: G, s: CardState, p: Pics): Box {
     g.save(); path(g, s.shape, spot); g.clip(); cover(g, shot, shot.width, shot.height, spot, s.zoom, s.px, s.py); g.restore();
   };
   const tall = Math.max(0, pic);
-  if (full) { let y = H - pad - (th + bh + fh + gap * ((t.length && (b.length || f.length) ? 1 : 0) + (b.length && f.length ? 1 : 0))); y = title(y); y = body(y); info(y); }
+  if (s.layout === 'pass') {
+    const u = Math.min(W, H * 1.6), x = W * .085, by = H - H * .115, stamps = s.deco === 'stamps', at = (t: string, size: number, w: number, y: number, right = false) => { font(size, w); g.textAlign = right ? 'right' : 'left'; g.fillStyle = ink; if (dark) { g.shadowColor = 'rgb(0 0 0 / .45)'; g.shadowBlur = W * .012; } g.fillText(t, right ? W - x : x, y, W * .83); g.shadowBlur = 0; };
+    let size = u * .082 * s.big / 100 * grow, l = lines(s.title, size, weight); while (l.length > 2 && size > u * .03) l = lines(s.title, size *= .9, weight); l.forEach((v, i) => at(v, size, weight, H * .19 + i * size * 1.18)); const below = H * .19 + (l.length - 1) * size * 1.18;
+    const small = u * .034 * grow; lines(s.body, small, 400).slice(0, stamps ? 1 : 3).forEach((v, i) => at(v, small, 400, below + small * 1.9 + i * small * 1.5));
+    if (shot) { const w = u * .2; spot = { x: W - x - w, y: H * .11, w, h: w }; g.save(); path(g, s.shape === 'heart' ? 'heart' : s.shape === 'circle' ? 'circle' : 'round', spot); g.clip(); cover(g, shot, shot.width, shot.height, spot, s.zoom, s.px, s.py); g.restore(); } else if (!stamps) chip(g, W - x - u * .105, H * .12, u * .105, paint(g, METALS[s.point] ? s.point : METALS[s.ink] ? s.ink : 'silver', W, H));
+    if (s.date.trim()) at(s.date.trim(), u * .04, 600, by); if (s.place.trim()) at(s.place.trim(), u * .034, 600, by, true);
+  } else if (full) { let y = H - pad - (th + bh + fh + gap * ((t.length && (b.length || f.length) ? 1 : 0) + (b.length && f.length ? 1 : 0))); y = title(y); y = body(y); info(y); }
   else if (poster) {
     let y = title(pad); y = body(y); if (hasPic) picture(y, H - y - gap - (f.length ? fh : pad - gap));
     if (f.length) { g.fillStyle = s.point; g.fillRect(0, H - fh, W, fh); const keep = g.shadowBlur; g.shadowBlur = 0; font(fs, s.face === 'app' ? 600 : weight); g.fillStyle = 'hsl(0 0% 7%)'; g.textAlign = 'left'; f.forEach((x, i) => g.fillText(x, pad, H - fh + gap + fs * .98 + i * fs * 1.5)); g.shadowBlur = keep; }

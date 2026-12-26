@@ -3,6 +3,7 @@ import { h, raw, toast, tr, locale } from '../ui/dom.ts';
 import { saveFile } from '../ui/app-shell.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg, readQr } from '../ui/qr.ts';
+import { holdScreen } from '../ui/wake-lock.ts';
 import { txnId } from '../talk/session.ts';
 import { stateOf, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
@@ -51,7 +52,7 @@ export function punchBox(x: Ctx, code: string, used: () => void): HTMLElement {
 /** 매장에 켜 두는 화면. 30초마다 QR을 바꾸고, 찍은 사람의 기록을 확인해 준다 */
 function storeScreen(x: Ctx) {
   const codes: { code: string; at: number }[] = [], seen = new Set<string>(), box = h('div', { class: 'wk-qr' }), log = h('p', { role: 'status' }, '찍으면 여기에 이름이 나와요.');
-  let busy = false, lock: { release(): Promise<void> } | null = null;
+  let busy = false;
   const tick = async () => {
     const now = Date.now();
     if (!codes.length || now - codes[0]!.at >= QR_MS) {
@@ -69,10 +70,9 @@ function storeScreen(x: Ctx) {
       }
     } catch { /* 연결이 끊겼으면 다음 차례에 다시 확인한다 */ } finally { busy = false; }
   };
-  const timer = setInterval(() => void tick(), 2000);
-  openModal(h('section', { class: 'sheet club' }, h('h2', {}, '출퇴근 QR'), box, log, note('이 화면을 켜 둔 동안만 확인돼요. 매장 태블릿이나 컴퓨터에 켜 두세요.')), { label: '출퇴근 QR', onClose: () => { clearInterval(timer); void lock?.release(); } });
+  const timer = setInterval(() => void tick(), 2000), release = holdScreen();
+  openModal(h('section', { class: 'sheet club' }, h('h2', {}, '출퇴근 QR'), box, log, note('이 화면을 켜 둔 동안만 확인돼요. 매장 태블릿이나 컴퓨터에 켜 두세요.')), { label: '출퇴근 QR', onClose: () => { clearInterval(timer); release(); } });
   void tick();
-  void (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
 }
 
 function planForm(x: Ctx) {

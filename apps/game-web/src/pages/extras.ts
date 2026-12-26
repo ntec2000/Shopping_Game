@@ -1,3 +1,4 @@
+import { memCard, pointFlow, skinPicker } from '../ui/mem-card.ts';
 import { shownNum } from '../ui/shown.ts';
 import { blank } from '../ui/blank.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
@@ -165,10 +166,12 @@ export const stampQrPage = (code: string) => page('매장 도장', async (el) =>
   el.replaceChildren(sheet('sq-h', store.name, null, h('p', {}, '방문 도장을 하루 1개 받을 수 있어요.'),
     claimBtn('도장 받기', false, () => stampNow(store.id, code, () => { location.hash = '#/stamps'; }))));
 });
-export const stampsPage = () => page('단골 스탬프', async (el, reload) => {
+/** 멤버십 카드: 카드 한 장, 바로 쓰는 단추 둘, 단골 도장, 적립과 사용, 카드 모양 고르기 */
+export const stampsPage = () => page('멤버십 카드', async (el, reload) => {
   const [v, cat] = await Promise.all([api.stamps(), loadStores()]);
   const name = (id: string) => cat.stores.find((s) => s.id === id)?.name ?? id;
   el.replaceChildren(
+    memCard([], false), h('div', { class: 'mc-acts' }, h('a', { class: 'btn', href: '#/perks' }, '포인트 더 받기'), h('a', { class: 'btn btn--ghost', href: '#/exchange' }, '할인권 바꾸기')),
     v.shops ? sheet('sp-m', '쇼핑몰 가게 도장', v.shops.length ? h('span', { class: 'muted num' }, `가게 ${v.shops.length}곳`) : null,
       v.shops.length ? h('ul', { class: 'stp-cards' }, ...v.shops.map((s) => shopCard(s, v, reload))) : h('p', { class: 'muted' }, '아직 도장이 없어요. 쇼핑몰에서 주문하고 상품을 받으면 저절로 찍혀요.'),
       h('p', { class: 'muted' }, `가게마다 하루 1개, 1,000원부터 세요. ${v.goal}개를 모으면 누구나 ${fmtNum(v.points)}P를 받아요. 취소하거나 반품하면 도장도 빠져요.`),
@@ -177,18 +180,18 @@ export const stampsPage = () => page('단골 스탬프', async (el, reload) => {
       v.stores.length ? h('ul', { class: 'stp-list' }, ...v.stores.map((s) => h('li', {}, h('a', { href: `#/store/${s.storeId}` }, name(s.storeId)), h('span', { class: 'num' }, `${s.stamps}/${v.goal}`), stampRow(s.stamps, v.goal))))
         : h('p', { class: 'muted' }, v.qr ? '매장 계산대의 도장 QR을 찍으면 하루 1개 받아요.' : '매장 화면에서 하루 1번 스탬프를 찍을 수 있어요.')),
     sheet('sp-a', '스탬프 찍을 매장 고르기', null, h('div', { class: 'strip' }, ...cat.stores.slice(0, 20).map((s) => h('a', { class: 'chip', href: `#/store/${s.id}` }, s.name)))),
+    pointFlow(), sheet('mc-h', '카드 모양', h('span', { class: 'muted' }, '이 기기에 저장돼요'), skinPicker()),
     h('p', { class: 'notice' }, `동네 매장 스탬프예요. 하루에 한 매장 1개, ${v.goal}개를 모으면 ${fmtNum(v.points)}P를 받아요.`));
 });
 
 /** 톡 앱의 내 지갑: 큰 잔액 카드 한 장, 그 아래 바로 가기. 충전과 송금은 없다 */
 async function myWallet(coupons: number) {
-  await Promise.all([import('../donate.css'), import('../home.css')]); const none = () => null;
-  const [sum, gifts, emo, give] = await Promise.all([api.summary(), featureOn('talkgift') ? api.raw<{ rows: { sent: boolean; status: string }[] }>('GET', '/v1/talk-gifts').catch(none) : null,
+  await import('../donate.css'); const none = () => null;
+  const [gifts, emo, give] = await Promise.all([featureOn('talkgift') ? api.raw<{ rows: { sent: boolean; status: string }[] }>('GET', '/v1/talk-gifts').catch(none) : null,
     import('../talk/emoticon.ts').then((x) => x.loadShop()).catch(none), featureOn('donate') ? api.raw<{ total: number }>('GET', '/v1/donations').catch(none) : null]);
   const tile = (href: string, name: string, ic: () => SVGElement, value = '') => routeOn(href) ? h('a', { href }, h('i', { 'aria-hidden': 'true' }, ic()), h('span', {}, name), value ? h('b', { class: 'num' }, value) : null) : null;
   const waiting = gifts ? gifts.rows.filter((g) => !g.sent && g.status === 'waiting').length : 0;
-  return h('div', {}, h('section', { class: 'pcard pcard--w', 'aria-label': '내 지갑' }, h('div', { class: 'pcard__top' }, h('h2', {}, '까까바톡 포인트'), h('a', { class: 'pcard__all', href: '#/history' }, '내역 모두 보기')),
-    h('p', { class: 'pcard__pts num' }, `${fmtNum(sum.points)}P`), h('dl', {}, h('div', {}, h('dt', {}, '바꾼 할인권'), h('dd', { class: 'num' }, `${fmtNum(coupons)}장`)))),
+  return h('div', {}, memCard([['바꾼 할인권', `${fmtNum(coupons)}장`]]), h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '내역 모두 보기'),
   h('nav', { class: 'mw', 'aria-label': '포인트 모으기' }, h('h2', {}, '포인트 모으기'), tile('#/perks', '더 받기', icPlay), tile('#/missions', '오늘의 미션', icList), tile('#/play', '게임', icGame), tile('#/points', '포인트 안내', icFlag)),
   h('nav', { class: 'mw', 'aria-label': '포인트 쓰기' }, h('h2', {}, '포인트 쓰기'), tile('#/exchange', '할인권 바꾸기', icSlip), gifts ? tile('#/gifts', '선물함', icGift, waiting ? `${fmtNum(waiting)}개` : '') : null,
     emo ? tile('#/emoticons', '이모티콘', icChat, `${fmtNum(emo.owned.length)}세트`) : null, give ? tile('#/donate', '기부와 응원', icFriends, give.total ? `${fmtNum(give.total)}P` : '') : null));

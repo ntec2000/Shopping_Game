@@ -9,7 +9,7 @@
 html.kd .talk-row:not(.btn):active { transform: none; }
 
 /* 기울기: 손가락을 따라가고, 떼면 제자리로. 위아래로 미는 것은 화면 넘기기 그대로 */
-:is(.pcard, .mr-card) { touch-action: pan-y pinch-zoom; transition: transform .32s var(--glide); }
-:is(.pcard, .mr-card).is-lean { transition-duration: .12s; }
+:is(.mc, .mr-card) { touch-action: pan-y pinch-zoom; transition: transform .32s var(--glide); }
+:is(.mc, .mr-card).is-lean { transition-duration: .12s; }
 
-@media (prefers-reduced-motion: reduce) { .is-wave { background-image: none !important; } :is(.pcard, .mr-card) { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .is-wave { background-image: none !important; } :is(.mc, .mr-card) { transform: none !important; } }

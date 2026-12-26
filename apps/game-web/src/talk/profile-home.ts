@@ -99,13 +99,13 @@ export function makeSheet(c: MatrixClient) {
     h('h3', { class: 'ph-make__h' }, '새로 만들기'), h('div', {}, row('user-round', '아바타 만들기', '3D, 2D, 사진 같은 가상 인물', () => openAvatar(c)), row('palette', '그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar(save))), row('cat', '동물 캐릭터', '기기 안에서 바로', () => pickCharacter(save))),
     h('p', { class: 'ph-make__note' }, 'AI 그림과 영상은 준비를 마치면 여기에 더해져요.')), { label: '프로필 꾸미기' });
 }
-/** 준비된 배경 사진: CC0·퍼블릭 도메인만 (public/bg-photos/credits.json에 출처) */
+/** 준비된 배경 사진: CC0·퍼블릭 도메인과 Unsplash 라이선스만 (public/bg-photos/credits.json에 출처) */
 async function stockBg(pick: (b: Blob) => Promise<void>) {
   const list = await fetch('./bg-photos/credits.json').then((r) => r.json() as Promise<{ f: string; cat: string; title: string; by: string; license: string }[]>).catch(() => null);
   if (!list) return toast('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.', 'err');
   const note = h('small', { class: 'muted' }, '사진을 누르면 출처가 보이고, 한 번 더 누르면 배경이 돼요.'); let sel = '';
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '준비된 배경 사진'), note, h('div', { class: 'ph-stock' }, ...list.map((x) => h('button', { type: 'button', 'aria-label': `${x.cat} ${x.title}`, onclick: async () => {
-    if (sel !== x.f) { sel = x.f; set(note, `${x.title || x.cat} · ${x.by || '작가 미상'} · ${x.license === 'pdm' ? '퍼블릭 도메인' : 'CC0'}`); return; }
+    if (sel !== x.f) { sel = x.f; set(note, `${x.title || x.cat} · ${x.by || '작가 미상'} · ${x.license === 'pdm' ? '퍼블릭 도메인' : x.license === 'cc0' ? 'CC0' : x.license}`); return; }
     try { await pick(await (await fetch(`./bg-photos/${x.f}.webp`)).blob()); m.close(); } catch (e) { toast(message(e), 'err'); }
   } }, h('img', { src: `./bg-photos/${x.f}.webp`, alt: '', loading: 'lazy' }))))), { label: '준비된 배경 사진' });
 }

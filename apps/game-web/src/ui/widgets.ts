@@ -2,6 +2,7 @@
 import { client } from '../talk/session.ts';
 import { deskInfo } from '../talk/desk.ts';
 import { emoji3d } from './emoji3d.ts';
+import { memCard } from './mem-card.ts';
 import { menuIcon } from './menu-icon.ts';
 import { h, locale, raw, set, toast, tr, type Child } from './dom.ts';
 import { routeOn } from './features.ts';
@@ -78,8 +79,8 @@ const EMPTY: Record<string, string> = { dday: '기념일을 넣어 보세요', b
 /** 안에 단추나 링크가 따로 있어 칸 전체를 링크로 만들지 않는 위젯 */
 const OPEN = ['board', 'news', 'games', 'ad', 'memo'];
 
-function card(id: string, again: () => void): HTMLElement {
-  const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide ? ' is-wide' : ''}`, head = h('span', { class: 'wgt-h' }, menuIcon(w.e, 18), h('span', {}, w.name));
+function card(id: string, again: () => void, fill = false): HTMLElement {
+  const w = WIDGETS[id]!, box = h('span', { class: 'wgt-b' }, h('small', {}, '불러오는 중')), cls = `wgt wgt-${id}${w.wide || fill ? ' is-wide' : w.tall ? ' is-tall' : ''}`, head = h('span', { class: 'wgt-h' }, menuIcon(w.e, 18), h('span', {}, w.name));
   void FILL[id]!(box).then((c) => set(box, ...(c.some(Boolean) ? c : [h('small', {}, EMPTY[id] ?? '아직 없어요')])), () => set(box, h('small', {}, client ? '잠시 뒤에 다시 보여 드릴게요' : '로그인하면 보여요')));
   if (id === 'memo') return h('button', { type: 'button', class: cls, onclick: () => editMemo(again) }, head, box);
   return OPEN.includes(id) || !w.to ? h('div', { class: cls }, head, box) : h('a', { class: cls, href: w.to }, head, box);
@@ -101,14 +102,14 @@ export function widgetPicker(on: readonly string[], all: readonly string[]): { e
 
 /** 화면에 놓는 위젯 묶음. 아무것도 고르지 않았으면 고르기 단추만 */
 export function widgetBoard(at: Screen): HTMLElement {
-  const el = h('section', { class: 'wgs', 'aria-label': '내 위젯' }); let admin: Plan | null = null;
+  const el = h('section', { class: 'wgs', 'aria-label': '내 위젯' }); let admin: Plan | null = null; const pass = at === 'home' && TALK ? memCard() : null;
   const usable = (id: string) => { const to = WIDGETS[id]!.to; return !to || routeOn(to); };
   let last = '', seen = false; // 다른 기기에서 바꾼 것이 뒤늦게 오면 다시 그린다
   const off = () => { removeEventListener('kkb-talk', sync); removeEventListener('hashchange', left); };
   const sync = () => { if (!el.isConnected && seen) return off(); lift(); if (JSON.stringify(mine()) !== last) draw(); };
   const left = () => { setTimeout(() => { if (!el.isConnected) off(); }, 1000); }; // 다른 화면으로 가면 그만 듣는다
   addEventListener('kkb-talk', sync); addEventListener('hashchange', left);
-  const draw = () => { seen ||= el.isConnected; lift(); last = JSON.stringify(mine()); const l = shown(at, admin, mine()).filter(usable); set(el, h('div', { class: 'wgs-h' }, h('h2', {}, '내 위젯'), h('button', { type: 'button', class: 'wgs-edit', onclick: edit }, lucide('sliders-horizontal'), h('span', {}, '위젯 고르기'))), l.length ? h('div', { class: 'wgs-g' }, ...l.map((id) => card(id, draw))) : null); };
+  const draw = () => { seen ||= el.isConnected; lift(); last = JSON.stringify(mine()); const l = shown(at, admin, mine()).filter(usable), low = l.filter((id) => !WIDGETS[id]!.wide && !WIDGETS[id]!.tall), odd = low.length % 2 ? low.at(-1) : ''; set(el, pass, h('div', { class: 'wgs-h' }, h('h2', {}, '내 위젯'), h('button', { type: 'button', class: 'wgs-edit', onclick: edit }, lucide('sliders-horizontal'), h('span', {}, '위젯 고르기'))), l.length ? h('div', { class: 'wgs-g' }, ...l.map((id) => card(id, draw, id === odd))) : null); };
   const edit = () => {
     const before = shown(at, admin, mine()), p = widgetPicker(before, pool(admin).filter(usable)); let reset = false;
     const keep = (l: string[] | undefined) => { const now = { ...mine() }; if (l) now[at] = l; else delete now[at]; put(KEY, Object.keys(now).length ? JSON.stringify(now) : ''); if (client) put(DIRTY, client.session.userId); failed = 0; upload(); draw(); };

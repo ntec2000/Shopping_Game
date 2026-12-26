@@ -6,7 +6,7 @@
 import './duel.css';
 import { fmtNum, h, toast, tr } from '../../ui/dom.ts';
 import { lucide } from '../../ui/lucide.ts';
-import { btn, note, sleep, type GameCtx } from '../kit.ts';
+import { later, btn, note, sleep, type GameCtx } from '../kit.ts';
 import ART from './art.json' with { type: 'json' };
 import { CARD, DATA, at, deckOk, general, isGen, moves, play, spots, start, targets, think, unit, type CardDef, type Move, type State, type Unit } from './engine.ts';
 import { KIND, cardText } from './text.ts';
@@ -127,9 +127,9 @@ export function run(c: GameCtx, wins: (win: boolean | null) => number) {
 
     /* 판 위 그림은 카드마다 하나씩 두고 자리와 숫자만 바꾼다 */
     const on = new Map<number, { el: HTMLElement; body: HTMLElement; sp: ReturnType<typeof sprite>; a: HTMLElement; hp: HTMLElement; last: number }>();
-    const pop = (el: HTMLElement, text: string, good: boolean) => { const f = h('i', { class: `cd-pop num${good ? ' is-good' : ''}` }, text); el.append(f); setTimeout(() => f.remove(), 900); };
+    const pop = (el: HTMLElement, text: string, good: boolean) => { const f = h('i', { class: `cd-pop num${good ? ' is-good' : ''}` }, text); el.append(f); later(c, () => f.remove(), 900); };
     function sync() {
-      for (const [i, v] of on) if (!unit(s, i)) { on.delete(i); if (v.last > 0) pop(v.el, `-${v.last}`, false); v.el.classList.add('is-dead'); setTimeout(() => v.el.remove(), 450); }
+      for (const [i, v] of on) if (!unit(s, i)) { on.delete(i); if (v.last > 0) pop(v.el, `-${v.last}`, false); v.el.classList.add('is-dead'); later(c, () => v.el.remove(), 450); }
       for (const u of s.u) {
         let v = on.get(u.i);
         if (!v) {
@@ -189,7 +189,7 @@ export function run(c: GameCtx, wins: (win: boolean | null) => number) {
       const a = mv[0] === 'a' && unit(s, mv[1]), b = mv[0] === 'a' && unit(s, mv[2]); if (!a || !b) return;
       const v = on.get(a.i)!; v.sp.attack(); c.sfx('hit'); if (calm()) return;
       const far = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) > 1, k = far ? 12 : 45;
-      v.body.animate([{ transform: 'none' }, { transform: `translate(${Math.sign(b.x - a.x) * k}%, ${Math.sign(b.y - a.y) * k}%)`, offset: .5 }, { transform: 'none' }], { duration: 420, easing: 'ease-in-out' }); await sleep(230);
+      v.body.animate([{ transform: 'none' }, { transform: `translate(${Math.sign(b.x - a.x) * k}%, ${Math.sign(b.y - a.y) * k}%)`, offset: .5 }, { transform: 'none' }], { duration: 420, easing: 'ease-in-out' }); await sleep(230, c);
     }
     async function doMove(mv: Move) { await strike(mv); if (gone) return; play(s, mv); if (mv[0] === 'p' || mv[0] === 'r') c.sfx('flip'); else if (mv[0] === 'm') c.sfx('tap'); }
     /** 내 수를 두고, 차례가 넘어가면 컴퓨터가 이어서 둔다 */
@@ -200,10 +200,10 @@ export function run(c: GameCtx, wins: (win: boolean | null) => number) {
       await foeTurn();
     }
     async function foeTurn() {
-      if (s.p === 1 && s.win === -1) { say.textContent = tr('상대가 두는 중…'); paint(); await sleep(500); }
+      if (s.p === 1 && s.win === -1) { say.textContent = tr('상대가 두는 중…'); paint(); await sleep(500, c); }
       while (s.p === 1 && s.win === -1 && !gone) {
         const mv = think(s, level), k = mv[0] === 'p' ? CARD.get(s.hand[1]![mv[1]]!)! : null; if (k) { say.textContent = `${tr('상대가 낸 카드')}: ${tr(k.n)}`; info = { c: k }; }
-        await doMove(mv); if (gone) return; paint(); if (mv[0] !== 'e') await sleep(calm() ? 500 : 750);
+        await doMove(mv); if (gone) return; paint(); if (mv[0] !== 'e') await sleep(calm() ? 500 : 750, c);
       }
       if (gone) return;
       if (s.win !== -1) return void over();
@@ -214,9 +214,9 @@ export function run(c: GameCtx, wins: (win: boolean | null) => number) {
       say.textContent = tr(win ? '이겼어요!' : win === null ? '비겼어요' : '졌어요');
       if (judged) void api.raw<{ credited: number; balance: number }>('POST', '/v1/activity/duel-finish', { kind, foe, level, rule, deck, moves: log })
         .then(async (r) => { if (r.credited > 0) { toast(`활동 포인트 ${fmtNum(r.credited)}P`); void (await import('../../ui/shell.ts')).refreshPoints(r.balance); } }).catch(() => {}); // 포인트를 못 받아도 결과는 보인다
-      await sleep(1100); if (!gone) c.end(wins(win), say.textContent, serverOn);
+      await sleep(1100, c); if (!gone) c.end(wins(win), say.textContent, serverOn);
     }
-    paint(); await sleep(300); if (gone) return;
+    paint(); await sleep(300, c); if (gone) return;
     toast(s.p === 0 ? '내가 먼저 해요' : '상대가 먼저 해요'); c.stage.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); await foeTurn();
   }
   ready();

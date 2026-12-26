@@ -74,6 +74,7 @@ export function world(c: GameCtx, label: string, opt: { fov?: number; aspect?: n
   };
   c.onDispose(() => { env.dispose(); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); free(scene); });
   let timer = 0, last = '';
+  c.onDispose(() => clearTimeout(timer));
   return {
     scene, camera, renderer, el, cv, sun, hud,
     msg(t) { note.textContent = tr(t); note.classList.add('is-on'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('is-on'), 1600); },

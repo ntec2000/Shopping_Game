@@ -18,7 +18,7 @@ html.kd .k .pill { min-height: 36px; padding-block: 0; border-radius: 999px; bac
 /* 칸: 그림자 없이 얇은 선. 칸 안에 칸을 다시 띄우지 않고 줄로 나눈다 */
 html.kd .k .main :is(.sheet, .d-sheet, .d-card, .club-panel, .set-list, .lcard, .dm):not(.d-me) { border: 0; box-shadow: var(--shadow-1); }
 html.kd .k .main .sheet { margin: 0 0 12px; padding: 20px; } html.kd .k .main .sheet > .sheet__head { margin: 0 0 12px; padding: 0; } html.kd .k .main .sheet > .sheet__head h2 { margin: 0; }
-html.kd .k .main :is(.k-adv, .pcard, .talk-new-btn, .ml-put) { box-shadow: none; } html.kd .k .main .ml-put { box-shadow: 0 0 0 1px var(--line); }
+html.kd .k .main :is(.k-adv, .talk-new-btn, .ml-put) { box-shadow: none; } html.kd .k .main .ml-put { box-shadow: 0 0 0 1px var(--line); }
 html.kd .k .main .dm-list { gap: 0; } html.kd .k .main .dm-list > li { padding: 10px 0; border-radius: 0; background: none; box-shadow: none; } html.kd .k .main .dm-list > li + li { border-top: 1px solid var(--line); }
 html.kd .k .main .dm-ic { width: 40px; height: 40px; background: none; box-shadow: none; }
 html.kd .k .main .ms-list { gap: 0; } html.kd .k .main .ms-list > li { padding: 14px 0; border-radius: 0; background: none; } html.kd .k .main .ms-list > li + li { border-top: 1px solid var(--line); }

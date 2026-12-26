@@ -5,7 +5,7 @@
 import '../../strat.css';
 import { h, svg, tr, prefersReducedMotion, type Child } from '../../ui/dom.ts';
 import { updateGameRecord } from '../storage.ts';
-import { btn, sleep, type GameCtx } from '../kit.ts';
+import { later, btn, sleep, type GameCtx } from '../kit.ts';
 import { play, replay, type Base, type Hex, type Move, type Rules, type Side } from './core.ts';
 import { think, type Level } from './think.ts';
 import { finishPlay, startPlay } from './proof.ts';
@@ -240,14 +240,14 @@ export function openBoard(id: string, c: GameCtx) {
       const win = s.win === 2 ? null : s.win === g.me, key = `kkb-gx-w-${id}`, [n] = win === null ? [0] : updateGameRecord(() => localStorage.getItem(key), (v) => localStorage.setItem(key, v), win);
       say.textContent = tr(win === null ? '비겼어요' : win ? '이겼어요!' : '이번에는 졌어요'); c.sfx(win ? 'win' : win === null ? 'tap' : 'lose');
       const p = r.score(s), line = k.sides ? (s.win === 0 ? '탐정이 그림자를 잡았어요' : '그림자가 끝까지 달아났어요') : `${p[g.me]} : ${p[1 - g.me]}`;
-      setTimeout(() => { if (!gone) c.end(n, `${tr(win === null ? '비겼어요' : win ? '이겼어요!' : '이번에는 졌어요')}\n${tr(line)}`, true); }, 1400);
+      later(c, () => { if (!gone) c.end(n, `${tr(win === null ? '비겼어요' : win ? '이겼어요!' : '이번에는 졌어요')}\n${tr(line)}`, true); }, 1400);
       void finishPlay(id, g.sid, g.log).catch(() => {}); // 포인트를 못 받아도 결과는 보인다
     };
     const go = (m: Move) => { if (busy || over || s.turn !== g.me) return; if (put(m)) { paint(); void foe(); } };
     const foe = async () => {
       if (over || s.turn === g.me) return;
       busy = true; say.textContent = tr('컴퓨터가 생각 중…'); paint();
-      while (!over && s.turn !== g.me) { const [m] = await Promise.all([think(r, s, g.level, () => !gone), sleep(prefersReducedMotion() ? 250 : 550)]); if (gone || !m) return; put(m); busy = !over && s.turn !== g.me; paint(); }
+      while (!over && s.turn !== g.me) { const [m] = await Promise.all([think(r, s, g.level, () => !gone), sleep(prefersReducedMotion() ? 250 : 550, c)]); if (gone || !m) return; put(m); busy = !over && s.turn !== g.me; paint(); }
     };
     c.stage.replaceChildren(bar, say, board, help); paint(); void foe();
   };

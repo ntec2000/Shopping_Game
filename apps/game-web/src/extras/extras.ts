@@ -2,7 +2,7 @@
 export const MISSIONS: Record<string, [name: string, href: string]> = {
   attendance: ['출석 체크하기', '#/'], video: ['영상 1개 보기', '#/videos'], quiz: ['상식 퀴즈 맞히기', '#/trivia'],
   mini: ['1분 게임 성공하기', '#/play'], roulette: ['매장 룰렛 돌리기', '#/roulette'], fortune: ['오늘의 운세 보기', '#/fortune'],
-  game: ['경매 게임 하기', '#/game'], live: ['실시간 경매 입찰하기', '#/live'], gift: ['선물 상자 열기', '#/fun'],
+  game: ['경매 게임 하기', '#/game'], live: ['실시간 경매 입찰하기', '#/live'], gift: ['선물 상자 열기', '#/roulette'],
 };
 export const MISSION_BONUS = 300, INVITE_POINTS = 500, INVITE_MAX = 30, STAMP_GOAL = 10, STAMP_POINTS = 1000, HEALTH_POINTS = 100, HEALTH_MIN = 3;
 

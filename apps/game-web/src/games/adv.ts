@@ -4,7 +4,7 @@
  */
 import { APP_FONT } from '../ui/font.ts';
 import { h, tr } from '../ui/dom.ts';
-import { btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
+import { later, btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, unit: string, better: 'high' | 'low', run: (c: GameCtx) => void): GameDef => ({ id, cat: 'adv', name, desc, art, unit, better, run });
 const hud = () => { const el = h('div', { class: 'gx-hud num' }); return { el, set: (...kv: [string, string | number][]) => el.replaceChildren(...kv.map(([k, v]) => h('span', {}, k, ' ', h('b', {}, String(v))))) }; };
@@ -102,7 +102,7 @@ const mines = G('mines', '지뢰 찾기', '숫자를 보고 지뢰를 피해 칸
     const b = h('button', { type: 'button', class: `gx-mc${s?.o ? ' is-o' : ''}${s?.o && s.m ? ' is-boom' : ''}`, 'data-n': s?.o ? String(s.n) : '', 'aria-label': `${Math.floor(i / N) + 1}줄 ${i % N + 1}칸, ${s?.f ? '깃발' : s?.o ? (s.m ? '지뢰' : `주변 지뢰 ${s.n}개`) : '닫힘'}` }, s?.f ? '🚩' : s?.o ? (s.m ? '💣' : s.n || '') : '');
     b.addEventListener('click', () => { if (done) return; if (first) { init(i); first = false; t0 = performance.now(); }
       const s2 = grid[i]!; if (flag) { if (!s2.o) { s2.f = !s2.f; c.sfx('tap'); } paint(); return; }
-      if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); setTimeout(() => c.end(0, '지뢰를 밟았어요'), 900); return; }
+      if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); later(c, () => c.end(0, '지뢰를 밟았어요'), 900); return; }
       open(i); c.sfx('flip'); paint(); if (opened === N * N - M) { done = true; c.end(Math.round((performance.now() - t0) / 100) / 10); } });
     return b; }));
   const fb = btn('🚩 깃발 꽂기: 꺼짐', 'btn btn--line btn--block', () => { flag = !flag; fb.textContent = tr(`🚩 깃발 꽂기: ${flag ? '켜짐' : '꺼짐'}`); fb.setAttribute('aria-pressed', String(flag)); });
@@ -191,8 +191,8 @@ const gems = G('gems', '보석 맞추기', '이웃 보석을 바꿔 3개 이상 
   while (runs().size) b = b.map(() => rand(6));
   const paint = () => box.replaceChildren(...b.map((v, i) => { const e = h('button', { type: 'button', class: `gx-gem${i === sel ? ' is-sel' : ''}`, 'aria-label': `보석 ${i + 1}` }, h('i', {})); (e.firstChild as HTMLElement).style.background = v >= 0 ? GEM[v]! : 'transparent';
     e.addEventListener('click', () => tap(i)); return e; }));
-  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise((r) => setTimeout(r, 180));
-      for (let x = 0; x < N; x++) { const col = [] as number[]; for (let y = N - 1; y >= 0; y--) if (b[y * N + x]! >= 0) col.push(b[y * N + x]!); for (let y = N - 1, k = 0; y >= 0; y--, k++) b[y * N + x] = col[k] ?? rand(6); } paint(); await new Promise((r) => setTimeout(r, 140)); } busy = false; };
+  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise<void>((r) => later(c, r, 180));
+      for (let x = 0; x < N; x++) { const col = [] as number[]; for (let y = N - 1; y >= 0; y--) if (b[y * N + x]! >= 0) col.push(b[y * N + x]!); for (let y = N - 1, k = 0; y >= 0; y--, k++) b[y * N + x] = col[k] ?? rand(6); } paint(); await new Promise<void>((r) => later(c, r, 140)); } busy = false; };
   const tap = (i: number) => { if (busy || left <= 0) return; if (sel < 0) { sel = i; c.sfx('tap'); paint(); return; }
     const a = sel; sel = -1; const adj = Math.abs(a - i) === N || (Math.abs(a - i) === 1 && Math.floor(a / N) === Math.floor(i / N));
     if (!adj) { sel = i; paint(); return; } [b[a], b[i]] = [b[i]!, b[a]!];

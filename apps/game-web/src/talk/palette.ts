@@ -28,7 +28,7 @@ export function palette(bg: string, ac: string, card = '', ink = '', wash6 = '',
     '--t-ink': one, '--t-ink-2': ink2, '--t-ink-3': ink3, '--t-surface': surface, '--t-surface-2': sub, '--t-line': line, '--t-lime-ink': one,
   };
   if (dark) Object.assign(vars, { '--deep': box, '--hot': accentInk, '--red': accentInk, '--on-hot': BLACK, '--live': accentInk, '--edge': 'rgb(255 255 255 / .06)', '--danger': accentInk,
-    '--chart-1': '#ffffff', '--chart-2': '#a8c43a', '--chart-3': '#d8f34e', '--chart-4': '#b0b0b0', '--chart-5': '#eef7c4', '--chart-6': '#7a7a7a' });
+    '--chart-1': '#ffffff', '--chart-2': mix(ac, DEEP, .25), '--chart-3': ac, '--chart-4': '#b0b0b0', '--chart-5': mix(ac, WHITE, .6), '--chart-6': '#7a7a7a' });
   else if (soft6) Object.assign(vars, { '--deep': box, '--chart-1': one, '--chart-2': mid6 || ac, '--chart-3': soft6, '--chart-4': ink3, '--chart-5': c5 || ac, '--chart-6': c6 || mix(one, surface, 0.7) });
   return { vars, dark, fixed: (!!card && surface !== card.toLowerCase()) || (!!ink && one !== ink.toLowerCase()) };
 }

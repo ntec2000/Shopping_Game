@@ -21,6 +21,7 @@ import { MINI } from '../games/mini.ts';
 import { OPEN, OPEN_TAGS } from '../games/open.ts';
 import { best, saveBest, type Cat, type GameDef } from '../games/kit.ts';
 import { addRecent, recentIds } from '../games/recent.ts';
+import { gameSession } from '../games/session.ts';
 
 import { emoji3d } from '../ui/emoji3d.ts';
 import { findItem } from '../menu/catalog.ts';
@@ -77,7 +78,7 @@ export function loungePage(): Page {
   if (!CATS.some(([k]) => k === tab)) tab = 'all';
   const body = h('div', {});
   let tag = '';
-  let inner: Page | null = null;
+  let inner: Page | null = null, disposed = false, turn = 0;
   const search = h('input', { class: 'inp game-search', type: 'search', 'aria-label': '게임 검색', placeholder: '게임 이름이나 설명으로 검색', autocomplete: 'off' });
   search.addEventListener('input', () => paint());
   const tabs = h('div', { class: 'lx-tabs', role: 'group', 'aria-label': '게임 종류' }, ...CATS.map(([k, name]) => {
@@ -87,9 +88,11 @@ export function loungePage(): Page {
   }));
   const tagRow = () => h('div', { class: 'lx-tabs og-tags', role: 'group', 'aria-label': '공개 게임 갈래' }, ...['', ...OPEN_TAGS].map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tag), onclick: () => { tag = t; play('tap'); paint(); } }, t || '전부')));
   function paint() {
+    if (disposed) return;
+    const my = ++turn;
     inner?.dispose?.(); inner = null;
     search.hidden = tab === 'point';
-    if (tab === 'point') { body.replaceChildren(h('p', { class: 'muted' }, '불러오는 중…')); void import('./play.ts').then((m) => { if (tab !== 'point') return; inner = m.playHubPage(); body.replaceChildren(inner.el); }); return; }
+    if (tab === 'point') { body.replaceChildren(h('p', { class: 'muted' }, '불러오는 중…')); void import('./play.ts').then((m) => { if (disposed || my !== turn) return; inner = m.playHubPage(); body.replaceChildren(inner.el); }).catch(() => { if (!disposed && my === turn) body.replaceChildren(h('button', { type: 'button', class: 'btn', onclick: paint }, '불러오지 못했어요. 다시 시도')); }); return; }
     const q = search.value.trim().toLocaleLowerCase('ko');
     const cats = (tab === 'all' ? ['mini', 'open', '3d', 'adv', 'world', 'strat', 'board'] : [tab]) as Cat[];
     const sections = cats.map((ct) => {
@@ -118,7 +121,7 @@ export function loungePage(): Page {
     recent.length ? h('section', { class: 'sheet', 'aria-labelledby': 'recent-games-title' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'recent-games-title' }, '최근 즐긴 게임')), h('div', { class: 'gx-tiles' }, ...recent.map(card)), h('p', { class: 'muted' }, '이 기기에만 저장돼요.')) : null,
     h('div', { id: 'game-categories' }),
     tabs, search, body);
-  return { el, title: '게임', dispose: () => inner?.dispose?.() };
+  return { el, title: '게임', dispose: () => { disposed = true; turn++; inner?.dispose?.(); } };
 }
 
 export function gamePage(id: string): Page {
@@ -127,18 +130,15 @@ export function gamePage(id: string): Page {
   if (!g) return { title: '게임', el: h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '게임을 찾을 수 없어요'), h('p', {}, '목록에서 다른 게임을 골라 주세요.'), h('a', { class: 'btn', href: '#/play' }, '게임 목록 보기')) };
   rememberGame(g.id);
   const el = h('div', { class: 'gx-play' });
-  let fns: (() => void)[] = [];
-  const stop = () => { fns.forEach((f) => f()); fns = []; };
+  let stop = () => {};
   const start = () => {
     stop();
     const stage = h('div', { class: 'gx-stage' });
     el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
       pays(g) ? todayBadge(`game:${g.id}`) : null, g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
-    const quiet = g.cat === '3d' || g.cat === 'adv' || g.cat === 'mini' || g.cat === 'world' ? drive(stage) : () => {}; fns.push(quiet); // 움직이는 게임만 북장단
-    g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
-      end(score, text, judged) {
-        quiet(); const board = g.cat === 'board' || g.cat === 'strat';
+    const session = gameSession(stage, (score, text, judged) => {
+        const board = g.cat === 'board' || g.cat === 'strat';
         if (pays(g) && !judged) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임과 화투는 적립하지 않는다
         const nb = !board && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
@@ -147,8 +147,11 @@ export function gamePage(id: string): Page {
           text?.includes('\n') ? h('p', {}, text.split('\n')[1]) : null, h('p', { class: 'muted' }, board ? `통산 ${score}승` : nb ? '새 최고 기록이에요!' : text ?? `최고 기록 ${best(g.id)}${g.unit}`),
           again, h('a', { class: 'btn btn--line btn--block', href: `#/play?tab=${g.cat}`, role: 'button' }, '다른 게임'));
         stage.append(over); again.focus();
-      } });
+      }, play);
+    stop = session.dispose;
+    session.ctx.onDispose(g.cat === '3d' || g.cat === 'adv' || g.cat === 'mini' || g.cat === 'world' ? drive(stage) : () => {});
+    try { g.run(session.ctx); } catch (e) { stop(); throw e; }
   };
   start();
-  return { el, title: g.name, dispose: stop };
+  return { el, title: g.name, dispose: () => stop() };
 }

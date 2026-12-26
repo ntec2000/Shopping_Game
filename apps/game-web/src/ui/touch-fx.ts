@@ -9,7 +9,7 @@ const WAVE = ':is(.talk-row, .talk-item, .set-row, .d-row, .me__link):not(.btn)'
 /** 조용한 곳: 하단 메뉴, 대화방, 글쓰기, 일하는 중인 줄 */
 const QUIET = '.tabbar, .talk-log, .talk-send, .rich, [data-st], :disabled, [aria-disabled=true]';
 /** 기우는 카드. 한 화면에 한 장뿐인 큰 카드만 */
-const TILT = '.pcard, .mr-card';
+const TILT = '.mc, .mr-card';
 const PRESS = 'a, button, label, input, select, textarea, summary';
 const KEY = 'kkb-tilt', MAX = 6, WAVE_MS = 420, WAIT_MS = 60;
 

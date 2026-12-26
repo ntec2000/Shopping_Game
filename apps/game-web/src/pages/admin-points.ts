@@ -34,9 +34,14 @@ const ROWS: [Key, string, string][] = [
   ['kkbcoupon.allDayPoints', '할인권 교환 하루 전체 한도', '모든 회원을 합친 하루 교환 포인트. 0은 전체 한도 없음'],
 ];
 
+export type AskTicket = () => Promise<string>;
+/** 새 서버는 2단계 인증 표를 요구하고 옛 서버는 표를 모른다. 먼저 그대로 보내고, 표를 달라고 할 때만 받아서 다시 보낸다 */
+export async function savePolicy(values: Record<string, number | null>, ticket: AskTicket, send = (b: object) => api.raw('POST', '/v1/mall/review/points-policy', b)) {
+  try { await send({ values }); } catch (e) { if ((e as { code?: string }).code !== 'TICKET_REQUIRED') throw e; await send({ values, ticket: await ticket() }); }
+}
 const rankKey = (k: string) => { const m = /^rank\.(at|bonus)\.(\d+)$/.exec(k); return m ? `${tr(RANKS[Number(m[2])]?.[0] ?? k)} ${tr(m[1] === 'at' ? '진급 기준' : '축하 포인트')}` : null; };
 /** 계급별 진급 기준과 축하 포인트 표. '모든 설정' 화면에 둔다 */
-export function rankSheet(owner: boolean): HTMLElement {
+export function rankSheet(owner: boolean, ticket: AskTicket): HTMLElement {
   const box = h('section', { class: 'sheet', hidden: true });
   const load = () => void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
     const keys = v.keys as Record<string, { min: number; max: number }>, vals = v.values as Record<string, number | null>, cells: { k: string; num: HTMLInputElement }[] = [];
@@ -49,7 +54,7 @@ export function rankSheet(owner: boolean): HTMLElement {
         actBtn('계급 표 저장', 'btn--block', async () => {
           const values: Record<string, number> = {};
           for (const x of cells) { const n = Number(x.num.value); if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', rankKey(x.k)!)); values[x.k] = n; }
-          await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
+          await savePolicy(values, ticket); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
         })] : []));
     box.hidden = false;
   }, () => {});
@@ -60,7 +65,7 @@ const say = (v: number | null) => v === null ? tr('한도 없음') : v.toLocaleS
 const history = (log: NonNullable<View['log']>) => h('details', { class: 'ap-log' }, h('summary', {}, '바꾼 기록'), log.length ? h('ul', {}, ...log.map((x) => h('li', {}, h('b', {}, raw(x.by)), ' ', h('small', { class: 'muted num' }, raw(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))),
   ...x.diff.map((d) => h('div', { class: 'num' }, rankKey(d.key) ?? tr(ROWS.find(([k]) => k === d.key)?.[1] ?? d.key), ': ', raw(`${say(d.from)} → ${say(d.to)}`)))))) : h('p', { class: 'muted' }, '아직 바꾼 기록이 없어요.'));
 
-export function pointsSheet(owner: boolean): HTMLElement {
+export function pointsSheet(owner: boolean, ticket: AskTicket): HTMLElement {
   const box = h('section', { class: 'sheet' }, h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '불러오는 중'));
   const load = () => void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
     const inputs = ROWS.filter(([k]) => v.keys[k]).map(([k, name, help]) => {
@@ -80,7 +85,7 @@ export function pointsSheet(owner: boolean): HTMLElement {
         if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', tr(x.name)));
         values[x.k] = n;
       }
-      await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
+      await savePolicy(values, ticket); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
     }) : h('p', { class: 'muted' }, '포인트 설정은 총관리자만 바꿀 수 있어요.');
     box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), save, ...(v.log ? [history(v.log)] : []));
   }, () => { box.replaceChildren(h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '쇼핑 서버에 아직 포인트 설정이 없어요. 서버를 올린 뒤에 보여요.')); });

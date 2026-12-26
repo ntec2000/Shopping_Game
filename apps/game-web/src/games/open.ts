@@ -19,6 +19,7 @@ const pic = (g: OpenGame) => `open-games/${g.id}.webp?v=${g.v}`;
 const how = (g: OpenGame) => h('ul', { class: 'og-how' }, ...g.how.map((t) => h('li', {}, h('span', {}, t))));
 
 function openGame(g: OpenGame, c: GameCtx) {
+  if (document.querySelector('.og-play')) return; // 두 번 눌러도 한 판만 연다
   const src = `open-games/${g.id}.html?v=${g.v}`;
   const frame = h('iframe', { title: g.name, sandbox: 'allow-scripts', allow: 'autoplay; gyroscope; accelerometer; gamepad', name: JSON.stringify({ save: load(g.id) }), src });
   const wait = h('p', { class: 'og-wait', role: 'status' }, h('img', { src: pic(g), alt: '' }), h('span', {}, `불러오는 중… (${g.mb}MB)`));
@@ -29,10 +30,10 @@ function openGame(g: OpenGame, c: GameCtx) {
   const box = h('div', { class: `og-play${g.land ? ' is-land' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': g.name },
     h('div', { class: 'og-bar' }, h('b', {}, g.name), h('button', { type: 'button', onclick: () => { help.hidden = !help.hidden; } }, '방법'), sound, end), h('div', { class: 'og-box' }, frame, wait, help));
   // 막히거나 파일이 없으면 빈 칸 대신 알린다. 브라우저는 막힌 칸에도 load를 보내므로 따로 확인한다
-  let bad = false; const fail = () => { bad = true; clearTimeout(timer); frame.remove(); sound.remove(); if (!wait.isConnected) box.lastElementChild!.append(wait); wait.lastChild!.textContent = tr('이 게임은 업데이트 중이에요. 다른 게임을 먼저 즐겨 주세요.'); };
+  let bad = false; const fail = () => { if (closed) return; bad = true; clearTimeout(timer); frame.remove(); sound.remove(); if (!wait.isConnected) box.lastElementChild!.append(wait); wait.lastChild!.textContent = tr('이 게임은 업데이트 중이에요. 다른 게임을 먼저 즐겨 주세요.'); };
   const blocked = (e: SecurityPolicyViolationEvent) => { if (e.effectiveDirective === 'frame-src') fail(); };
   document.addEventListener('securitypolicyviolation', blocked); void fetch(src, { method: 'HEAD' }).then((r) => { if (r.status === 404 || r.status === 403) fail(); }, () => { /* 인터넷이 끊긴 때는 저장된 게임이 열릴 수 있다 */ });
-  const ready = () => { if (bad) return; wait.remove(); clearTimeout(timer); frame.focus(); };
+  const ready = () => { if (bad || closed) return; wait.remove(); clearTimeout(timer); frame.focus(); };
   timer = window.setTimeout(() => { if (!closed) wait.lastChild!.textContent = '인터넷이 느려요. 조금만 더 기다려 주세요.'; }, 15_000);
   frame.addEventListener('load', () => { window.setTimeout(ready, 300); });
   const msg = (e: MessageEvent) => {

@@ -21,7 +21,7 @@ class HttpErr extends Error { status: number; code: string; constructor(status: 
 
 async function req<T = J>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (method === 'POST') { headers['X-KG-Admin'] = '1'; headers['Content-Type'] = 'application/json'; }
+  if (method === 'POST') { headers['X-KG-Admin'] = '1'; headers['Idempotency-Key'] = crypto.randomUUID(); headers['Content-Type'] = 'application/json'; }
   let res: Response;
   try {
     res = await fetch(`${BASE}/v1/admin/${path}`, { method, headers, credentials: 'include', cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });

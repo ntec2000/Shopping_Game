@@ -2,7 +2,7 @@
  * 묶은 공개 게임의 화면용 목록(src/games/open-list.ts)과 출처 표(docs/OPEN-GAMES-LIST.md)를 games.json에서 만든다.
  * 쓰는 법: node scripts/open-games/list.mjs   (pack.mjs 뒤에, 파일과 그림이 모두 있어야 목록에 들어간다)
  */
-import { createHash } from 'node:crypto';
+import { gameVersion } from './version.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -12,7 +12,8 @@ const has = (g) => ['html', 'webp', 'txt'].every((e) => fs.existsSync(path.join(
 const by = (g) => g.by || g.repo.split('/')[0];
 const rows = games.filter(has).map((g) => {
   const b = fs.readFileSync(path.join(dir, `${g.id}.html`));
-  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc, how: g.how, by: by(g), license: g.license, mb: Math.max(0.1, Math.round(b.length / 1e5) / 10), v: createHash('sha256').update(b).update(fs.readFileSync(path.join(dir, `${g.id}.webp`))).digest('hex').slice(0, 8), ...(g.land ? { land: true } : {}) };
+  const size = Buffer.byteLength(b.toString().replaceAll('\r\n', '\n'));
+  return { id: g.id, name: g.name, tag: g.tag, desc: g.desc, how: g.how, by: by(g), license: g.license, mb: Math.max(0.1, Math.round(size / 1e5) / 10), v: gameVersion(b, fs.readFileSync(path.join(dir, `${g.id}.webp`))), ...(g.land ? { land: true } : {}) };
 });
 const q = (v) => JSON.stringify(v).replace(/"((?:[^"\\]|\\.)*)"/g, (_, s) => `'${s.replaceAll('\\"', '"').replaceAll("'", "\\'")}'`);
 fs.writeFileSync(path.join(app, 'src/games/open-list.ts'), `/** 자동으로 만든 파일: scripts/open-games/list.mjs. 직접 고치지 말고 games.json을 고친다. */

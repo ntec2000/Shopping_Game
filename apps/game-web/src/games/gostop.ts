@@ -103,7 +103,7 @@ function run(c: GameCtx, modes: [HwatuId, string, string][]) {
   /** 사람 차례가 올 때까지 컴퓨터가 둔다 */
   async function robots(r: number, now: Table) {
     while (now.winner === null && (now.ask ?? now.turn) !== 0) {
-      await sleep(now.ask === null ? 850 : 700); if (gone(r)) return; const who = now.ask ?? now.turn;
+      await sleep(now.ask === null ? 850 : 700, c); if (gone(r)) return; const who = now.ask ?? now.turn;
       if (now.ask !== null) { const go = now.autoAnswer(); c.sfx(go ? 'go' : 'gong', now.seats[who]!.go); say.textContent = `${tr(now.names[who]!)}: ${tr(now.dir.said[go ? 0 : 1])}`; } else { const did = show(now, () => now.auto()); say.textContent = told(who, did, now) || tr(now.turn === 0 ? '내 차례예요.' : '컴퓨터가 두는 중이에요.'); }
       draw();
     }

@@ -18,15 +18,15 @@ export function loading(n = 3) {
   return h('div', { class: 'pg-wait', 'aria-busy': 'true', 'aria-label': '불러오는 중' }, ...Array.from({ length: n }, () => h('div', { class: 'skeleton' })));
 }
 
-export function retryView(onRetry: () => void) {
+export function retryView(onRetry: () => void, e?: unknown) {
   if (TALK && !savedTalkSession()) return h('div', { class: 'empty' }, // 까까바톡: 로그인 전에는 연결 문제가 아니다
     h('h2', {}, '톡에 로그인하면 이용할 수 있어요'),
     h('p', {}, '포인트와 할인권은 톡 계정에 모여요.'),
     h('a', { class: 'btn', href: '#/talk' }, '로그인하기'));
-  if (TALK && shopGate.closed) return h('div', { class: 'empty' },
+  if (TALK && (shopGate.closed || (e as ApiFailure | undefined)?.status === 404)) return h('div', { class: 'empty' },
     h('h2', {}, '업데이트 중이에요'),
-    h('p', {}, '조금 뒤에 다시 이용해 주세요. 톡에서 여는 가게와 동네 장터는 지금도 쓸 수 있어요.'),
-    h('a', { class: 'btn', href: '#/shops' }, '가게 톡 열기'), ' ', h('a', { class: 'btn btn--ghost', href: '#/market-talk' }, '동네 장터 열기'));
+    h('p', {}, '조금 뒤에 다시 이용해 주세요.'),
+    h('a', { class: 'btn', href: '#/shops' }, '가게 톡 열기'));
   return h('div', { class: 'empty', role: 'alert' },
     h('h2', {}, '정보를 불러오지 못했어요'),
     h('p', {}, '네트워크 연결을 확인한 뒤 다시 시도하세요.'),

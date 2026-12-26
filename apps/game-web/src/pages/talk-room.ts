@@ -69,6 +69,7 @@ const toLang = () => { const l = lang().slice(0, 2); return ['ko', 'en', 'ja', '
 /** 그림 글자 1~3개만 보낸 글은 말풍선 없이 크게 */
 const BIG = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?){1,3}$/u;
 /** 접어 둔 공지 / 프로필 사진을 권한 때 (이 기기) */
+import { foldedPins } from '../talk/folded-pins.ts';
 const FOLDED = 'kkb-pin-fold';
 const topicOf = (r: Room) => { const t = stateOf(r, 'm.room.topic').topic; return typeof t === 'string' ? t.slice(0, 200) : ''; };
 
@@ -344,7 +345,7 @@ export function roomPage(id: string): Page {
   const paintPick = () => { pickBar.classList.toggle('is-del', deleting); pickedN.textContent = tr(`${picked?.size ?? 0}개 골랐어요`); };
   const askBar = h('button', { class: 'talk-care inv-bar', type: 'button', onclick: () => void import('../talk/invite.ts').then((x) => { const c = client, r = c?.rooms.get(id); if (c && r) x.openAsking(c, r); }) });
   const topText = h('button', { class: 'talk-notice__t', type: 'button' }), topNext = h('button', { class: 'talk-notice__n num', type: 'button', 'aria-label': '다음 공지', onclick: () => { pinAt++; paint(); } });
-  const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old: string[] = []; try { old = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; } catch { /* 처음 */ } const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });
+  const topFold = h('button', { class: 'talk-notice__x', type: 'button', onclick: () => { let old = foldedPins(); const on = pins.every((x) => old.includes(x)); old = old.filter((x) => !pins.includes(x)); try { localStorage.setItem(FOLDED, JSON.stringify((on ? old : [...pins, ...old]).slice(0, 200))); } catch { toast('이 기기에 저장하지 못했어요.', 'err'); } paint(); } });
   const top = h('div', { class: 'talk-notice', role: 'region', 'aria-label': '공지' }, topText, topNext, topFold); let pins: string[] = [], pinAt = 0;
    let bar: Bar | null = null, deskRow: DeskBar | null = null;
   let strange: HTMLElement | undefined;
@@ -495,7 +496,7 @@ export function roomPage(id: string): Page {
     if (pins[0] !== newestPin) pinAt = 0; // 새 공지부터 보인다
     top.hidden = !pins.length;
     if (pins.length) {
-      let folded = false; try { const off = JSON.parse(localStorage.getItem(FOLDED) ?? '[]') as string[]; folded = pins.every((x) => off.includes(x)); } catch { /* 펴 둔다 */ } // 새 공지가 오르면 다시 펴진다
+      const off = foldedPins(), folded = pins.every((x) => off.includes(x)); // 새 공지가 오르면 다시 펴진다
       const i = pinAt % pins.length, said = pins[i]!; top.classList.toggle('is-folded', folded);
       topText.textContent = folded ? '📢' : `📢 ${byId.get(said)?.body ?? tr('공지 보기')}`; topText.setAttribute('aria-label', folded ? tr('공지 펴기') : topText.textContent); topText.onclick = () => { if (folded) topFold.click(); else jump(said); };
       topNext.hidden = folded || pins.length < 2; topNext.textContent = `${i + 1}/${pins.length}`; topFold.hidden = folded; set(topFold, icClose()); topFold.setAttribute('aria-label', tr('공지 접기'));

@@ -1,6 +1,6 @@
 /** 골목 식당 화면. 모두 단추라 키보드와 화면 읽기로도 할 수 있다 */
 import { h, tr } from '../../ui/dom.ts';
-import { loop, type GameCtx } from '../kit.ts';
+import { later, loop, type GameCtx } from '../kit.ts';
 import { board, caller, intro, pic } from './ui.ts';
 import { Cook, DISHES, FIRES, HOLD, MISSES, NAME, SEATS, TIME, TOPS } from './cook-rules.ts';
 
@@ -18,7 +18,7 @@ function open(c: GameCtx) {
   const s = new Cook(), hud = board(['점수', '낸 그릇', '놓친 손님']), { el: word, say } = caller(c); let done = false;
   const no = (el: HTMLElement) => { c.sfx('wrong'); el.classList.remove('is-no'); void el.offsetWidth; el.classList.add('is-no'); };
   const act = (el: HTMLElement, ok: boolean, sound: 'tap' | 'flip' | 'whoosh' = 'tap') => { if (ok) c.sfx(sound); else no(el); paint(); };
-  const seats = Array.from({ length: SEATS }, (_, i) => { const x = cell('ark-guest', () => { if (!s.guests[i]) return; if (!s.serve(i)) no(x.el); else { const p = h('span', { class: 'ark-gain num', 'aria-hidden': 'true' }, `+${s.gain}`); slots[i]!.append(p); setTimeout(() => p.remove(), 900); } paint(); }); return x; });
+  const seats = Array.from({ length: SEATS }, (_, i) => { const x = cell('ark-guest', () => { if (!s.guests[i]) return; if (!s.serve(i)) no(x.el); else { const p = h('span', { class: 'ark-gain num', 'aria-hidden': 'true' }, `+${s.gain}`); slots[i]!.append(p); later(c, () => p.remove(), 900); } paint(); }); return x; });
   const slots = seats.map((x) => h('div', { class: 'ark-seat' }, x.el));
   const fires = Array.from({ length: FIRES }, (_, i) => { const x = cell('ark-fire', () => { if (s.state(i) === 'empty') return; if (s.state(i) === 'done' && s.plate) say('접시를 먼저 비워 주세요'); act(x.el, s.take(i), 'flip'); }); return x; });
   const plate = h('div', { class: 'ark-plate', role: 'status' }), bin = h('button', { type: 'button', class: 'btn btn--ghost ark-bin' }, '비우기'); bin.addEventListener('click', () => act(bin, s.clear(), 'whoosh'));

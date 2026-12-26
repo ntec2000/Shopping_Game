@@ -23,7 +23,7 @@ const ROWS: Record<string, Row> = {
   video: ['영상 끝까지 보기', '#/videos', '영상마다 한 번'], videoAd: ['영상 광고 보기', '#/video-ads', '광고마다 한 번'], adView: ['대화 속 광고 끝까지 보기', '#/talk', '광고마다 하루 한 번'],
   health: ['건강 체크', '#/health'], 'evt.profile': ['프로필 완성하기', '#/profile', '처음 한 번'], invite: ['친구 초대', '#/invite', '친구가 가입하면 둘 다'], stamp: ['단골 도장판 채우기', '#/stamps', '한 판을 채울 때마다'], puzzle: ['조각 9개 모으기', '#/perks', '출석한 날 조각 하나'],
 };
-const EVENT_TO: Partial<Record<EventKind, string>> = { friend: '#/friends', chonAsk: '#/story', chon: '#/story', join: '#/club', call: '#/talk', greet: '#/anniv', photo: '#/photos', air: '#/onair', plan: '#/calendar', test: '#/type16', sing: '#/sing', walk: '#/steps', sleep: '#/health', play: '#/fun' };
+const EVENT_TO: Partial<Record<EventKind, string>> = { friend: '#/friends', chonAsk: '#/story', chon: '#/story', join: '#/club', call: '#/talk', greet: '#/anniv', photo: '#/photos', air: '#/onair', plan: '#/calendar', test: '#/type16', sing: '#/sing', walk: '#/steps', sleep: '#/health', play: '#/face-play' };
 /** 모르는 id(서버가 먼저 새로워졌을 때)는 null: 보이지 않는다 */
 export function rowOf(id: string): Row | null {
   if (Object.hasOwn(ROWS, id)) return ROWS[id]!;

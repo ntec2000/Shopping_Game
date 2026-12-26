@@ -23,7 +23,20 @@ export interface GameDef { id: string; cat: Cat; name: string; desc: string; art
 export const rand = (n: number) => Math.floor(Math.random() * n);
 export const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
 export const btn = (text: string, cls = 'btn', on?: () => void) => { const b = h('button', { class: cls, type: 'button' }, text); if (on) b.addEventListener('click', on); return b; };
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const delays = new WeakMap<GameCtx, { active: boolean; timers: Set<number> }>();
+/** 한 판의 대기는 한 묶음으로 관리해 나가기·다시 하기 때 모두 취소한다. */
+export function later(c: GameCtx, run: () => void, ms: number) {
+  let group = delays.get(c);
+  if (!group) {
+    group = { active: true, timers: new Set() }; delays.set(c, group);
+    const own = group;
+    c.onDispose(() => { own.active = false; own.timers.forEach(clearTimeout); own.timers.clear(); });
+  }
+  if (!group.active) return;
+  const own = group, id = window.setTimeout(() => { own.timers.delete(id); if (own.active) run(); }, ms);
+  own.timers.add(id);
+}
+export const sleep = (ms: number, c: GameCtx) => new Promise<void>((r) => later(c, r, ms));
 
 /** 선명한 캔버스 (CSS 크기 w×h, 기기 배율 반영) */
 export function canvas(w: number, hgt: number, label: string) {
@@ -36,9 +49,9 @@ export function canvas(w: number, hgt: number, label: string) {
 /** requestAnimationFrame 반복 (dt 초). 화면이 숨으면 멈춘다 */
 export function loop(c: GameCtx, f: (dt: number) => boolean | void) {
   let raf = 0, last = 0, on = true;
-  const fr = (t: number) => { if (!on) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (f(dt) === false) { on = false; return; } raf = requestAnimationFrame(fr); };
-  raf = requestAnimationFrame(fr);
-  const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); last = 0; } else if (on) raf = requestAnimationFrame(fr); };
+  const fr = (t: number) => { raf = 0; if (!on || document.hidden) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (f(dt) === false) { on = false; return; } if (on && !document.hidden) raf = requestAnimationFrame(fr); };
+  const vis = () => { cancelAnimationFrame(raf); raf = 0; last = 0; if (on && !document.hidden) raf = requestAnimationFrame(fr); };
+  vis();
   document.addEventListener('visibilitychange', vis);
   c.onDispose(() => { on = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); });
 }

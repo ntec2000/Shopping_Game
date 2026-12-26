@@ -11,6 +11,7 @@ import { saveFile } from '../ui/app-shell.ts';
 import { mediaName } from '../talk/media-name.ts';
 import { actBtn, client, message, talkPage } from '../talk/session.ts';
 import { artSrc, bgSrc, DECOS, drawCard, LAYOUTS, needs, picSrc, SHAPES, SIZES, type Bg, type Box, type CardState, type Deco, type Face, type Layout, type Pics, type Shape, type Size } from '../ui/card-draw.ts';
+import { METALS } from '../ui/card-lux.ts';
 import { CLIPS, fromTpl, GROUPS, INKS, PAPERS, TPLS, type Tpl } from '../ui/card-tpl.ts';
 
 const store = new Map<string, HTMLImageElement>();
@@ -20,13 +21,13 @@ const ready = async (s: CardState, photo = false) => { loadPostFonts(); const [,
 function render(cv: HTMLCanvasElement, s: CardState, p: Pics, width: number): Box { const [, W, H] = SIZES[s.size], k = width / W; const w = Math.round(width), hh = Math.round(H * k); if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } const g = cv.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); return drawCard(g, s, p); }
 const none: Pics = { photo: null, cut: null, get };
 /** 작은 견본. 보일 때 그린다 */
-const thumb = (t: Tpl, run: () => void, on = false) => { const cv = h('canvas', { width: 216, height: 270 }), b = h('button', { type: 'button', class: 'cm-tpl', 'aria-pressed': String(on), onclick: run }, cv, h('span', {}, t.name)); const io = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; io.disconnect(); const s = fromTpl(t, tr, true); void ready(s).then(() => render(cv, s, none, 216)); }, { rootMargin: '200px' }); io.observe(b); return b; };
+const thumb = (t: Tpl, run: () => void, on = false) => { const cv = h('canvas', { width: 216, height: 270 }), b = h('button', { type: 'button', class: `cm-tpl${t.size === 'wallet' ? ' cm-tpl--w' : ''}`, 'aria-pressed': String(on), onclick: run }, cv, h('span', {}, t.name)); const io = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; io.disconnect(); const s = fromTpl(t, tr, true); void ready(s).then(() => render(cv, s, none, 216)); }, { rootMargin: '200px' }); io.observe(b); return b; };
 
 async function picture(f: Blob): Promise<HTMLCanvasElement> { const b = await createImageBitmap(f), k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = h('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) }); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); b.close(); return c; }
 const TABS: [string, string, LucideName][] = [['tpl', '틀', 'layout-grid'], ['bg', '바탕', 'palette'], ['photo', '사진', 'images'], ['text', '글', 'type'], ['clip', '그림', 'sticker'], ['size', '크기', 'maximize']];
 
 /** 만들기 화면. done이 있으면 만든 그림을 그쪽으로 넘기고, 없으면 저장·공유·보내기를 고른다 */
-export function openCardMaker(done?: (f: File) => void, start: Tpl = TPLS[2]!) {
+export function openCardMaker(done?: (f: File) => void, start: Tpl = TPLS[0]!) {
   let s = fromTpl(start, tr), tpl = start, tab = 'tpl', group: string = start.group, on = 0, frame = 0, n = 100, spot: Box = { x: 0, y: 0, w: 1, h: 1 }, touched = false; const pics: { photo: HTMLCanvasElement | null; cut: HTMLCanvasElement | null; get: Pics['get'] } = { photo: null, cut: null, get };
   const cv = h('canvas', { role: 'img', 'aria-label': '만드는 카드' }), panel = h('div', { class: 'pe-panel' });
   const paint = () => {
@@ -37,7 +38,7 @@ export function openCardMaker(done?: (f: File) => void, start: Tpl = TPLS[2]!) {
   const row = (label: string, ...kids: (HTMLElement | null)[]) => h('div', { class: 'pe-row', role: 'group', 'aria-label': label }, ...kids);
   const chip = (label: string, pressed: boolean, run: () => void, pic?: LucideName) => h('button', { type: 'button', class: 'pe-chip', 'aria-pressed': String(pressed), onclick: () => { run(); draw(); fresh(); } }, pic ? lucide(pic) : null, label);
   const slide = (label: string, min: number, max: number, value: number, put: (v: number) => void) => { const o = h('output', {}, String(value)), i = h('input', { type: 'range', min, max, value: String(value), 'aria-label': label, oninput: () => { o.textContent = i.value; put(Number(i.value)); touched = true; soon(); } }); return h('label', { class: 'pe-slide' }, h('span', {}, label), i, o); };
-  const swatch = (label: string, css: string, pressed: boolean, run: () => void) => { const b = h('button', { type: 'button', class: 'cm-sw', 'aria-label': label, 'aria-pressed': String(pressed), onclick: () => { run(); draw(); fresh(); } }); b.style.background = css; return b; };
+  const swatch = (label: string, css: string, pressed: boolean, run: () => void) => { const b = h('button', { type: 'button', class: 'cm-sw', 'aria-label': label, 'aria-pressed': String(pressed), onclick: () => { run(); draw(); fresh(); } }); b.style.background = METALS[css] ? `linear-gradient(135deg, ${METALS[css]!.join(', ')})` : css; return b; };
   const pickPhoto = () => { const i = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true }); i.onchange = () => { const f = i.files?.[0]; i.remove(); if (f) void picture(f).then((c) => { pics.photo = c; pics.cut = null; s.zoom = 1; s.px = s.py = 0; if (s.shape === 'cut') void cutOut(); draw(); fresh(); }, () => toast('이 사진은 쓸 수 없어요.', 'err')); }; document.body.append(i); i.click(); };
   const cutOut = async () => { if (!pics.photo || pics.cut) return; const from = pics.photo; toast('사람만 남기는 중이에요. 처음에는 조금 걸려요.'); try { const c = await (await import('../talk/video-fx.ts')).cutPerson(from); if (pics.photo !== from) return; if (c) pics.cut = c; else { s.shape = 'round'; toast('사진에서 사람을 찾지 못했어요.', 'err'); } } catch { s.shape = 'round'; toast('이 기기에서는 사람만 남기기를 쓸 수 없어요.', 'err'); } draw(); soon(); };
   const same = (a: Bg, b: Bg) => JSON.stringify(a) === JSON.stringify(b);
@@ -48,7 +49,7 @@ export function openCardMaker(done?: (f: File) => void, start: Tpl = TPLS[2]!) {
       const keep = touched ? { size: s.size, title: s.title === tr(tpl.title) ? '' : s.title, body: s.body === tr(tpl.body) ? '' : s.body, date: s.date, place: s.place } : null; s = fromTpl(t, tr); if (keep) { s.size = keep.size; s.date = keep.date; s.place = keep.place; if (keep.title) s.title = keep.title; if (keep.body) s.body = keep.body; } tpl = t; on = 0; draw(); void ready(s, !!pics.photo).then(soon);
     }, t === tpl))));
     else if (tab === 'bg') set(panel, h('div', { class: 'pe-row is-keep', role: 'group', 'aria-label': '바탕 색' }, ...PAPERS.map((b, i) => 'a' in b ? swatch(`${tr('바탕 색')} ${i + 1}`, `linear-gradient(${b.a}, ${b.b})`, same(s.bg, b), () => { s.bg = b; }) : null)),
-      row('바탕 사진', ...Array.from({ length: 23 }, (_, i) => String(i).padStart(2, '0')).map((k, i) => { const b = swatch(`${tr('바탕 사진')} ${i + 1}`, `center / cover url(${bgSrc(k)})`, 'photo' in s.bg && s.bg.photo === k, () => { s.bg = { photo: k }; }); b.classList.add('is-pic'); return b; })),
+      row('바탕 사진', ...Array.from({ length: 29 }, (_, i) => String(i).padStart(2, '0')).map((k, i) => { const b = swatch(`${tr('바탕 사진')} ${i + 1}`, `center / cover url(${bgSrc(k)})`, 'photo' in s.bg && s.bg.photo === k, () => { s.bg = k === '27' ? { photo: k, light: true } : { photo: k }; }); b.classList.add('is-pic'); return b; })),
       row('꾸밈', ...(Object.entries(DECOS) as [Deco, string][]).map(([k, v]) => chip(v, s.deco === k, () => { s.deco = k; }))));
     else if (tab === 'photo') set(panel, row('내 사진', chip(pics.photo ? '사진 바꾸기' : '사진 고르기', false, pickPhoto, 'images'), pics.photo ? chip('사진 빼기', false, () => { pics.photo = pics.cut = null; }) : null),
       ...(pics.photo ? [row('사진 모양', ...(Object.entries(SHAPES) as [Shape, string][]).map(([k, v]) => chip(v, s.shape === k && s.layout !== 'full', () => { s.shape = k; if (s.layout === 'full') s.layout = 'mid'; if (k === 'cut') void cutOut(); })), chip('사진 가득', s.layout === 'full', () => { s.layout = 'full'; })), slide('확대', 100, 300, Math.round(s.zoom * 100), (v) => { s.zoom = v / 100; }), h('p', { class: 'muted' }, '카드 위에서 사진을 끌면 자리가 바뀌어요.')]
@@ -93,7 +94,7 @@ export function openCardMaker(done?: (f: File) => void, start: Tpl = TPLS[2]!) {
 
 function shelf() {
   let group = ''; const list = h('div', { class: 'cm-grid' }), chips = h('div', { class: 'pe-row', role: 'group', 'aria-label': '종류' });
-  const draw = () => { set(chips, ...['', ...GROUPS].map((g) => h('button', { type: 'button', class: 'pe-chip', 'aria-pressed': String(g === group), onclick: () => { group = g; draw(); } }, g || '전체'))); set(list, ...TPLS.filter((t) => !group || t.group === group).map((t) => thumb(t, () => openCardMaker(undefined, t)))); };
-  draw(); return h('div', { class: 'cm-page' }, h('p', { class: 'muted' }, '틀을 고르고 내 사진과 글을 넣으면 한 장으로 만들어 드려요. 저장하거나 톡으로 보낼 수 있어요.'), chips, list, h('p', { class: 'muted small' }, raw(tr('그림은 직접 그린 것과 무료 자료예요. 3D 그림: Fluent Emoji(MIT), 바탕 사진: WordPress Photos(CC0), 글꼴: OFL.'))));
+  const draw = () => { set(chips, ...['', ...GROUPS].map((g) => h('button', { type: 'button', class: 'pe-chip', 'aria-pressed': String(g === group), onclick: () => { group = g; draw(); } }, g || '전체'))); list.classList.toggle('is-w', group === '멤버십·VIP'); set(list, ...TPLS.filter((t) => !group || t.group === group).map((t) => thumb(t, () => openCardMaker(undefined, t)))); };
+  draw(); return h('div', { class: 'cm-page' }, h('p', { class: 'muted' }, '틀을 고르고 내 사진과 글을 넣으면 한 장으로 만들어 드려요. 저장하거나 톡으로 보낼 수 있어요.'), chips, list, h('p', { class: 'muted small' }, raw(tr('그림은 직접 그린 것과 무료 자료예요. 3D 그림: Fluent Emoji(MIT), 바탕 사진: WordPress Photos(CC0)와 Unsplash, 글꼴: OFL.'))));
 }
 export const cardPage = () => { let el: HTMLElement | null = null; return talkPage('카드·포스터 만들기', () => [el ??= shelf()]); };

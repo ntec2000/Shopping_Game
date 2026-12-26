@@ -9,7 +9,7 @@ import { W, W_CLOCK } from './work-data.ts';
 
 export const ACTS = {
   talk: ['첫 대화 보내기', '#/talk'], post: ['모임이나 스토리에 글쓰기', '#/club'], comment: ['댓글 남기기', '#/club'], answer: ['투표, 설문, 예약에 답하기', '#/club'],
-  market: ['중고 물건 올리기', '#/market'], work: ['할 일 끝내기, 출퇴근 적기', '#/work'], news: ['카드 뉴스 끝까지 보기', '#/cards'], ai: ['AI 비서에게 묻기', '#/ai'],
+  market: ['중고 물건 올리기', '#/market-talk'], work: ['할 일 끝내기, 출퇴근 적기', '#/work'], news: ['카드 뉴스 끝까지 보기', '#/cards'], ai: ['AI 비서에게 묻기', '#/ai'],
   card: ['명함 담기', '#/namecards'], money: ['가계부 적기', '#/ledger'], pet: ['반려동물 기록하기', '#/pets'],
   friend: ['새 친구 추가하기 (QR 포함)', '#/friends'], game: ['미니 게임 한 판 끝내기', '#/arcade'],
 } as const;

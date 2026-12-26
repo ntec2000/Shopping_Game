@@ -4,7 +4,7 @@
  * 카드 그림은 public/cards/(CC0). 다른 회사 게임 이름·그림은 쓰지 않는다. 포인트와 연결하지 않음.
  */
 import { h, tr } from '../ui/dom.ts';
-import { btn, cardEl, deck, dirs, rand, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
+import { later, btn, cardEl, deck, dirs, rand, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 import { dieEl, setDie } from './cards-art.ts';
 import { canFound, canStack, isRed, nonoClue, slide, yachtBonus, yachtScore, YACHT_CATS } from './3d/rules.ts';
 
@@ -112,7 +112,7 @@ const yacht = G('yacht', '요트 주사위', '주사위 5개를 세 번까지 �
   const total = () => sc.reduce<number>((a, b) => a + (b ?? 0), 0) + yachtBonus(sc);
   const roll = btn('굴리기', 'btn btn--lg', async () => {
     if (rolls >= 3) return; rolls++; roll.disabled = true; c.sfx('spin');
-    for (let k = 0; k < 6; k++) { dice = dice.map((v, i) => hold[i] ? v : 1 + rand(6)); dEls.forEach((b, i) => setDie(b.firstElementChild as HTMLElement, dice[i]!)); await sleep(60); }
+    for (let k = 0; k < 6; k++) { dice = dice.map((v, i) => hold[i] ? v : 1 + rand(6)); dEls.forEach((b, i) => setDie(b.firstElementChild as HTMLElement, dice[i]!)); await sleep(60, c); }
     roll.disabled = rolls >= 3; m.textContent = tr(rolls >= 3 ? '칸을 골라 점수를 적으세요' : `${3 - rolls}번 더 굴릴 수 있어요 · 남길 주사위를 누르세요`); paint();
   });
   function paint() {
@@ -152,8 +152,8 @@ const navy = G('navy', '해전', '바다에 숨은 컴퓨터의 배 5척을 먼�
     if (busy || over || shotF[i]) return; shotF[i] = 1; shots++; const hit = foe[i]; c.sfx(hit ? 'boom' : 'tap');
     m.textContent = tr(hit ? (sunk(foe, shotF, hit) ? `${SHIPS[hit - 1]}칸 배를 가라앉혔어요!` : '맞았어요!') : '빗나갔어요'); paint();
     if (!left(foe, shotF)) { over = true; c.end(shots, `${shots}발 만에 이겼어요`); return; }
-    busy = true; await sleep(450); const h2 = aiShot(); c.sfx(h2 ? 'hit' : 'tap'); paint(); busy = false;
-    if (!left(mine, shotM)) { over = true; m.textContent = tr('컴퓨터가 먼저 모두 맞혔어요'); c.sfx('lose'); setTimeout(() => c.end(0, '졌어요 · 다시 도전'), 900); }
+    busy = true; await sleep(450, c); const h2 = aiShot(); c.sfx(h2 ? 'hit' : 'tap'); paint(); busy = false;
+    if (!left(mine, shotM)) { over = true; m.textContent = tr('컴퓨터가 먼저 모두 맞혔어요'); c.sfx('lose'); later(c, () => c.end(0, '졌어요 · 다시 도전'), 900); }
   };
   paint(); c.stage.append(hd.el, h('small', { class: 'muted' }, '컴퓨터 바다'), foeEl, m, h('small', { class: 'muted' }, '내 바다'), mineEl);
 });

@@ -5,13 +5,13 @@
 import { h, tr } from '../ui/dom.ts';
 import { updateGameRecord } from './storage.ts';
 import { koikoi, matgo } from './gostop.ts';
-import { btn, cardEl, deck, shuffle, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
+import { later, btn, cardEl, deck, shuffle, sleep, type Card, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, run: (c: GameCtx) => void, credit?: string): GameDef => ({ id, cat: 'board', name, desc, art, unit: '승', better: 'high', run, credit });
 const status = () => h('p', { class: 'gx-msg', 'aria-live': 'polite' });
 const winRec = (id: string, win: boolean) => { const k = `kkb-gx-w-${id}`; return updateGameRecord(() => localStorage.getItem(k), (value) => localStorage.setItem(k, value), win); };
 const grid = (cls: string, n: number, cell: (i: number) => HTMLElement) => { const el = h('div', { class: `gx-board ${cls}` }, ...Array.from({ length: n }, (_, i) => cell(i))); return el; };
-const finish = (c: GameCtx, id: string, win: boolean | null, text: string) => { const [w] = win === null ? [0] : winRec(id, win); c.sfx(win ? 'win' : win === null ? 'tap' : 'lose'); setTimeout(() => c.end(w, text), 900); };
+const finish = (c: GameCtx, id: string, win: boolean | null, text: string) => { const [w] = win === null ? [0] : winRec(id, win); c.sfx(win ? 'win' : win === null ? 'tap' : 'lose'); later(c, () => c.end(w, text), 900); };
 
 /* 1. 오목 (15줄, 다섯 개 먼저) */
 const gomoku = G('gomoku', '오목', '흑돌로 다섯 개를 먼저 이어요', 'board', (c) => {
@@ -25,7 +25,7 @@ const gomoku = G('gomoku', '오목', '흑돌로 다섯 개를 먼저 이어요',
   const paint = (last = -1) => el.querySelectorAll('button').forEach((x, i) => { x.className = b[i] === 1 ? 'is-b' : b[i] === 2 ? 'is-w' : ''; if (i === last) x.classList.add('is-last'); });
   const move = (i: number) => { if (over || busy || b[i]) return; b[i] = 1; c.sfx('tap'); paint(i);
     if (five(i, 1)) { over = true; st.textContent = tr('이겼어요!'); finish(c, 'gomoku', true, '오목 승리'); return; }
-    busy = true; st.textContent = tr('컴퓨터가 생각 중…'); setTimeout(() => { busy = false; if (over) return; const j = ai(); b[j] = 2; c.sfx('flip'); paint(j); st.textContent = tr('내 차례 (흑)');
+    busy = true; st.textContent = tr('컴퓨터가 생각 중…'); later(c, () => { busy = false; if (over) return; const j = ai(); b[j] = 2; c.sfx('flip'); paint(j); st.textContent = tr('내 차례 (흑)');
       if (five(j, 2)) { over = true; st.textContent = tr('컴퓨터가 이겼어요'); finish(c, 'gomoku', false, '아쉬워요'); } }, 300); };
   st.textContent = tr('내 차례 (흑)'); c.stage.replaceChildren(el, st);
 });
@@ -44,7 +44,7 @@ const reversi = G('reversi', '리버시', '상대 돌을 끼워 뒤집어요. �
     const n1 = b.filter((v) => v === 1).length, n2 = b.filter((v) => v === 2).length; st.textContent = tr(`나(흑) ${n1} : ${n2} 컴퓨터(백)`); };
   const end = () => { ended = true; const n1 = b.filter((v) => v === 1).length, n2 = b.filter((v) => v === 2).length; finish(c, 'reversi', n1 === n2 ? null : n1 > n2, `${n1} : ${n2}`); };
   const put = (i: number, p: number) => { flips(i, p).forEach((k) => (b[k] = p)); b[i] = p; };
-  const aiTurn = async () => { busy = true; await sleep(400); for (;;) { const mv = moves(2); if (!mv.length) break; const pick = mv.sort((a, z) => (wt(z) + flips(z, 2).length) - (wt(a) + flips(a, 2).length))[0]!; put(pick, 2); c.sfx('flip'); paint(); if (moves(1).length) { busy = false; return; } if (!moves(2).length) break; await sleep(400); } busy = false; if (!moves(1).length) end(); };
+  const aiTurn = async () => { busy = true; await sleep(400, c); for (;;) { const mv = moves(2); if (!mv.length) break; const pick = mv.sort((a, z) => (wt(z) + flips(z, 2).length) - (wt(a) + flips(a, 2).length))[0]!; put(pick, 2); c.sfx('flip'); paint(); if (moves(1).length) { busy = false; return; } if (!moves(2).length) break; await sleep(400, c); } busy = false; if (!moves(1).length) end(); };
   const play = (i: number) => { if (busy || ended) return; if (!flips(i, 1).length) { c.sfx('wrong'); return; } put(i, 1); c.sfx('tap'); paint(); if (!moves(2).length && !moves(1).length) end(); else void aiTurn(); };
   paint(); c.stage.replaceChildren(el, st);
 });
@@ -62,7 +62,7 @@ const four = G('four', '사목 잇기', '칸에 돌을 떨어뜨려 네 개를 �
   const paint = (last = -1) => el.querySelectorAll('button').forEach((x, i) => { x.className = b[i] === 1 ? 'is-r' : b[i] === 2 ? 'is-y' : ''; if (i === last) x.classList.add('is-drop'); });
   const go = (col: number) => { if (over || busy) return; const i = drop(col, 1); if (i < 0) return; c.sfx('tap'); paint(i);
     if (win(1)) { over = true; st.textContent = tr('이겼어요!'); return finish(c, 'four', true, '네 개 완성'); }
-    busy = true; st.textContent = tr('컴퓨터 차례…'); setTimeout(() => { busy = false; let bc = 3, bv = -1e9; for (const cc of [3, 2, 4, 1, 5, 0, 6]) { const j = drop(cc, 2); if (j < 0) continue; const v = mm(4, 1, -1e9, 1e9); b[j] = 0; if (v > bv) { bv = v; bc = cc; } }
+    busy = true; st.textContent = tr('컴퓨터 차례…'); later(c, () => { busy = false; let bc = 3, bv = -1e9; for (const cc of [3, 2, 4, 1, 5, 0, 6]) { const j = drop(cc, 2); if (j < 0) continue; const v = mm(4, 1, -1e9, 1e9); b[j] = 0; if (v > bv) { bv = v; bc = cc; } }
       const j = drop(bc, 2); c.sfx('flip'); paint(j); st.textContent = tr('내 차례 (빨강)'); if (win(2)) { over = true; st.textContent = tr('컴퓨터가 이겼어요'); finish(c, 'four', false, '아쉬워요'); } else if (b.every((v) => v)) { over = true; finish(c, 'four', null, '비겼어요'); } }, 250); };
   st.textContent = tr('내 차례 (빨강) · 줄을 눌러 떨어뜨려요'); c.stage.replaceChildren(el, st);
 });
@@ -81,9 +81,9 @@ const checkers = G('checkers', '체커', '대각선으로 뛰어넘어 상대 �
   const el = grid('gx-ck', 64, (i) => { const x = h('button', { type: 'button', 'aria-label': `${Math.floor(i / 8) + 1}행 ${i % 8 + 1}열` }); x.addEventListener('click', () => tap(i)); return x; });
   const paint = () => { const legal = sel >= 0 ? mv(1).filter((m) => m[0] === sel).map((m) => m[1]) : []; el.querySelectorAll('button').forEach((x, i) => { x.className = `${(Math.floor(i / 8) + i % 8) % 2 ? 'is-dark' : ''} ${b[i] === 1 ? 'is-r' : b[i] === 2 ? 'is-k' : b[i] === 3 ? 'is-r is-king' : b[i] === 4 ? 'is-k is-king' : ''} ${i === sel ? 'is-sel' : ''} ${legal.includes(i) ? 'is-hint' : ''}`; }); };
   const check = () => { if (!mv(2).length) { over = true; finish(c, 'checkers', true, '체커 승리'); return true; } if (!mv(1).length) { over = true; finish(c, 'checkers', false, '아쉬워요'); return true; } return false; };
-  const ai = async () => { busy = true; await sleep(400); let m = mv(2); let chain = true;
+  const ai = async () => { busy = true; await sleep(400, c); let m = mv(2); let chain = true;
     while (chain && m.length) { const pick = m.sort((a, z) => (z[2] >= 0 ? 10 : 0) + Math.floor(z[1] / 8) - ((a[2] >= 0 ? 10 : 0) + Math.floor(a[1] / 8)))[0]!; apply(pick); c.sfx(pick[2] >= 0 ? 'hit' : 'flip'); paint();
-      chain = pick[2] >= 0 && mv(2).some((x) => x[0] === pick[1] && x[2] >= 0); m = chain ? mv(2).filter((x) => x[0] === pick[1] && x[2] >= 0) : []; if (chain) await sleep(350); }
+      chain = pick[2] >= 0 && mv(2).some((x) => x[0] === pick[1] && x[2] >= 0); m = chain ? mv(2).filter((x) => x[0] === pick[1] && x[2] >= 0) : []; if (chain) await sleep(350, c); }
     busy = false; st.textContent = tr('내 차례 (빨강)'); check(); };
   const tap = (i: number) => { if (over || busy) return; if (mine(b[i]!, 1)) { sel = i; c.sfx('tap'); paint(); return; } const m = mv(1).find((x) => x[0] === sel && x[1] === i); if (!m) return;
     apply(m); c.sfx(m[2] >= 0 ? 'hit' : 'tap'); sel = -1; if (m[2] >= 0 && mv(1).some((x) => x[0] === i && x[2] >= 0)) { sel = i; paint(); st.textContent = tr('한 번 더 잡을 수 있어요'); return; } paint(); if (!check()) { st.textContent = tr('컴퓨터 차례…'); void ai(); } };
@@ -106,7 +106,7 @@ const dots = G('dots', '점 잇기', '선을 그어 상자를 닫으면 내 칸,
   const done = () => { if (box.every(Boolean)) { over = true; const a = box.filter((v) => v === 1).length, b2 = N * N - a; finish(c, 'dots', a === b2 ? null : a > b2, `${a} : ${b2}`); return true; } return false; };
   const lines = () => [...H2.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0).map((i) => ['h', i] as const), ...V.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0).map((i) => ['v', i] as const)];
   const set = (t: 'h' | 'v', k: number, p: number) => { (t === 'h' ? H2 : V)[k] = p; };
-  const ai = async () => { busy = true; try { for (;;) { await sleep(350); const all = lines(); if (!all.length) return;
+  const ai = async () => { busy = true; try { for (;;) { await sleep(350, c); const all = lines(); if (!all.length) return;
     const score = (t: 'h' | 'v', k: number) => { set(t, k, 2); const g2 = box.map((v, i) => (!v && sides(i) === 4 ? 1 : 0)).reduce((a: number, b2) => a + b2, 0), bad = box.map((v, i) => (!v && sides(i) === 3 ? 1 : 0)).reduce((a: number, b2) => a + b2, 0); set(t, k, 0); return g2 * 10 - bad * 3 + Math.random(); };
     const [t, k] = all.sort((a, z) => score(z[0], z[1]) - score(a[0], a[1]))[0]!; set(t, k, 2); c.sfx('tick'); const got = take(2); paint(); if (done() || !got) return; } } finally { busy = false; } };
   const mine = (t: 'h' | 'v', k: number) => { if (over || busy || (t === 'h' ? H2 : V)[k]) return; set(t, k, 1); c.sfx('tap'); const got = take(1); paint(); if (got) c.sfx('coin'); if (done()) return; if (!got) void ai(); };
@@ -123,7 +123,7 @@ const mancala = G('mancala', '만칼라', '구멍의 씨앗을 나눠 담아 내
   const el = h('div', { class: 'gx-kalah' });
   const paint = () => { const pit = (i: number) => { const b = h('button', { type: 'button', class: 'pit', disabled: i > 6 || !p[i] || over, 'aria-label': `${p[i]}개` }, h('b', {}, String(p[i])), h('span', { class: 'seeds', 'aria-hidden': 'true' }, ...Array.from({ length: Math.min(12, p[i]!) }, () => h('i', {})))); b.addEventListener('click', () => go(i)); return b; };
     el.replaceChildren(h('div', { class: 'store' }, h('small', {}, '컴퓨터'), h('b', {}, String(p[13]))), h('div', { class: 'row top' }, ...[12, 11, 10, 9, 8, 7].map(pit)), h('div', { class: 'row' }, ...[0, 1, 2, 3, 4, 5].map(pit)), h('div', { class: 'store me' }, h('small', {}, '나'), h('b', {}, String(p[6])))); };
-  const ai = async () => { busy = true; try { for (;;) { await sleep(500); const opts = [7, 8, 9, 10, 11, 12].filter((i) => p[i]); if (!opts.length) return;
+  const ai = async () => { busy = true; try { for (;;) { await sleep(500, c); const opts = [7, 8, 9, 10, 11, 12].filter((i) => p[i]); if (!opts.length) return;
     const pick = opts.find((i) => (i + p[i]!) === 13) ?? opts.sort((a, z) => p[z]! - p[a]!)[0]!; const again = sow(pick, false); c.sfx('flip'); paint(); if (end() || !again) { st.textContent = tr('내 차례 · 아래 구멍을 골라요'); return; } } } finally { busy = false; } };
   const go = (i: number) => { if (over || busy || !p[i]) return; const again = sow(i, true); c.sfx('tap'); paint(); if (end()) return; if (again) { st.textContent = tr('창고에 끝났어요! 한 번 더'); return; } st.textContent = tr('컴퓨터 차례…'); void ai(); };
   paint(); st.textContent = tr('내 차례 · 아래 구멍을 골라요 (반시계 방향)'); c.stage.replaceChildren(el, st);
@@ -149,7 +149,7 @@ const go9 = G('go9', '바둑 9줄', '상대 돌을 둘러싸 따내고 집을 �
       const v = t * 30 + threat * 8 + Math.min(self, 4) * 2 - (self === 1 ? 20 : 0) + eye + (4 - Math.abs(4 - i % N)) + (4 - Math.abs(4 - Math.floor(i / N))) + Math.random() * 2;
       if (v > bv) { bv = v; best = i; } }
     if (best < 0 || bv < -5) { passes++; st.textContent = tr('컴퓨터가 넘겼어요'); if (passes >= 2) end(); return; } passes = 0; place(best, 2); c.sfx('flip'); paint(); st.textContent = tr(`내 차례 (흑) · 따낸 돌 ${cap[1]} : ${cap[2]}`); };
-  const me = (i: number) => { if (over || busy) return; const t = place(i, 1); if (t < 0) { c.sfx('wrong'); return; } passes = 0; c.sfx(t ? 'hit' : 'tap'); paint(); busy = true; setTimeout(ai, 250); };
+  const me = (i: number) => { if (over || busy) return; const t = place(i, 1); if (t < 0) { c.sfx('wrong'); return; } passes = 0; c.sfx(t ? 'hit' : 'tap'); paint(); busy = true; later(c, ai, 250); };
   paint(); st.textContent = tr('내 차례 (흑)'); c.stage.replaceChildren(el, st, btn('한 수 쉬기', 'btn btn--line btn--block', () => { if (over || busy) return; passes++; if (passes >= 2) end(); else ai(); }));
 });
 
@@ -178,7 +178,7 @@ const holdem = G('holdem', '텍사스 홀덤', '두 장과 바닥 다섯 장으�
     const w = a > z ? 0 : z > a ? 1 : -1; if (w < 0) { stack[0]! += pot / 2; stack[1]! += pot / 2; } else stack[w]! += pot;
     st.textContent = tr(`나 ${HN[Math.floor(a / 1e10)]} · 컴퓨터 ${HN[Math.floor(z / 1e10)]} → ${w === 0 ? '이겼어요' : w === 1 ? '졌어요' : '비겼어요'}`); c.sfx(w === 0 ? 'win' : 'lose'); pot = 0; next(); };
   const nextStreet = async () => { street++; if (street === 1) board.push(d.pop()!, d.pop()!, d.pop()!); else if (street <= 3) board.push(d.pop()!); else return showdown(); c.sfx('flip'); paint(); toCall = 0; buttons(); };
-  const cpuAct = async (raised: boolean) => { await sleep(500); const s = strength([...cpu, ...board]);
+  const cpuAct = async (raised: boolean) => { await sleep(500, c); const s = strength([...cpu, ...board]);
     if (raised) { if (s < 1 && Math.random() < .55) { stack[0]! += pot; pot = 0; st.textContent = tr('컴퓨터가 접었어요. 판돈을 가져와요'); c.sfx('coin'); return next(); } bet(1, toCall); st.textContent = tr('컴퓨터가 따라왔어요'); }
     else if (s >= 2 || (s >= 1 && Math.random() < .4)) { toCall = bet(1, 40); st.textContent = tr(`컴퓨터가 ${toCall} 올렸어요`); return buttons(); } else st.textContent = tr('컴퓨터가 넘겼어요');
     void nextStreet(); };
@@ -210,7 +210,7 @@ const chess = G('chess', '체스', '컴퓨터와 체스 한 판 (규칙: chess.j
     const tap = (s: string) => { if (g2.turn() !== 'w' || g2.isGameOver()) return; const p = g2.get(s as never);
       if (p && p.color === 'w') { sel = s; c.sfx('tap'); paint(); return; } if (!sel) return;
       try { g2.move({ from: sel, to: s, promotion: 'q' }); } catch { c.sfx('wrong'); return; } sel = null; c.sfx('tap'); paint(); if (over()) return;
-      setTimeout(() => { aiMove(); paint(); over(); }, 200); };
+      later(c, () => { aiMove(); paint(); over(); }, 200); };
     paint(); });
   c.stage.replaceChildren(el, st, h('p', { class: 'lx-fine' }, '체스 규칙 엔진: chess.js (BSD-2-Clause) · 말 그림은 유니코드 글자'));
 }, 'chess.js — BSD-2-Clause, Copyright (c) Jeff Hlywa');

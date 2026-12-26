@@ -79,5 +79,5 @@ export function valueSheets(ticket: () => Promise<string>, owner: boolean): HTML
         fold(h('b', {}, '바꿀 수 없는 값'), null, v.locked.map((x) => h('div', { class: 'as-log' }, h('b', {}, raw(x.name)), h('small', { class: 'muted' }, raw(x.why)))), { id: 'as:locked' })), bar);
   };
   void load().catch((e: Error) => set(box, h('section', { class: 'sheet' }, h('h2', {}, '모든 설정'), note('쇼핑 서버에 아직 이 설정이 없어요. 서버를 올린 뒤에 보여요.'), h('p', { class: 'muted' }, e.message))));
-  return h('div', { class: 'as' }, rankSheet(owner), box);
+  return h('div', { class: 'as' }, rankSheet(owner, ticket), box);
 }

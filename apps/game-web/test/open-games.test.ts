@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { gameVersion } from '../scripts/open-games/version.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { LIST } from '../src/games/open-list.ts';
 import { gamesEn } from '../src/talk/i18n/games-en.ts';
@@ -28,9 +28,17 @@ test('공개 게임: 파일마다 바깥 연결을 막는 CSP가 맨 앞에 있�
 test('공개 게임 설치: 웹 서버가 막거나 실행하는 파일이 없고, 고치면 주소의 판 번호가 바뀌며, 미리 받지 않는다', () => {
   // 허용한 종류만 둔다. .md·.sh·.zip·점 파일은 웹 서버가 막아 설치가 멈추고(deploy/talk/talk-web.htaccess), .js·.css·.wasm은 1년 저장된다
   for (const f of readdirSync(dir, { withFileTypes: true })) assert.ok(f.isFile() && /^og[a-z0-9]+\.(html|webp|txt)$/.test(f.name), `둘 수 없는 파일 ${f.name}`);
-  for (const g of LIST) assert.equal(g.v, createHash('sha256').update(readFileSync(new URL(`${g.id}.html`, dir))).update(readFileSync(new URL(`${g.id}.webp`, dir))).digest('hex').slice(0, 8), `${g.id}: list.mjs를 다시 돌리세요`);
+  for (const g of LIST) assert.equal(g.v, gameVersion(readFileSync(new URL(`${g.id}.html`, dir)), readFileSync(new URL(`${g.id}.webp`, dir))), `${g.id}: list.mjs를 다시 돌리세요`);
   const app = readFileSync(new URL('../src/games/open.ts', import.meta.url), 'utf8'); for (const m of app.matchAll(/`open-games\/[^`]*\.(?:html|webp)[^`]*`/g)) assert.ok(m[0].includes('?v=${g.v}'), m[0]);
   assert.ok(!readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes('open-games'));
+});
+
+test('공개 게임 캐시 버전은 줄바꿈에는 같고 실제 내용·그림 변경에는 달라진다', () => {
+  const image = Buffer.from([1, 2, 3]), v = gameVersion('a\nb', image);
+  assert.equal(v, gameVersion('a\r\nb', image));
+  assert.notEqual(v, gameVersion('a\r\r\nb', image)); // 원본의 추가 CR까지 지우지 않는다
+  assert.notEqual(v, gameVersion('a\nc', image));
+  assert.notEqual(v, gameVersion('a\nb', Buffer.from([1, 2, 4])));
 });
 test('공개 게임 기록: 글자 값만, 정한 크기까지만 받는다', () => {
   assert.equal(cleanSave({ a: '1' }), '{"a":"1"}'); for (const bad of [null, [], 'x', { a: 1 }, { a: 'x'.repeat(SAVE_MAX) }]) assert.equal(cleanSave(bad), null);
