@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.addView(web);
         box.setOnApplyWindowInsetsListener((v, in) -> { // 상태 표시줄과 키보드에 가리지 않게
+            if (Build.VERSION.SDK_INT < 30) { v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom()); return in.consumeSystemWindowInsets(); } // 안드로이드 10
             Insets x = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(x.left, x.top, x.right, x.bottom);
             return WindowInsets.CONSUMED;
