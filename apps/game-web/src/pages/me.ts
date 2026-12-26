@@ -1,6 +1,6 @@
 import { shownNum } from '../ui/shown.ts';
 import { nickCard } from '../ui/nick.ts';
-import { levelBadge } from '../market/widgets.ts';
+import { rankCard } from '../ui/promotion.ts';
 import { api, type Coupon, type RewardSummary } from '../api/index.ts';
 import { acts, fmtNum, fmtPoint, h, raw, toast, tr } from '../ui/dom.ts';
 import { fold } from '../ui/fold.ts';
@@ -42,7 +42,7 @@ export function mePage(): Page {
     const c = TALK && client; el.replaceChildren(...(c ? mine(null, []) : [loading(3)]));
     try {
       const [sum, coupons, home] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[]), TALK ? loadFeatures().then(() => featureOn('mehome') ? api.raw<Home>('GET', '/v1/me/home') : null).catch(() => null) : null]);
-      el.replaceChildren(...(TALK ? [...mine(sum, coupons, home).flatMap((x, i) => i ? [x] : [x, widgets]), quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard(), levelBadge()] : [nickCard(), levelBadge(), wallet(sum)]),
+      el.replaceChildren(...(TALK ? [...mine(sum, coupons, home).flatMap((x, i) => i ? [x] : [x, widgets]), quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard(), rankCard()] : [nickCard(), rankCard(), wallet(sum)]),
         links(), byCategory(sum), TALK && client && routeOn('#/shops') ? '' : couponBox(sum, coupons),
         openOnPhone(), leaveBtn());
     } catch { el.replaceChildren(...(c ? [...mine(null, []), quick(), grid(), links(), retryView(load), openOnPhone(), leaveBtn()] : [retryView(load)])); }
