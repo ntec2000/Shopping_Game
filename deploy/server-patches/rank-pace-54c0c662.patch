@@ -1,0 +1,107 @@
+From 3a7aaf6f2a8ab9cc72c3c3e4a7f95ef00623e751 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 02:10:42 +0000
+Subject: [PATCH] =?UTF-8?q?=EA=B3=84=EA=B8=89=20=EC=A7=84=EA=B8=89=20?=
+ =?UTF-8?q?=EA=B8=B0=EC=A4=80=EC=9D=84=20=EB=8A=90=EB=A6=AC=EA=B2=8C,=20?=
+ =?UTF-8?q?=EC=B6=9C=EC=84=9D=207=EC=9D=BC=20=EB=B3=B4=EB=84=88=EC=8A=A4?=
+ =?UTF-8?q?=EB=8A=94=20=EA=B3=84=EA=B8=89=EC=97=90=20=EC=84=B8=EC=A7=80=20?=
+ =?UTF-8?q?=EC=95=8A=EC=9D=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EUWE7drHNkYuL11TU8XXG4
+---
+ apps/api-php/src/Config.php           | 4 ++--
+ apps/api-php/src/Services/Ranks.php   | 3 ++-
+ apps/api-php/tests/BadgeMarksTest.php | 7 ++++---
+ apps/api-php/tests/BoardRankTest.php  | 2 +-
+ 4 files changed, 9 insertions(+), 7 deletions(-)
+
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index c43f6d3d..19fb68b6 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -85,8 +85,8 @@ final class Config
+         'shopDocs' => ['checkedDays' => 30, 'uncheckedDays' => 90], // 등록증 사진 보관: 확인 뒤 30일, 확인 안 하면 90일
+         'kkbcoupon' => ['rate' => 1000, 'dayPoints' => 50000, 'monthPoints' => 1500000, 'allDayPoints' => 5000000], // 까까바 할인권 교환: 1,000원권 한 장에 드는 포인트, 회원 하루·한 달 한도, 전체 하루 한도(포인트)
+         'referralcash' => ['pct1' => 10, 'pct2' => 10, 'holdDays' => 14], // 소비 % 보상 비율(합 20%, 최대 30%)과 보류 날수. 기록만 한다
+-        // 활동 계급(사용자 12-25): 부사관까지는 빨리, 장교부터는 더 모아야 오른다. at: 그 계급이 시작되는 누적 포인트, bonus: 진급 축하 포인트
+-        'rank' => ['at' => [1 => 50, 2 => 150, 3 => 300, 4 => 500, 5 => 800, 6 => 1200, 7 => 1700, 8 => 2500, 9 => 4000, 10 => 6000, 11 => 8500, 12 => 12000, 13 => 16000, 14 => 21000, 15 => 27000, 16 => 35000, 17 => 45000, 18 => 60000],
++        // 활동 계급(사용자 12-25, 12-26 속도 늦춤): 부사관까지는 빨리, 장교부터는 더 모아야 오른다. 하루 10,000P면 원사 12일, 소위 한 달, 대장 1년 3개월. at: 그 계급이 시작되는 누적 포인트, bonus: 진급 축하 포인트
++        'rank' => ['at' => [1 => 3000, 2 => 10000, 3 => 20000, 4 => 35000, 5 => 55000, 6 => 80000, 7 => 120000, 8 => 200000, 9 => 300000, 10 => 450000, 11 => 650000, 12 => 900000, 13 => 1200000, 14 => 1600000, 15 => 2100000, 16 => 2700000, 17 => 3500000, 18 => 4500000],
+             'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
+         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
+         'member' => ['price' => 9900, 'winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
+diff --git a/apps/api-php/src/Services/Ranks.php b/apps/api-php/src/Services/Ranks.php
+index c21bbc81..b0fc1c41 100644
+--- a/apps/api-php/src/Services/Ranks.php
++++ b/apps/api-php/src/Services/Ranks.php
+@@ -8,13 +8,14 @@ use Kkb\{Config, Db, Ledger};
+ /**
+  * 활동 계급(이등병~대장 19단계). 지금까지 활동으로 모은 포인트로만 정하고 지갑 잔액은 보지 않는다: 할인권으로 바꾸거나 써도 내려가지 않는다.
+  * 합치기·선물·봉투·돌려받은 포인트·관리자 조정·진급 축하 포인트는 활동이 아니라서 세지 않는다.
++ * 출석 7일 보너스(한 번에 70,000P)도 세지 않는다: 이것만으로 몇 계급씩 뛰어서.
+  * 한 번 축하 포인트를 받은 계급 아래로는 기준이 바뀌어도 내려가지 않는다(원장의 promo:번호).
+  */
+ final class Ranks
+ {
+     public const TOP = 18;
+     /** 원장에서 세는 줄만 고르는 조건. $l 은 원장 표 이름표 */
+-    public static function counted(string $l): string { return "$l.amount > 0 AND SUBSTRING_INDEX($l.source_key, ':', 1) NOT IN ('merge','pgift','appret','admin','promo')"; }
++    public static function counted(string $l): string { return "$l.amount > 0 AND SUBSTRING_INDEX($l.source_key, ':', 1) NOT IN ('merge','pgift','appret','admin','promo','attendance-week')"; }
+ 
+     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly ?Ledger $ledger = null) {}
+ 
+diff --git a/apps/api-php/tests/BadgeMarksTest.php b/apps/api-php/tests/BadgeMarksTest.php
+index 0b0037ed..ccc1356c 100644
+--- a/apps/api-php/tests/BadgeMarksTest.php
++++ b/apps/api-php/tests/BadgeMarksTest.php
+@@ -10,19 +10,19 @@ use Kkb\Services\{Badges, Ranks};
+ $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+ if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
+ $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
+-(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['mallstaff' => 1]]));
++(new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => ['mallstaff' => 1], 'rank' => ['at' => [1 => 50, 2 => 150, 3 => 300, 4 => 500, 5 => 800, 6 => 1200, 7 => 1700, 8 => 2500, 9 => 4000, 10 => 6000, 11 => 8500, 12 => 12000, 13 => 16000, 14 => 21000, 15 => 27000, 16 => 35000, 17 => 45000, 18 => 60000]]]));
+ $pass = 0; $fail = 0; $check = function (bool $ok, string $what) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $what\n"; } };
+ $u = fn (int $n) => sprintf('bad9e000-0000-4000-8000-%012d', $n); $mx = fn (int $n) => "@badge$n:test";
+ foreach ([1, 2, 3, 4] as $n) { $db->run('INSERT IGNORE INTO kg_accounts (user_id, kind) VALUES (?, ?)', [$u($n), 'GUEST']); $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx($n), $u($n)]); }
+ $led = fn (int $n, int $amount, string $key) => $db->run("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, ?, 't', ?, 'v', 0)", [$u($n), $amount, $key]);
+-$led(1, 1000, 'a:1'); $led(1, -900, 'b:1'); $led(1, 99999, 'merge:x'); $led(1, 99999, 'pgift:x'); $led(2, 80000, 'a:1');
++$led(1, 1000, 'a:1'); $led(1, -900, 'b:1'); $led(1, 99999, 'merge:x'); $led(1, 99999, 'pgift:x'); $led(1, 70000, 'attendance-week:x'); $led(2, 80000, 'a:1');
+ $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES ('badgeshop0000001', ?, 'APPROVED', ?)", [$u(2), json_encode(['name' => 'x', 'staff' => [$mx(3)]])]);
+ $db->run("INSERT INTO kg_mall_shops (id, owner_id, status, data) VALUES ('badgeshop0000002', ?, 'PENDING', '{}')", [$u(4)]);
+ $f = tempnam(sys_get_temp_dir(), 'adm'); file_put_contents($f, json_encode(['owner' => $mx(1), 'admins' => [$mx(4) => ['at' => 1]]]));
+ $b = new Badges($db, $cfg, $f); $get = fn (int $me) => (array) $b->marks($u($me), ['ids' => array_map($mx, [1, 2, 3, 4, 9])])['rows'];
+ 
+ $r = $get(3);
+-$check($r[$mx(1)] === ['rank' => 5, 'admin' => true], '쓴 것·합치기·선물은 빼고 센 계급, 총관리자');
++$check($r[$mx(1)] === ['rank' => 5, 'admin' => true], '쓴 것·합치기·선물·출석 7일 보너스는 빼고 센 계급, 총관리자');
+ $check($r[$mx(2)] === ['rank' => 18, 'shop' => 'owner'], '가장 높은 계급, 승인된 가게 주인');
+ $check($r[$mx(3)] === ['rank' => 0, 'shop' => 'staff'], '가게 직원');
+ $check($r[$mx(4)] === ['rank' => 0, 'admin' => true], '승인 전 가게는 표시하지 않고 부관리자는 표시');
+@@ -34,6 +34,7 @@ foreach ([['ids' => 'x'], ['ids' => ['nope']], ['ids' => array_fill(0, 61, $mx(1
+ $rk = new Ranks($db, $cfg, new Ledger($db, $cfg)); [$at, $bonus] = $rk->table();
+ foreach ($at as $i => $p) $check($rk->of($p) === $i && ($i === 0 || $rk->of($p - 1) === $i - 1 && $p > $at[$i - 1]), "계급 경계 $i");
+ $check($at[8] - $at[7] < $at[9] - $at[8], '장교부터 간격이 커진다');
++[$first] = (new Ranks($db, Config::defaults()))->table(); $check($first[1] === 3000 && $first[7] === 120000 && $first[18] === 4500000, '처음 값: 원사 120,000P, 대장 4,500,000P');
+ // 진급 축하 포인트: 계급마다 한 번, 축하 포인트는 계급 계산에 들어가지 않는다
+ $v = $rk->view($u(1)); $check($v['rank'] === 5 && $v['due'] === [1, 2, 3, 4, 5] && $v['earned'] === 1000, '중사까지 받을 축하 포인트');
+ $c = $rk->claim($u(1)); $check($c['got'] === array_sum(array_slice($bonus, 1, 5)) && $c['ranks'] === [1, 2, 3, 4, 5], '한 번에 받기');
+diff --git a/apps/api-php/tests/BoardRankTest.php b/apps/api-php/tests/BoardRankTest.php
+index 3c1743f8..81c327f3 100644
+--- a/apps/api-php/tests/BoardRankTest.php
++++ b/apps/api-php/tests/BoardRankTest.php
+@@ -9,7 +9,7 @@ use Kkb\Services\{Activity, Badges, BoardRank};
+ $open = fn () => new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+ $db = $open();
+ if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
+-$conf = function (int $on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'actevents' => 1, 'boardrank' => $on], 'events' => ['hot' => 0]])); return $c; };
++$conf = function (int $on) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, ['features' => ['activity' => 1, 'actevents' => 1, 'boardrank' => $on], 'events' => ['hot' => 0], 'rank' => ['at' => [1 => 50]]])); return $c; };
+ $cfg = $conf(1); $act = new Activity($db, $cfg, new Ledger($db, $cfg)); $rank = new BoardRank($db, $cfg);
+ $pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
+ $u = fn (int $n) => sprintf('b0a4d000-0000-4000-8000-%012d', $n); $ref = fn () => bin2hex(random_bytes(16));
+-- 
+2.43.0
+
