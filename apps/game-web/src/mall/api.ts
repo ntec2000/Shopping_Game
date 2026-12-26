@@ -5,8 +5,10 @@ import { withCoupons, type Benefits, type CartLine, type Product, type Shop, typ
 import type { Sale } from './table.ts';
 
 export interface Front { now: number; shops: Shop[]; products: Product[]; coupons: string[] }
-export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number; photos?: string[]; /** 내가 쓴 후기 */ mine?: boolean }
-export interface Ask { id: string; productId: string; name: string; text: string; secret: boolean; mine: boolean; at: number; answer: string }
+export interface Review { id: string; name: string; stars: number; text: string; option: string; at: number; /** 꾸민 글(스위치 mallrich) */ rich?: unknown; photos?: string[]; /** 내가 쓴 후기 */ mine?: boolean }
+export interface Ask { id: string; productId: string; name: string; text: string; secret: boolean; mine: boolean; at: number; answer: string; /** 꾸민 글(스위치 mallrich) */ rich?: unknown; answerRich?: unknown }
+/** 글 칸 하나에서 보내는 값 */
+export interface Said { text: string; rich?: unknown }
 export interface Detail { product: Product; shop: Shop; reviews: Review[]; asks: Ask[]; canReview: boolean }
 export interface MallOrder { /** 테이블 QR 주문이면 테이블 번호 */ table?: number | null; /** 받을 매장(장소별 재고) */ place?: string | null; id: string; shopId: string; storeName: string; lines: { itemId: string; /** 고른 옵션. 옛 서버에는 없다 */ key?: string; name: string; unit: number; qty: number; sum: number }[]; total: number; off: number; pickupAt: string | null; pickupCode: string | null; status: string; createdAt: string; memo: string; shipping?: Shipping | null; /** 상대의 톡 번호. 배송 주문에만 온다 */ talk?: string; /** 선물로 받은 주문. 받는 사람에게는 값이 0으로 온다 */ gift?: boolean; /** 선물 값을 낼 사람(가게에만 온다) */ payer?: string }
 export interface Mine { shop: Shop | null; products: Product[]; orders: MallOrder[]; asks: Ask[]; /** 서버가 할 수 있는 것. 옛 서버에는 없다 */ can?: string[] }
@@ -17,7 +19,7 @@ const get = <T>(path: string) => api.raw<T>('GET', `/v1/mall${path}`), post = <T
 export const mall = {
   front: async () => { const f = await get<Front>(''); return { ...f, shops: f.shops.map(withCoupons) }; }, item: (id: string) => get<Detail>(`/items/${encodeURIComponent(id)}`).then((d) => ({ ...d, shop: withCoupons(d.shop) })), mine: () => get<Mine>('/mine').then((m) => ({ ...m, shop: withCoupons(m.shop) })),
   saveShop: (s: Shop) => post<Shop>('/shop', s), saveItem: (p: Product) => post<Product>('/items', p), removeItem: (id: string) => post(`/items/${id}/remove`), photo: (image: string) => post<{ src: string }>('/photos', { image }),
-  claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, text: string, secret: boolean) => post(`/items/${id}/ask`, { text, secret }), answer: (id: string, text: string) => post(`/asks/${id}/answer`, { text }), review: (id: string, stars: number, text: string, photos: string[]) => post(`/items/${id}/review`, { stars, text, ...(photos.length ? { photos } : {}) }), categories: () => get<{ tree: Tree }>('/categories'),
+  claim: (id: string) => post(`/coupons/${id}/claim`), ask: (id: string, said: Said, secret: boolean) => post(`/items/${id}/ask`, { ...said, secret }), answer: (id: string, said: Said) => post(`/asks/${id}/answer`, said), review: (id: string, stars: number, said: Said, photos: string[]) => post(`/items/${id}/review`, { stars, ...said, ...(photos.length ? { photos } : {}) }), categories: () => get<{ tree: Tree }>('/categories'),
   order: (o: { shopId: string; lines: CartLine[]; couponId: string; expectTotal: number; pickupAt?: string; shipping?: { zip: string }; table?: string; tableKey?: string; place?: string; memo: string }) => post<MallOrder>('/orders', o), move: (id: string, action: string, body: object = {}) => post<MallOrder>(`/orders/${id}/${action}`, body),
   /* 상품 설명 판: 임시 저장과 지난 판 되돌리기. 옛 서버에서는 실패하고 화면이 단추를 숨긴다 */
   pages: (id: string) => get<{ versions: { id: string; created_at: string }[]; draft: unknown[] | null }>(`/items/${encodeURIComponent(id)}/pages`),

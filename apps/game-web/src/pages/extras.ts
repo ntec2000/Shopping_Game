@@ -32,12 +32,13 @@ const sheet = (id: string, title: string, side: Node | string | null, ...body: (
 
 /** 오늘의 미션 3개 → 모두 하면 보너스 */
 export function missionCard(m: MissionsView, reload: () => void, sum: RewardSummary | null) {
-  const n = m.missions.filter((x) => x.done).length;
-  return sheet('ms-h', '오늘의 미션', h('span', { class: 'muted num' }, `${n}/3`),
+  // 꺼진 기능의 미션이 뽑히면 링크가 숨겨져 빈칸으로 보인다: 이름은 남기고 쉬는 중이라고 알린다
+  const all = m.missions.length, n = m.missions.filter((x) => x.done).length, off = m.missions.some((x) => !x.done && !routeOn(x.href));
+  return sheet('ms-h', '오늘의 미션', h('span', { class: 'muted num' }, `${n}/${all}`),
     h('ol', { class: 'ms-list' }, ...m.missions.map((x) => h('li', { class: x.done ? 'is-done' : undefined },
-      h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: x.href }, x.name),
-      !x.done && effort(x.id, sum) ? h('span', { class: 'effort num' }, effort(x.id, sum)) : null, h('small', {}, x.done ? '완료' : '하러 가기')))),
-    claimBtn(m.claimed ? '오늘 보너스 받음' : n < 3 ? `3개 모두 하면 +${m.bonus}P` : `보너스 ${m.bonus}P 받기`, m.claimed || n < 3, async () => {
+      h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), routeOn(x.href) ? h('a', { href: x.href }, x.name) : h('span', {}, x.name),
+      !x.done && routeOn(x.href) && effort(x.id, sum) ? h('span', { class: 'effort num' }, effort(x.id, sum)) : null, h('small', {}, x.done ? '완료' : routeOn(x.href) ? '하러 가기' : '업데이트 중')))),
+    claimBtn(m.claimed ? '오늘 보너스 받음' : off ? '오늘은 준비 중인 미션이 있어 보너스를 쉬어요' : n < all ? `${all}개 모두 하면 +${m.bonus}P` : `보너스 ${m.bonus}P 받기`, m.claimed || !all || n < all, async () => {
       const r = await api.missionsClaim(); play('coin'); toast(`미션 보너스 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); reload();
     }));
 }

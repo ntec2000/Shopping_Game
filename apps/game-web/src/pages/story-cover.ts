@@ -1,5 +1,7 @@
 /** 스토리 커버(배경·소개·분야) 꾸미기와 주인만 보는 통계.
  *  통계는 방에 있는 글·좋아요·댓글로만 센다. 방문자 수·들어온 길·성별·나이는 서버 몫이라 여기서는 세지 않는다 */
+import { api } from '../api/index.ts';
+import type { Stat } from '../stats/calc.ts';
 import { featureOn } from '../ui/features.ts';
 import { h, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
@@ -34,9 +36,17 @@ export function statsSheet(r: Room) {
   const box = h('div', {}), pick = (d: number) => set(box, ...chart(d));
   const tabs = h('div', { class: 'pc-pills' }, ...[7, 30].map((d) => { const b = h('button', { type: 'button', 'aria-pressed': String(d === 7) }, tr(`${d}일`)); b.addEventListener('click', () => { for (const x of tabs.children) x.setAttribute('aria-pressed', String(x === b)); pick(d); }); return b; }));
   pick(7);
+  const best = posts.sort((a, b) => b.likes + b.comments - a.likes - a.comments).slice(0, 5), top = h('ol', { class: 'st-top' }), seen = h('div', {});
+  const list = (reads?: Record<string, number>) => set(top, ...best.map((x, i) => h('li', {}, h('b', { class: 'num' }, String(i + 1)), h('a', { href: href('story', r.id, x.id) }, raw(x.title || tr('사진'))), h('span', { class: 'num' }, raw((reads?.[x.id] ? `${tr('읽음 {0}').replace('{0}', String(reads[x.id]))} ` : '') + tr('좋아요 {0} 댓글 {1}').replace('{0}', String(x.likes)).replace('{1}', String(x.comments)))))));
+  list();
   const visits = featureOn('stats'), m = openModal(h('div', { class: 'sheet' }, h('h2', {}, '내 스토리 통계'),
     h('dl', { class: 'st-sum' }, h('div', {}, h('dt', {}, '글'), h('dd', { class: 'num' }, String(posts.length))), h('div', {}, h('dt', {}, '받은 좋아요'), h('dd', { class: 'num' }, String(likes))), h('div', {}, h('dt', {}, '받은 댓글'), h('dd', { class: 'num' }, String(comments)))),
     h('h3', {}, '날마다 받은 반응'), h('p', { class: 'muted' }, raw(word)), tabs, box, h('h3', {}, '주마다 받은 반응'), table,
-    h('h3', {}, '반응이 많은 글'), h('ol', { class: 'st-top' }, ...posts.sort((a, b) => b.likes + b.comments - a.likes - a.comments).slice(0, 5).map((x, i) => h('li', {}, h('b', { class: 'num' }, String(i + 1)), h('a', { href: href('story', r.id, x.id) }, raw(x.title || tr('사진'))), h('span', { class: 'num' }, raw(tr('좋아요 {0} 댓글 {1}').replace('{0}', String(x.likes)).replace('{1}', String(x.comments))))))),
+    h('h3', {}, '반응이 많은 글'), top, seen,
     visits ? h('a', { class: 'btn btn--primary', href: '#/insight?k=story', onclick: () => m.close() }, '방문과 들어온 길 보기') : h('p', { class: 'muted' }, '방문자 수와 들어온 길은 아직 세지 않아요.')), { label: '내 스토리 통계' });
+  // 글마다 읽은 수와 14일 방문: 서버가 셀 수 있을 때만 붙는다. 옛 서버는 이 주소가 없어 그대로 둔다
+  if (visits) {
+    void api.raw<{ reads: Record<string, number> }>('GET', '/v1/stats/story-reads').then((x) => list(x.reads)).catch(() => {});
+    void api.raw<Stat>('GET', '/v1/stats?kind=story&days=14').then((s) => { const v = s.metrics.find((x) => x.key === 'view') ?? s.metrics[0]; if (v?.total) set(seen, h('h3', {}, '최근 14일 방문'), h('p', { class: 'num' }, raw(tr('{0}번').replace('{0}', String(v.total))))); }).catch(() => {});
+  }
 }
