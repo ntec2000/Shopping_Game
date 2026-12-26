@@ -19,5 +19,7 @@ test('위젯 배치: 계정에 적힌 것이 이 기기 것보다 먼저, 계정
   assert.deepEqual(minePlan(undefined, local), { home: ['clock'] });
   assert.deepEqual(minePlan({ home: ['news', 'lotto'] }, local), { home: ['news', 'lotto'] });
   assert.equal(minePlan({}, local), null, '처음 배치로 되돌린 계정');
+  assert.deepEqual(minePlan({ home: ['news'] }, local, true), { home: ['clock'] }, '못 올린 것이 먼저');
+  assert.equal(minePlan({ home: ['news'] }, '', true), null, '처음 배치로를 못 올린 때');
   assert.equal(minePlan(undefined, '{깨짐'), null);
 });

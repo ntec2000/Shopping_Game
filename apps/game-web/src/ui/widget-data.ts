@@ -26,9 +26,9 @@ export function readPlan(v: unknown): Plan | null {
   for (const k of ['home', 'friends', 'me', 'off'] as const) { const l = list(o[k]); if (l) out[k] = l; }
   return Object.keys(out).length ? out : null;
 }
-/** 회원이 정한 배치: 계정에 적힌 것이 기준이고, 없으면 이 기기에 남은 것 */
-export function minePlan(account: unknown, local: string): Plan | null {
-  if (account !== undefined) return readPlan(account);
+/** 회원이 정한 배치: 계정에 적힌 것이 기준이고, 없거나 아직 못 올린 것이 있으면 이 기기 것 */
+export function minePlan(account: unknown, local: string, unsent = false): Plan | null {
+  if (account !== undefined && !unsent) return readPlan(account);
   try { return readPlan(JSON.parse(local || 'null')); } catch { return null; }
 }
 /** 고를 수 있는 위젯: 관리자가 끈 것은 뺀다 */
