@@ -9,7 +9,7 @@ require_once __DIR__ . '/LocalHttp.php';
 final class Desk
 {
     public const FEES = ['market', 'offline', 'delivery', 'gift', 'travel'], WORDS = ['trip', 'birthday', 'quote'];
-    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'widgets' => [], 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => [], 'support' => null, 'company' => null, 'signup' => [], 'limits' => []];
+    private const EMPTY = ['ai' => true, 'review' => false, 'talkOnly' => false, 'inviteOnly' => false, 'friendJoin' => false, 'square' => '', 'widgets' => [], 'inviteSince' => 0, 'fee' => [], 'words' => [], 'notices' => [], 'seq' => 0, 'shops' => [], 'why' => [], 'reports' => [], 'stopped' => [], 'support' => null, 'company' => null, 'signup' => [], 'limits' => [], 'nudge' => ['auto' => false, 'days' => 14]];
     /** 회사 정보: 이름 => [가장 긴 글자, 꼭 있어야 하는지]. 빈 것은 화면에 보이지 않는다 */
     private const COMPANY = ['name' => [40, true], 'ceo' => [40, true], 'address' => [120, true], 'bizNo' => [12, true], 'mailOrderNo' => [40, false], 'phone' => [20, false], 'email' => [100, true], 'officer' => [40, false], 'host' => [60, false]];
     /** 가입할 때 묻는 것의 처음 값. need 꼭, ask 적고 싶으면, off 묻지 않음 */

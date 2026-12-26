@@ -11,6 +11,7 @@ require_once __DIR__ . '/Phonebook.php';
 require_once __DIR__ . '/TwoStep.php';
 require_once __DIR__ . '/TempPass.php';
 require_once __DIR__ . '/PushGate.php';
+require_once __DIR__ . '/Nudge.php';
 
 /**
  * 앱 안의 관리자. 총관리자(owner)는 서버 PC에서만 정하고, 총관리자가 앱에서 다른 사람을 관리자로 지정하고 해제한다.
@@ -35,7 +36,7 @@ final class Admins
             if (!LocalHttp::localUrl($this->cfg['synapse'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
             $q = strlen($body) <= 6000 ? json_decode($body, true) : null;
             $do = is_array($q) ? ($q['do'] ?? null) : null;
-            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log', 'person'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+            if (!in_array($do, ['shopdoc-ticket', 'guard', 'me', 'list', 'add', 'remove', 'status', 'suspend', 'lift', 'admit', 'release', 'members', 'rooms', 'report', 'shop', 'notice', 'notice-del', 'notice-push', 'policy', 'support', 'company', 'signup', 'limits', 'square', 'widgets', 'helps', 'help', 'sales', '2fa-start', '2fa', '2fa-off', 'fraud', 'fraud-set', 'tp-person', 'tp-issue', 'tp-log', 'person', 'nudge', 'nudge-all', 'nudge-set'], true)) return [400, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
             if (preg_match('/^Bearer ([\x21-\x7e]{10,512})$/D', $headers['authorization'] ?? '', $m) !== 1) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
             if (!LocalHttp::perMinute($this->cfg['dir'] . '/rate', 'admin:' . $ip, 120, $now)) return self::slow();
             [$s, $who] = ($this->http)('GET', $this->api() . '/_matrix/client/v3/account/whoami', $m[1], null);
@@ -62,8 +63,21 @@ final class Admins
             if ($do === 'shopdoc-ticket') return $this->shopDocTicket($q, $me, $two, $now);
             if ($do === 'guard') return $role === 'owner' ? self::guard((string) ($this->cfg['guardStatus'] ?? 'C:/xampp/kg-guard/state/status.json'), $now) : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
             if ($do === 'tp-log') return $role === 'owner' ? [200, ['log' => TempPass::recent($this->cfg['dir'])]] : [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
-            if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok']];
+            if ($do === 'list') return [200, self::view($all, $role) + ['two' => $two === 'ok', 'nudge' => Desk::read($this->cfg['dir'])['nudge']]];
             if ($do === 'status') return $this->status($now);
+            if ($do === 'nudge-set') { // 자동 알림. 서버 PC의 작업 스케줄러가 하루 한 번 my-admin.php nudge 를 부를 때만 나간다
+                if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+                if (($v = Nudge::settings($q)) === null) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];
+                Desk::edit($this->cfg['dir'], fn (array $x) => ['nudge' => $v] + $x);
+                $this->edit(fn (array $x) => self::note($x, $now, $me, 'nudge-set', '', ($v['auto'] ? '켬' : '끔') . ', ' . $v['days'] . '일'));
+                return [200, $v];
+            }
+            if ($do === 'nudge-all') {
+                if ($role !== 'owner') return [403, self::err('OWNER_ONLY', '총관리자만 할 수 있어요')];
+                if (!is_int($from = $q['from'] ?? 0) || $from < 0 || $from > 1_000_000) return [422, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+                if ($from === 0) $this->edit(fn (array $x) => self::note($x, $now, $me, 'nudge-all', ''));
+                return $this->nudgeStep($from, $now);
+            }
             if ($do === 'helps') return [200, ['helps' => Care::helps($this->cfg['dir'])]];
             if ($do === 'fraud') return [200, ['cases' => FraudCases::adminList($this->cfg['dir'], $now, $me)]];
             if ($do === 'fraud-set') { if (!is_string($q['no'] ?? null) || !is_string($q['status'] ?? null)) return [422, self::err('INVALID_REQUEST', '요청을 읽지 못했어요')];
@@ -83,6 +97,16 @@ final class Admins
             }
             $user = $q['user'] ?? null;
             if (!is_string($user) || strlen($user) > 255 || preg_match('/^@[a-z0-9._=\/+-]+:' . preg_quote($this->cfg['serverName'], '/') . '$/D', $user) !== 1) return [422, self::err('BAD_USER', '아이디를 다시 확인해 주세요')];
+            if ($do === 'nudge') {
+                if (($why = $this->nudgeStop($now)) !== null) return $why;
+                [$s, $u] = $this->admin('GET', '/v2/users/' . rawurlencode($user));
+                if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+                if ($s !== 200 || ($u['deactivated'] ?? false)) return [404, self::err('NOT_FOUND', '없는 아이디예요')];
+                if (($l = Nudge::lacks($user, (string) ($u['displayname'] ?? ''), $this->handles())) === []) return [409, self::err('ALREADY', '이미 아이디와 이름을 정한 회원이에요.')];
+                $r = $this->nudgeOne($user, $l, $now);
+                if ($r === 'sent') $this->edit(fn (array $x) => self::note($x, $now, $me, 'nudge', $user));
+                return match ($r) { 'sent' => [200, (object) []], 'soon' => [409, self::err('TOO_SOON', '이 회원에게는 며칠 안에 이미 보냈어요.')], default => [409, self::err('NO_DEVICE', '이 회원은 알림을 켜지 않아 보낼 수 없어요. 앱을 열면 아이디와 이름을 정하는 화면이 먼저 나와요.')] };
+            }
             if ($do === 'person') return $this->person($q, $me, $role, $two, $user, $now);
             if ($do === 'tp-person' || $do === 'tp-issue') return $this->tempPass($do, $q, $me, $role, $user, $all, $m[1], $now);
             if ($do === 'admit') { // 초대 코드 없이 가입한 사람을 들여보낸다
@@ -281,8 +305,18 @@ final class Admins
         $text = $q['q'] ?? ''; $from = $q['from'] ?? 0; $stop = ($q['only'] ?? '') === 'stopped'; $desk = Desk::read($this->cfg['dir']); $x = $desk['stopped']; $in = (new Invites($this->cfg, $this->http))->entered();
         $waits = fn (array $u) => ($u['admin'] ?? false) !== true && self::role($all, (string) $u['name']) === null && Invites::waiting($desk, $in, (string) $u['name'], is_int($u['creation_ts'] ?? null) ? $u['creation_ts'] : null);
         if (!is_string($text) || mb_strlen($text) > 60 || !is_int($from) || $from < 0 || $from > 1_000_000) return [422, self::err('BAD_REQUEST', '요청을 읽지 못했어요')];
+        $hs = $this->handles(); $miss = in_array($q['only'] ?? '', ['id', 'name'], true) ? $q['only'] : null; $lacks = fn (array $u) => ($u['admin'] ?? false) === true ? [] : Nudge::lacks((string) $u['name'], (string) ($u['displayname'] ?? ''), $hs); $told = Nudge::sent($this->cfg['dir']);
         $name = strtolower(ltrim(trim($text), '@')); $one = $name === '' ? null : ($this->handles()[$name]['u'] ?? null); $rows = []; $total = 0; $next = null;
-        if (($q['only'] ?? '') === 'wait') { // shortcut: 최근 가입한 1,000명까지만 본다
+        if ($miss !== null) { // shortcut: 최근 가입한 3,000명까지만 본다. 더 많아지면 이름으로 찾는다
+            $found = [];
+            for ($i = 0; $i < 3000; $i += 100) {
+                [$s, $r] = $this->admin('GET', "/v2/users?from=$i&limit=100&guests=false&deactivated=false&order_by=creation_ts&dir=b" . ($name === '' ? '' : '&name=' . rawurlencode($name)));
+                if ($s !== 200 || !is_array($r['users'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+                array_push($found, ...array_filter($r['users'], fn (array $u) => in_array($miss, $lacks($u), true)));
+                if (count($r['users']) < 100) break;
+            }
+            $total = count($found); $rows = array_slice($found, $from, 20); if ($from + 20 < $total) $next = $from + 20;
+        } elseif (($q['only'] ?? '') === 'wait') { // shortcut: 최근 가입한 1,000명까지만 본다
             $found = [];
             for ($i = 0; $desk['inviteOnly'] && $i < 1000; $i += 100) {
                 [$s, $r] = $this->admin('GET', "/v2/users?from=$i&limit=100&guests=false&deactivated=false&order_by=creation_ts&dir=b" . ($name === '' ? '' : '&name=' . rawurlencode($name)));
@@ -300,7 +334,7 @@ final class Admins
             if ($s !== 200 || !is_array($r['users'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
             $rows = $r['users']; $total = (int) ($r['total'] ?? 0); if ($from + 20 < $total) $next = $from + 20;
         }
-        return [200, ['total' => $total, 'next' => $next, 'users' => array_map(fn (array $u) => ['user' => (string) $u['name'], 'name' => LocalHttp::clean((string) ($u['displayname'] ?? ''), 60), 'at' => $u['creation_ts'] ?? null, 'seen' => $u['last_seen_ts'] ?? null, 'stopped' => isset($x[$u['name']]), 'wait' => $waits($u), 'role' => self::role($all, (string) $u['name']) ?? (($u['admin'] ?? false) === true ? 'server' : null)], $rows)]];
+        return [200, ['total' => $total, 'next' => $next, 'users' => array_map(fn (array $u) => ['user' => (string) $u['name'], 'name' => LocalHttp::clean((string) ($u['displayname'] ?? ''), 60), 'at' => $u['creation_ts'] ?? null, 'seen' => $u['last_seen_ts'] ?? null, 'stopped' => isset($x[$u['name']]), 'wait' => $waits($u), 'lacks' => $lacks($u), 'nudged' => isset($told[$u['name']]) ? $told[$u['name']] * 1000 : null, 'role' => self::role($all, (string) $u['name']) ?? (($u['admin'] ?? false) === true ? 'server' : null)], $rows)]];
     }
     /** 총괄 관리자의 일. 정책은 총관리자만 바꾼다 */
     private function desk(string $do, array $q, string $me, string $role, array $all, int $now): array
@@ -379,6 +413,41 @@ final class Admins
      * 소식 알림을 회원 10명씩 보낸다. 화면이 끝날 때까지 다시 부른다(서버 하나가 오래 멈추지 않게).
      * 어디까지 보냈는지 먼저 적고 보내서, 두 번 눌러도 같은 사람에게 두 번 가지 않는다. 광고는 광고 받기에 동의한 사람에게만, 밤 9시부터 아침 8시까지는 보내지 않는다.
      */
+    /** 보낼 수 없는 때면 그 답 */
+    private function nudgeStop(int $now): ?array
+    {
+        if ((string) ($this->cfg['adminToken'] ?? '') === '' || empty($this->cfg['push']['dir'])) return [503, self::err('DISABLED', '아직 설정되지 않았어요')];
+        return Nudge::day($now) ? null : [422, self::err('NIGHT', '안내 알림은 아침 9시부터 밤 9시까지만 보낼 수 있어요.')];
+    }
+    /** @return 'sent'|'soon'|'none' */
+    private function nudgeOne(string $user, array $lacks, int $now): string
+    {
+        [$s, $p] = $this->admin('GET', '/v1/users/' . rawurlencode($user) . '/pushers'); $to = [];
+        foreach (array_slice($s === 200 && is_array($p['pushers'] ?? null) ? $p['pushers'] : [], 0, 5) as $d) if (is_array($d['data'] ?? null)) $to[] = ['app_id' => $d['app_id'] ?? '', 'pushkey' => $d['pushkey'] ?? null, 'data' => ['text' => Nudge::text($lacks)] + $d['data']];
+        if ($to === []) return 'none';
+        if (!Nudge::take($this->cfg['dir'], $user, Desk::read($this->cfg['dir'])['nudge']['days'], $now)) return 'soon';
+        ($this->push ?? fn (array $l) => (new Push($this->cfg))->notify('POST', json_encode(['notification' => ['event_id' => '$name', 'room_id' => 'name', 'devices' => $l]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)))($to);
+        return 'sent';
+    }
+    /** 회원을 차례로 훑어 정하지 않은 사람에게만 보낸다. 앱이 at부터 이어서 부른다 */
+    private function nudgeStep(int $from, int $now): array
+    {
+        if (($why = $this->nudgeStop($now)) !== null) return $why;
+        [$s, $r] = $this->admin('GET', '/v2/users?deactivated=false&guests=false&order_by=creation_ts&from=' . $from . '&limit=' . self::PUSH_STEP);
+        if ($s !== 200 || !is_array($r['users'] ?? null) || !is_int($r['total'] ?? null)) return [502, self::err('MATRIX_ERROR', '채팅 서버가 요청을 처리하지 못했어요')];
+        $n = ['sent' => 0, 'soon' => 0, 'none' => 0]; $h = $this->handles();
+        foreach ($r['users'] as $u) if (is_string($name = $u['name'] ?? null) && ($u['admin'] ?? false) !== true && ($l = Nudge::lacks($name, (string) ($u['displayname'] ?? ''), $h)) !== []) {
+            try { $n[$this->nudgeOne($name, $l, $now)]++; } catch (\Throwable $t) { error_log('[talk-api] 안내 알림 실패: ' . get_class($t)); }
+        }
+        return [200, ['done' => $from + self::PUSH_STEP >= $r['total'], 'at' => min($from + self::PUSH_STEP, $r['total']), 'total' => $r['total']] + $n];
+    }
+    /** 서버 PC의 작업 스케줄러가 하루 한 번 부른다. 총관리자가 자동 알림을 켰을 때만 보낸다 */
+    public function autoNudge(int $now): string
+    {
+        if (!Desk::read($this->cfg['dir'])['nudge']['auto']) return '자동 알림이 꺼져 있습니다.';
+        $sent = 0;
+        for ($at = 0;;) { [$s, $r] = $this->nudgeStep($at, $now); if ($s !== 200) return "멈춤: {$r['message']} (보낸 수 $sent)"; $sent += $r['sent']; if ($r['done']) return "보낸 수 $sent"; $at = $r['at']; }
+    }
     private function noticePush(array $q, int $now): array
     {
         if (!is_int($id = $q['id'] ?? null)) return [422, self::err('BAD_REQUEST', '적은 내용을 다시 확인해 주세요.')];

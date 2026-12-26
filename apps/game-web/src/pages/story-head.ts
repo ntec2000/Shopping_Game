@@ -1,4 +1,5 @@
 /** 내 계정 화면의 머리: 사진과 상태 말풍선, 글·친구 수, 소개·링크·연락처, 편집과 공유 단추 */
+import { nameKind } from '../talk/name-kind.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { icBell, icChat, icClock, icFriends, icGear, icGlobe, icMenu, icMute, icPlay, icQrCode, icSlip, icUser, icon } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
@@ -120,7 +121,7 @@ export async function editAccount(c: MatrixClient, r: Room) {
   const later = (run: () => unknown) => () => { document.querySelector<HTMLButtonElement>('.mdl:not(.is-out) .mdl__x')?.click(); void run(); };
   dialog('프로필 편집', [
     h('div', { class: 'ac-pair' }, h('button', { type: 'button', onclick: later(async () => (await import('../talk/profile-home.ts')).editHome(c)) }, avatar(p.name, p.avatar, c.session.userId), '사진 바꾸기'), h('button', { type: 'button', onclick: later(async () => (await import('../talk/profile-home.ts')).openAvatar(c)) }, h('span', { class: 'ac-pair__ic' }, icUser()), '아바타 만들기')),
-    lab('이름', name), lab('소개', intro), lab('분야', kind), h('div', { class: 'pc-pills', role: 'group', 'aria-label': '분야 고르기' }, ...KINDS.map((t) => h('button', { type: 'button', onclick: () => { kind.value = tr(t); } }, t))),
+    nameKind(c, name), lab('이름', name), lab('소개', intro), lab('분야', kind), h('div', { class: 'pc-pills', role: 'group', 'aria-label': '분야 고르기' }, ...KINDS.map((t) => h('button', { type: 'button', onclick: () => { kind.value = tr(t); } }, t))),
     h('div', { class: 'ac-linkset', role: 'group', 'aria-label': '내 링크' }, h('b', {}, '내 링크'), ...links.map((l) => h('div', { class: 'ac-two' }, l.label, l.url))), show.row, box, hide.row, keep.row], async () => {
     const n = name.value.trim(); if (!n) throw new KitError('required', '이름을 적어 주세요.');
     const tel = show.el.checked ? cleanPhone(phone.value) : '', post = show.el.checked ? cleanMail(mail.value) : '';

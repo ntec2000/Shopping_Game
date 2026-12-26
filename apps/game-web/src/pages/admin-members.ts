@@ -3,6 +3,7 @@ import { WHY } from '../ui/withdraw.ts';
 import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { api } from '../api/index.ts';
 import { actBtn } from '../talk/session.ts';
+import { noName } from '../ui/access-gate.ts';
 import { listFrame } from '../ui/list-frame.ts';
 import { bcell } from '../ui/board-row.ts';
 
@@ -29,7 +30,7 @@ export async function suspend(ids: string[], on: boolean) {
 }
 
 const why = (k: string) => tr(WHY.find(([id]) => id === k)?.[1] ?? k);
-export function memberSheets(owner: boolean, openMember: (id: string, done: () => void) => Promise<void>): HTMLElement[] {
+export function memberSheets(owner: boolean, openMember: (id: string, done: () => void) => Promise<void>, talkName: (id: string) => Promise<string>): HTMLElement[] {
   const stats = h('div', {}, h('p', { class: 'muted' }, tr('불러오는 중…')));
   void api.raw<Stats>('GET', `${BASE}/stats`).then((s) => {
     const max = Math.max(1, ...s.daily.map((d) => d.n));
@@ -44,7 +45,11 @@ export function memberSheets(owner: boolean, openMember: (id: string, done: () =
     label: '회원', key: (r) => r.id, open: (r) => { void openMember(r.id, () => void frame.reload()).catch((e: Error) => toast(e.message, 'err')); },
     filters: [['', '전체'], ['new', '새 회원'], ['inactive', '오래 안 씀'], ['reported', '신고됨'], ['suspended', '정지'], ['seller', '판매자'], ['admin', '관리자']],
     sorts: [['join', '가입 순'], ['last', '최근 접속 순'], ['points', '포인트 많은 순'], ['name', '이름 순']],
-    load: (q) => api.raw<{ rows: Row[]; total: number; pageSize: number }>('GET', `${BASE}?${new URLSearchParams({ q: q.q, filter: q.filter, sort: q.sort, page: String(q.page) })}`),
+    load: async (q) => {
+      const r = await api.raw<{ rows: Row[]; total: number; pageSize: number }>('GET', `${BASE}?${new URLSearchParams({ q: q.q, filter: q.filter, sort: q.sort, page: String(q.page) })}`), bare = r.rows.filter((x) => x.name === '이름 없음');
+      for (let i = 0; i < bare.length; i += 10) await Promise.all(bare.slice(i, i + 10).map(async (x) => { const n = await talkName(x.talkId).catch(() => ''); if (n && !noName(x.talkId, n)) x.name = n; })); // 쇼핑 서버에 별명이 없어도 톡에서 정한 이름은 보인다
+      return r;
+    },
     heads: [['이름'], ['아이디', true], ['포인트'], ['접속', true], ['상태']],
     cells: (r) => [bcell(h('b', {}, raw(r.name))), bcell(raw(r.talkId), true), bcell(raw(P(r.points))), bcell(raw(r.lastAt ? new Date(r.lastAt).toLocaleDateString(locale(), { month: '2-digit', day: '2-digit' }) : '-'), true), h('span', { class: 'adm-tag', 'data-s': r.status === 'suspended' ? 'stop' : 'ok' }, raw(r.status === 'suspended' ? tr('이용 정지') : r.admin ? tr('관리자') : r.seller ? tr('판매자') : tr('정상')))],
     bulk: [...(owner ? [{ label: '포인트', run: (x: Row[]) => points(x.map((r) => r.id)) }] : []), { label: '이용 정지', run: (x: Row[]) => suspend(x.map((r) => r.id), true) }, { label: '정지 풀기', run: (x: Row[]) => suspend(x.map((r) => r.id), false) }],

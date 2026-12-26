@@ -14,11 +14,12 @@ export const LANGS = [
   { code: 'th', name: 'ไทย' }, { code: 'vi', name: 'Tiếng Việt' }, { code: 'id', name: 'Bahasa Indonesia' },
   { code: 'ms', name: 'Bahasa Melayu' }, { code: 'es', name: 'Español' }, { code: 'fr', name: 'Français' },
   { code: 'pt', name: 'Português' }, { code: 'ru', name: 'Русский' }, { code: 'hi', name: 'हिन्दी' }, { code: 'ar', name: 'العربية', rtl: true },
+  { code: 'mn', name: 'Монгол' }, { code: 'uz', name: 'O‘zbekcha' }, { code: 'tr', name: 'Türkçe' }, { code: 'de', name: 'Deutsch' },
 ] as const;
 export type Lang = (typeof LANGS)[number]['code'];
 /** Intl·html lang에 쓰는 BCP 47 태그 */
 export const TAG: Record<Lang, string> = { ko: 'ko-KR', en: 'en', ja: 'ja-JP', zh: 'zh-CN', zhTW: 'zh-TW', fil: 'fil-PH', th: 'th-TH', vi: 'vi-VN',
-  id: 'id-ID', ms: 'ms-MY', es: 'es', fr: 'fr', pt: 'pt-BR', ru: 'ru-RU', hi: 'hi-IN', ar: 'ar' };
+  id: 'id-ID', ms: 'ms-MY', es: 'es', fr: 'fr', pt: 'pt-BR', ru: 'ru-RU', hi: 'hi-IN', ar: 'ar', mn: 'mn-MN', uz: 'uz-Latn-UZ', tr: 'tr-TR', de: 'de-DE' };
 
 const LOAD: Record<Exclude<Lang, 'ko'>, () => Promise<Dict>> = {
   en: () => import('./en.ts').then((m) => m.en), ja: () => import('./ja.ts').then((m) => m.ja), zh: () => import('./zh.ts').then((m) => m.zh),
@@ -26,6 +27,7 @@ const LOAD: Record<Exclude<Lang, 'ko'>, () => Promise<Dict>> = {
   vi: () => import('./vi.ts').then((m) => m.vi), id: () => import('./id.ts').then((m) => m.id), ms: () => import('./ms.ts').then((m) => m.ms),
   es: () => import('./es.ts').then((m) => m.es), fr: () => import('./fr.ts').then((m) => m.fr), pt: () => import('./pt.ts').then((m) => m.pt),
   ru: () => import('./ru.ts').then((m) => m.ru), hi: () => import('./hi.ts').then((m) => m.hi), ar: () => import('./ar.ts').then((m) => m.ar),
+  mn: () => import('./mn.ts').then((m) => m.mn), uz: () => import('./uz.ts').then((m) => m.uz), tr: () => import('./tr.ts').then((m) => m.tr), de: () => import('./de.ts').then((m) => m.de),
 };
 
 /** 쇼핑·게임·톡 화면 글. 회사 홈페이지와 같은 다섯 언어가 있고, 나머지 언어는 영어로 보인다 */

@@ -6,6 +6,7 @@ import type { Page } from '../ui/shell.ts';
 import { markNamed, noName, social } from '../ui/access-gate.ts';
 import { facePicker } from '../talk/face-pick.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
+import { nameKind } from '../talk/name-kind.ts';
 import { idField, myId } from '../talk/nick.ts';
 import { actBtn, client, end } from '../talk/session.ts';
 
@@ -18,7 +19,7 @@ export function renamePage(done: () => void): Page {
   const c = client!, name = h('input', { class: 'inp', maxlength: 30, autocomplete: 'nickname', value: noName(c.session.userId, c.me.name) ? '' : c.me.name, placeholder: '예: 홍길동' }), id = idField(c);
   return { title: '아이디와 이름 정하기', el: h('div', { class: 'wel-page' }, h('section', { class: 'sheet wel-step' }, h('h1', {}, '아이디와 이름을 정해 주세요'),
     h('p', {}, '지금은 친구에게 이름 대신 아이디가 보여요. 친구가 알아볼 이름을 적고 프로필 사진도 넣어 주세요.'),
-    h('p', { class: 'muted' }, '정해야 까까바톡을 쓸 수 있어요. 대화, 친구, 포인트는 그대로 남아요.'), ...facePicker(c), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el,
+    h('p', { class: 'muted' }, '정해야 까까바톡을 쓸 수 있어요. 대화, 친구, 포인트는 그대로 남아요.'), ...facePicker(c), nameKind(c, name), h('label', { class: 'field' }, '톡에서 쓸 이름', name), id.el,
     acts(actBtn('정하고 시작하기', 'btn--block', async () => {
       const v = name.value.trim(); if (!v) throw new Error('이름을 적어 주세요.');
       if (v !== c.me.name || noName(c.session.userId, v)) await c.setName(v);
