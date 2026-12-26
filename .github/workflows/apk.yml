@@ -18,7 +18,7 @@ jobs:
         run: |
           gradle --no-daemon lintRelease assembleRelease > ../../gradle.log 2>&1 && exit 0
           tail -60 ../../gradle.log
-          grep -E "error:|Error:|What went wrong|^> |\[[A-Za-z]+\]$" ../../gradle.log | head -12 | sed 's/^/::error::/'
+          grep -vE '^(> Task|\s*$)' ../../gradle.log | grep -E "error|Error|wrong|warning: \[|^> " | head -9 | sed 's/^/::error::/'
           exit 1
       - uses: actions/upload-artifact@v4
         with: { name: kkakkabatalk-test-apk, path: apps/talk-android/app/build/outputs/apk/release/*.apk, retention-days: 14, if-no-files-found: error }
