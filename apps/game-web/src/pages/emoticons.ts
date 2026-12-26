@@ -7,6 +7,7 @@ import { loading } from './common.ts';
 import { actBtn, client, message, txnId } from '../talk/session.ts';
 import { contacts } from '../talk/new-chat.ts';
 import { emoImg, loadShop, type EmoShop } from '../talk/emoticon.ts';
+import { isRich } from '../talk/emo-live-data.ts';
 import { chosen, EACH, EMOTICON, emoText, EVERY, LIVE, SETS, setOf, starred, THEME, toggleStar, WHO, type EmoSet, type Theme } from '../talk/emoticon-data.ts';
 import { lucide } from '../ui/lucide.ts';
 
@@ -14,8 +15,8 @@ const TABS = { home: '홈', hot: '인기', fresh: '신규', free: '무료', mine
 export function emoticonsPage(start = false): Page {
   const tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '이모티콘 샵' }), body = h('div', { class: 'emo-shop__body' }, loading());
   let shop: EmoShop = { on: false, owned: [], popular: [] }, tab: Tab = start ? 'mine' : 'home', theme: Theme | '' = '', who = '';
-  const has = (s: EmoSet) => shop.owned.includes(s.id), cost = (s: EmoSet) => s.live ? tr('무료') : has(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`;
-  const tile = (s: EmoSet) => { const b = h('button', { type: 'button', class: 'emo-tile', onclick: () => detail(s) }, emoImg(s, 0, !!s.live, 6), h('b', {}, s.name), h('small', {}, cost(s))); b.style.setProperty('--tone', s.tone); return b; };
+  const has = (s: EmoSet) => shop.owned.includes(s.id), cost = (s: EmoSet) => !s.price ? tr('무료') : has(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`;
+  const tile = (s: EmoSet, i = 0) => { const b = h('button', { type: 'button', class: 'emo-tile', onclick: () => detail(s) }, emoImg(s, 0, !!s.live && i < 9, 6), h('b', {}, s.name), h('small', {}, cost(s))); b.style.setProperty('--tone', s.tone); return b; };
   const list = (sets: readonly EmoSet[]) => h('ul', { class: 'emo-list' }, ...sets.map((s) => h('li', {}, h('button', { type: 'button', onclick: () => detail(s) }, h('span', { class: 'emo-list__t' }, h('b', {}, s.name), h('small', {}, `${tr(s.live ? '움직이는 글자' : THEME[s.theme])} · ${cost(s)}`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 4)))));
   const account = () => client?.account.get(EMOTICON), all = () => EVERY.filter(has), using = () => chosen(account(), all()), save = async (v: Record<string, unknown>) => { if (!client) throw new Error(tr('톡에 로그인하면 고를 수 있어요.')); await client.setAccount(EMOTICON, v); };
   const keep = async (list: EmoSet[]) => { await save({ ...account(), use: list.map((s) => s.id) }); draw(); };
@@ -26,18 +27,18 @@ export function emoticonsPage(start = false): Page {
     return [h('p', { class: 'muted' }, '대화방 이모티콘 창에 이 순서로 보여요.'), h('ul', { class: 'emo-mine' }, ...use.map(row)), use.length ? null : h('p', {}, '담은 이모티콘이 없어요. 아래에서 담아 주세요.'), rest.length ? h('h3', {}, '담지 않은 이모티콘') : null, h('ul', { class: 'emo-mine' }, ...rest.map((s) => row(s, -1)))]; };
   const draw = () => {
     set(tabs, ...(Object.keys(TABS) as Tab[]).filter((t) => t !== 'hot' || shop.popular.length).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => { tab = t; draw(); } }, TABS[t])));
-    const note = shop.on ? null : h('p', { class: 'muted' }, '지금은 무료 이모티콘만 쓸 수 있어요. 나머지는 업데이트 중이에요.');
+    const note = shop.on ? null : h('p', { class: 'muted' }, '지금은 모두 무료로 쓸 수 있어요.');
     if (tab === 'mine') { set(body, ...mineList()); return; }
-    if (tab !== 'home') { const sets = tab === 'hot' ? shop.popular.flatMap((id) => SETS.find((s) => s.id === id) ?? []) : tab === 'free' ? EVERY.filter((s) => !s.price) : [...LIVE, ...SETS.slice(0, 12)]; set(body, note, list(sets)); return; }
-    const top = LIVE[0]!, picked = theme || who, sets = SETS.filter((s) => (!theme || s.theme === theme) && (!who || s.who === who)), shown = picked ? sets : sets.slice(0, 30), hero = h('button', { type: 'button', class: 'emo-hero', onclick: () => detail(top) }, h('span', {}, h('small', {}, '새로 나왔어요'), h('b', {}, '움직이는 글자 이모티콘 144개')), emoImg(top, 1, true)); hero.style.setProperty('--tone', top.tone);
-    set(body, hero, h('h3', {}, '움직이는 이모티콘'), h('div', { class: 'emo-live' }, ...LIVE.map(tile)), h('h3', {}, '캐릭터 이모티콘'), note, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '주제' }, ...(['', ...Object.keys(THEME)] as (Theme | '')[]).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === theme), onclick: () => { theme = t; draw(); } }, t ? THEME[t] : '모두'))),
+    if (tab !== 'home') { const sets = tab === 'hot' ? shop.popular.flatMap((id) => setOf(id) ?? []) : tab === 'free' ? EVERY.filter((s) => !s.price) : [...LIVE, ...SETS.slice(0, 12)]; set(body, note, list(sets)); return; }
+    const rich = LIVE.filter((s) => isRich(s.live!)), top = rich[0]!, picked = theme || who, sets = SETS.filter((s) => (!theme || s.theme === theme) && (!who || s.who === who)), shown = picked ? sets : sets.slice(0, 30), hero = h('button', { type: 'button', class: 'emo-hero', onclick: () => detail(top) }, h('span', {}, h('small', {}, '새로 나왔어요'), h('b', {}, raw(tr('고급 움직이는 이모티콘 {0}개').replace('{0}', String(rich.length * EACH))))), emoImg(top, 1, true)); hero.style.setProperty('--tone', top.tone);
+    set(body, hero, h('h3', {}, '고급 이모티콘'), h('div', { class: 'emo-live' }, ...rich.map(tile)), h('h3', {}, '움직이는 이모티콘'), h('div', { class: 'emo-live' }, ...LIVE.filter((s) => !rich.includes(s)).map((s) => tile(s, 9))), h('h3', {}, '캐릭터 이모티콘'), note, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '주제' }, ...(['', ...Object.keys(THEME)] as (Theme | '')[]).map((t) => h('button', { type: 'button', 'aria-pressed': String(t === theme), onclick: () => { theme = t; draw(); } }, t ? THEME[t] : '모두'))),
       h('div', { class: 'emo-who', role: 'group', 'aria-label': '캐릭터' }, ...Object.keys(WHO).map((w) => h('button', { type: 'button', 'aria-label': WHO[w]!, 'aria-pressed': String(w === who), onclick: () => { who = w === who ? '' : w; draw(); } }, emoImg(setOf(`${w}-day`)!, 0)))),
       picked ? null : h('p', { class: 'muted' }, '주제나 캐릭터를 고르면 더 많은 이모티콘을 볼 수 있어요.'),
       h('div', { class: 'emo-pager', tabindex: 0, role: 'region', 'aria-label': '이모티콘 세트' }, ...Array.from({ length: Math.ceil(shown.length / 6) }, (_, i) => h('div', {}, ...shown.slice(i * 6, i * 6 + 6).map(tile)))));
   };
   const buy = async (s: EmoSet, to?: string) => { await api.raw('POST', `/v1/emoticons/${s.id}/buy`, to ? { to } : {}); void refreshPoints(); };
   function detail(s: EmoSet) {
-    const locked = !shop.on || !s.price, m = openModal(h('section', { class: 'sheet emo-detail' }, h('h2', {}, s.name), h('p', { class: 'muted' }, `직접 그린 이모티콘 ${EACH}개 · ${cost(s)}`),
+    const locked = !shop.on || !s.price, m = openModal(h('section', { class: 'sheet emo-detail' }, h('h2', {}, s.name), h('p', { class: 'muted' }, s.live?.lines[0]!.includes('|@') ? `입체 그림 이모티콘 ${EACH}개 · ${cost(s)} · 그림 Microsoft Fluent Emoji (MIT)` : `직접 그린 이모티콘 ${EACH}개 · ${cost(s)}`),
       has(s) && client ? h('p', { class: 'muted' }, '누르면 즐겨찾기에 넣어요. 다시 누르면 빼요.') : null,
       h('div', { class: `emo-grid${s.live ? ' emo-grid--live' : ''}` }, ...Array.from({ length: EACH }, (_, n) => { const inside = [emoImg(s, n, true), s.live ? null : h('small', { 'aria-hidden': 'true' }, emoText(s, n))]; if (!has(s) || !client) return h('div', {}, ...inside);
         const b = h('button', { type: 'button', class: 'emo-star', 'aria-label': `${tr(emoText(s, n))} ${tr('즐겨찾기')}`, 'aria-pressed': String(starred(account(), s, n)), onclick: async () => { try { const next = toggleStar(account(), s, n); await save(next); b.setAttribute('aria-pressed', String(starred(next, s, n))); } catch (e) { toast(message(e), 'err'); } } }, ...inside, lucide('star')); return b; })),

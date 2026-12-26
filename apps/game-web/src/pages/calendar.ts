@@ -8,10 +8,14 @@ import type { Page } from '../ui/shell.ts';
 import { actBtn, roomHref, talkPage } from '../talk/session.ts';
 import { roomTitle, type MatrixClient } from '../talk/matrix.ts';
 import { CAL, expand, monthGrid, toIcs, upsert, type CalEvent, type Freq } from '../talk/app/calendar.ts';
+import { krDays, keyOf, type KrDay } from '../talk/app/kr-days.ts';
 import { myEvents, roomEvents } from '../talk/remind.ts';
 import { undo } from '../ui/alive.ts';
 import { sure } from '../ui/sure.ts';
 
+/** 그날의 공휴일·절기·기념일 */
+const named = (ms: number): readonly KrDay[] => { const d = new Date(ms); return krDays(d.getFullYear()).get(keyOf(d.getFullYear(), d.getMonth() + 1, d.getDate())) ?? []; };
+const KIND = { off: '공휴일', term: '절기', day: '기념일' } as const;
 const DAY = 86_400_000, two = (n: number) => String(n).padStart(2, '0');
 const localInput = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
 const clock = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }), dayText = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', weekday: 'long' });
@@ -54,8 +58,9 @@ export function calendarPage(): Page {
         h('div', { class: 'cal-head' }, h('h2', { 'aria-live': 'polite' }, h('b', {}, raw(new Intl.DateTimeFormat(locale(), { month: 'long' }).format(new Date(y, mo, 1)))), h('small', { class: 'num' }, raw(String(y)))),
           y === here.getFullYear() && mo === here.getMonth() ? null : h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'data-cal': 'today', onclick: () => { y = here.getFullYear(); mo = here.getMonth(); picked = today; redraw(); } }, '오늘'), nav('지난달', 'chevron-left', -1), nav('다음 달', 'chevron-right', 1)),
         h('div', { class: 'cal-grid' }, ...[1, 2, 3, 4, 5, 6, 7].map((d) => h('span', { class: 'cal-w', 'aria-hidden': 'true' }, raw(new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(new Date(2023, 0, d))))),
-          ...grid.map((g) => { const day = on(g.ms), n = day.length; return h('button', { type: 'button', class: `cal-d${g.inMonth ? '' : ' is-out'}${g.ms === today ? ' is-today' : ''}`, 'data-cal': String(g.ms), 'aria-pressed': String(g.ms === picked), 'aria-label': `${g.m + 1}월 ${g.d}일${n ? `, 일정 ${n}개` : ''}`, onclick: () => { picked = g.ms; redraw(); } }, h('span', {}, raw(String(g.d))), ...day.slice(0, 2).map((o) => h('i', { class: o.ev.roomId ? 'is-room' : '', 'aria-hidden': 'true' }, raw(o.ev.title))), n > 2 ? h('small', { 'aria-hidden': 'true' }, raw(`+${n - 2}`)) : null); }))),
+          ...grid.map((g) => { const day = on(g.ms), n = day.length, names = named(g.ms), first = names[0]; return h('button', { type: 'button', class: `cal-d${g.inMonth ? '' : ' is-out'}${g.ms === today ? ' is-today' : ''}${first?.kind === 'off' ? ' is-off' : ''}`, 'data-cal': String(g.ms), 'aria-pressed': String(g.ms === picked), 'aria-label': `${g.m + 1}월 ${g.d}일${names.map((x) => `, ${tr(x.name)}`).join('')}${n ? `, 일정 ${n}개` : ''}`, onclick: () => { picked = g.ms; redraw(); } }, h('span', {}, raw(String(g.d))), first ? h('em', { 'aria-hidden': 'true' }, raw(tr(first.name))) : null, ...day.slice(0, first ? 1 : 2).map((o) => h('i', { class: o.ev.roomId ? 'is-room' : '', 'aria-hidden': 'true' }, raw(o.ev.title))), n > (first ? 1 : 2) ? h('small', { 'aria-hidden': 'true' }, raw(`+${n - (first ? 1 : 2)}`)) : null); }))),
       h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, dayText.format(picked)), h('button', { type: 'button', class: 'btn btn--sm', 'data-cal': 'add', onclick: () => edit(c, picked) }, '일정 추가')),
+        named(picked).length ? h('ul', { class: 'cal-names' }, ...named(picked).map((x) => h('li', { class: x.kind === 'off' ? 'is-off' : '' }, h('b', {}, raw(tr(x.name))), h('small', {}, KIND[x.kind])))) : null,
         rows.length ? h('ul', { class: 'cal-list' }, ...rows.map((o) => {
           const room = o.ev.roomId ? c.rooms.get(o.ev.roomId) : undefined, text = h('span', { class: `cal-ev${room ? ' is-room' : ''}` }, h('span', { class: 'num' }, raw(clock.format(o.start))), h('b', {}, raw(o.ev.title)), h('small', {}, [o.ev.place, room ? roomTitle(room, c.session.userId) : '', o.ev.repeat ? '반복' : ''].filter(Boolean).join(' · ')));
           return h('li', {}, room ? h('a', { class: 'cal-row', href: roomHref(room.id) }, text) : h('button', { type: 'button', class: 'cal-row', onclick: () => edit(c, picked, o.ev) }, text));

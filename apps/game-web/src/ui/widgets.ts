@@ -37,7 +37,7 @@ const need = () => { if (!client) throw new Error('login'); return client; };
 /** 위젯마다 안쪽을 채운다. 돌려준 것이 비면 '아직 없어요' */
 const FILL: Record<string, (box: HTMLElement) => Promise<Child[]>> = {
   async weather() {
-    const { arrow, skyArt } = await import('./sky-art.ts'), m = await import('./city-weather.ts'), now = Date.now(), deg = (n: number) => `${Math.round(n) || 0}°`, top = (t: number, sky: Sky, text: string) => [skyArt(sky, 60, m.isNight(now), text), big(deg(t))];
+    const [{ arrow, skyArt }, { skyScene }] = await Promise.all([import('./sky-art.ts'), import('./sky-scene.ts')]), m = await import('./city-weather.ts'), now = Date.now(), deg = (n: number) => `${Math.round(n) || 0}°`, top = (t: number, sky: Sky, text: string) => [skyScene(sky, m.isNight(now), text, true), skyArt(sky, 76, m.isNight(now), text), big(deg(t))];
     if (TALK) try {
       const c = await m.cityWeather(m.myCities()[0]!), a = c.hours[0]!, d = m.todayOf(c.days, now), edge = (k: string, v: number, up: boolean) => h('span', { role: 'img', 'aria-label': `${tr(k)} ${deg(v)}` }, arrow(up), raw(deg(v)));
       return [...top(a.temp, a.sky, a.text), sub(`${tr(m.CITIES[c.city]!)} ${tr(a.text)}`), h('small', { class: 'wgt-edge num' }, edge('최고 기온', d.max, true), edge('최저 기온', d.min, false))];

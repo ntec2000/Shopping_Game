@@ -1,4 +1,4 @@
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { adFeed } from '../ui/ads.ts';
 import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
 import { haptic } from '../bridge.ts';

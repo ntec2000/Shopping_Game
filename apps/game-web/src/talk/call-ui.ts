@@ -12,7 +12,7 @@ import { allowLink, beginCall, call as now, callMax, live, noRelay, p2pOnly, set
 import { recKind, REC_MAX, tape, type Tape } from './call-rec.ts';
 import { memo } from './memo-data.ts';
 import { saveFile } from '../ui/app-shell.ts';
-import { isPlain, videoLook, EMOTES, type VideoLook } from './video-look.ts';
+import { isPlain, mirrors, videoLook, EMOTES, type VideoLook } from './video-look.ts';
 import type { Fx } from './video-fx.ts';
 import { safetyFaces, type Call, type EndWhy, type Seat } from './p2p/index.ts';
 
@@ -162,7 +162,7 @@ function showCall(c: MatrixClient, call: Call) {
     tiles.dataset.n = String(Math.min(4, next.length)); el.classList.toggle('call--full', next.length === 1 && !!seats[0]?.cam); again.hidden = !call.out || !away.length || (call.state !== 'talking' && !call.said.size);
     mic.setAttribute('aria-pressed', String(call.mic)); cam.setAttribute('aria-pressed', String(!!call.cam && !sharing)); screen.setAttribute('aria-pressed', String(sharing)); flip.hidden = !call.cam || sharing;
     rec.setAttribute('aria-pressed', String(call.rec === 'on')); rec.hidden = !call.seats.size; refuse.hidden = !call.taping.size; el.querySelector<HTMLElement>('.call-rec')!.hidden = call.rec !== 'on' && !call.taping.size;
-    const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user' && !fx()?.look.text); looks.hidden = sharing; feel.hidden = sharing || !v; if (!v || sharing) emotes.hidden = true;
+    const v = call.cam; mine.hidden = !v; if (v && (mine.srcObject as MediaStream | null)?.getVideoTracks()[0] !== v) mine.srcObject = new MediaStream([v]); mine.classList.toggle('is-flip', !sharing && facing === 'user' && (!fx() || mirrors(fx()!.look))); looks.hidden = sharing; feel.hidden = sharing || !v; if (!v || sharing) emotes.hidden = true;
     if (seats.length === 1 && call.people.length === 1 && seats[0]!.state === 'connected' && !faces.textContent) void safetyFaces(seats[0]!.pc).then((x) => { faces.textContent = x; faces.title = tr('두 사람 화면의 그림이 같으면 안전한 통화예요'); });
     tick();
   };

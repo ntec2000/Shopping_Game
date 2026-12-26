@@ -3,6 +3,7 @@ import './gostop.css';
 import { h, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { btn, note, sleep, type GameCtx, type GameDef } from './kit.ts';
+import type { GameSfx } from '../ui/sfx-game.ts';
 import { HWATU, type Hw, type Kind, type Level, type Move } from './gostop-rules.ts';
 import { fill, isBad, openTable, type Table } from './hwatu-table.ts';
 import { endMatch, kept, loadStat, newMatch, saveMatch, type Match } from './hwatu-match.ts';
@@ -57,7 +58,7 @@ function run(c: GameCtx, modes: [HwatuId, string, string][]) {
     round++; busy = false; m = old; t = was; last = []; say.textContent = tr(m.steps.length ? '하던 판을 이어서 해요.' : '같은 달 화투를 내면 가져와요.'); set(ask); draw(); place(); next();
   }
   async function start() {
-    const r = ++round, g = id; busy = true; set(ask); say.textContent = tr('화투를 섞고 있어요.'); if (t) draw(); else set(table, say);
+    const r = ++round, g = id; busy = true; set(ask); c.sfx('shake'); say.textContent = tr('화투를 섞고 있어요.'); if (t) draw(); else set(table, say);
     const fresh = await newMatch(g, level, isBad(g)); if (gone(r)) return;
     m = fresh; // 앞 순서가 컴퓨터면 openTable이 거기까지 둔 모양을 준다
     t = openTable(g, m)!; busy = false; last = []; const doubled = m.mult > 1 ? ` ${fill('이번 판은 점수가 {0}배예요.', m.mult)}` : '';
@@ -94,18 +95,22 @@ function run(c: GameCtx, modes: [HwatuId, string, string][]) {
     const now = t; if (busy || !now || now.winner !== null) return; busy = true; const r = round; m.steps.push(now.code(v)); const did = show(now, () => now.play(v)); saveMatch(id, m);
     say.textContent = told(0, did, now) || tr(now.winner === null && now.turn ? '컴퓨터가 두는 중이에요.' : '내 차례예요.'); draw(); await robots(r, now);
   }
-  function show(now: Table, act: () => string[]) { const was = new Set(now.floor), did = act(); last = now.floor.filter((x) => !was.has(x)); c.sfx(did.length ? 'hit' : 'flip'); return did; }
+  const LOUD: Record<string, GameSfx> = { 폭탄: 'bomb', 싹쓸이: 'sweep', 흔들기: 'shake', 뻑: 'stuck' };
+  function show(now: Table, act: () => string[]) {
+    const was = new Set(now.floor), held = () => now.seats.reduce((n, s) => n + s.pile.length, 0), before = held(), did = act(); last = now.floor.filter((x) => !was.has(x));
+    c.sfx(Object.keys(LOUD).filter((k) => did.includes(k)).map((k) => LOUD[k]!)[0] ?? (held() > before ? 'take' : 'slap')); if (did.length && !did.some((x) => x in LOUD)) c.sfx('combo'); return did;
+  }
   /** 사람 차례가 올 때까지 컴퓨터가 둔다 */
   async function robots(r: number, now: Table) {
     while (now.winner === null && (now.ask ?? now.turn) !== 0) {
       await sleep(now.ask === null ? 850 : 700); if (gone(r)) return; const who = now.ask ?? now.turn;
-      if (now.ask !== null) { const go = now.autoAnswer(); say.textContent = `${tr(now.names[who]!)}: ${tr(now.dir.said[go ? 0 : 1])}`; } else { const did = show(now, () => now.auto()); say.textContent = told(who, did, now) || tr(now.turn === 0 ? '내 차례예요.' : '컴퓨터가 두는 중이에요.'); }
+      if (now.ask !== null) { const go = now.autoAnswer(); c.sfx(go ? 'go' : 'gong', now.seats[who]!.go); say.textContent = `${tr(now.names[who]!)}: ${tr(now.dir.said[go ? 0 : 1])}`; } else { const did = show(now, () => now.auto()); say.textContent = told(who, did, now) || tr(now.turn === 0 ? '내 차례예요.' : '컴퓨터가 두는 중이에요.'); }
       draw();
     }
     busy = false; draw(); next();
   }
   function more() {
-    const now = t!, r = round, reply = (go: boolean) => { if (busy) return; busy = true; set(ask); m.steps.push(go ? 1 : 0); now.answer(go); saveMatch(id, m); c.sfx('hit'); say.textContent = go ? tr(now.dir.said[0]) : ''; draw(); void robots(r, now); };
+    const now = t!, r = round, reply = (go: boolean) => { if (busy) return; busy = true; set(ask); m.steps.push(go ? 1 : 0); now.answer(go); saveMatch(id, m); c.sfx(go ? 'go' : 'gong', now.seats[0]!.go); say.textContent = go ? tr(now.dir.said[0]) : ''; draw(); void robots(r, now); };
     say.textContent = fill('{0}점이 났어요.', now.seats[0]!.points); set(ask, h('b', {}, now.dir.ask), btn(now.dir.more, 'btn', () => reply(true)), btn(now.dir.stop, 'btn btn--ghost', () => reply(false)));
   }
   async function finish() {

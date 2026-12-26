@@ -5,7 +5,7 @@
  * - 카지노식 게임의 '재미 칩'은 이 기기 안의 놀이용 숫자일 뿐, 포인트·현금·경품으로 바꿀 수 없다.
  */
 import { h } from '../ui/dom.ts';
-import { play, type Sfx } from '../ui/sfx.ts';
+import { play, type GameSfx } from '../ui/sfx-game.ts';
 import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
 import { canStartSwipe, SwipeInput } from './swipe.ts';
 
@@ -14,7 +14,7 @@ export interface GameCtx {
   stage: HTMLElement;
   /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
   end(score: number, text?: string, judged?: boolean): void; // judged: 서버가 확인하고 스스로 적립하는 게임
-  sfx(s: Sfx): void;
+  sfx(s: GameSfx, n?: number): void;
   /** 정리할 일 등록 (타이머·키 이벤트 등) */
   onDispose(f: () => void): void;
 }

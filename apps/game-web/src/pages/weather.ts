@@ -2,6 +2,7 @@
 import '../weather.css';
 import { h, locale, raw, set, svg, toast, tr, type Child } from '../ui/dom.ts';
 import { arrow, skyArt } from '../ui/sky-art.ts';
+import { skyScene } from '../ui/sky-scene.ts';
 import { lucide } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { CITIES, cityWeather, feels, isNight, myCities, seoulDay, setCities, todayOf, type CityWeather, type Day, type Hour } from '../ui/city-weather.ts';
@@ -32,9 +33,9 @@ function daily(w: CityWeather): HTMLElement {
       h('b', {}, d === today ? '오늘' : raw(wd.format(noon(d)))), h('small', { class: 'num' }, raw(md.format(noon(d)).replace(/\.$/, ''))), skyArt(d.sky, 32), h('small', { class: d.pop >= 50 ? 'num is-wet' : 'num' }, raw(`${d.pop}%`)), plot);
   });
   const pick = (i: number) => {
-    const d = days[i]!, list = d === today ? w.hours.slice(0, 24) : w.hours.filter((x) => seoulDay(Date.parse(x.at)) === d.date);
+    const d = days[i]!, list = w.hours.filter((x) => seoulDay(Date.parse(x.at)) === d.date);
     cols.forEach((c, n) => c.setAttribute('aria-pressed', String(n === i))); mark.style.transform = `translateX(${i * 100}%)`;
-    set(more, h('h3', {}, d === today ? '앞으로 24시간' : raw(long.format(noon(d)))), list.length > 1 ? hourly(list) : h('p', { class: 'muted' }, '이날의 시간별 날씨는 하루 전부터 볼 수 있어요.'));
+    if (d === today) set(more); else set(more, h('h3', {}, raw(long.format(noon(d)))), list.length > 1 ? hourly(list) : h('p', { class: 'muted' }, '이날의 시간별 날씨는 하루 전부터 볼 수 있어요.'));
   };
   const chart = h('div', { class: 'wea-week', role: 'group', 'aria-label': '날짜별' }, mark, ...cols); chart.style.setProperty('--n', String(days.length));
   if (freeze) { const z = h('i', { class: 'wea-zero num', 'aria-hidden': 'true' }, raw('0°')); z.style.bottom = `${H + 34 - y(0)}px`; chart.append(z); }
@@ -47,10 +48,10 @@ export function weatherPage(): Page {
   const body = (w: CityWeather): Child[] => {
     const a = w.hours[0]!, d = todayOf(w.days, Date.now()), f = feels(a.temp, a.wind), snow = (a.snow ?? 0) > 0, wet = snow ? `${a.snow}cm` : a.rain ? `${a.rain}mm` : '', ko = locale().startsWith('ko');
     const fact = (k: string, v: string | null) => v === null ? null : h('div', {}, h('dt', {}, k), h('dd', { class: 'num' }, raw(v))), edge = (k: string, v: number, up: boolean) => h('span', { class: 'num', role: 'img', 'aria-label': `${tr(k)} ${deg(v)}` }, arrow(up), raw(deg(v)));
-    return [h('section', { class: 'wea-now' }, h('header', {}, h('h2', {}, CITIES[w.city]!), h('p', { class: 'num' }, raw(fmt({ month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric' }).format(Date.parse(a.at))))),
-      h('div', { class: 'wea-top' }, h('strong', { class: 'num' }, raw(deg(a.temp))), skyArt(a.sky, 104, isNight(Date.now()), a.text), h('div', { class: 'wea-edge' }, edge('최고 기온', d.max, true), edge('최저 기온', d.min, false))), h('p', { class: 'wea-say' }, a.text),
+    return [h('div', { class: 'wea-air has-sky' }, skyScene(a.sky, isNight(Date.now()), a.text), h('section', { class: 'wea-now' }, h('header', {}, h('h2', {}, CITIES[w.city]!), h('p', { class: 'num' }, raw(fmt({ month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric' }).format(Date.parse(a.at))))),
+      h('div', { class: 'wea-top' }, h('strong', { class: 'num' }, raw(deg(a.temp))), skyArt(a.sky, 116, isNight(Date.now()), a.text), h('div', { class: 'wea-edge' }, edge('최고 기온', d.max, true), edge('최저 기온', d.min, false))), h('p', { class: 'wea-say' }, a.text),
       h('dl', { class: 'wea-facts' }, fact('체감', f === null ? null : `${f}°`), fact('습도', a.hum === null ? null : `${a.hum}%`), fact('비 올 확률', a.pop === null ? null : `${a.pop}%`), fact('바람', a.wind === null ? null : `${ko && a.dir ? `${a.dir}풍 ` : ''}${a.wind}m/s`), fact(snow ? '눈' : '비', wet || null))),
-      daily(w), h('p', { class: 'muted' }, `${tr('기상청 예보')} ${fmt({ month: 'numeric', day: 'numeric', hour: 'numeric' }).format(Date.parse(w.at))} ${tr('발표')}`)];
+      h('section', { class: 'wea-card' }, h('h2', {}, '앞으로 24시간'), hourly(w.hours.slice(0, 24))), daily(w), h('p', { class: 'muted' }, `${tr('기상청 예보')} ${fmt({ month: 'numeric', day: 'numeric', hour: 'numeric' }).format(Date.parse(w.at))} ${tr('발표')}`))];
   };
   const draw = () => { const mine = ++turn; if (!myCities().includes(now)) now = myCities()[0]!; const box = h('div', { class: 'wea-body', 'aria-busy': 'true' }, h('div', { class: 'wea-now wea-wait' }, h('p', { role: 'status' }, '날씨를 불러오는 중'))); set(el, tabs(), box);
     void cityWeather(now).then((w) => { if (mine === turn) { box.removeAttribute('aria-busy'); set(box, ...body(w)); } }, () => { if (mine === turn) { box.removeAttribute('aria-busy'); set(box, h('div', { class: 'wea-card' }, h('p', { role: 'status' }, '지금은 날씨를 불러올 수 없어요. 잠시 뒤에 다시 열어 주세요.'), h('button', { type: 'button', class: 'btn btn--line btn--block', onclick: draw }, '다시 불러오기'))); } }); };

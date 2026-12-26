@@ -279,7 +279,7 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
         const url = URL.createObjectURL(blob), player = h('audio', { controls: true, src: url, 'aria-label': '음성 메시지 재생' }); cleanups.add(() => URL.revokeObjectURL(url));
         box.replaceChildren(h('p', {}, '음성 메시지'), player); void player.play().catch(() => {});
       })); mediaCache.set(cacheKey, box);
-    } else if (NUDGE in content) { const v = obj(content[NUDGE]); box.append(h('p', {}, `${(r.members[m.sender]?.name ?? m.sender).slice(0, 50)}님이 ${(r.members[v.to as string]?.name ?? v.to as string).slice(0, 50)}님을 콕 찔렀어요 ${v.tail}`)); }
+    } else if (NUDGE in content) return null;
     else if (SCORE in content && 'duel' in obj(content[SCORE])) return duelCard(c, r, e, evs);
     else if (SCORE in content) { const v = obj(content[SCORE]); box.append(h('p', {}, `${DUELS.find(([g]) => g === v.game)?.[2] ?? v.game} · ${v.score}점 (공유된 점수)`)); }
     else if (content[EMOJI_KEY] === true) box.append(h('p', { class: 'room-plus-big' }, raw(content.body as string)));

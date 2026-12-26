@@ -93,6 +93,9 @@ export function renderRich(ps: readonly Para[], onLink?: (e: Event, href: string
   return box;
 }
 
+/** 목록과 '최근 흔적'에 줄여 보이는 꾸민 글: 글자 꾸밈만 남기고 링크·영상·표는 글로. one이면 한 줄이라 글자 크기도 뺀다 */
+export const richBrief = (ps: readonly Para[], one = false): Node[] => ps.slice(0, 12).filter((p) => p.kind !== 'photo' || capOf(p)).flatMap((p, i) => [...(i ? [raw(one ? ' ' : '\n')] : []), ...p.runs.map(({ link: _, size, ...r }) => runNode(one || !size ? r : { ...r, size: Math.min(size, 22) }))]);
+
 /* ── 쓰는 칸: contenteditable에 서식 명령을 주고, 저장할 때 화면 요소를 거꾸로 읽어 조각으로 만든다 ── */
 export const hex = (c: string) => { const m = c.match(/\d+/g); return m && m.length >= 3 ? `#${m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, '0')).join('')}` : ''; };
 
@@ -104,11 +107,11 @@ export function readEditor(root: HTMLElement): Para[] {
     const runs: Run[] = [], walk = (n: Node) => {
       if (n.nodeType === 3) { const t = (n.textContent ?? '').replace(/\u200b/g, ''); if (!t) return; const el = n.parentElement!, s = getComputedStyle(el), a = el.closest('a');
         const size = Math.round(parseFloat(s.fontSize)), color = hex(s.color), link = a?.getAttribute('href') ?? undefined;
-        let deco = '', bg: string | undefined; for (let x: HTMLElement | null = el; x && x !== root; x = x.parentElement) { bg ??= x.style?.backgroundColor ? hex(x.style.backgroundColor) : undefined; /* 직접 칠한 것만: 쓰는 칸의 바탕은 형광펜이 아니다 */ deco += ` ${x.style?.textDecorationLine ?? ''} ${x.style?.textDecoration ?? ''}`; } // 밑줄·취소선은 물려받지 않아 위로 올라가며 본다
+        let deco = '', bg: string | undefined; for (let x: HTMLElement | null = el; x && x !== root; x = x.parentElement) { bg ??= x.style?.backgroundColor ? hex(x.style.backgroundColor) : undefined; /* 직접 칠한 것만: 쓰는 칸의 바탕은 형광펜이 아니다 */ if (x !== a) deco += ` ${getComputedStyle(x).textDecorationLine}`; } // 밑줄·취소선은 물려받지 않아 위로 올라가며 본다
         const script = s.verticalAlign === 'super' ? 'sup' : s.verticalAlign === 'sub' ? 'sub' : undefined;
         const pf = /\bpf-(gowun|myeongjo|jua|pen|none)\b/.exec(String(el.closest('[class*="pf-"]')?.className ?? ''))?.[1];
         const fx = /\brich-fx-(\w+)/.exec(String(el.closest('[class*="rich-fx-"]')?.className ?? ''))?.[1];
-        runs.push(readRich([{ runs: [{ text: t, fx, ...(pf && pf !== 'none' && { font: pf }), bold: (Number(s.fontWeight) >= 600 && !el.closest('h1,h2,h3,h4,h5,h6')) || undefined, italic: s.fontStyle === 'italic' || undefined, underline: (!a && s.textDecorationLine.includes('underline')) || deco.includes('underline') || undefined, strike: s.textDecorationLine.includes('line-through') || deco.includes('line-through') || undefined, script, size: !script && !el.closest('h1,h2,h3,h4,h5,h6') && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor && !a ? color : undefined, /* 링크의 기본 파란색·밑줄은 꾸밈이 아니다 */ highlight: bg || undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
+        runs.push(readRich([{ runs: [{ text: t, fx, ...(pf && pf !== 'none' && { font: pf }), bold: (Number(s.fontWeight) >= 600 && !el.closest('h1,h2,h3,h4,h5,h6')) || undefined, italic: s.fontStyle === 'italic' || undefined, underline: deco.includes('underline') || undefined, strike: deco.includes('line-through') || undefined, script, size: !script && !el.closest('h1,h2,h3,h4,h5,h6') && size !== baseSize ? Math.min(48, Math.max(10, size)) : undefined, color: color && color !== baseColor && !a ? color : undefined, /* 링크의 기본 파란색·밑줄은 꾸밈이 아니다 */ highlight: bg || undefined, link }] }])[0]?.runs[0] ?? { text: t }); return; }
       if (n.nodeName === 'BR') { runs.push({ text: '\n' }); return; } n.childNodes.forEach(walk);
     };
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(walk); if (runs.length) out.push({ align, kind, runs, ...more });

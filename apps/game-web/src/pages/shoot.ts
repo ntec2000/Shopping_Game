@@ -1,4 +1,4 @@
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { api, type CardItem, type ShootGame, type ShootHit, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { acts, fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';

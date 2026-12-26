@@ -53,12 +53,32 @@ export function richEditor(opts: EditorOpts) {
   const back = () => { const s = getSelection(), r = inside() ? s!.getRangeAt(0).cloneRange() : last; if (document.activeElement === area && inside()) return; area.focus({ preventScroll: true }); if (s && r && area.contains(r.startContainer)) { s.removeAllRanges(); s.addRange(r); } }; // 다시 들어오면 브라우저가 커서를 옮겨 놓아 고른 자리를 되돌린다
   // 보안 규칙(CSP)이 style 속성으로 넣은 꾸밈을 막으므로 명령은 b·i·u·font 같은 태그로 꾸미게 하고, 나머지는 el.style로 직접 정한다
   const cmd = (name: string, value?: string) => { back(); document.execCommand('styleWithCSS', false, 'false'); document.execCommand(name, false, value); sync(); };
+  /** 방금 커서만 두고 한 줄을 통째로 꾸몄는지. 더 쓰거나 커서를 옮기기 전에는 다음 단추도 같은 줄에 */
+  let lined: [Node, number] | null = null;
+  /** 커서만 있을 때 꾸밈이 닿을 곳: 이미 쓴 글자에 붙어 있으면 그 줄을 고르고 true. 빈칸 뒤·빈 줄이거나 이미 켜진 꾸밈이면 false(지금부터 쓰는 글자) */
+  const reach = (on: boolean) => {
+    back(); const s = getSelection(); if (!s?.rangeCount || !inside() || !s.isCollapsed) return false;
+    const n = s.anchorNode!, o = s.anchorOffset, again = lined?.[0] === n && lined[1] === o; if (on && !again) return false;
+    let top: Node = n.nodeType === 1 && n.childNodes.length ? n.childNodes[Math.max(0, o - 1)]! : n; while (top.parentNode !== area && !BLOCK.test(top.parentNode!.nodeName) && !/^(LI|TD|TH)$/.test(top.parentNode!.nodeName)) top = top.parentNode!;
+    const r = document.createRange(); if (BLOCK.test(top.nodeName) || top.nodeName === 'BR') return false;
+    const edge = (x: Node | null) => !x || x.nodeName === 'BR' || BLOCK.test(x.nodeName); let a = top, z = top; while (!edge(a.previousSibling)) a = a.previousSibling!; while (!edge(z.nextSibling)) z = z.nextSibling!;
+    r.setStartBefore(a); r.setEndAfter(z); const mid = r.cloneRange(); mid.setEnd(n, o); const before = mid.toString().slice(-1), after = r.toString().slice(mid.toString().length, mid.toString().length + 1);
+    if (!again && !/[^\s\u200b]/.test(before + after)) return false;
+    s.removeAllRanges(); s.addRange(r); return true;
+  };
+  /** 줄을 꾸민 뒤 커서를 그 줄 끝에 둔다: 이어 쓰면 같은 모양 */
+  const rest = () => { const s = getSelection()!; s.collapseToEnd(); lined = [s.anchorNode!, s.anchorOffset]; sync(); };
+  /** 글자 꾸밈. 휴대폰 한글 입력은 '다음 글자부터'라는 브라우저 기억을 지우므로, 커서만 있으면 보이지 않는 글자를 하나 넣어 꾸밈을 실제로 만들어 둔다 */
+  const style = (name: string, value?: string) => {
+    const on = !value && state(name)(); if (reach(on)) { cmd(name, value); rest(); return; }
+    const bare = !!getSelection()?.isCollapsed; cmd(name, value); if (bare && inside()) { document.execCommand('insertText', false, '\u200b'); sync(); }
+  };
   const type = (t: string) => cmd('insertText', t);
   /** 고른 글자를 span으로 감싼다. 커서만 있으면 이어 쓸 빈 칸을 만든다 */
-  const wrap = (put: (span: HTMLElement) => void) => {
-    back(); const sel = getSelection(); if (!sel?.rangeCount || !inside()) { area.focus(); return; }
+  const wrap = (put: (span: HTMLElement) => void, line = true) => {
+    const whole = line && reach(false); back(); const sel = getSelection(); if (!sel?.rangeCount || !inside()) { area.focus(); return; }
     const range = sel.getRangeAt(0), span = h('span', {}); if (range.collapsed) span.textContent = '\u200b'; else span.append(range.extractContents());
-    put(span); range.insertNode(span); sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(span); if (span.textContent === '\u200b') r.collapse(false); sel.addRange(r); changed(); sync();
+    put(span); range.insertNode(span); sel.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(span); if (span.textContent === '\u200b') r.collapse(false); sel.addRange(r); changed(); if (whole) rest(); else sync();
   };
   /** 지금 커서가 있는 문단(쓰는 칸 바로 아래 요소). 글자만 있으면 문단으로 감싼다 */
   const blockOf = (): HTMLElement | null => { back(); let n: Node | null = getSelection()?.anchorNode ?? null; if (!n || !area.contains(n) || n === area) return null; while (n.parentNode && n.parentNode !== area) n = n.parentNode; if (n.nodeType === 3) { document.execCommand('formatBlock', false, 'div'); let m: Node | null = getSelection()?.anchorNode ?? null; while (m && m.parentNode !== area) m = m.parentNode; return m?.nodeType === 1 ? m as HTMLElement : null; } return n as HTMLElement; };
@@ -117,9 +137,9 @@ export function richEditor(opts: EditorOpts) {
   const translate = async () => { const t = getSelection()?.toString().trim() ?? ''; if (!t || !inside()) { toast('번역할 글을 먼저 골라 주세요.'); return; } const ko = /[가-힣]/.test(t), out = await translateHere(t, ko ? 'ko' : 'en', ko ? 'en' : 'ko').catch(() => null); if (out === null) toast('이 기기에서는 번역할 수 없어요.', 'err'); else type(out); };
 
   const group = (...l: (HTMLElement | null | false | undefined)[]) => h('div', { class: 'rich-group' }, ...l.map((v) => v || null));
-  const text = [group(size, pick('font', '글꼴', fonts)), group(b('bold', '굵게', () => cmd('bold'), () => Number(css('fontWeight')) >= 600), b('italic', '기울임', () => cmd('italic'), () => css('fontStyle') === 'italic'), b('underline', '밑줄', () => cmd('underline'), state('underline')), b('strike', '취소선', () => cmd('strikeThrough'), state('strikeThrough'))),
-    group(pick('color', '글자 색', () => [chip('자동', '기본 글자 색', () => cmd('foreColor', hex(getComputedStyle(area).color))), ...COLORS.map((c) => swatch(c, '글자 색', () => cmd('foreColor', c))), anyColor('다른 글자 색', (c) => cmd('foreColor', c))]), pick('mark', '글자 배경색', () => [chip('없음', '글자 배경색 없음', () => wrap((s) => { s.style.backgroundColor = 'transparent'; })), ...MARKS.map((c) => swatch(c, '글자 배경색', () => wrap((s) => { s.style.backgroundColor = c; })))]), pick('fx', '글자 효과', fxs)),
-    group(b('sup', '위 첨자', () => wrap((s) => { s.style.verticalAlign = 'super'; s.style.fontSize = '.75em'; })), b('sub', '아래 첨자', () => wrap((s) => { s.style.verticalAlign = 'sub'; s.style.fontSize = '.75em'; })), b('clear', '꾸밈 지우기', plain))];
+  const text = [group(size, pick('font', '글꼴', fonts)), group(b('bold', '굵게', () => style('bold'), () => Number(css('fontWeight')) >= 600), b('italic', '기울임', () => style('italic'), () => css('fontStyle') === 'italic'), b('underline', '밑줄', () => style('underline'), state('underline')), b('strike', '취소선', () => style('strikeThrough'), state('strikeThrough'))),
+    group(pick('color', '글자 색', () => [chip('자동', '기본 글자 색', () => style('foreColor', hex(getComputedStyle(area).color))), ...COLORS.map((c) => swatch(c, '글자 색', () => style('foreColor', c))), anyColor('다른 글자 색', (c) => style('foreColor', c))]), pick('mark', '글자 배경색', () => [chip('없음', '글자 배경색 없음', () => wrap((s) => { s.style.backgroundColor = 'transparent'; })), ...MARKS.map((c) => swatch(c, '글자 배경색', () => wrap((s) => { s.style.backgroundColor = c; })))]), pick('fx', '글자 효과', fxs)),
+    group(b('sup', '위 첨자', () => wrap((s) => { s.style.verticalAlign = 'super'; s.style.fontSize = '.75em'; }, false)), b('sub', '아래 첨자', () => wrap((s) => { s.style.verticalAlign = 'sub'; s.style.fontSize = '.75em'; }, false)), b('clear', '꾸밈 지우기', plain))];
   const para = [group(b('head', '큰 제목', block((el) => { cmd('formatBlock', /^H\d$/.test(el.tagName) ? 'div' : 'h3'); }), inTag('h3'))), group(b('left', '왼쪽 정렬', alignTo('left')), b('center', '가운데 정렬', alignTo('center'), align('center')), b('right', '오른쪽 정렬', alignTo('right'), align('right')), b('justify', '양쪽 정렬', alignTo('justify'), align('justify'))),
     group(b('ul', '점 목록', () => cmd('insertUnorderedList'), inTag('ul')), b('ol', '번호 목록', () => cmd('insertOrderedList'), inTag('ol')), pick('lh', '줄 간격', lines)), group(pick('quote', '인용구', quotes), b('drop', '첫 글자 크게', block((el) => { el.classList.toggle('rich-drop'); }), inTag('.rich-drop')), canTranslateHere() && b('tr', '고른 글 번역(기기 안)', () => void translate()))];
   const n = (ic: string, name: string, run: () => void) => b(ic, name, run, undefined, name), np = (ic: string, name: string, items: () => (HTMLElement | null)[]) => pick(ic, name, items, name);

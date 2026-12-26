@@ -2,8 +2,10 @@
 import { APP_FONT } from '../ui/font.ts';
 import { beautyPainter } from '../ui/beauty-gl.ts';
 import { drawAvatar, drawScene, STILL, type Pose } from './avatar-art.ts';
+import { CARDS, drawBack, drawBuddy, drawCard, drawFloat, drawLight, drawProp } from './live-art.ts';
+import { tr } from '../ui/dom.ts';
 import type { Stage } from './avatar3d/stage.ts';
-import { needsCamera, needsFace, strength, toneOf, type VideoLook, stickerSpots } from './video-look.ts';
+import { needsCamera, needsFace, propsOf, strength, toneOf, type VideoLook, stickerSpots } from './video-look.ts';
 
 type Pt = { x: number; y: number };
 interface FaceTool { detectForVideo(v: TexImageSource, t: number): { faceLandmarks: Pt[][]; faceBlendshapes?: { categories: { categoryName: string; score: number }[] }[] }; close(): void }
@@ -70,14 +72,14 @@ export async function openFx(first: VideoLook, o: { voice?: MediaStreamTrack | n
   const see = (now: number) => {
     if (!video.videoWidth) return; const k = Math.min(1, 384 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
     if (tiny.width !== w || tiny.height !== h) { tiny.width = w; tiny.height = h; } tg.drawImage(video, 0, 0, w, h);
-    if (faceGo && (n % 2 === 0 || !cutGo)) {
+    if (faceGo && (n % 2 === 0 || !cutGo || !face)) {
       const r = faceGo.detectForVideo(tiny, now), f = r.faceLandmarks[0], old = face;
       face = f ? f.map((p, i) => old?.[i] ? { x: old[i]!.x * .4 + p.x * .6, y: old[i]!.y * .4 + p.y * .6 } : { x: p.x, y: p.y }) : null; // 떨림을 줄인다
       if (face) { const c = r.faceBlendshapes?.[0]?.categories ?? []; scores = Object.fromEntries(c.map((x) => [x.categoryName, x.score])); pose = poseOf(face, w, h, (s) => c.find((x) => x.categoryName === s)?.score ?? 0); }
     }
-    if (cutGo && (n % 2 === 1 || !cut)) {
+    if (cutGo) { // 배경을 바꿀 때는 장마다 떼어 낸다. 앞 장의 모양으로 자르면 움직일 때 뒤가 비친다
       const r = cutGo.segmentForVideo(tiny, now), m = r.confidenceMasks?.at(-1);
-      if (m) { const a = m.getAsFloat32Array(), d = mg.createImageData(m.width, m.height); for (let i = 0; i < a.length; i++) d.data[i * 4 + 3] = Math.max(0, Math.min(1, (a[i]! - .25) / .5)) * 255; if (mask.width !== m.width || mask.height !== m.height) { mask.width = m.width; mask.height = m.height; } mg.putImageData(d, 0, 0); cut = true; }
+      if (m) { const a = m.getAsFloat32Array(), d = mg.createImageData(m.width, m.height); for (let i = 0; i < a.length; i++) d.data[i * 4 + 3] = Math.max(0, Math.min(1, (a[i]! - .4) / .35)) * 255; if (mask.width !== m.width || mask.height !== m.height) { mask.width = m.width; mask.height = m.height; } mg.putImageData(d, 0, 0); cut = true; }
       r.close();
     }
   };
@@ -96,17 +98,20 @@ export async function openFx(first: VideoLook, o: { voice?: MediaStreamTrack | n
       const k = Math.min(1, side / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       let pic: CanvasImageSource = video; if (gl && (look.beauty || look.tone)) { gl.draw(video, w, h, strength(look), toneOf(look.tone), look.beauty ? face : null); pic = gl.cv; }
       if (look.bg) { // 사람을 다 떼어 내기 전에는 뒤를 보여 주지 않는다
-        if (look.bg === 'blur') { const s = 28; tg.save(); tg.drawImage(pic, 0, 0, s, s); g.imageSmoothingQuality = 'high'; g.drawImage(tiny, 0, 0, s, s, 0, 0, w, h); tg.restore(); } else drawScene(g, look.bg, w, h);
+        if (look.bg === 'blur' || !drawBack(g, look.bg, w, h)) { const s = 28; tg.save(); tg.drawImage(pic, 0, 0, s, s); g.imageSmoothingQuality = 'high'; g.drawImage(tiny, 0, 0, s, s, 0, 0, w, h); tg.restore(); }
         if (cut) { if (person.width !== w || person.height !== h) { person.width = w; person.height = h; } pg.globalCompositeOperation = 'copy'; pg.imageSmoothingQuality = 'high'; pg.drawImage(mask, 0, 0, w, h); pg.globalCompositeOperation = 'source-in'; pg.drawImage(pic, 0, 0, w, h); g.drawImage(person, 0, 0); }
       } else { g.drawImage(pic, 0, 0, w, h); }
       if (face && look.stickers.length) {
         const p = (i: number) => ({ x: face![i]!.x * w, y: face![i]!.y * h }), l = p(234), r = p(454), wide = Math.hypot(r.x - l.x, r.y - l.y), top = p(10), a = p(33), b = p(263), eye = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         for (const { e, on, size, up, side } of stickerSpots(look.stickers)) { const at = on === 'eye' ? eye : top; g.save(); g.translate(at.x, at.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.font = `${wide * size}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, side * wide, -up * wide); g.restore(); }
+        for (const id of propsOf(look)) { g.save(); g.translate(top.x, top.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); drawProp(g, id, wide); g.restore(); }
       }
     }
-    const { width: w, height: h } = cv, u = Math.min(w, h);
+    const { width: w, height: h } = cv, u = Math.min(w, h), t = now / 1000; drawLight(g, look.light, w, h); drawFloat(g, look.float, w, h, t);
+    if (look.buddy) drawBuddy(g, look.buddy, look.scene, w, h, { mouth: Math.max(.08, loud()), blink: t % 4.1 < .14 ? 1 : 0, tilt: Math.sin(t * 1.1) * .08 });
+    if (look.card) { drawCard(g, look.card, w, h, t, tr(CARDS[look.card]), look.text); return; }
     for (let i = flying.length; i--;) { const f = flying[i]!, t = (now - f.at) / 2600; if (t >= 1) { flying.splice(i, 1); continue; } g.save(); g.globalAlpha = 1 - t ** 3; g.font = `${u * (.1 + .05 * Math.sin(t * 9))}px ${APP_FONT}`; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(f.e, w * (f.x + .04 * Math.sin(t * 7 + f.x * 9)), h * (.95 - t * .8)); g.restore(); }
-    if (look.text) { const s = u * .055; g.font = `700 ${s}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wide = Math.min(w * .92, g.measureText(look.text).width + s * 1.6); g.fillStyle = 'rgb(0 0 0 / .62)'; g.beginPath(); g.roundRect(w / 2 - wide / 2, h * .9 - s, wide, s * 2, s * .5); g.fill(); g.fillStyle = '#fff'; g.fillText(look.text, w / 2, h * .9, w * .86); }
+    if (look.text) { const s = u * .055; g.font = `700 ${s}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const wide = Math.min(w * .92, g.measureText(look.text).width + s * 1.6); g.fillStyle = 'rgb(0 0 0 / .62)'; g.beginPath(); g.roundRect(w / 2 - wide / 2, h * .11 - s, wide, s * 2, s * .5); g.fill(); g.fillStyle = '#fff'; g.fillText(look.text, w / 2, h * .11, w * .86); }
   };
   // 느린 휴대폰에서는 그림 크기를 줄인다. 여덟 장마다 그래픽 장치가 끝낼 때까지 기다려 실제 걸린 시간을 재고, 오래 걸리면 쉬는 틈을 늘려 화면이 멈추지 않게 한다
   let side = 960, slow = 0, cost = 0; const settle = (began: number) => { if (n % 8) return; if (look.who === 'own') own?.settle(); else gl?.settle(); cost = performance.now() - began; slow = cost > 45 ? slow + 1 : 0; if (slow > 3 && side > 480) { side = side > 720 ? 720 : 480; slow = 0; } };

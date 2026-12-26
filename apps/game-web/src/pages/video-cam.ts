@@ -5,7 +5,7 @@ import { h, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { message } from '../talk/session.ts';
 import type { Fx } from '../talk/video-fx.ts';
-import { videoLook } from '../talk/video-look.ts';
+import { mirrors, videoLook } from '../talk/video-look.ts';
 
 /** 다 찍으면 영상과 길이(초)를 넘긴다 */
 export async function openCamera(types: readonly string[], max: number, done: (f: File, seconds: number) => void) {
@@ -17,7 +17,7 @@ export async function openCamera(types: readonly string[], max: number, done: (f
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null); if (!mic) toast('마이크를 쓸 수 없어 소리 없이 찍어요.');
     const x = await (await import('../talk/video-fx.ts')).openFx(videoLook(), { voice: mic?.getAudioTracks()[0] ?? null }); fx = x; if (over) { shut(); return; }
-    const put = () => { x.canvas.className = `vl-view${x.look.text ? '' : ' is-flip'}`; set(see, x.canvas); }; put(); look.disabled = go.disabled = false;
+    const put = () => { x.canvas.className = `vl-view${mirrors(x.look) ? ' is-flip' : ''}`; set(see, x.canvas); }; put(); look.disabled = go.disabled = false;
     look.onclick = () => { void import('../talk/video-look-ui.ts').then((v) => v.openLook(x, () => { if (!over) put(); })).catch((e) => toast(message(e), 'err')); };
     go.onclick = () => {
       if (rec) { rec.stop(); return; }

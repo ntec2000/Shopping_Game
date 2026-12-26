@@ -1,0 +1,6 @@
+/* 콕 찌르기 카드와 받은 콕 */
+.pk-card { display: grid; justify-items: start; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.pk-card p { display: flex; align-items: center; gap: 8px; margin: 0; } .pk-card p svg { flex: none; width: 32px; height: 32px; box-sizing: border-box; padding: 7px; border-radius: 50%; background: var(--lime); color: var(--on-lime); }
+.pk-both { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 4px 10px; border-radius: 12px; background: var(--lime-wash); color: var(--ink); font-size: .8125rem; font-weight: 600; } .pk-both svg { width: 14px; height: 14px; }
+.pk-do { display: flex; flex-wrap: wrap; gap: 8px; } .pk-all { min-height: 44px; margin: -6px 0 -10px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pk-list { margin: 0; padding: 0; list-style: none; } .pk-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); } .pk-list li > div { display: grid; gap: 6px; min-width: 0; } .pk-list small { color: var(--ink-2); }

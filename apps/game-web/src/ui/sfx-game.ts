@@ -1,0 +1,85 @@
+/** 게임 소리: 묵직한 북, 날카로운 타격, 잔향을 겹쳐 박진감 있게. 음원 파일 없이 Web Audio로 만든다. 화면 단추 소리(sfx.ts)는 그대로 가볍게 두고, 게임을 열 때만 내려받는다 */
+import { audio, sfxOn, type Sfx } from './sfx.ts';
+
+/** 화투판 소리: slap 내려치기, take 쳐서 가져오기, shake 흔들기, bomb 폭탄, stuck 뻑, sweep 싹쓸이, go 고(셀수록 세게), gong 스톱 */
+export type GameSfx = Sfx | 'slap' | 'take' | 'shake' | 'bomb' | 'stuck' | 'sweep' | 'go' | 'gong';
+type Ctx = BaseAudioContext;
+
+/** 소리를 모아 눌러 주는 길(작은 휴대폰 스피커에서도 힘 있게)과 짧은 잔향 */
+export interface Bus { c: Ctx; dry: AudioNode; wet: AudioNode; noise: AudioBuffer }
+export function busOf(c: Ctx, out: AudioNode): Bus {
+  const squeeze = c.createDynamicsCompressor(), up = c.createGain(); squeeze.threshold.value = -20; squeeze.ratio.value = 6; squeeze.attack.value = .002; squeeze.release.value = .14; up.gain.value = 1.5; squeeze.connect(up).connect(out);
+  const rate = c.sampleRate, noise = c.createBuffer(1, rate, rate), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const room = c.createBuffer(2, rate * .7, rate); for (let ch = 0; ch < 2; ch++) { const r = room.getChannelData(ch); for (let i = 0; i < r.length; i++) r[i] = (Math.random() * 2 - 1) * (1 - i / r.length) ** 3.2; }
+  const echo = c.createConvolver(), wet = c.createGain(); echo.buffer = room; wet.gain.value = .32; wet.connect(echo).connect(squeeze); return { c, dry: squeeze, wet, noise };
+}
+const out = (b: Bus, g: AudioNode, wet: number) => { g.connect(b.dry); if (wet) { const w = b.c.createGain(); w.gain.value = wet; g.connect(w).connect(b.wet); } };
+/** 음 하나: 시작→끝 주파수 */
+function tone(b: Bus, t: number, f0: number, f1: number, dur: number, vol: number, type: OscillatorType = 'sine', wet = 0, bend = dur) {
+  const o = b.c.createOscillator(), g = b.c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + bend);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); out(b, g, wet); o.start(t); o.stop(t + dur + .02);
+}
+/** 잡음 한 줌: 거르는 높이를 f0→f1로 옮긴다 */
+function hiss(b: Bus, t: number, dur: number, vol: number, f0: number, f1 = f0, type: BiquadFilterType = 'bandpass', q = .8, wet = 0, rise = .001) {
+  const s = b.c.createBufferSource(), f = b.c.createBiquadFilter(), g = b.c.createGain(); s.buffer = b.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f).connect(g); out(b, g, wet); s.start(t, Math.random() * .3, dur + .02);
+}
+const kick = (b: Bus, t: number, v = 1, f = 170) => { tone(b, t, f, 46, .24, .9 * v, 'sine', .15, .09); hiss(b, t, .02, .5 * v, 3200); };
+/** 큰북: 가죽 울림과 채 소리 */
+const drum = (b: Bus, t: number, v = 1) => { tone(b, t, 132, 58, .5, .95 * v, 'sine', .5, .12); tone(b, t, 236, 120, .16, .35 * v, 'triangle', .3); hiss(b, t, .05, .55 * v, 900, 300, 'lowpass'); };
+/** 화투를 담요 위에 내려치는 소리 */
+const slap = (b: Bus, t: number, v = 1) => { hiss(b, t, .035, 1.1 * v, 3400, 1500, 'bandpass', .7, .25); hiss(b, t + .004, .07, .6 * v, 1100, 420, 'bandpass', 1.1); tone(b, t, 210, 74, .11, .75 * v, 'sine', .2, .05); };
+const gong = (b: Bus, t: number, v = 1) => { for (const [k, a, d] of [[1, .5, 1.9], [1.48, .32, 1.6], [2.09, .26, 1.2], [2.56, .2, .9], [3.93, .12, .5]] as const) tone(b, t, 146 * k * 1.02, 146 * k, d, a * v, 'sine', .5, .3); hiss(b, t, .12, .3 * v, 2400, 700, 'bandpass', .8, .4); };
+const chord = (b: Bus, t: number, fs: readonly number[], dur: number, v: number, type: OscillatorType = 'sawtooth') => fs.forEach((f) => { tone(b, t, f, f, dur, v / fs.length, type, .4); tone(b, t, f * 1.006, f * 1.006, dur, v / fs.length, type); });
+const run = (b: Bus, t: number, fs: readonly number[], gap: number, dur: number, v: number, type: OscillatorType = 'triangle') => fs.forEach((f, i) => { tone(b, t + i * gap, f, f, dur, v, type, .35); tone(b, t + i * gap, f * 2, f * 2, dur * .6, v * .3, 'sine', .3); });
+
+/** 소리 하나를 t에 놓는다. n은 '고'를 몇 번째 부르는지 */
+export function voice(b: Bus, kind: GameSfx, t: number, n = 1) {
+  switch (kind) {
+    case 'tap': hiss(b, t, .018, .5, 2600); tone(b, t, 520, 260, .05, .3, 'triangle'); break;
+    case 'flip': hiss(b, t, .07, .45, 1800, 5200, 'bandpass', 1, 0, .02); hiss(b, t + .06, .025, .7, 3000); tone(b, t + .06, 260, 120, .06, .35); break;
+    case 'tick': hiss(b, t, .012, .5, 5200); tone(b, t, 1500, 1200, .025, .16, 'square'); break;
+    case 'spin': hiss(b, t, .014, .6, 3600); tone(b, t, 420, 260, .03, .25, 'triangle'); break;
+    case 'coin': run(b, t, [1319, 1976], .06, .22, .3, 'square'); hiss(b, t, .03, .3, 7000); break;
+    case 'correct': kick(b, t, .5); run(b, t, [784, 1175, 1568], .055, .22, .32); break;
+    case 'wrong': drum(b, t, .6); tone(b, t, 196, 92, .36, .3, 'sawtooth', .2); tone(b, t, 208, 98, .36, .2, 'sawtooth'); break;
+    case 'bid': kick(b, t, .9); hiss(b, t, .05, .7, 2600); tone(b, t, 880, 660, .14, .2, 'square', .2); break;
+    case 'popup': run(b, t, [880, 1319, 1760], .05, .24, .3); hiss(b, t, .2, .16, 2000, 9000, 'bandpass', .8, .3, .1); break;
+    case 'hit': kick(b, t, 1); hiss(b, t, .07, .95, 3000, 900, 'bandpass', .7, .3); break;
+    case 'boom': tone(b, t, 120, 30, .8, 1, 'sine', .5, .3); hiss(b, t, .7, 1, 2200, 110, 'lowpass', .7, .6); hiss(b, t, .05, .8, 4200); drum(b, t + .02, .6); break;
+    case 'combo': kick(b, t, .7); run(b, t, [1047, 1319, 1568, 2093, 2637], .042, .16, .26, 'square'); hiss(b, t, .26, .2, 1500, 9000, 'bandpass', .8, .3, .2); break;
+    case 'whoosh': hiss(b, t, .3, .75, 500, 4200, 'bandpass', 1.2, .3, .13); break;
+    case 'win': drum(b, t, 1); drum(b, t + .14, .8); [523, 659, 784, 1047].forEach((f, i) => tone(b, t + .02 + i * .09, f, f, .3, .26, 'sawtooth', .4)); chord(b, t + .42, [523, 659, 784, 1047, 1319], 1, .75); drum(b, t + .42, 1); hiss(b, t + .42, .9, .32, 7000, 4000, 'highpass', .5, .4); break;
+    case 'lose': drum(b, t, .8); [392, 349, 311, 233].forEach((f, i) => tone(b, t + i * .15, f, f * .97, .3, .3, 'sawtooth', .4)); drum(b, t + .6, .7); break;
+    case 'slap': slap(b, t); break;
+    case 'take': slap(b, t, 1); slap(b, t + .085, .8); hiss(b, t + .16, .18, .42, 900, 4600, 'bandpass', 1.1, .2, .08); break;
+    case 'shake': for (let i = 0; i < 9; i++) hiss(b, t + i * .042, .03, .4 + (i % 2) * .35, 2600 + (i % 3) * 700); drum(b, t + .4, .8); break;
+    case 'bomb': slap(b, t); slap(b, t + .07); slap(b, t + .14); voice(b, 'boom', t + .22); break;
+    case 'stuck': slap(b, t, .8); drum(b, t + .09, .9); tone(b, t + .1, 247, 82, .5, .34, 'sawtooth', .4); break;
+    case 'sweep': for (let i = 0; i < 5; i++) slap(b, t + i * .055, .6 + i * .1); hiss(b, t + .2, .32, .6, 700, 6500, 'bandpass', 1, .4, .2); drum(b, t + .5, 1); run(b, t + .5, [784, 988, 1175, 1568], .05, .3, .26); break;
+    case 'go': { const k = Math.min(5, Math.max(1, n)); for (let i = 0; i < k + 1; i++) drum(b, t + i * .15, .7 + i * .08); const at = t + (k + 1) * .15; drum(b, at, 1); chord(b, at, [196, 294, 392].map((f) => f * 2 ** ((k - 1) / 6)), .5, .7); hiss(b, at, .4, .3, 6000, 3000, 'highpass', .5, .4); break; }
+    case 'gong': drum(b, t, 1); gong(b, t, .9); break;
+  }
+}
+
+let bus: Bus | null = null, last = 0;
+const live = () => { if (!sfxOn() || document.hidden) return null; const a = audio(); if (!a || a.c.state !== 'running') return null; return bus?.c === a.c ? bus : bus = busOf(a.c, a.out); };
+/** 게임에서 쓰는 소리. 화면 소리 끄기(효과음)를 그대로 따른다 */
+export function play(kind: GameSfx, n = 1) {
+  const now = performance.now(); if ((kind === 'tick' || kind === 'spin') && now - last < 45) return; const b = live(); if (!b) return; last = now; voice(b, kind, b.c.currentTime + .004, n);
+}
+
+/** 움직이는 게임 뒤에 낮게 깔리는 북장단. 처음 누를 때 시작하고, 오래 버틸수록 빨라진다. 한 판이 끝나거나 화면을 떠나면 멈춘다 */
+export function drive(stage: HTMLElement): () => void {
+  let timer = 0, step = 0, next = 0, off = false; const vol = .34;
+  const tickOn = () => {
+    const b = live(); if (!b) { next = 0; return; } const c = b.c; if (next < c.currentTime) next = c.currentTime + .05;
+    while (next < c.currentTime + .25) {
+      const i = step % 16, bar = Math.floor(step / 16), low = [55, 55, 65.4, 49][bar % 4]!;
+      if (i % 8 === 0 || i === 10) kick(b, next, vol); if (i % 8 === 4) hiss(b, next, .09, vol * .7, 1900, 1200, 'bandpass', .7, .15); if (bar > 0 && i % 2 === 0) hiss(b, next, .022, vol * .32, 8200, 8200, 'highpass'); if (bar > 1 && i % 4 !== 0) tone(b, next, low, low, .11, vol * .42, 'sawtooth');
+      step++; next += 60 / Math.min(152, 116 + bar * 1.5) / 4;
+    }
+  };
+  const start = () => { if (!off && !timer) timer = window.setInterval(tickOn, 90); }, stop = () => { off = true; clearInterval(timer); stage.removeEventListener('pointerdown', start); window.removeEventListener('keydown', start); };
+  stage.addEventListener('pointerdown', start); window.addEventListener('keydown', start); return stop;
+}

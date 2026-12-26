@@ -23,10 +23,10 @@ import { filesOf } from './post-tools.ts';
 import { accountHead, personHead, type HeadHooks } from './story-head.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icon } from '../ui/icons.ts';
-import { photoUrls, readRich, RICH, styled } from '../ui/rich.ts';
+import { photoUrls, readRich, RICH, richBrief, styled } from '../ui/rich.ts';
 import { richEditor } from '../ui/rich-editor.ts';
 import { upload as uploadVideo } from './shorts.ts';
-import { commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER, paperPick, photoGrid, postCard, storyPhotos } from './post-card.ts';
+import { boardCard, commentList, commentsOf, commentsOff, COMMENTS_OFF, feel, nameOf, PAPER, paperPick, photoGrid, postCard, storyPhotos } from './post-card.ts';
 import { openComments, originOf } from './post-bar.ts';
 import { icMore } from '../talk/menu-ui.ts';
 import { inlinePhotos } from './inline-photo.ts';
@@ -357,6 +357,8 @@ function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], i
     h('h3', {}, raw(title || body.slice(0, 60))), title ? h('p', {}, raw(body.slice(0, 300))) : null, h('small', { class: 'bl-count' }, owner(r) !== c.session.userId && readOpts(stateOf(r, OPTS)).hideLikes ? `댓글 ${commentsOf(evs, it.id).length}` : `♥ ${claps(evs, it.id).total} · 댓글 ${commentsOf(evs, it.id).length}`));
 }
 /** 방명록으로 간다. 친구가 아니어도 주인이 '회원 누구나'로 열어 두었으면 들어가서 남긴다 */
+/** '최근 흔적' 한 줄: 제목과 글을 꾸민 모양 그대로 */
+const traceWords = (e: TEvent): Node[] => { const rich = maskRich(readRich(e.content[RICH])), title = boardCard(e).title; return rich.length ? [...(title ? [raw(`${title} `)] : []), ...richBrief(rich, true)] : [raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))]; };
 async function leaveTrace(c: MatrixClient, guestId: string) {
   if (!roomId(guestId)) throw new KitError('ownerOnly', '아직 방명록을 열지 않은 회원이에요. 1:1 채팅으로 인사해 보세요.');
   const g = c.rooms.get(guestId);
@@ -410,7 +412,7 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
     if (needOf(r) > 0) more.push(['회원 누구나 댓글 허용', async () => { const p = stateOf(r, 'm.room.power_levels'); await c.setState(r.id, 'm.room.power_levels', { ...p, events: { ...record(p.events), ...OPEN } }); }, icChat]);
   }
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
-  const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, raw(bodyOf(e).replace(/\s+/g, ' ').slice(0, 60))))))) : null;
+  const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, ...traceWords(e)))))) : null;
   const now = Date.now(), mineAll = { roomId: r.id, owner: user, events: events(r) }, ring = rings([mineAll], readSeen(c.account.get(SEEN), now), now)[0], past = ring ?? pastRing(mineAll);
   const write = () => compose(c, r, secret()), face = () => { if (past) viewStories(c, [past], 0, write); else if (own) void import('./talk.ts').then((x) => x.openProfile(c)); else void import('../talk/people.ts').then((x) => x.openFull(c, user, name, r.members[user]?.avatar)); };
   const shelfGo = (x: typeof shelf) => () => { shelf = x; feedView = 'all'; location.hash = '#/story'; };

@@ -3,7 +3,7 @@
 import { h, set, tr } from '../ui/dom.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { readGameNumber } from '../games/storage.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import type { Page } from '../ui/shell.ts';
 import { TALK } from '../talk/flag.ts';
 import { todayBadge } from '../ui/today.ts';

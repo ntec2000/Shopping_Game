@@ -3,7 +3,7 @@ import { OPTS, readOpts } from '../talk/app/story-opts.ts';
 import { maskRich } from '../talk/app/safety.ts';
 import { isT16, TYPE_MARK } from '../talk/app/type16.ts';
 import { h, locale, raw, toast, tr } from '../ui/dom.ts';
-import { readRich, renderRich, RICH } from '../ui/rich.ts';
+import { readRich, renderRich, RICH, richBrief } from '../ui/rich.ts';
 import { guardLink } from '../talk/guard/link-ui.ts';
 import { readNotice } from '../talk/app/club3.ts';
 import { openModal } from '../ui/modal.ts';
@@ -69,8 +69,8 @@ const tagText = (text: string, onTag?: (tag: string) => void) => text.split(/(#[
 export function postCard(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], o: CardOpts) {
   const me = c.session.userId, kind = record(e.content[POLL]), options = strings(kind.options, 6);
   const paperOf = str(e.content[PAPER], 10), card = h('article', { class: PAPERS.some(([v]) => v === paperOf && v !== 'plain') ? `pc tr-paper--${paperOf}` : 'pc' }, h('header', {}, who(r, e.sender, o.flair ? h('em', {}, raw(o.flair)) : null, isT16(e.content[TYPE_MARK]) ? h('em', {}, raw(e.content[TYPE_MARK])) : null, time(e.origin_server_ts), editedMark(e), o.where ? raw(` · ${o.where}`) : null), o.pinned ? h('span', { class: 'pc-pin' }, readNotice(e.content).must ? '필독' : '공지') : null));
-  const rich = o.href ? [] : maskRich(readRich(e.content[RICH])).filter((p) => p.kind !== 'photo' || p.photo!.startsWith('mxc:')), inline = new Set(rich.map((p) => p.photo)); // 줄여 보이는 목록에서는 그냥 글로
-  const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? renderRich(rich, guardLink, (u) => photoImg(c, u, rich.flatMap((p) => p.photo ? [p.photo] : []))) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
+  const rich = maskRich(readRich(e.content[RICH])).filter((p) => p.kind !== 'photo' || p.photo!.startsWith('mxc:')), inline = new Set(o.href ? [] : rich.map((p) => p.photo)); // 줄여 보이는 목록에서는 글자 꾸밈만
+  const text = [o.title ? h('h3', {}, raw(o.title)) : null, rich.length ? o.href ? h('p', { class: 'pc-text is-cut' }, ...richBrief(rich)) : renderRich(rich, guardLink, (u) => photoImg(c, u, rich.flatMap((p) => p.photo ? [p.photo] : []))) : o.text ? h('p', { class: o.href ? 'pc-text is-cut' : 'pc-text' }, raw(o.text)) : null];
   if (!o.caption) card.append(...(o.href ? [h('a', { class: 'pc-body', href: o.href }, ...text)] : text.filter((x): x is NonNullable<typeof x> => !!x)));
   if (o.origin) card.append(originBox(c, o.origin));
   const grid = photoGrid(c, o.photos.filter((u) => !inline.has(u)), o.href); // 글 사이에 넣은 사진은 아래에 또 보이지 않는다

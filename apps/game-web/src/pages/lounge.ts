@@ -7,7 +7,7 @@ import { icSearch } from '../ui/icons.ts';
 import { featureOn } from '../ui/features.ts';
 import { h } from '../ui/dom.ts';
 import { art, type ArtKey } from '../ui/art.ts';
-import { play } from '../ui/sfx.ts';
+import { drive, play } from '../ui/sfx-game.ts';
 import type { Page } from '../ui/shell.ts';
 import { ADV } from '../games/adv.ts';
 import { ARCADE } from '../games/arc.ts';
@@ -135,9 +135,10 @@ export function gamePage(id: string): Page {
     el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
       pays(g) ? todayBadge(`game:${g.id}`) : null, g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
+    const quiet = g.cat === '3d' || g.cat === 'adv' || g.cat === 'mini' || g.cat === 'world' ? drive(stage) : () => {}; fns.push(quiet); // 움직이는 게임만 북장단
     g.run({ stage, sfx: play, onDispose: (f) => fns.push(f),
       end(score, text, judged) {
-        const board = g.cat === 'board' || g.cat === 'strat';
+        quiet(); const board = g.cat === 'board' || g.cat === 'strat';
         if (pays(g) && !judged) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임과 화투는 적립하지 않는다
         const nb = !board && score > 0 && saveBest(g, score); if (nb) play('win');
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
