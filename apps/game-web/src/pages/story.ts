@@ -367,7 +367,7 @@ function chonList(c: MatrixClient, chon: Record<string, unknown>) {
     set(body, pills, list.length ? h('ul', { class: 'ch-list' }, ...list.map(row)) : h('p', { class: 'bd-empty' }, all.length ? '맞는 회원이 없어요.' : chonSide === 'mine' ? '아직 1촌이 없어요. 친구 스토리에서 1촌 신청을 눌러 보세요.' : '아직 내 스토리를 보는 회원이 없어요.'));
   };
   find.addEventListener('input', () => { chonFind = find.value; draw(); }); sort.addEventListener('change', () => { chonSort = sort.value as typeof chonSort; draw(); });
-  draw(); return h('div', { class: 'ch' }, side, h('label', { class: 'ch-find' }, icSearch(), find), h('div', { class: 'ch-bar' }, count, grow, sort), body);
+  draw(); return h('div', { class: 'ch' }, side, h('div', { class: 'ch-find' }, icSearch(), find), h('div', { class: 'ch-bar' }, count, grow, sort), body);
 }
 /** 블로그 목록 한 줄: 날짜 → 둥근 대표 사진 → 제목 두 줄 → 회색 내용 두 줄 → 좋아요·댓글 */
 function blogItem(c: MatrixClient, r: Room, e: TEvent, evs: readonly TEvent[], it: { id: string; text: string; ts: number; photos: readonly { url: string }[] }) {

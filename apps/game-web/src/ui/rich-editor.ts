@@ -150,6 +150,8 @@ export function richEditor(opts: EditorOpts) {
     group(n('spell', '맞춤법', () => void import('./rich-extra.ts').then((m) => m.checkSpell(area, changed))), np('quote', '인용구', quotes), np('hr', '구분선', rules), n('tag', '태그', () => type('#')), np('char', '특수 문자', chars), n('code', '코드', () => put(h('pre', { class: 'rich-code' }, '코드를 여기에 적어요'))), np('math', '수식', () => line('수식 (예: a² + b² = c²)', { maxlength: 500 }, '수식 넣기', (t) => { put(h('p', { class: 'rich-math', role: 'math' }, raw(t))); shut(); })), np('place', '장소', place), np('cal', '일정', when)),
     group(media.file && n('file', '파일', media.file), media.review && n('review', '후기', media.review), np('idea', '글감', ideas), n('card', '카드', () => void import('./card-pick.ts').then((m) => m.pickCard(opts.cards)).then((c) => { if (c) put(cardNode(c)); })), n('html', 'HTML', () => void source()))];
 
+  // 인용구에서 줄을 바꾸면 빈 인용구가 또 생기지 않고 보통 글로 나온다
+  area.addEventListener('input', (e) => { if ((e as InputEvent).inputType !== 'insertParagraph') return; const q = at()?.closest('blockquote'); if (q && !q.textContent?.trim() && q.previousElementSibling?.nodeName === 'BLOCKQUOTE') cmd('formatBlock', 'div'); });
   const small = () => matchMedia('(max-width: 719px)').matches; area.addEventListener('focus', () => { if (small() && boxes[2]?.hidden === false) show(0); });
   const panels = opts.light ? [['글자', text] as const] : [['글자', text], ['문단', para], ['넣기', insert]] as const, tabs = h('div', { class: 'rich-tabs', role: 'tablist', 'aria-label': '글쓰기 도구' }), bar = h('div', { class: 'rich-bar' }, tabs);
   const show = (k: number) => { shut(); heads.forEach((t, i) => t.setAttribute('aria-selected', String(i === k))); boxes.forEach((p, i) => { p.hidden = i !== k; }); };
