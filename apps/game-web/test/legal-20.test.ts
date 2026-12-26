@@ -33,10 +33,15 @@ test('탈퇴: 이유를 고르지 않아도 되고, 남기와 떠나기 단추�
 test('실시간 경매는 AI 참여자를 사람과 나눠 보인다', () => { const s = src('pages/live.ts'); assert.match(s, /AI 참여자가 낙찰했어요/); assert.match(s, /이 가운데 AI/); });
 test('앱에 넣은 외부 부품은 허락 글이 함께 있다', () => {
   const list = /LICENSES[^=]*= \[(.*?)\];/s.exec(src('talk/song-pick.ts'))![1]!, files = [...list.matchAll(/, '([\w.-]+)'\]/g)].map((m) => m[1]!);
-  for (const f of files) assert.ok(existsSync(new URL(`../public/licenses/${f}.txt`, import.meta.url)), f);
-  assert.equal(new Set(files).size, readdirSync(new URL('../public/licenses/', import.meta.url)).length);
+  for (const f of files) assert.ok(existsSync(new URL(`../public/oss/${f}.txt`, import.meta.url)), f);
+  assert.equal(new Set(files).size, readdirSync(new URL('../public/oss/', import.meta.url)).length);
   const deps = Object.keys(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).dependencies).filter((d) => !d.startsWith('@shopping-game/'));
   for (const d of deps) { const k = d.startsWith('@dicebear/') ? 'dicebear' : d.split('/').at(-1)!; assert.ok(files.some((f) => f.startsWith(k)), d); }
+});
+test('서버가 막는 이름을 쓰지 않는다: .md 파일과 XAMPP가 따로 쓰는 폴더', () => {
+  const pub = new URL('../public/', import.meta.url), all = readdirSync(pub, { recursive: true }).map(String);
+  assert.deepEqual(all.filter((f) => /\.(bak|sql|log|ini|env|zip|sh|md)$/.test(f)), []);
+  assert.deepEqual(all.filter((f) => /^(licenses|icons|error|phpmyadmin|webalizer|security|cgi-bin)$/i.test(f)), []);
 });
 test('사진 출처 표는 비상업·변경 금지 자료를 담지 않는다', () => {
   for (const d of ['people', 'stores', 'auctions', 'bg-photos']) { const t = readFileSync(new URL(`../public/${d}/credits.json`, import.meta.url), 'utf8'); assert.ok(!/CC BY-?(NC|ND)|BY-(NC|ND)/i.test(t), d); }

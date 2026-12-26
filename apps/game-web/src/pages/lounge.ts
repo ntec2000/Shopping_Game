@@ -58,7 +58,7 @@ function talkTop(recent: GameDef[]): HTMLElement[] {
   const name = (g: GameDef) => h('span', { class: 'k-game__t' }, h('b', {}, g.name), h('small', {}, g.desc)), go = () => h('span', { class: 'k-play' }, '플레이');
   return [
     h('a', { class: 'k-gamehero', href: `#/g/${hero.id}` }, h('span', { class: 'k-gamehero__art' }, gameArt(hero, 132)), h('span', { class: 'k-game' }, name(hero), go())),
-    h('a', { class: 'k-line', href: '#/missions' }, '오늘의 미션', h('span', { 'aria-hidden': 'true' }, '›')),
+    h('a', { class: 'k-line', href: '#/missions' }, '오늘의 미션', h('i', { class: 'go', 'aria-hidden': 'true' })),
     h('section', { class: 'k-card', 'aria-labelledby': 'k-five' }, h('h2', { class: 'k-h', id: 'k-five' }, '바로 하는 게임'),
       ...five.map((g) => h('a', { class: 'k-game', href: `#/g/${g.id}` }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), name(g), go())),
       h('button', { class: 'k-all', type: 'button', onclick: () => document.getElementById('game-categories')?.scrollIntoView() }, '전체 보기')),

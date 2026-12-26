@@ -34,11 +34,10 @@ export const THEMES: Record<string, Theme> = {
 };
 /** 까까바 앱에서만 보이는 묶음. 보라는 까까바 앱의 색이라 까까바톡에서는 고를 수 없다 */
 export const APP_ONLY = '까까바 앱 전용';
-/** 접어 두는 묶음. 눌러야 펼쳐진다 */
-export const FOLDED = '파랑';
-/** 테마 묶음(화면에서 이 순서로 보인다) */
-export const THEME_GROUPS: [string, string[]][] = [['초록과 물빛', ['jade', 'aqua', 'emerald', 'neon', 'leaf', 'olive']], ['빨강과 분홍', ['ruby', 'scarlet', 'cherry', 'berry', 'coral', 'dryrose']], ['흙과 금빛', ['champagne', 'copper', 'sorbet', 'mocha', 'sage', 'slate']], ['꽃과 열매', ['hibiscus', 'redrose', 'maple', 'mango', 'avocado', 'burgundy']],
-  [FOLDED, ['cobalt', 'ice', 'sapphire', 'navy', 'glacier', 'bluebloom']], [APP_ONLY, ['violet', 'amethyst', 'lavender']], ['어두운', ['night', 'coal', 'pine', 'rosenight', 'lagoon', 'cocoa']], ['종이', ['paper', 'mono', 'clay', 'pistachio']], ['밝은', ['basic', 'white', 'lemon', 'orange', 'rose', 'sky']], ['진한', ['ink', 'forest', 'wine', 'choco', 'teal', 'plum']], ['파스텔', ['mint', 'peach', 'lilac', 'candy', 'baby', 'butter']],
-  ['계절', ['spring', 'summer', 'autumn', 'winter', 'xmas', 'newyear']], ['자연', ['woods', 'sand', 'moss', 'ocean', 'sunset', 'grape']]];
+/** 테마 묶음(화면에서 이 순서로 보인다). 기본이 든 묶음이 처음, 파랑은 맨 뒤 */
+export const THEME_GROUPS: [string, string[]][] = [
+  ['밝은', ['basic', 'white', 'lemon', 'orange', 'rose', 'sky']], ['어두운', ['night', 'coal', 'pine', 'rosenight', 'lagoon', 'cocoa']], ['파스텔', ['mint', 'peach', 'lilac', 'candy', 'baby', 'butter']], ['진한', ['ink', 'forest', 'wine', 'choco', 'teal', 'plum']], ['종이', ['paper', 'mono', 'clay', 'pistachio']],
+  ['초록과 물빛', ['jade', 'aqua', 'emerald', 'neon', 'leaf', 'olive']], ['빨강과 분홍', ['ruby', 'scarlet', 'cherry', 'berry', 'coral', 'dryrose']], ['흙과 금빛', ['champagne', 'copper', 'sorbet', 'mocha', 'sage', 'slate']], ['꽃과 열매', ['hibiscus', 'redrose', 'maple', 'mango', 'avocado', 'burgundy']],
+  ['계절', ['spring', 'summer', 'autumn', 'winter', 'xmas', 'newyear']], ['자연', ['woods', 'sand', 'moss', 'ocean', 'sunset', 'grape']], ['파랑', ['cobalt', 'ice', 'sapphire', 'navy', 'glacier', 'bluebloom']], [APP_ONLY, ['violet', 'amethyst', 'lavender']]];
 /** 테마마다 어울리는 모양(고른 뒤 바꿀 수 있다) */
 export const THEME_SHAPE: Record<string, string> = { slate: 'square', berry: 'soft', mono: 'square', paper: 'square', coal: 'square', rosenight: 'soft', cocoa: 'soft', white: 'square', ink: 'square', wine: 'square', choco: 'square', candy: 'soft', baby: 'soft', butter: 'soft', lilac: 'soft', peach: 'soft', mint: 'soft' };

@@ -235,7 +235,7 @@ export const inboxPage = () => page('알림함', async (el) => {
   }
   if (featureOn('membership')) { const p = await api.raw<{ status: string; until: number | null }>('GET', '/v1/membership/perks').catch(() => null), left = p?.until ? Math.ceil((p.until - Date.now()) / 864e5) : 99; if (p?.status === 'active' && left <= 7) items.unshift(['💳', tr('월정액이 {0}일 뒤에 끝나요').replace('{0}', String(left)), '#/membership']); }
   const todo = sheet('ib-h', '오늘 할 일', h('span', { class: 'muted num' }, `${items.length}개`),
-      h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('span', { class: 'ib-go', 'aria-hidden': 'true' }, '›'))))));
+      h('ul', { class: 'ib-list' }, ...items.map(([i, t, href]) => h('li', {}, h('a', { href }, h('span', { 'aria-hidden': 'true' }, i), h('span', {}, t), h('i', { class: 'go', 'aria-hidden': 'true' }))))));
   const c = TALK ? (await import('../talk/session.ts').catch(() => null))?.client : null;
   if (!c) { el.replaceChildren(todo); return; }
   // 알림 센터: 알림(댓글·1촌 신청·방명록·문의·메시지) | 대화(안 읽은 대화) | 오늘 할 일. 모두 이 기기에서 만든다

@@ -91,7 +91,7 @@ function overviewCard(o: Overview, reload: () => void) {
 
 /** 시안의 리워드 첫 화면: 내 자산, 바로 체험하기(광고 영상), 할인권 교환소, 최근 내역 */
 function rewardTop(got: Promise<Overview>): HTMLElement[] {
-  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('a', { class: 'd-row', href: '#/exchange' }, h('span', {}, h('b', {}, '까까바 할인권으로 보내기'), h('small', {}, '출석·초대·광고로 받은 포인트만 바꿀 수 있어요')), raw('›'))), have = h('small', { class: 'num' }), pts = h('b', {}, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-'), who = h('p', { class: 'pcard__who' }), note = h('p', { class: 'pcard-note' }, '1,000P가 1,000원 할인권 1장이에요.');
+  const ads = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), left = h('small', {}), logs = h('div', { class: 'd-rows' }, h('p', { class: 'muted' }, '불러오는 중')), many = h('small', {}), box = h('div', {}, h('a', { class: 'd-row', href: '#/exchange' }, h('span', {}, h('b', {}, '까까바 할인권으로 보내기'), h('small', {}, '출석·초대·광고로 받은 포인트만 바꿀 수 있어요')), h('i', { class: 'go', 'aria-hidden': 'true' }))), have = h('small', { class: 'num' }), pts = h('b', {}, '-'), cps = h('dd', { class: 'num' }, '-'), day = h('dd', { class: 'num' }, '-'), who = h('p', { class: 'pcard__who' }), note = h('p', { class: 'pcard-note' }, '1,000P가 1,000원 할인권 1장이에요.');
   const qr = h('button', { class: 'pcard__qr', type: 'button', 'aria-label': '내 QR 크게 보기', onclick: () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err')) }, icQrCode());
   if (TALK) void Promise.all([import('../talk/session.ts'), import('../talk/new-chat.ts'), import('../ui/qr.ts')]).then(async ([s, n, q]) => {
     const c = s.client; if (!c) return; who.prepend(h('span', {}, raw(c.me?.name || '')));
@@ -110,7 +110,7 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
       h('p', { class: 'pcard__pts num' }, pts), who, h('dl', {}, stat('할인권', cps), stat('오늘 적립', day))),
     h('div', { class: 'pcard-acts' }, h('a', { class: 'btn', href: '#/video-ads' }, '광고 보기'), h('a', { class: 'btn btn--ghost', href: '#/history' }, '내 리워드 보기')), note),
     head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
-    h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), raw('›'))),
+    h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), h('i', { class: 'go', 'aria-hidden': 'true' }))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),
     h('nav', { class: 'd-kinds', 'aria-label': '리워드 메뉴' }, ...([['#/video-ads', '영상 광고'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑'], ['#/invite', '친구 초대'], ['#/lotto', '행운 번호'], ['#/fortune', '운세']] as const).map(([href, n]) => h('a', { href }, n)))];
 }

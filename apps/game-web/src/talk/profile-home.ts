@@ -1,9 +1,9 @@
 /** 프로필 홈: 배경, 사진, 이름, 상태, 디데이, 스티커, 음악, 효과를 한 화면에 보여 주고, 내 것이면 그 자리에서 꾸민다 */
 import './profile-home.css';
-import { lucide } from '../ui/lucide.ts';
+import { lucide, type LucideName } from '../ui/lucide.ts';
 import { fxLayer } from './fx-layer.ts';
 import { typeOf } from './app/type16.ts';
-import { h, raw, set, toast, tr, updating, withBusy } from '../ui/dom.ts';
+import { h, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
 import { icChat, icClose, icon, icUser } from '../ui/icons.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
@@ -88,14 +88,16 @@ const icPen = icon('M4 20h4L19 9l-4-4L4 16z', 'M14 6l4 4'), icBook = icon('M4 5h
 const act = (icon: string | (() => SVGElement), label: string, run: () => Promise<unknown> | void) => { const b = h('button', { type: 'button', onclick: () => void withBusy(b, async () => { try { await run(); } catch (e) { toast(message(e), 'err'); } }) }, h('span', { 'aria-hidden': 'true' }, typeof icon === 'string' ? icon : icon()), h('span', {}, label)); return b; };
 
 /** 그 사람의 전체 공개 스토리만 모아 본다. 들어가 있지 않으면 들어간다 */
-/** 반짝이: 프로필 그림 만들기. 캐릭터는 기기 안에서 만들고, AI 그림·영상은 관리자가 켜기 전까지 준비 중 */
-const ART: Record<string, string> = { '얼굴 보정': '🪞', '내 사진 꾸미기': '🕶️', '아바타 만들기': '🧑', '그림 스타일 아바타': '🎨', '동물 캐릭터': '🐱' };
 /** 아바타 만들기 화면을 바로 연다(마이·프로필 단추) */
 export const openAvatar = (c: MatrixClient) => void import('./avatar-studio.ts').then((x) => x.openMyAvatar(c, (jpeg, virtual) => changePhoto(c, jpeg, virtual)));
+/** 프로필 그림 만들기: 사진으로 하는 것과 새로 그리는 것을 나눠 한 줄씩 보인다. 모두 기기 안에서 만든다 */
 export function makeSheet(c: MatrixClient) {
-  const card = (title: string, sub: string, run?: () => void, art = run ? ART[title] ?? '🧸' : '✨') => h('button', { class: 'ph-make', type: 'button', onclick: () => { if (!run) return updating(); m.close(); run(); } }, h('span', { class: 'ph-make__art', 'aria-hidden': 'true' }, art), h('b', {}, title), h('small', {}, sub));
+  const row = (ic: LucideName, title: string, sub: string, run: () => void) => h('button', { class: 'ph-make', type: 'button', onclick: () => { m.close(); run(); } }, h('span', { class: 'ph-make__ic', 'aria-hidden': 'true' }, lucide(ic)), h('span', {}, h('b', {}, title), h('small', {}, sub)), lucide('chevron-right'));
+  const save = (jpeg: Blob) => changePhoto(c, jpeg);
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '아바타 만들기·얼굴 보정'), h('p', { class: 'muted' }, '사진은 휴대폰 안에서만 다루고, 다 만든 그림만 프로필에 올라가요.'),
-    h('div', { class: 'ph-makes' }, card('얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty((jpeg) => changePhoto(c, jpeg)))), card('내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor((jpeg) => changePhoto(c, jpeg)))), card('아바타 만들기', '3D, 2D, 사진 같은 가상 인물', () => openAvatar(c)), card('그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar((jpeg) => changePhoto(c, jpeg)))), card('동물 캐릭터', '기기 안에서 바로', () => pickCharacter((jpeg) => changePhoto(c, jpeg))), card('AI 그림·영상', '업데이트 중이에요'))), { label: '프로필 꾸미기' });
+    h('h3', { class: 'ph-make__h' }, '내 사진으로'), h('div', {}, row('scan-face', '얼굴 보정', '젊게·예쁘게·환하게', () => void import('./photo-beauty.ts').then((x) => x.openBeauty(save))), row('glasses', '내 사진 꾸미기', '안경·모자·귀걸이·그림 효과', () => void import('./avatar-maker.ts').then((x) => x.openPhotoDecor(save)))),
+    h('h3', { class: 'ph-make__h' }, '새로 만들기'), h('div', {}, row('user-round', '아바타 만들기', '3D, 2D, 사진 같은 가상 인물', () => openAvatar(c)), row('palette', '그림 스타일 아바타', '다섯 가지 그림체에서 골라서', () => void import('./avatar-style.ts').then((x) => x.openStyleAvatar(save))), row('cat', '동물 캐릭터', '기기 안에서 바로', () => pickCharacter(save))),
+    h('p', { class: 'ph-make__note' }, 'AI 그림과 영상은 준비를 마치면 여기에 더해져요.')), { label: '프로필 꾸미기' });
 }
 /** 준비된 배경 사진: CC0·퍼블릭 도메인만 (public/bg-photos/credits.json에 출처) */
 async function stockBg(pick: (b: Blob) => Promise<void>) {

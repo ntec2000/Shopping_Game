@@ -16,4 +16,4 @@ export function appLink(cls: string, ...kids: (Node | string)[]): HTMLElement {
 }
 /** 화면 아래에 놓는 한 줄. 누구의 추천으로 이어지는지도 함께 보인다 */
 export const appRow = () => appLink('kkapp', h('img', { src: './kkakkaba-symbol.svg', alt: '' }),
-  h('span', {}, h('b', {}, '까까바 앱 받기'), h('small', {}, tr('동네 가게 할인을 받아요 · 추천 번호 {0}').replace('{0}', APP_REF))), h('i', { 'aria-hidden': 'true' }, '›'));
+  h('span', {}, h('b', {}, '까까바 앱 받기'), h('small', {}, tr('동네 가게 할인을 받아요 · 추천 번호 {0}').replace('{0}', APP_REF))), h('i', { class: 'go', 'aria-hidden': 'true' }));

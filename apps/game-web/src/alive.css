@@ -132,5 +132,5 @@ html.kd .k .main :is(.club, .op-page) h2 { font-size: 1.0625rem; line-height: 1.
 /* 작아 보이는 단추도 누르는 자리는 44 */
 html.kd .lx-switch { position: relative; } html.kd .lx-switch::after { content: ''; position: absolute; inset: -4px 0; } html.kd .k .main summary { min-height: 44px; align-content: center; } .mu .mu-src { display: grid; place-items: center; min-width: 44px; }
 /* 다음 화면으로 가는 줄: 누르는 동안 화살표가 가는 쪽으로 살짝 밀린다 */
-:is(.k-line > span:last-child, .ib-go, .kkapp > i) { display: inline-block; transition: transform .16s var(--glide); } .promo__link::after { transition: transform .16s var(--glide); }
-:is(.k-line:active > span:last-child, a:active > .ib-go, .kkapp:active > i), .promo__link:active::after { transform: translateX(4px); }
+.go { transition: translate .16s var(--glide); } .promo__link::after { transition: transform .16s var(--glide); }
+:is(a, button):active > .go { translate: 3px 0; } .promo__link:active::after { transform: translateX(4px); }

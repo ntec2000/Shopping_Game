@@ -3,7 +3,7 @@
  * 방향: 동네 사람과 가게가 이야기하고 사고파는 장부. 종이와 칸은 흰색, 칸 사이는 얇은 선.
  * 색: 연두는 지금 할 일 하나(대표 단추)와 아래 메뉴의 현재 자리. 고른 탭은 검정. 사진이 가장 화려한 것.
  * 어느 화면이든 여기 규칙이 마지막이다. 값은 테마 변수만 쓴다.
- * 크기: 글자는 24(큰 값) 17(제목) 15(본문) 13(설명), 잔액·가격 숫자만 34. 아래 메뉴와 작은 숫자 표시는 11. 굵기는 400이 기본, 이름과 단추 600, 제목 700.
+ * 크기: 글자는 24(큰 값) 20(구역 제목) 17(화면 제목) 15(본문) 13(설명), 잔액·가격 숫자만 34. 아래 메뉴와 작은 숫자 표시는 11. 굵기는 400이 기본, 이름과 단추 600, 제목 700.
  * 단추는 보이는 높이 34(작은 것) 40(보통) 46(대표), 누르는 자리는 늘 44 이상. 큰 글씨가 필요하면 쉬운 화면(html.big-ui)이 모두 키운다.
  */
 html.kd { --shadow-1: 0 0 0 1px var(--line); --marker: none; --shadow-card: 0 0 0 1px var(--line); }
@@ -110,6 +110,27 @@ html.kd .ib-list { gap: 0; margin: 0; } html.kd .ib-list a { min-height: 52px; p
 html.kd .k .main :is(.k-gamehero, .k-card, .k-grid, .k-reps a, .d-kpi) { box-shadow: var(--shadow-1); }
 html.kd .k .main .wgt:not(.wgt-weather, .wgt-memo) { box-shadow: var(--shadow-1); }
 html.kd .k .main :is(.qz__ic, .pw, .pw__disc, .wheel) { filter: none; }
+
+/* 열린 구역(2026-12-26): 구역은 상자가 아니라 큰 제목과 넉넉한 사이로 나눈다. 테두리는 위젯·상품처럼 하나씩 집는 것에만 남긴다.
+   '깊이: 입체'를 고른 사람에게는 paintSkin이 --sheet-pad와 --sheet-shadow를 넣어 상자가 돌아온다 */
+html.kd .k .main :is(.sheet, .d-sheet, .club-panel, .set-list, .cx-links):not(.d-me, .st-glass, .st-glass *, .eb, .points__sum, .sh-empty, .am-all *) { margin: 0 0 32px; padding: var(--sheet-pad, 0px); background: var(--sheet-bg, none); box-shadow: var(--sheet-shadow, none); }
+html.kd .k .main .me__links { margin: 0 0 32px; padding: var(--sheet-pad, 0px); border: 0; background: var(--sheet-bg, none); box-shadow: var(--sheet-shadow, none); }
+html.kd .k .main .d-h { margin: 32px 0 8px; } html.kd .k .main .d-h:first-child { margin-top: 8px; } html.kd .k .main .d-sheet + .d-h, html.kd .k .main .sheet + .d-h { margin-top: 0; }
+html.kd .k .main :is(.sheet > .sheet__head h2, .sheet > h2, .d-h > h2, .x-h, .club-panel > h2, .set-group > h2, .ml-h h2, .wgs-h h2, .d-rows > h2) { font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -.03em; color: var(--ink); }
+/* 줄: 아이콘은 바탕 없이 선으로, 끝은 같은 화살표 */
+html.kd .k .main .d-row > svg:first-child { background: none; padding: 0; width: 22px; height: 22px; } html.kd .k .main .d-row { min-height: 56px; }
+.go { flex: none; width: 8px; height: 8px; margin-inline: 8px 3px; border: solid var(--ink-3); border-width: 1.5px 1.5px 0 0; rotate: 45deg; } [dir=rtl] .go { rotate: -135deg; } a > .go:first-child:last-child { display: inline-block; vertical-align: 1px; }
+/* 미션 줄: 설명이 없으면 이름과 점수를 한가운데에 */
+html.kd .k .main .ms-list > li { min-height: 56px; padding: 8px 0; } html.kd .k .main .ms-list > li:not(:has(.effort)) :is(.ms-check, small) { grid-row: 1; }
+html.kd .k .headtabs ~ .main { padding-top: 20px; }
+/* 순위·배지·관심사 줄도 칸이 아니라 선으로 */
+html.kd .k .main .rk-list { gap: 0; } html.kd .k .main .rk-list li:not(.is-me) { min-height: 52px; border: 0; border-radius: 0; } html.kd .k .main .rk-list li + li:not(.is-me) { border-top: 1px solid var(--line); }
+html.kd .k .main .bdg { gap: 0; margin-inline: 0; } html.kd .k .main .bdg__item { padding: 16px 0; border: 0; border-radius: 0; background: none; } html.kd .k .main .bdg__item + .bdg__item { border-top: 1px solid var(--line); }
+html.kd .k .main .like-groups { gap: 0; } html.kd .k .main .like-groups details { border: 0; border-radius: 0; } html.kd .k .main .like-groups details + details { border-top: 1px solid var(--line); } html.kd .k .main .like-groups summary { padding: 0; }
+html.kd .k .main :not(.sheet, .d-sheet, .set-list, nav, .d-h, [hidden]) + section.sheet:not(.st-glass, .eb, .am-all *) { margin-top: 28px; }
+/* 한 줄 소식: 조용하게. 연두는 지금 할 일에 남겨 둔다 */
+html.kd .xbar__tick-host.xbar__tick-host { --kg-news-bg: var(--surface-2); --kg-news-line: transparent; --kg-news-tag-bg: transparent; --kg-news-tag-fg: var(--ink); --kg-news-radius: 12px; }
+html.kd .guide-btn.is-new::after { top: 9px; right: 9px; width: 6px; height: 6px; }
 
 /* 입력칸 글자는 16px 이상: 더 작으면 아이폰이 누를 때 화면을 확대한다. 따로 정하지 않은 칸의 바닥값(가장 약한 규칙) */
 input, textarea, select { font-size: max(1em, 16px); }

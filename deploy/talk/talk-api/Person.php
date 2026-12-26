@@ -34,6 +34,16 @@ final class Person
         });
         return $mine;
     }
+    /** 회원이 이름이나 번호를 지웠다: 적어 둔 것을 놓는다. 다시 가입한 계정 표시는 남겨 가입 포인트를 또 받지 못하게 한다 */
+    public static function clear(string $dir, string $me): void
+    {
+        if (!is_file("$dir/people.json")) return;
+        self::edit($dir, function (array $x) use ($me) {
+            $back = in_array(true, array_column(array_filter($x['who'], fn ($r) => $r['u'] === $me), 'back'), true);
+            $x['who'] = array_filter($x['who'], fn ($r) => $r['u'] !== $me); if ($back) $x['who']["back:$me"] = ['u' => $me, 'back' => true];
+            return $x;
+        });
+    }
     /** 이 이름과 번호가 이 계정이 적어 둔 것인지 */
     public static function owns(string $dir, string $plain, string $me): bool
     {

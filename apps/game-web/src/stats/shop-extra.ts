@@ -47,7 +47,7 @@ function targetedRow(a: AdRow): HTMLElement {
 
 export function adsPart(s: Stat): Child[] {
   const list = s.ads ?? [];
-  return [h('section', { class: 'sheet st-panel' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'st-ads' }, ...list.map((a) => { if (a.targeted) return targetedRow(a); const p = rate(a.click ?? 0, a.show ?? 0); return h('li', {}, h('a', { href: adHref(a.id) }, h('b', {}, raw(a.title)), h('small', {}, STATE[a.state] ? h('span', {}, STATE[a.state]!) : raw(a.state), raw(` · ${say('노출 {0}, 누름 {1}', fmtNum(a.show ?? 0), fmtNum(a.click ?? 0))}${p === null ? '' : ` · ${p}%`}`))), h('span', { 'aria-hidden': 'true' }, raw('›'))); })) : note('아직 내보낸 광고가 없어요. 광고 메뉴에서 신청하면 결과가 여기에 보여요.')), pairBox()];
+  return [h('section', { class: 'sheet st-panel' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'st-ads' }, ...list.map((a) => { if (a.targeted) return targetedRow(a); const p = rate(a.click ?? 0, a.show ?? 0); return h('li', {}, h('a', { href: adHref(a.id) }, h('b', {}, raw(a.title)), h('small', {}, STATE[a.state] ? h('span', {}, STATE[a.state]!) : raw(a.state), raw(` · ${say('노출 {0}, 누름 {1}', fmtNum(a.show ?? 0), fmtNum(a.click ?? 0))}${p === null ? '' : ` · ${p}%`}`))), h('i', { class: 'go', 'aria-hidden': 'true' })); })) : note('아직 내보낸 광고가 없어요. 광고 메뉴에서 신청하면 결과가 여기에 보여요.')), pairBox()];
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && [...a].map((x) => x.toLowerCase()).sort().join('\n') === [...b].map((x) => x.toLowerCase()).sort().join('\n');
