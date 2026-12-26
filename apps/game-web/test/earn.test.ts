@@ -36,8 +36,8 @@ test('활동 하나마다: 좋아요·댓글·글 종류를 가르고 고친 글
 test('활동 계급: 이등병부터 대장까지 19단계, 부사관까지는 좁고 장교부터 넓다', async () => {
   const { RANKS } = await import('../src/ui/rank.ts');
   assert.equal(RANKS.length, 19); assert.equal(RANKS.at(-1)![0], '대장'); assert.ok(RANKS.every(([, n], i) => i === 0 || n > RANKS[i - 1]![1]));
-  assert.ok(RANKS[7]![1] < 2_000); for (let i = 10; i < 19; i++) assert.ok(RANKS[i]![1] - RANKS[i - 1]![1] >= RANKS[8]![1] - RANKS[7]![1], RANKS[i]![0]);
-
+  assert.ok(RANKS[7]![1] <= 120_000); // 원사까지는 하루 10,000P로 2주 안
+  assert.ok(RANKS.at(-1)![1] >= 4_000_000); // 대장은 하루 10,000P로 1년 넘게 for (let i = 10; i < 19; i++) assert.ok(RANKS[i]![1] - RANKS[i - 1]![1] >= RANKS[8]![1] - RANKS[7]![1], RANKS[i]![0]);
 });
 test('통화, 사진첩, 축하 카드도 활동으로 센다', async () => {
   const { eventOf, EVENTS } = await import('../src/talk/earn-data.ts');
