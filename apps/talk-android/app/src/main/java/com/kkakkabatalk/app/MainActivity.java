@@ -139,6 +139,7 @@ public class MainActivity extends Activity {
         String tag = q.optString("tag", "kkb");
         taps.put(tag, tap);
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("tag", tag);
+        if (q.optString("to").startsWith("#/")) open.setData(Uri.parse(BuildConfig.SITE + "/" + q.optString("to"))); // 앱이 꺼진 뒤에 눌러도 그 대화방을 연다
         PendingIntent go = PendingIntent.getActivity(this, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         getSystemService(NotificationManager.class).notify(tag, 1, new Notification.Builder(this, "talk").setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(q.optString("title")).setContentText(q.optString("body")).setContentIntent(go).setAutoCancel(true).build());
@@ -208,7 +209,7 @@ public class MainActivity extends Activity {
     private boolean ours(Uri u) { return u != null && site.getScheme().equals(u.getScheme()) && site.getAuthority().equals(u.getAuthority()); }
 
     private class Pages extends WebViewClient {
-        @Override public void onPageStarted(WebView v, String url, Bitmap icon) { walk(false); } // 화면을 새로 열면 걷던 것도 끝난다
+        @Override public void onPageStarted(WebView v, String url, Bitmap icon) { walk(false); taps.clear(); } // 화면을 새로 열면 걷던 것도, 앞 화면이 기다리던 알림 답도 끝난다
         /** 우리 주소와 카카오·네이버 로그인만 안에서 열고, 나머지는 휴대폰의 다른 앱으로 */
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl(); String host = u.getHost();

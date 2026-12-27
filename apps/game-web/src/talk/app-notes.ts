@@ -6,9 +6,10 @@ export class AppNote {
   static async requestPermission(ask = true): Promise<NotificationPermission> { AppNote.permission = (await askApp({ do: 'note-ok', ask })).ok === true ? 'granted' : 'denied'; return AppNote.permission; }
   onclick: (() => void) | null = null;
   private readonly tag: string;
-  constructor(title: string, o: { body?: string; tag?: string } = {}) {
+  constructor(title: string, o: { body?: string; tag?: string; data?: { roomId?: string; board?: boolean } } = {}) {
     this.tag = o.tag || 'kkb'; // 답은 알림을 눌렀을 때 온다
-    void askApp({ do: 'note', title, body: o.body ?? '', tag: this.tag }).then((x) => { if (x.tap === true) this.onclick?.(); });
+    const id = o.data?.roomId, to = id ? `#/${o.data?.board ? 'board' : 'talk/r'}/${encodeURIComponent(id)}` : ''; // 앱이 꺼졌다 다시 열리면 onclick이 없으므로 갈 곳을 함께 맡긴다
+    void askApp({ do: 'note', title, body: o.body ?? '', tag: this.tag, to }).then((x) => { if (x.tap === true) this.onclick?.(); });
   }
   close() { void askApp({ do: 'note-off', tag: this.tag }); }
 }
