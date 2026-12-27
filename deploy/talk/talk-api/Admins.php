@@ -428,8 +428,9 @@ final class Admins
         if (!Nudge::take($this->cfg['dir'], $user, Desk::read($this->cfg['dir'])['nudge']['days'], $now)) return 'soon';
         try { $r = ($this->push ?? fn (array $l) => (new Push($this->cfg))->notify('POST', json_encode(['notification' => ['event_id' => '$name', 'room_id' => 'name', 'devices' => $l]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)))($to); }
         catch (\Throwable $t) { error_log('[talk-api] 안내 알림 실패: ' . get_class($t)); $r = [502]; }
-        if (($r[0] ?? 200) === 200) return 'sent';
-        Nudge::release($this->cfg['dir'], $user); return 'fail';
+        $dead = count($r[1]['rejected'] ?? []) >= count($to); // 알림을 끄거나 앱을 지운 기기뿐
+        if (($r[0] ?? 200) === 200 && !$dead) return 'sent';
+        Nudge::release($this->cfg['dir'], $user); return $dead ? 'none' : 'fail';
     }
     /** 회원을 차례로 훑어 정하지 않은 사람에게만 보낸다. 앱이 at부터 이어서 부른다 */
     private function nudgeStep(int $from, int $now): array
