@@ -17,7 +17,7 @@
 .mr-qr { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; color: #222; }
 .mr-acts { display: flex; flex-wrap: wrap; gap: 8px; } .mr-acts > * { flex: 1 1 120px; }
 .mr-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 18px; border-radius: 20px; background: var(--surface-2); } .mr-sum span { color: var(--ink-3); font-size: .9375rem; } .mr-sum strong { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .mr-sum progress, .mr-sum p { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; }
-.mr-month { display: flex; align-items: center; justify-content: space-between; } .mr-month b { font-size: 1.0625rem; }
+.mr-month { display: flex; align-items: center; justify-content: space-between; } .mr-month b { font-size: 1.0625rem; } .mr-month .btn { width: 44px; min-height: 44px; padding: 0; } .mr-month svg { width: 20px; height: 20px; } .mr-month .btn:last-child svg { rotate: 180deg; }
 .mr-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0 0 10px; } .mr-bar progress { grid-column: 1 / -1; width: 100%; }
 .mr-due { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); } .mr-due b { margin-inline-end: 8px; }
 .itp { display: grid; gap: 14px; } .itp section { display: grid; gap: 10px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; } .itp-out:empty { display: none; } .itp-out { font-size: 1.25rem; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }

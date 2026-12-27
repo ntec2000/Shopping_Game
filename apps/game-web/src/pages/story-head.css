@@ -16,7 +16,7 @@ html.kd button.ac-mood { min-height: 44px; color: var(--ink-2); font-family: inh
 html.kd .ac-mood[hidden] { display: none; }
 html.kd .ac-plus { position: absolute; right: -4px; bottom: -10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 html.kd .ac-plus svg { box-sizing: border-box; width: 28px; height: 28px; padding: 4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); color: var(--surface); }
-html.kd .ac-nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: var(--s2); max-width: 420px; }
+html.kd .ac-nums { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr); gap: var(--s2); max-width: 420px; }
 html.kd .ac-nums > * { display: grid; align-content: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; }
 html.kd .ac-nums b { font-size: 1.0625rem; line-height: 1.2; } html.kd .ac-nums span { color: var(--ink-2); font-size: .8125rem; }
 html.kd .ac-nums button { cursor: pointer; }
@@ -24,7 +24,7 @@ html.kd .ac-bio { display: grid; justify-items: start; gap: var(--s1); }
 html.kd .ac-bio p { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; } html.kd .ac-field { color: var(--ink-2); font-size: .8125rem; }
 html.kd .ac-add { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
 html.kd .ac-add--l { justify-self: start; align-self: start; }
-html.kd .ac-links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } html.kd .ac-links > span { display: contents; }
+html.kd .ac-links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } html.kd .ac-links > span { display: contents; } html.kd .ac-links:not(:has(a, button)) { display: none; }
 html.kd .ac-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; } html.kd .ac-links svg { flex: none; width: 18px; height: 18px; }
 html.kd .ac-dash { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s4); border: 0; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 html.kd .ac-dash span { display: grid; } html.kd .ac-dash small { color: var(--ink-2); } html.kd .ac-dash svg { flex: none; }

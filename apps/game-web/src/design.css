@@ -119,8 +119,8 @@ html.kd .mdl__box h2:first-of-type { padding-right: 48px; font-size: 1.0625rem; 
 html.kd .mdl__box > .club > .btn--primary:last-child, html.kd .mdl__box .sheet > .btn--block:last-child { position: sticky; bottom: 0; width: 100%; margin-top: 8px; box-shadow: 0 -16px 16px var(--surface); }
 /* 입력 칸: 이름표는 칸 위, 같은 높이·모서리 */
 html.kd .club label:has(> select, > input:not([type=checkbox]):not([type=radio]), > textarea, > .k-file) { display: grid; gap: 6px; color: var(--ink-2); font-size: .8125rem; font-weight: 600; }
-html.kd .inp, html.kd .club input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]), html.kd .club textarea, html.kd select { width: 100%; min-height: var(--h-btn); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.0625rem; font-weight: 400; }
-html.kd select { appearance: none; padding-right: 42px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101010' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; cursor: pointer; }
+html.kd .inp, html.kd .club input:where(:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color])), html.kd .club textarea, html.kd select { width: 100%; min-height: var(--h-btn); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.0625rem; font-weight: 400; }
+html.kd select, html.kd select.inp { appearance: none; padding-right: 42px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101010' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; cursor: pointer; } html.kd .lx-stage select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 html.kd .inp::placeholder, html.kd .club textarea::placeholder, html.kd .club input::placeholder { color: var(--ink-3); }
 html.kd :is(.inp, select, .club input, .club textarea):focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-color: transparent; }
 html.kd .club { display: grid; gap: 14px; }
@@ -251,7 +251,7 @@ html.kd .me > .sheet { box-shadow: none; }
 /* 빈 화면: 아이콘 하나, 제목 한 줄, 설명, 할 일 단추 하나. 아이콘이 없는 빈 화면에 연두 원을 넣는다 */
 html.kd :is(.empty-state, .empty):not(:has(svg, img))::before { content: ''; display: block; margin: 0 auto var(--s1); width: 56px; height: 56px; border-radius: 50%; background: var(--lime-wash) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101010' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13h4.5l1.5 2.5h4l1.5-2.5H20'/%3E%3Cpath d='M6.5 5h11L20 13v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-5z'/%3E%3C/svg%3E") center / 28px no-repeat; }
 html.kd .empty-state { gap: var(--s3); padding: var(--s8) var(--s5); }
-html.kd .empty-state__title { font-size: 1.0625rem; font-weight: 700; }
+html.kd .empty-state__title { color: var(--ink); font-size: 1.0625rem; font-weight: 700; } html.kd .empty-state p { margin: 0; }
 /* 좁은 휴대폰: 탭 화면 제목('마이페이지 설정' 등)이 잘리지 않게 로고를 빼고 글자를 줄인다 */
 @media (max-width: 400px) {
   html.kd .tabhead__in img { display: none; }
@@ -605,7 +605,7 @@ html.kd .club, html.kd .club-panel { display: flex; flex-flow: row wrap; gap: 14
 @media (min-width: 720px) { html.kd :is(.k-acts, .adm-acts, .mr-acts, .ca-acts, .cta-row, .clk-ready, .wel-docs, .club-row, .goal-actions, .cr-do, .sh-faq, .meet-card__b) { max-width: 560px; } html.kd :is(.club, .club-panel) > .btn { max-width: 560px; } }
 /* 연두 단추 말고 파란 밑줄 글자로 보이던 가게 이름과 칩 */
 html.kd main :is(h2, h3, b, p, li, div, span) > a:not([class]) { color: inherit; } html.kd a.chip { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; }
-html.kd .mk-find { display: flex; gap: 8px; } html.kd .mk-find > :first-child { flex: 1; min-width: 0; } html.kd .mk-find .btn { flex: none; padding-inline: 14px; } html.kd main .sheet > input.input { width: 100%; }
+html.kd .mk-find { display: flex; gap: 8px; } html.kd .mk-find > :first-child { flex: 1; min-width: 0; margin: 0; } html.kd .mk-find .btn { flex: none; min-height: 48px; margin: 0; padding-inline: 14px; } html.kd main .sheet > input.input { width: 100%; }
 /* 흐르는 소식: 모든 화면에서 머리줄 바로 아래에 붙어 있고, 본문만 그 밑으로 움직인다 */
 html.kd .newsline { flex: none; box-sizing: border-box; width: calc(100% - 32px); margin: 4px 16px 8px; --kg-news-h: 36px; }
 html.kd .newsline[data-wait] { display: block !important; height: 36px; visibility: hidden; }
@@ -630,4 +630,4 @@ html.kd .ai-hero::after { display: none; } /* 달은 운세에만 */
 html.kd .k .main .sheet__head > h2 { flex: none; max-width: 100%; } html.kd .k .main .sheet__head { flex-wrap: wrap; } html.kd .k .main .sheet__head > * { white-space: nowrap; } html.kd .k .main .sheet__head > .muted { white-space: normal; }
 .ad-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; } .ad-when .inp { width: 100%; } .st-tiles.ad-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; } .ad-sum ~ .btn { margin-bottom: 12px; } .ad-when ~ .btn--block { margin-top: 12px; }
 /* 바깥 영상을 부르기 전에 묻는 칸 */
-.out-ask { display: grid; align-content: center; gap: 12px; width: 100%; height: 100%; min-height: 180px; padding: 16px; box-sizing: border-box; border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: center; } .out-ask p { margin: 0; font-size: .9375rem; line-height: 1.5; } .out-ask > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } html.kd .out-ask .btn { width: auto; min-height: 44px; margin: 0; background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--line); }
+.out-ask { display: grid; align-content: center; gap: 12px; width: 100%; height: 100%; min-height: 180px; padding: 16px; box-sizing: border-box; border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: center; } .out-ask p { margin: 0; font-size: .9375rem; line-height: 1.5; } .out-ask > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } html.kd .out-ask .btn { width: auto; min-height: 44px; margin: 0 !important; background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--line); }

@@ -10,6 +10,7 @@ import { h, locale, raw, set, toast, tr } from '../ui/dom.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
 import { qrImg } from '../ui/qr.ts';
+import { icBack } from '../ui/icons.ts';
 import { talkPage } from '../talk/session.ts';
 import { openForward } from '../talk/room-tools.ts';
 import { friendsOf } from '../talk/friends.ts';
@@ -172,7 +173,7 @@ export function ledgerPage() {
   const at = new Date(); at.setDate(1);
   return ownPage<Money>('가계부', 'money', (c, rows, again) => {
     const ym = day(at).slice(0, 7), s = monthOf(rows, ym), move = (n: number) => { at.setMonth(at.getMonth() + n); void again(); };
-    return [h('div', { class: 'mr-month' }, h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '지난달', onclick: () => move(-1) }, '‹'), h('b', {}, at.toLocaleDateString(locale(), { year: 'numeric', month: 'long' })), h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '다음 달', onclick: () => move(1) }, '›')),
+    return [h('div', { class: 'mr-month' }, h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '지난달', onclick: () => move(-1) }, icBack()), h('b', {}, at.toLocaleDateString(locale(), { year: 'numeric', month: 'long' })), h('button', { class: 'btn btn--ghost', type: 'button', 'aria-label': '다음 달', onclick: () => move(1) }, icBack())),
       h('section', { class: 'mr-sum' }, h('div', {}, h('span', {}, '나간 돈'), h('strong', {}, won(s.out))), h('div', {}, h('span', {}, '들어온 돈'), h('strong', {}, won(s.in))), s.budget ? h('progress', { max: 100, value: Math.min(100, Math.round(s.out / s.budget * 100)), 'aria-label': '예산 쓴 만큼' }) : null, s.budget ? h('p', {}, s.left >= 0 ? `예산 ${won(s.budget)} 가운데 ${won(s.left)} 남았어요` : `예산보다 ${won(-s.left)} 더 썼어요`) : null),
       h('div', { class: 'mr-acts' }, action('적기', async () => editMoney(c, {}, again), 'btn--primary'), action('한 달 예산', async () => {
         const n = field('한 달 예산 (원, 비우면 없앰)', 15); n.inputMode = 'numeric'; n.value = s.budget ? String(s.budget) : '';

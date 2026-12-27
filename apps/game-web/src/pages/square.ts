@@ -14,16 +14,16 @@ const BOARDS: [string, Parameters<typeof channelMeta>[0], string[]?][] = [['자�
 
 /** 홈·메뉴의 '벼룩시장': 광장에 들어가 광장의 장터로 바로 간다. 장터가 아직 없으면 알려 준다 */
 export async function openFlea(c: MatrixClient) {
-  const id = (await deskInfo(true)).square; if (!id) { toast('업데이트 중이에요. 조금 뒤에 다시 이용해 주세요.'); return; }
+  const id = (await deskInfo(true)).square; if (!id) { toast('광장 벼룩시장은 업데이트 중이에요. 지금은 모임 장터를 이용해 주세요.'); location.replace('#/market-talk'); return; } // replace: 뒤로 가기가 이 화면에 다시 걸리지 않게
   if (c.rooms.get(id)?.invite !== false) await c.join(id);
   const kids = [...(c.rooms.get(id)?.state.keys() ?? [])].filter((k) => k.startsWith('m.space.child|')).map((k) => k.slice(14));
-  for (const k of kids) { const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { if (r.invite !== false) await c.join(k).catch(() => {}); location.hash = `#/market-talk/${encodeURIComponent(k)}`; return; } }
-  for (const k of kids) if (!c.rooms.get(k)) { await c.join(k).catch(() => {}); const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { location.hash = `#/market-talk/${encodeURIComponent(k)}`; return; } }
-  toast('광장 벼룩시장은 업데이트 중이에요. 지금은 모임 장터를 이용해 주세요.'); location.hash = '#/market-talk';
+  for (const k of kids) { const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { if (r.invite !== false) await c.join(k).catch(() => {}); location.replace(`#/market-talk/${encodeURIComponent(k)}`); return; } }
+  for (const k of kids) if (!c.rooms.get(k)) { await c.join(k).catch(() => {}); const r = c.rooms.get(k); if (r && kindOf(r) === 'market') { location.replace(`#/market-talk/${encodeURIComponent(k)}`); return; } }
+  toast('광장 벼룩시장은 업데이트 중이에요. 지금은 모임 장터를 이용해 주세요.'); location.replace('#/market-talk');
 }
 export function fleaPage() {
   let started = false;
-  return talkPage('벼룩시장', (c) => { if (!started) { started = true; void openFlea(c).catch(() => { toast('벼룩시장을 열지 못했어요. 다시 시도해 주세요.', 'err'); }); } return [h('p', { class: 'bd-empty' }, '벼룩시장으로 가는 중이에요…')]; });
+  return talkPage('벼룩시장', (c) => { if (!started) { started = true; void openFlea(c).catch(() => { toast('벼룩시장을 열지 못했어요. 다시 시도해 주세요.', 'err'); location.replace('#/market-talk'); }); } return [h('p', { class: 'bd-empty' }, '벼룩시장으로 가는 중이에요…')]; });
 }
 export async function openSquare(c: MatrixClient) {
   const id = (await deskInfo(true)).square; // 주소(#square)는 누구나 먼저 만들 수 있어 믿지 않는다. 관리자가 서버에 알린 방만 연다

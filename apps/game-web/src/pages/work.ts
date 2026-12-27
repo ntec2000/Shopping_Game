@@ -10,6 +10,8 @@ import { clockOf, dropPlan, entries, todayText } from '../talk/work-bot.ts';
 import { applyFix } from '../talk/work-time.ts';
 import { clockTab, punchBox } from './work-time.ts';
 import { readFiles } from '../talk/app/club3.ts';
+import { blank } from '../ui/blank.ts';
+import { icBag } from '../ui/icons.ts';
 import { action, confirmAction, dialog, field, inviteButton, kindState, link, power, str } from './club.ts';
 import { nameOf, who } from './post-card.ts';
 import { openDoc } from './work-doc.ts';
@@ -56,7 +58,7 @@ export function workPage(id?: string, first = '', code = '') {
       const mine = [...c.rooms.values()].filter((r) => kindOf(r) === 'work' && !r.encrypted), name = (r: Room) => raw(str(r.title, 40) || '업무 공간');
       add(none(first === 'clock' ? '출퇴근은 업무 공간마다 기록해요. 공간을 고르면 바로 출근과 퇴근을 찍을 수 있어요.' : '할 일, 결재, 출퇴근, 회의실, 문서를 한곳에서 해요. 쓰지 않는 기능은 공간마다 끌 수 있어요.'),
         h('ul', { class: 'wk-list' }, ...mine.map((r) => h('li', {}, r.invite ? h('div', {}, h('b', {}, name(r)), inviteButton(c, r)) : h('a', { href: href(r.id) + (first === 'clock' ? '?do=clock' : '') }, h('b', {}, name(r)), h('small', {}, `${SPACE[readSet(stateOf(r, W_SET)).kind][0]} · ${joined(r).length}명`))))),
-        mine.length ? null : none('아직 업무 공간이 없어요.'), action('업무 공간 만들기', () => makeSpace(c), 'btn--primary'));
+        mine.length ? null : blank(icBag, '아직 업무 공간이 없어요.'), action('업무 공간 만들기', () => makeSpace(c), 'btn--primary'));
       return [root];
     }
     const r = c.rooms.get(id);

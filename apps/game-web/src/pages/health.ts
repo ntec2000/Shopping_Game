@@ -1,7 +1,8 @@
 import { api } from '../api/index.ts';
 import { kstDay } from '../config.ts';
-import { fmtNum, h, toast, withBusy, tr } from '../ui/dom.ts';
+import { fmtNum, h, raw, toast, withBusy, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx.ts';
+import { icon } from '../ui/icons.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { HEALTH_MIN, HEALTH_POINTS } from '../extras/extras.ts';
 import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals, updateDay, week, SLEEP_TAGS, sleepScore, tagCompare, type HealthDay } from '../health/health.ts';
@@ -10,6 +11,13 @@ const BED = 'kkb-sleep-bed';
 import { showError } from './common.ts';
 import { shown } from '../ui/shown.ts';
 import { walkBox } from '../health/walk.ts';
+
+// 그림: Lucide(ISC). 글 앞의 이모지는 번역 열쇠라 두고, 화면에서만 뗀다
+const DROP = icon('M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z');
+const STEPS = icon('M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0z', 'M20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0z', 'M16 17h4', 'M4 13h4');
+const MOON = icon('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z');
+const POSE = { stretch: icon('M12 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2', 'M9 20l3-6 3 6', 'M6 8l6 2 6-2', 'M12 10v4'), meditate: icon('M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z', 'M2 21c0-3 1.9-5.4 5.1-6 2.4-.5 4.9-2 5.9-3') };
+const plain = (s: string) => tr(s).replace(/^[^\p{L}\p{N}]+/u, ''), cap = (ic: () => SVGElement, s: string) => h('b', { class: 'hl-cap' }, ic(), raw(plain(s)));
 
 const TIMERS = [['stretch', '🧘 스트레칭', 3], ['meditate', '🌿 호흡·명상', 3]] as const;
 
@@ -30,15 +38,15 @@ export function healthPage(): Page {
   const walk = walkBox((n, min) => save((d) => ({ ...d, steps: Math.min(100_000, d.steps + n), walkMin: (d.walkMin ?? 0) + min })), () => {});
   function timerBox(key: 'stretch' | 'meditate', label: string, min: number) {
     const out = h('b', { class: 'num hl-clock', 'aria-live': 'polite' }, `${min}:00`);
-    const btn = h('button', { type: 'button', class: 'btn btn--mint' }, `${tr(label)} ${min}분 시작`);
+    const btn = h('button', { type: 'button', class: 'btn btn--mint' }, raw(plain(`${tr(label)} ${min}분 시작`)));
     btn.addEventListener('click', () => {
-      if (timer) { clearInterval(timer); timer = 0; btn.textContent = tr(`${tr(label)} ${min}분 시작`); out.textContent = `${min}:00`; return; }
+      if (timer) { clearInterval(timer); timer = 0; btn.textContent = plain(`${tr(label)} ${min}분 시작`); out.textContent = `${min}:00`; return; }
       const end = Date.now() + min * 60_000;
       btn.textContent = tr('그만하기');
       timer = window.setInterval(() => {
         const t = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         out.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-        if (!t) { clearInterval(timer); timer = 0; play('coin'); toast(`${label} 완료!`); save((d) => ({ ...d, [key]: d[key] + 1 })); }
+        if (!t) { clearInterval(timer); timer = 0; play('coin'); toast(plain(`${label} 완료!`)); save((d) => ({ ...d, [key]: d[key] + 1 })); }
       }, 500);
     });
     return h('div', { class: 'hl-timer' }, out, btn);
@@ -90,7 +98,7 @@ export function healthPage(): Page {
       try { const r = await api.healthClaim(n); play('coin'); toast(`건강 미션 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); claim.textContent = tr('오늘 보상 받음'); claim.disabled = true; } catch (e) { showError(e); }
     }));
     const cups = h('div', { class: 'hl-cups', role: 'group', 'aria-label': `물 ${d.water}/${g.water}잔` }, ...Array.from({ length: Math.max(g.water, d.water) }, (_, i) => {
-      const b = h('button', { type: 'button', class: `hl-cup${i < d.water ? ' is-on' : ''}`, 'aria-label': `물 ${i + 1}잔`, 'aria-pressed': String(i < d.water) }, '💧');
+      const b = h('button', { type: 'button', class: `hl-cup${i < d.water ? ' is-on' : ''}`, 'aria-label': `물 ${i + 1}잔`, 'aria-pressed': String(i < d.water) }, DROP());
       b.addEventListener('click', () => save((x) => ({ ...x, water: i < x.water ? i : i + 1 })));
       return b;
     }));
@@ -102,16 +110,16 @@ export function healthPage(): Page {
     reset.addEventListener('click', () => { clearHealth(); toast('건강 기록을 지웠어요'); render(); });
 
     el.replaceChildren(h('div', {},
-      h('p', { class: 'hl-note', role: 'note' }, '⚕️ 참고용 기록이에요. 의학적 진단이나 치료를 대신하지 않아요. 몸이 불편하면 전문가와 상담하세요. 기록은 이 기기에만 저장돼요.'),
+      h('p', { class: 'hl-note', role: 'note' }, raw(plain('⚕️ 참고용 기록이에요. 의학적 진단이나 치료를 대신하지 않아요. 몸이 불편하면 전문가와 상담하세요. 기록은 이 기기에만 저장돼요.'))),
       h('section', { class: 'sheet', 'aria-labelledby': 'hl-h' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-h' }, '오늘의 건강 체크'), h('span', { class: 'muted num' }, `${n}/5`)),
         h('div', { class: 'hl-grid' },
-          h('div', { class: 'hl-card' }, h('b', {}, '🚶 걷기'), num('오늘 걸음 수', d.steps, 500, 100000, `목표 ${fmtNum(g.steps)}보`, (v) => save((x) => ({ ...x, steps: v }))), bar(d.steps, g.steps)),
-          h('div', { class: 'hl-card' }, h('b', {}, `💧 물 ${d.water}/${g.water}잔`), cups),
-          h('div', { class: 'hl-card' }, h('b', {}, `😴 수면 ${d.sleep ?? '-'}시간`), num('어젯밤 잠잔 시간', d.sleep ?? 0, 0.5, 16, '7시간 이상이면 달성', (v) => save((x) => ({ ...x, sleep: v })))),
-          ...TIMERS.map(([k, label, min]) => h('div', { class: 'hl-card' }, h('b', {}, `${label} ${d[k]}회`), timerBox(k, label, min)))),
+          h('div', { class: 'hl-card' }, cap(STEPS, '🚶 걷기'), num('오늘 걸음 수', d.steps, 500, 100000, `목표 ${fmtNum(g.steps)}보`, (v) => save((x) => ({ ...x, steps: v }))), bar(d.steps, g.steps)),
+          h('div', { class: 'hl-card' }, cap(DROP, `💧 물 ${d.water}/${g.water}잔`), cups),
+          h('div', { class: 'hl-card' }, cap(MOON, `😴 수면 ${d.sleep ?? '-'}시간`), num('어젯밤 잠잔 시간', d.sleep ?? 0, 0.5, 16, '7시간 이상이면 달성', (v) => save((x) => ({ ...x, sleep: v })))),
+          ...TIMERS.map(([k, label, min]) => h('div', { class: 'hl-card' }, cap(POSE[k], `${label} ${d[k]}회`), timerBox(k, label, min)))),
         claim),
-      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart, h('div', { class: 'hl-card' }, h('b', {}, `🚶 ${tr('걷기')} ${d.walkMin ?? 0}${tr('분')}`), walk.el, h('a', { class: 'btn btn--line btn--sm', href: '#/steps' }, '걸음 기록 보기')),
+      h('section', { class: 'sheet', 'aria-labelledby': 'hl-w' }, h('div', { class: 'sheet__head' }, h('h2', { id: 'hl-w' }, '최근 7일 걸음')), chart, h('div', { class: 'hl-card' }, cap(STEPS, `${tr('걷기')} ${d.walkMin ?? 0}${tr('분')}`), walk.el, h('a', { class: 'btn btn--line btn--sm', href: '#/steps' }, '걸음 기록 보기')),
         num('오늘 체중', d.weight ?? 0, 0.1, 300, 'kg (적고 싶을 때만)', (v) => save((x) => ({ ...x, weight: v || undefined })))),
       sleepBox(s, today, d),
       quiz(),
