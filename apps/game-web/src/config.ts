@@ -6,8 +6,6 @@ export const DEV_POLICY = {
   version: 'dev-2026-12-11',
   /** 하루 적립 상한 5만P (KST 0시 초기화), 분야별로 고루 나눔. 출석은 상한 밖(별도). v14 사용자 요청 */
   daily: { total: 50_000, caps: {activity: 300, goals: 600, timer: 100, video: 600, mini: 500, quiz: 300, auction: 500, gift: 100, roulette: 100, fortune: 50, jackpot: 100, farm: 500, mission: 100, invite: 3000, stamp: 2000, health: 50, perk: 1000, code: 2000, cashback: 1000, etc: 1000, lounge: 100} as Record<string, number> },
-  /** 활동 하나의 값 (서버 Config actPoints와 같음) */
-  actPoints: { talk: 3, post: 10, comment: 3, answer: 5, market: 10, work: 5, news: 2, ai: 2, card: 2, money: 3, pet: 3, friend: 10, game: 5 } as Record<string, number>,
   /** 출석: 1~7일차 점점 많이, 7일 완성 보너스 (주당 합계 1,000P). 하루 상한과 별도 */
   attendanceRewards: [50, 60, 70, 80, 90, 100, 150],
   attendanceWeekBonus: 400,
