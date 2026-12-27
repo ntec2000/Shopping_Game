@@ -11,7 +11,7 @@ export function walkBox(save: (steps: number, min: number) => void, again: () =>
     if (off) { off(); return; } if (busy) return; busy = true;
     const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
     if (D?.requestPermission && (await D.requestPermission().catch(() => 'denied')) !== 'granted') toast('움직임 허락이 없어 시간으로 어림해요.');
-    const native = async (ask = false) => { const n = inApp() ? (await askApp({ do: 'steps', ask }).catch(() => null))?.steps : null; return typeof n === 'number' ? n : null; }, from = await native(true); // 앱은 휴대폰의 걸음 센서를 읽어 화면을 꺼도 센다
+    const native = async (ask = false) => { const n = inApp() ? (await askApp({ do: 'steps', ask }).catch(() => null))?.steps : null; return typeof n === 'number' ? n : null; }, from = await native(true); // 앱은 휴대폰의 걸음 센서를 읽어 화면을 꺼도 센다. 'steps-off'를 보낼 때까지 센서를 켜 둔다
     busy = false; const c = stepCounter(), t0 = Date.now(); let sensed = from !== null, walked = 0;
     const on = (e: DeviceMotionEvent) => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; if (from !== null) return; sensed = true; c.push(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0), e.timeStamp); };
     const count = () => from === null ? c.count : walked, read = async () => { const n = from === null ? null : await native(); if (n !== null) walked = Math.max(walked, n - from!); };
@@ -20,6 +20,7 @@ export function walkBox(save: (steps: number, min: number) => void, again: () =>
     off = async () => {
       removeEventListener('devicemotion', on); clearInterval(tick); off = null; const min = Math.round((Date.now() - t0) / 60_000);
       if (from !== null) { busy = btn.disabled = true; await Promise.race([read(), new Promise((ok) => setTimeout(ok, 3500))]); busy = btn.disabled = false; } // 화면을 껐다 켜고 바로 끝내도 마지막 걸음까지 센다. 앱은 3초 안에 답한다
+      if (inApp()) void askApp({ do: 'steps-off' }).catch(() => {});
       btn.textContent = tr('걷기 시작'); const n = sensed ? count() : min * 100;
       if (min >= 10) void import('../talk/talk-points.ts').then((m) => m.evt('walk', `walk:${Date.now()}`)).catch(() => {});
       if (min >= 1 || n > 0) { save(n, min); toast(tr('{0}분 걸었어요').replace('{0}', String(min))); } else again();

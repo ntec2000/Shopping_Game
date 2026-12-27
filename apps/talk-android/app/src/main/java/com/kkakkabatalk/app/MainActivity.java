@@ -15,6 +15,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -94,7 +95,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onStart() { super.onStart(); updater.look(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { walk(false); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
 
     /* 웹이 부탁한 일 */
@@ -116,9 +117,10 @@ public class MainActivity extends Activity {
                 case "note" -> note(q, () -> send(reply, a, "tap", true));
                 case "note-off" -> { taps.remove(q.optString("tag")); getSystemService(NotificationManager.class).cancel(q.optString("tag"), 1); send(reply, a, "ok", true); }
                 case "steps" -> {
-                    Runnable read = () -> steps(n -> send(reply, a, n == null ? "denied" : "steps", n == null ? true : n));
+                    Runnable read = () -> { if (q.optBoolean("ask")) walk(true); steps(n -> send(reply, a, n == null ? "denied" : "steps", n == null ? true : n)); };
                     if (q.optBoolean("ask")) need(read, Manifest.permission.ACTIVITY_RECOGNITION); else read.run();
                 }
+                case "steps-off" -> { walk(false); send(reply, a, "ok", true); }
                 case "secure" -> { // 회원 신상을 보는 동안 화면 캡처와 녹화를 막는다
                     if (q.optBoolean("on")) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
                     send(reply, a, "ok", true);
@@ -140,6 +142,17 @@ public class MainActivity extends Activity {
         PendingIntent go = PendingIntent.getActivity(this, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         getSystemService(NotificationManager.class).notify(tag, 1, new Notification.Builder(this, "talk").setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(q.optString("title")).setContentText(q.optString("body")).setContentIntent(go).setAutoCancel(true).build());
+    }
+    /** 걷는 동안 켜 두는 걸음 센서. 이 센서는 켜져 있을 때만 세므로, 화면이 꺼져 웹이 묻지 못해도 켜 둔다 */
+    private final SensorEventListener walking = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) { }
+        @Override public void onAccuracyChanged(Sensor x, int n) { }
+    };
+    private void walk(boolean on) {
+        SensorManager m = getSystemService(SensorManager.class);
+        m.unregisterListener(walking);
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (on && s != null && has(Manifest.permission.ACTIVITY_RECOGNITION)) m.registerListener(walking, s, SensorManager.SENSOR_DELAY_NORMAL);
     }
     private interface Steps { void got(Integer n); }
     /** 휴대폰을 켠 뒤로 걸은 수. 센서가 없거나 허락이 없거나 3초 안에 답이 없으면 null */
@@ -195,6 +208,7 @@ public class MainActivity extends Activity {
     private boolean ours(Uri u) { return u != null && site.getScheme().equals(u.getScheme()) && site.getAuthority().equals(u.getAuthority()); }
 
     private class Pages extends WebViewClient {
+        @Override public void onPageStarted(WebView v, String url, Bitmap icon) { walk(false); } // 화면을 새로 열면 걷던 것도 끝난다
         /** 우리 주소와 카카오·네이버 로그인만 안에서 열고, 나머지는 휴대폰의 다른 앱으로 */
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl(); String host = u.getHost();
