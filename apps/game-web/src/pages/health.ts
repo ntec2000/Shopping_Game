@@ -8,6 +8,7 @@ import { HEALTH_QUIZ, clamp, clearHealth, empty, doneCount, loadHealth, setGoals
 
 const BED = 'kkb-sleep-bed';
 import { showError } from './common.ts';
+import { shown } from '../ui/shown.ts';
 import { walkBox } from '../health/walk.ts';
 
 const TIMERS = [['stretch', '🧘 스트레칭', 3], ['meditate', '🌿 호흡·명상', 3]] as const;
@@ -83,7 +84,8 @@ export function healthPage(): Page {
 
   function render() {
     const s = loadHealth(), today = day(), d: HealthDay = { ...empty(), ...s.days[today] }, g = s.goals, n = doneCount(d, g);
-    const claim = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled: n < HEALTH_MIN }, n < HEALTH_MIN ? `${HEALTH_MIN}개 달성하면 +${HEALTH_POINTS}P (${n}/${HEALTH_MIN})` : `건강 미션 ${HEALTH_POINTS}P 받기`);
+    const min = shown('rules.healthMin', HEALTH_MIN), pts = shown('rules.healthPoints', HEALTH_POINTS); // 관리자가 정한 값, 서버 판정과 같게
+    const claim = h('button', { type: 'button', class: 'btn btn--block btn--lg', disabled: n < min }, n < min ? `${min}개 달성하면 +${pts}P (${n}/${min})` : `건강 미션 ${pts}P 받기`);
     claim.addEventListener('click', () => void withBusy(claim, async () => {
       try { const r = await api.healthClaim(n); play('coin'); toast(`건강 미션 ${fmtNum(r.credited)}P`); void refreshPoints(r.balance); claim.textContent = tr('오늘 보상 받음'); claim.disabled = true; } catch (e) { showError(e); }
     }));
@@ -116,7 +118,7 @@ export function healthPage(): Page {
       h('details', { class: 'sheet hl-goals' }, h('summary', {}, '목표 바꾸기'),
         num('하루 걸음 목표', g.steps, 500, 30000, '보', (v) => { setGoals({ ...g, steps: v }); render(); }),
         num('하루 물 목표', g.water, 1, 15, '잔', (v) => { setGoals({ ...g, water: v }); render(); })),
-      h('p', { class: 'notice' }, '걸음 수는 휴대폰 건강 앱에서 보고 직접 넣어 주세요(센서 연동은 다음 후보). 서버에는 "오늘 3개 이상 달성"만 보내고, 기록 자체는 보내지 않아요.', ' ', reset)));
+      h('p', { class: 'notice' }, tr('걸음 수는 휴대폰 건강 앱에서 보고 직접 넣어 주세요(센서 연동은 다음 후보). 서버에는 "오늘 3개 이상 달성"만 보내고, 기록 자체는 보내지 않아요.').replace('3', String(min)), ' ', reset)));
   }
   render();
   return { el, title: '건강 체크', dispose: () => { clearInterval(timer); walk.stop(); clearTimeout(napT); } };
