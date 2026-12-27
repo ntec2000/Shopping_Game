@@ -1,0 +1,406 @@
+From b2a5537c2fca51554e288fa0f8825ec18a287ee7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 03:57:42 +0000
+Subject: [PATCH] =?UTF-8?q?=EA=B3=84=EA=B8=89=EB=B3=84=20=ED=95=98?=
+ =?UTF-8?q?=EB=A3=A8=20=EB=B3=B4=EB=84=88=EC=8A=A4(rankday)=EC=99=80=20?=
+ =?UTF-8?q?=ED=99=9C=EB=8F=99=EB=B3=84=20=ED=8F=AC=EC=9D=B8=ED=8A=B8=20?=
+ =?UTF-8?q?=EC=95=88=EB=82=B4=20API(/v1/points/guide)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+활동으로 모은 하루 포인트에 계급마다 0~50%를 더 준다. 하루 최대 2,000P,
+계급·순위에 세지 않고 할인권으로 바꿀 수 없다. 새 SQL 없음.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EUWE7gLBDyxmqg4dzyPjJK
+---
+ apps/api-php/src/App.php                   |  1 +
+ apps/api-php/src/Config.php                |  6 +-
+ apps/api-php/src/Ledger.php                | 30 +++++++++-
+ apps/api-php/src/Services/Activity.php     |  6 +-
+ apps/api-php/src/Services/PointGuide.php   | 65 ++++++++++++++++++++++
+ apps/api-php/src/Services/PointsPolicy.php |  3 +
+ apps/api-php/src/Services/Ranks.php        | 17 ++++--
+ apps/api-php/src/Services/Rewards.php      |  2 +-
+ apps/api-php/src/Services/Settings.php     |  2 +-
+ apps/api-php/tests/RankDayTest.php         | 52 +++++++++++++++++
+ apps/api-php/tests/run-api.sh              |  1 +
+ docs/openapi.yaml                          |  2 +
+ 12 files changed, 175 insertions(+), 12 deletions(-)
+ create mode 100644 apps/api-php/src/Services/PointGuide.php
+ create mode 100644 apps/api-php/tests/RankDayTest.php
+
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index a5421600..910a9491 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -688,6 +688,7 @@ final class App
+             ['POST', '#^/v1/health/claim$#', fn ($u) => $this->extras->claimHealth($u, $body()['done'] ?? null)],
+             ['GET', '#^/v1/badges$#', fn ($u) => $this->badges->stats($u)],
+             ['GET', '#^/v1/ranks$#D', fn ($u) => (new Services\Ranks($this->db, $this->cfg))->view($u)],
++            ['GET', '#^/v1/points/guide$#D', fn ($u) => (new Services\PointGuide($this->db, $this->cfg))->rows()],
+             ['POST', '#^/v1/ranks/claim$#D', fn ($u) => (new Services\Ranks($this->db, $this->cfg, new Ledger($this->db, $this->cfg)))->claim($u)],
+             ['POST', '#^/v1/badges/marks$#D', fn ($u) => (new Badges($this->db, $this->cfg, $this->mall->adminsFile))->marks($u, $body())],
+             ['POST', '#^/v1/badges/show$#D', fn ($u) => $this->badges->show($u, $body())],
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index e55bfad7..98e495d5 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -96,10 +96,12 @@ final class Config
+         'referralcash' => ['pct1' => 10, 'pct2' => 10, 'holdDays' => 14], // 소비 % 보상 비율(합 20%, 최대 30%)과 보류 날수. 기록만 한다
+         // 활동 계급(사용자 12-26이 정한 진급 기준과 하사~준위 축하 포인트). 관리자 '모든 설정'의 계급 표에서 바꾼다. at: 그 계급이 시작되는 누적 포인트, bonus: 진급 축하 포인트
+         'rank' => ['at' => [1 => 10000, 2 => 20000, 3 => 30000, 4 => 50000, 5 => 60000, 6 => 70000, 7 => 80000, 8 => 100000, 9 => 120000, 10 => 130000, 11 => 150000, 12 => 170000, 13 => 180000, 14 => 200000, 15 => 230000, 16 => 250000, 17 => 280000, 18 => 300000],
+-            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 200, 5 => 300, 6 => 500, 7 => 600, 8 => 700, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
++            'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 200, 5 => 300, 6 => 500, 7 => 600, 8 => 700, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500],
++            // 계급별 하루 보너스(rankday, 처음에는 꺼짐): 그날 활동으로 모은 포인트의 몇 %를 더 주는지. extraDay: 한 사람이 하루에 더 받는 최대. 이 보너스는 계급·랭킹에 세지 않고 할인권으로 바꿀 수 없다
++            'extra' => [1 => 2, 2 => 4, 3 => 6, 4 => 8, 5 => 10, 6 => 12, 7 => 14, 8 => 16, 9 => 18, 10 => 20, 11 => 22, 12 => 25, 13 => 28, 14 => 31, 15 => 35, 16 => 40, 17 => 45, 18 => 50], 'extraDay' => 2000],
+         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
+         'member' => ['price' => 9900, 'winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
+-        'features' => ['pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
++        'features' => ['rankday'=>0,'pointmini'=>0,'surveyplus'=>0,'cardduel'=>0,'boardplay'=>0,'boardrank'=>0,'shopstamps'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
+             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
+     ];
+diff --git a/apps/api-php/src/Ledger.php b/apps/api-php/src/Ledger.php
+index fa3fd471..45c2d841 100644
+--- a/apps/api-php/src/Ledger.php
++++ b/apps/api-php/src/Ledger.php
+@@ -30,7 +30,10 @@ final class Ledger
+         'bid' => 'auction', 'auction2' => 'auction', 'game' => 'auction', 'live' => 'auction', 'gift' => 'gift', 'roulette' => 'roulette', 'fortune' => 'fortune', 'jackpot' => 'jackpot', 'farm' => 'farm',
+         'mission3' => 'mission', 'invite' => 'invite', 'invited' => 'invite', 'referral' => 'invite', 'referred' => 'invite', 'stamp' => 'stamp', 'shopstamp' => 'stamp', 'health' => 'health', 'perk' => 'perk', 'bonuscode' => 'code', 'cashback' => 'cashback'];
+     /** 하루 상한에서 빼는 적립 (출석 7일 보너스, 기기 합치기, 관리자 조정) */
+-    private const EXEMPT = ['welcome', 'invite', 'invited', 'referral', 'referred', 'attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift', 'appret', 'promo']; // appret: 까까바로 보내지 못해 돌려받은 포인트 // pgift: 포인트 선물(별도 한도)
++    private const EXEMPT = ['welcome', 'invite', 'invited', 'referral', 'referred', 'attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus', 'pgift', 'appret', 'promo', 'rankday']; // appret: 까까바로 보내지 못해 돌려받은 포인트 // pgift: 포인트 선물(별도 한도)
++
++    /** 계급별 하루 보너스를 더 주는 적립. 광고비·구매·초대·쿠폰처럼 값을 약속했거나 남이 내는 적립은 넣지 않는다 */
++    private const RANKED = ['activity', 'talkmsg', 'evt', 'attendance', 'timer', 'video', 'mini', 'quiz', 'bid', 'auction2', 'game', 'live', 'gift', 'roulette', 'fortune', 'jackpot', 'goals', 'lounge', 'farm', 'mission3', 'health', 'perk', 'raffle', 'reserve'];
+ 
+     /**
+      * 포인트 기록. 적립(+)은 분류별 하루 상한과 전체 하루 상한(daily.total, 기본 50,000P)으로 잘라서 넣는다.
+@@ -72,9 +75,34 @@ final class Ledger
+             if ($cat !== 'activity') $this->bump($userId, $day, 'earn_total', $amount);
+             $this->bump($userId, $day, "earn_$cat", $amount);
+         }
++        if ($amount > 0 && in_array($prefix, self::RANKED, true) && (int) $this->cfg->get('features.rankday') === 1) $this->rankExtra($userId, $amount, $day ?? Db::kstDay($atMs ?? $this->db->nowMs()));
+         return $amount;
+     }
+ 
++    /**
++     * 계급별 하루 보너스. 그날 모은 합계에 비율을 곱한 값이 1P 늘 때마다 준다: 1P씩 받는 활동도 버려지는 몫이 없다.
++     * 하루 한도(daily.*)와 따로이고 rank.extraDay까지만. 계급은 그날 처음 받을 때 한 번 셈해 적어 두고, 진급하면 Ranks::claim이 고친다.
++     */
++    private function rankExtra(string $userId, int $amount, string $day): void
++    {
++        $ranks = new Services\Ranks($this->db, $this->cfg);
++        $now = $this->counter($userId, $day, 'rank_now');
++        if ($now === 0) $this->setCounter($userId, $day, 'rank_now', $now = $ranks->current($userId, $amount) + 1);
++        $pct = $ranks->extra($now - 1);
++        if ($pct === 0) return;
++        $part = $this->bump($userId, $day, 'rank_part', $amount * $pct); // 100이 1P
++        $had = $this->counter($userId, $day, 'rank_extra');
++        $give = min(intdiv($part, 100), (int) $this->cfg->get('rank.extraDay')) - $had;
++        if ($give <= 0) return;
++        $this->credit($userId, $give, '계급 보너스', "rankday:$day:" . ($had + $give));
++        $this->bump($userId, $day, 'rank_extra', $give);
++    }
++
++    public function setCounter(string $userId, string $day, string $name, int $value): void
++    {
++        $this->db->run('INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$userId, $day, $name, $value]);
++    }
++
+     /** 오늘 적립 현황: 전체·분류별 [받은 양, 상한] */
+     public function today(string $userId): array
+     {
+diff --git a/apps/api-php/src/Services/Activity.php b/apps/api-php/src/Services/Activity.php
+index 0b75e859..a686f951 100644
+--- a/apps/api-php/src/Services/Activity.php
++++ b/apps/api-php/src/Services/Activity.php
+@@ -9,7 +9,7 @@ use Kkb\Http\ApiError;
+ /** 클라이언트가 알린 활동. 원문과 방 정보는 받지 않는다. */
+ final class Activity
+ {
+-    private const PAID_BY_EVENT = ['post', 'comment', 'friend'];
++    public const PAID_BY_EVENT = ['post', 'comment', 'friend'];
+     private const ACTS = ['talk', 'post', 'comment', 'answer', 'market', 'work', 'news', 'ai', 'card', 'money', 'pet', 'friend', 'game'];
+ 
+     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
+@@ -110,7 +110,7 @@ final class Activity
+     private static function perMinute(int $base): int { return $base <= 3 ? 10 : ($base <= 10 ? 3 : 1); }
+     private const ONCE = ['profile'];
+     /** 서버가 직접 확인하지 못하는 큰 활동: 초대는 초대 코드로, 받은 좋아요 묶음은 셀 곳이 없어 여기서는 주지 않는다 */
+-    private const UNVERIFIED = ['invite', 'likes10', 'likes50', 'likes100'];
++    public const UNVERIFIED = ['invite', 'likes10', 'likes50', 'likes100'];
+     /** 참여 포인트(놀이·노래·걷기·잠)는 두 배 대상이 아님(하루 횟수는 설정 eventDaily) */
+     private const DAILY = ['play' => 5, 'sing' => 3, 'walk' => 4, 'sleep' => 1, 'call' => 3, 'photo' => 3, 'greet' => 3, 'plan' => 3, 'join' => 3, 'test' => 1, 'air' => 1];
+     /** 켜는 스위치가 꺼져 있으면 없는 길처럼 */
+@@ -122,7 +122,7 @@ final class Activity
+         return max(0, min(100, $n));
+     }
+     /** 오늘 두 배인 활동: 날짜로 정해 누구에게나 같다 */
+-    private function hot(string $day): array
++    public function hot(string $day): array
+     {
+         $kinds = array_values(array_filter(array_keys($this->cfg->get('events')), fn ($k) => $k !== 'hot'));
+         $kinds = array_values(array_filter($kinds, fn ($k) => !isset(self::DAILY[$k])));
+diff --git a/apps/api-php/src/Services/PointGuide.php b/apps/api-php/src/Services/PointGuide.php
+new file mode 100644
+index 00000000..08c150f5
+--- /dev/null
++++ b/apps/api-php/src/Services/PointGuide.php
+@@ -0,0 +1,65 @@
++<?php
++declare(strict_types=1);
++
++namespace Kkb\Services;
++
++use Kkb\{Config, Db};
++
++/** 활동마다 오늘 받는 포인트와 하루 횟수·한도. 안내 화면용으로 읽기만 하고, 켜진 기능만 싣는다. 이름과 갈 곳은 화면이 id로 붙인다 */
++final class PointGuide
++{
++    public function __construct(private readonly Db $db, private readonly Config $cfg) {}
++
++    private function on(string $f): bool { return (bool) ($this->cfg->get('features')[$f] ?? false); }
++
++    /** @return array{rows: list<array{id:string,min:int,max:int,times:int,cap:?int}>, total:int, activity:int} times 0: 하루 횟수를 정하지 않음. cap: 같은 종류를 합친 하루 최대 */
++    public function rows(): array
++    {
++        $c = fn (string $k) => (int) $this->cfg->get($k); $caps = $this->cfg->get('daily.caps'); $out = [];
++        $add = function (string $id, int $min, int $max, int $times, ?string $cap = null) use (&$out, $caps): void {
++            if ($max > 0) $out[] = ['id' => $id, 'min' => $min, 'max' => $max, 'times' => $times, 'cap' => $cap === null ? null : (int) $caps[$cap]];
++        };
++        $one = fn (string $id, int $p, int $times, ?string $cap = null) => $add($id, $p, $p, $times, $cap);
++
++        if ($this->on('attendance')) {
++            $a = array_map(intval(...), $this->cfg->get('attendanceRewards'));
++            $add('attendance', min($a), max($a), 1); $one('attendanceWeek', $c('attendanceWeekBonus'), 0);
++        }
++        if ($this->on('activity')) {
++            $events = $this->on('actevents');
++            if ($this->on('talkpoints')) $one('talkmsg', $c('talk.msgPoints'), $c('talk.msgDaily'));
++            $today = new TodayPoints($this->db, $this->cfg); $fixed = array_column($today->today()['rows'], 'points', 'id');
++            foreach (array_keys($this->cfg->get('actPoints')) as $act) {
++                if ($act === 'game' || ($act === 'talk' && $this->on('talkpoints')) || ($events && in_array($act, Activity::PAID_BY_EVENT, true))) continue;
++                $one("act.$act", $fixed[$act] ?? $today->base($act), $c('activity.daily'));
++            }
++            if ($this->on('todaygames')) $add('games', $c('todayGames.min'), $c('todayGames.max'), 3);
++            else $one('game', $fixed['game'] ?? $today->base('game'), $c('activity.daily'));
++            if ($events) {
++                $hot = (new Activity($this->db, $this->cfg, new \Kkb\Ledger($this->db, $this->cfg)))->hot(Db::kstDay($this->db->nowMs()));
++                foreach ($this->cfg->get('events') as $k => $p) if ($k !== 'hot' && !in_array($k, Activity::UNVERIFIED, true)) $one("evt.$k", (int) $p * (in_array($k, $hot, true) ? 2 : 1), $k === 'profile' ? 0 : $c("eventDaily.$k"));
++            }
++            if ($this->on('adpoints')) $one('adView', $c('ctxAd.viewPoints'), 0, 'ctxad');
++        }
++        if ($this->on('video')) { $one('video', $c('video.points'), $c('video.dailyLimit'), 'video'); $one('videoAd', $c('video.adPoints'), $c('video.dailyLimit'), 'video'); }
++        if ($this->on('timer')) $one('timer', $c('timer.reward'), $c('timer.dailyLimit'), 'timer');
++        if ($this->on('quiz')) $one('quizbank', $c('quizBank.pointsPerCorrect'), $c('quizBank.dailyRuns') * $c('quizBank.questions'), 'quiz');
++        if ($this->on('mini')) {
++            $pairs = array_map(intval(...), $this->cfg->get('mini.memory.pairs')); $add('memory', min($pairs), max($pairs), $c('mini.dailyRewardLimit'), 'mini');
++            $one('priceQuiz', $c('mini.quiz.reward'), $c('mini.quiz.dailyRewardLimit'), 'mini'); $one('easy', $c('mini.easy.reward'), $c('mini.easy.dailyRewardLimit'), 'mini');
++        }
++        if ($this->on('auction')) $one('auctionWin', $c('game.winReward'), $c('game.dailyWinRewardLimit'), 'auction');
++        if ($this->on('live')) $one('liveJoin', $c('live.joinPoints'), 0, 'auction');
++        if ($this->on('fun')) {
++            $one('roulette', $c('fun.roulettePoints'), 1, 'roulette'); $one('gift', $c('fun.giftPoints'), 1, 'gift'); $one('fortune', $c('fun.fortune'), 1, 'fortune'); $one('jackpot', $c('fun.spinPoints'), $c('fun.dailySpins'), 'jackpot');
++            $farm = array_map(intval(...), $this->cfg->get('farm')); $add('farm', min($farm), max($farm), 0, 'farm'); $one('raffle', $c('rules.dailyPoints'), 1);
++        }
++        if ($this->on('missions')) $one('mission', $c('rules.missionPoints'), 1, 'mission');
++        if ($this->on('health')) $one('health', $c('rules.healthPoints'), 1, 'health');
++        if ($this->on('poll')) $one('poll', $c('rules.pollPoints'), 1, 'perk');
++        if ($this->on('perks')) $one('puzzle', $c('rules.puzzlePoints'), 0, 'perk');
++        if ($this->on('invite') || $this->on('talkinvite')) $one('invite', $c('invite.points'), 0);
++        if ($this->on('stamps')) $one('stamp', $c('rules.stampPoints'), 0, 'stamp');
++        return ['rows' => $out, 'total' => $c('daily.total'), 'activity' => (int) $caps['activity']];
++    }
++}
+diff --git a/apps/api-php/src/Services/PointsPolicy.php b/apps/api-php/src/Services/PointsPolicy.php
+index 869209f4..d2d55395 100644
+--- a/apps/api-php/src/Services/PointsPolicy.php
++++ b/apps/api-php/src/Services/PointsPolicy.php
+@@ -25,6 +25,8 @@ final class PointsPolicy
+         // 계급별 진급 기준(누적 포인트)과 진급 축하 포인트
+         'rank.at.1' => [1, 10_000_000, false], 'rank.at.2' => [1, 10_000_000, false], 'rank.at.3' => [1, 10_000_000, false], 'rank.at.4' => [1, 10_000_000, false], 'rank.at.5' => [1, 10_000_000, false], 'rank.at.6' => [1, 10_000_000, false], 'rank.at.7' => [1, 10_000_000, false], 'rank.at.8' => [1, 10_000_000, false], 'rank.at.9' => [1, 10_000_000, false], 'rank.at.10' => [1, 10_000_000, false], 'rank.at.11' => [1, 10_000_000, false], 'rank.at.12' => [1, 10_000_000, false], 'rank.at.13' => [1, 10_000_000, false], 'rank.at.14' => [1, 10_000_000, false], 'rank.at.15' => [1, 10_000_000, false], 'rank.at.16' => [1, 10_000_000, false], 'rank.at.17' => [1, 10_000_000, false], 'rank.at.18' => [1, 10_000_000, false],
+         'rank.bonus.1' => [0, 100_000, false], 'rank.bonus.2' => [0, 100_000, false], 'rank.bonus.3' => [0, 100_000, false], 'rank.bonus.4' => [0, 100_000, false], 'rank.bonus.5' => [0, 100_000, false], 'rank.bonus.6' => [0, 100_000, false], 'rank.bonus.7' => [0, 100_000, false], 'rank.bonus.8' => [0, 100_000, false], 'rank.bonus.9' => [0, 100_000, false], 'rank.bonus.10' => [0, 100_000, false], 'rank.bonus.11' => [0, 100_000, false], 'rank.bonus.12' => [0, 100_000, false], 'rank.bonus.13' => [0, 100_000, false], 'rank.bonus.14' => [0, 100_000, false], 'rank.bonus.15' => [0, 100_000, false], 'rank.bonus.16' => [0, 100_000, false], 'rank.bonus.17' => [0, 100_000, false], 'rank.bonus.18' => [0, 100_000, false],
++        // 계급별 하루 보너스(%)와 한 사람이 하루에 더 받는 최대
++        'rank.extra.1' => [0, 100, false], 'rank.extra.2' => [0, 100, false], 'rank.extra.3' => [0, 100, false], 'rank.extra.4' => [0, 100, false], 'rank.extra.5' => [0, 100, false], 'rank.extra.6' => [0, 100, false], 'rank.extra.7' => [0, 100, false], 'rank.extra.8' => [0, 100, false], 'rank.extra.9' => [0, 100, false], 'rank.extra.10' => [0, 100, false], 'rank.extra.11' => [0, 100, false], 'rank.extra.12' => [0, 100, false], 'rank.extra.13' => [0, 100, false], 'rank.extra.14' => [0, 100, false], 'rank.extra.15' => [0, 100, false], 'rank.extra.16' => [0, 100, false], 'rank.extra.17' => [0, 100, false], 'rank.extra.18' => [0, 100, false], 'rank.extraDay' => [0, 50_000, false],
+         'todayGames.min' => [1, 1000, false], 'todayGames.max' => [1, 1000, false], 'todayGames.count' => [0, 10, false],
+     ];
+ 
+@@ -90,6 +92,7 @@ final class PointsPolicy
+         $had = array_key_exists('daily.total', $store); self::raiseTotal($this->cfg, $store); if (!$had && isset($store['daily.total'])) $vals['daily.total'] = $store['daily.total'];
+         $gMin = $store['todayGames.min'] ?? (int) $this->cfg->get('todayGames.min'); $gMax = $store['todayGames.max'] ?? (int) $this->cfg->get('todayGames.max');
+         for ($i = 1, $last = 0; $i <= Ranks::TOP; $i++, $last = $n) if (($n = $store["rank.at.$i"] ?? (int) $this->cfg->get("rank.at.$i")) <= $last) throw ApiError::badRequest('BAD_POLICY', '진급 기준은 계급이 오를수록 커야 해요');
++        for ($i = 1, $last = 0; $i <= Ranks::TOP; $i++, $last = $n) if (($n = $store["rank.extra.$i"] ?? (int) $this->cfg->get("rank.extra.$i")) < $last) throw ApiError::badRequest('BAD_POLICY', '하루 보너스는 계급이 오를수록 같거나 커야 해요');
+         if ($gMin > $gMax) throw ApiError::badRequest('BAD_POLICY', '게임 포인트 최소가 최대보다 커요');
+         if (($store['referralcash.pct1'] ?? (int) ($this->cfg->get('referralcash.pct1') ?? 10)) + ($store['referralcash.pct2'] ?? (int) ($this->cfg->get('referralcash.pct2') ?? 10)) > 30) throw ApiError::badRequest('BAD_POLICY', '소비 보상 두 비율의 합은 30%를 넘을 수 없어요');
+         return $this->db->tx(function () use ($store, $vals, $me) {
+diff --git a/apps/api-php/src/Services/Ranks.php b/apps/api-php/src/Services/Ranks.php
+index b0fc1c41..e277ee0b 100644
+--- a/apps/api-php/src/Services/Ranks.php
++++ b/apps/api-php/src/Services/Ranks.php
+@@ -9,13 +9,14 @@ use Kkb\{Config, Db, Ledger};
+  * 활동 계급(이등병~대장 19단계). 지금까지 활동으로 모은 포인트로만 정하고 지갑 잔액은 보지 않는다: 할인권으로 바꾸거나 써도 내려가지 않는다.
+  * 합치기·선물·봉투·돌려받은 포인트·관리자 조정·진급 축하 포인트는 활동이 아니라서 세지 않는다.
+  * 출석 7일 보너스(한 번에 70,000P)도 세지 않는다: 이것만으로 몇 계급씩 뛰어서.
++ * 계급별 하루 보너스(rankday)도 세지 않는다: 높은 계급이 보너스로 더 빨리 오르는 일이 없게.
+  * 한 번 축하 포인트를 받은 계급 아래로는 기준이 바뀌어도 내려가지 않는다(원장의 promo:번호).
+  */
+ final class Ranks
+ {
+     public const TOP = 18;
+     /** 원장에서 세는 줄만 고르는 조건. $l 은 원장 표 이름표 */
+-    public static function counted(string $l): string { return "$l.amount > 0 AND SUBSTRING_INDEX($l.source_key, ':', 1) NOT IN ('merge','pgift','appret','admin','promo','attendance-week')"; }
++    public static function counted(string $l): string { return "$l.amount > 0 AND SUBSTRING_INDEX($l.source_key, ':', 1) NOT IN ('merge','pgift','appret','admin','promo','attendance-week','rankday')"; }
+ 
+     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly ?Ledger $ledger = null) {}
+ 
+@@ -32,17 +33,24 @@ final class Ranks
+         while ($i < self::TOP && $earned >= $at[$i + 1]) $i++;
+         return max($i, $kept);
+     }
+-    private function mine(string $u): array
++    private function mine(string $u, int $less = 0): array
+     {
+         $r = $this->db->one('SELECT COALESCE(SUM(CASE WHEN ' . self::counted('l') . " THEN l.amount END), 0) s FROM kg_reward_ledger l WHERE l.user_id = ?", [$u]);
+         $paid = array_map(fn ($x) => (int) substr($x['k'], 6), $this->db->all("SELECT source_key k FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'promo:%'", [$u]));
+-        $earned = (int) $r['s']; $rank = $this->of($earned, $paid ? max($paid) : 0); $bonus = $this->table()[1];
++        $earned = (int) $r['s'] - $less; $rank = $this->of($earned, $paid ? max($paid) : 0); $bonus = $this->table()[1];
+         return [$earned, $rank, array_values(array_filter(range(0, $rank), fn ($i) => $bonus[$i] > 0 && !in_array($i, $paid, true)))];
+     }
++    /** 방금 받은 $less 포인트를 빼고 본 계급: 보너스는 받기 전 계급으로 센다 */
++    public function current(string $u, int $less = 0): int { return $this->mine($u, $less)[1]; }
++    /** 하루 보너스 비율(%). 0(이등병)은 0 */
++    public function extra(int $rank): int { return $rank > 0 ? max(0, min(100, (int) $this->cfg->get('rank.extra.' . min($rank, self::TOP)))) : 0; }
+     public function view(string $u): array
+     {
+         [$earned, $rank, $due] = $this->mine($u); [$at, $bonus] = $this->table();
+-        return ['rank' => $rank, 'earned' => $earned, 'at' => array_values($at), 'bonus' => array_values($bonus), 'due' => $due];
++        $out = ['rank' => $rank, 'earned' => $earned, 'at' => array_values($at), 'bonus' => array_values($bonus), 'due' => $due];
++        if ((int) $this->cfg->get('features.rankday') !== 1) return $out;
++        $got = $this->db->one("SELECT value FROM kg_daily_reward_counters WHERE user_id = ? AND kst_date = ? AND counter = 'rank_extra'", [$u, Db::kstDay($this->db->nowMs())]);
++        return $out + ['extra' => array_map($this->extra(...), range(0, self::TOP)), 'extraDay' => (int) $this->cfg->get('rank.extraDay'), 'extraToday' => (int) ($got['value'] ?? 0)];
+     }
+     /** 아직 받지 않은 진급 축하 포인트를 모두 준다. 계급마다 한 번(원장 열쇠), 하루 한도와 따로 */
+     public function claim(string $u): array
+@@ -50,6 +58,7 @@ final class Ranks
+         return $this->db->tx(function () use ($u) {
+             $this->ledger->lockWallet($u); [, $rank, $due] = $this->mine($u); $bonus = $this->table()[1]; $got = 0;
+             foreach ($due as $i) $got += $this->ledger->credit($u, $bonus[$i], '진급 축하 포인트', "promo:$i");
++            $this->ledger->setCounter($u, Db::kstDay($this->db->nowMs()), 'rank_now', $rank + 1); // 진급한 그때부터 새 비율
+             return ['rank' => $rank, 'got' => $got, 'ranks' => $got ? $due : []];
+         });
+     }
+diff --git a/apps/api-php/src/Services/Rewards.php b/apps/api-php/src/Services/Rewards.php
+index c1d24fb3..a07f3b59 100644
+--- a/apps/api-php/src/Services/Rewards.php
++++ b/apps/api-php/src/Services/Rewards.php
+@@ -108,7 +108,7 @@ final class Rewards
+         'post' => ['like', 'comment', 'share', 'post', 'blog', 'media', 'browse', 'profile', 'gotLike', 'gotComment', 'gotShare', 'likes10', 'likes50', 'likes100', 'answer', 'market', 'work', 'news', 'photo', 'air'],
+         'game' => ['game', 'mini', 'live', 'bid', 'auction2', 'haggle', 'jackpot', 'roulette', 'lounge', 'quiz', 'farm', 'play', 'pet', 'perk', 'rankbonus'],
+         'video' => ['video', 'ad', 'ctxad'],
+-        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'plan', 'test', 'welcome', 'money', 'promo'],
++        'daily' => ['gift', 'fortune', 'attendance', 'attendance-week', 'timer', 'mission3', 'goals', 'reserve', 'raffle', 'health', 'walk', 'sleep', 'sing', 'plan', 'test', 'welcome', 'money', 'promo', 'rankday'],
+     ];
+ 
+     /** GET /v1/rewards/earned 내가 활동해서 받은 포인트(본인 것만): 이번 달과 앞선 다섯 달을 날짜·묶음별로 합친다. 합치기, 주고받은 선물, 돌려받은 포인트, 관리자 조정은 활동이 아니라서 뺀다 */
+diff --git a/apps/api-php/src/Services/Settings.php b/apps/api-php/src/Services/Settings.php
+index ef899720..c8828579 100644
+--- a/apps/api-php/src/Services/Settings.php
++++ b/apps/api-php/src/Services/Settings.php
+@@ -20,7 +20,7 @@ final class Settings
+         '기능: 톡과 커뮤니티' => [
+             'features.activity' => ['활동 포인트', 0, 1], 'features.actevents' => ['좋아요·댓글 포인트', 0, 1], 'features.talkpoints' => ['톡 글 포인트', 0, 1], 'features.chatads' => ['키워드 광고(시험)', 0, 1],
+             'features.adpoints' => ['광고 보기 포인트', 0, 1], 'features.welcome' => ['가입 환영 포인트', 0, 1], 'features.talkinvite' => ['톡 초대 포인트', 0, 1], 'features.referral2' => ['추천인 두 명', 0, 1], 'features.lineads' => ['광고줄', 0, 1],
+-            'features.boardrank' => ['커뮤니티 순위와 배지', 0, 1], 'features.surveyplus' => ['설문 조건 질문과 설문 카드', 0, 1], 'features.stats' => ['통계(합계만)', 0, 1], 'features.emoticon' => ['이모티콘 샵', 0, 1],
++            'features.rankday' => ['계급별 하루 보너스', 0, 1], 'features.boardrank' => ['커뮤니티 순위와 배지', 0, 1], 'features.surveyplus' => ['설문 조건 질문과 설문 카드', 0, 1], 'features.stats' => ['통계(합계만)', 0, 1], 'features.emoticon' => ['이모티콘 샵', 0, 1],
+             'features.profile' => ['프로필과 등급', 0, 1], 'features.mehome' => ['마이 요약', 0, 1], 'features.goals' => ['목표 모으기', 0, 1], 'features.assistant' => ['AI 쇼핑 도우미', 0, 1], 'features.translate' => ['번역 말풍선', 0, 1], 'features.aiSummary' => ['톡 AI 요약', 0, 1],
+             'features.gift' => ['포인트 선물', 0, 1, '', self::ON . '포인트를 주고받는 기능은 법률 확인이 남아 있어요.'], 'features.envelope' => ['나눠 받는 봉투', 0, 1, '', self::ON . '포인트를 주고받는 기능은 법률 확인이 남아 있어요.'],
+             'features.returncheck' => ['다시 가입한 계정 확인', 0, 1, '', self::ON . '서버 설정 파일의 비밀값이 있어야 동작해요.'],
+diff --git a/apps/api-php/tests/RankDayTest.php b/apps/api-php/tests/RankDayTest.php
+new file mode 100644
+index 00000000..7a226def
+--- /dev/null
++++ b/apps/api-php/tests/RankDayTest.php
+@@ -0,0 +1,52 @@
++<?php
++declare(strict_types=1);
++// 계급별 하루 보너스와 활동 안내. kg_test_ 일회용 DB에서만.
++require __DIR__ . '/../src/autoload.php';
++
++use Kkb\{Config, Db, Ledger};
++use Kkb\Http\ApiError;
++use Kkb\Services\{AppSend, PointGuide, Ranks};
++
++$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
++if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
++$mk = function (array $over = []) { $c = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor(); (new ReflectionProperty(Config::class, 'values'))->setValue($c, array_replace_recursive(Config::DEFAULTS, $over)); return $c; };
++$pass = 0; $fail = 0; $check = function (bool $ok, string $n) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $n\n"; } };
++$u = fn (int $n) => sprintf('4a9cda70-0000-4000-8000-%012d', $n);
++$on = ['features' => ['rankday' => 1]]; $cfg = $mk($on); $led = new Ledger($db, $cfg); $ranks = new Ranks($db, $cfg, $led); $day = Db::kstDay($db->nowMs());
++$old = function (int $n, int $earned) use ($db, $u): void { // 어제까지 모은 포인트
++    $db->run('INSERT IGNORE INTO kg_accounts (user_id, kind) VALUES (?, ?)', [$u($n), 'GUEST']);
++    if ($earned) $db->run("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after, created_at) VALUES (?, ?, 't', 'activity:old', 'v', 0, UTC_TIMESTAMP(3) - INTERVAL 3 DAY)", [$u($n), $earned]);
++};
++$give = fn (Ledger $l, int $n, int $p, string $key) => $db->tx(fn () => $l->credit($u($n), $p, 't', $key));
++$extra = fn (int $n) => (int) $db->one("SELECT COALESCE(SUM(amount), 0) s FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'rankday:%'", [$u($n)])['s'];
++$balance = fn (int $n) => (int) $db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$u($n)])['balance'];
++
++$old(1, 0); $old(2, 50000); $old(3, 300000);
++foreach ([1, 2, 3] as $n) for ($i = 0; $i < 100; $i++) $give($led, $n, 1, "talkmsg:x:$i");
++$check([$extra(1), $extra(2), $extra(3)] === [0, 8, 50], '1P씩 100번: 이등병 0, 하사 8, 대장 50');
++$check([$balance(1), $balance(2), $balance(3)] === [100, 108, 150], '지갑에도 들어간다');
++$check($give($led, 3, 10, 'evt:x:post:1') === 10 && $extra(3) === 55, '돌려주는 값은 활동 포인트만');
++$check($give($led, 3, 10, 'evt:x:post:1') === 0 && $extra(3) === 55, '같은 활동을 다시 보내면 보너스도 없다');
++foreach (['invite:x', 'stamp:x:1', 'cashback:x', 'ctxad:show:x', 'bonuscode:x', 'welcome:1', 'admin:x', 'pgift:in:1', 'attendance-week:x'] as $k) $give($led, 3, 100, $k);
++$check($extra(3) === 55, '초대·도장·구매·광고비·쿠폰·선물에는 더 주지 않는다');
++$give($led, 3, 100, 'attendance:x'); $check($extra(3) === 105, '출석에는 더 준다');
++$v = $ranks->view($u(3)); $check($v['rank'] === 18 && $v['earned'] === 300000 + 100 + 10 + 100 + 900 - 100 - 100 - 100 && $v['extraToday'] === 105 && $v['extra'][18] === 50 && $v['extra'][0] === 0 && count($v['extra']) === 19, '보너스는 계급에 세지 않고, 오늘 받은 보너스를 보여 준다: ' . $v['earned']);
++$check((new AppSend($db, $cfg, $led))->exchangeable($u(2)) === 0 && (new AppSend($db, $cfg, $led))->exchangeable($u(3)) <= $balance(3) - 105, '보너스는 할인권으로 바꿀 수 없다');
++
++// 하루 최대
++$small = $mk($on + ['rank' => ['extraDay' => 120]]); $l2 = new Ledger($db, $small); $give($l2, 3, 100, 'health:x'); $give($l2, 3, 50, 'health:y'); $check($extra(3) === 120, '하루 최대까지만');
++// 끄기
++$off = $mk(); $old(4, 300000); $give(new Ledger($db, $off), 4, 100, 'evt:x:a:1'); $check($extra(4) === 0 && !isset((new Ranks($db, $off))->view($u(4))['extra']), '처음에는 꺼져 있어 주지 않고 화면에도 보내지 않는다');
++// 진급하면 그때부터 새 비율
++$old(5, 9950); $give($led, 5, 50, 'evt:x:a:1'); $check($extra(5) === 0, '진급 전');
++$c = $ranks->claim($u(5)); $check($c['rank'] === 1 && $extra(5) === 0, '일등병 진급, 축하 포인트에는 보너스가 없다'); $give($led, 5, 50, 'evt:x:a:2'); $check($extra(5) === 1, '진급한 뒤 50P의 2%');
++// 처음 값: 오를수록 커진다
++$up = true; for ($i = 1; $i <= Ranks::TOP; $i++) $up = $up && $ranks->extra($i) > $ranks->extra($i - 1); $check($up, '계급마다 비율이 다르고 오를수록 크다');
++
++// 활동 안내
++$g = (new PointGuide($db, $cfg))->rows(); $ids = array_column($g['rows'], 'id');
++$check(in_array('attendance', $ids, true) && !in_array('evt.like', $ids, true) && !array_filter($ids, fn ($i) => str_starts_with($i, 'act.')), '꺼진 기능은 안내하지 않는다');
++$g = (new PointGuide($db, $mk(['features' => ['activity' => 1, 'actevents' => 1, 'talkpoints' => 1, 'todaygames' => 1, 'adpoints' => 1]])))->rows(); $by = array_column($g['rows'], null, 'id');
++$check($by['evt.like'] === ['id' => 'evt.like', 'min' => 1, 'max' => 1, 'times' => 20, 'cap' => null] && $by['talkmsg']['times'] === 100 && $by['games']['max'] === 30 && !isset($by['act.post'], $by['act.talk'], $by['evt.invite'], $by['evt.hot']) && isset($by['act.market']), '켠 활동의 값과 횟수, 두 번 싣지 않는다');
++$check(count($by) === count($g['rows']), 'id는 하나씩');
++echo "rank day: $pass passed, $fail failed\n"; exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/run-api.sh b/apps/api-php/tests/run-api.sh
+index cf32c8ab..36deeb41 100755
+--- a/apps/api-php/tests/run-api.sh
++++ b/apps/api-php/tests/run-api.sh
+@@ -161,6 +161,7 @@ php tests/InsightTest.php
+ php tests/AdTargetTest.php
+ php tests/ReferralCashTest.php
+ php tests/BadgeMarksTest.php
++php tests/RankDayTest.php
+ php tests/BoardRankTest.php
+ php tests/SurveysTest.php
+ php tests/BoardPlaysTest.php
+diff --git a/docs/openapi.yaml b/docs/openapi.yaml
+index 81874581..dad047d8 100644
+--- a/docs/openapi.yaml
++++ b/docs/openapi.yaml
+@@ -1644,6 +1644,8 @@ paths:
+         '200': { description: 'updatedAt, news, currents, weather, shows (unavailable sections are null)' }
+   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+   /v1/rewards/earned: { get: { summary: '내 활동 포인트: 이번 달과 앞선 다섯 달의 날짜·묶음(talk·post·game·video·daily·etc)별 합계와 달 합계(본인 것만)', responses: { '200': { description: OK } } } }
++  /v1/ranks: { get: { summary: '내 계급: rank(0~18), earned(계급에 세는 포인트), at(진급 기준), bonus(축하 포인트), due(받을 진급), extra(계급별 하루 보너스 %), extraDay(하루 최대), extraToday(오늘 받은 보너스). extra 셋은 rankday 스위치가 켜졌을 때만', responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
++  /v1/points/guide: { get: { summary: '활동마다 오늘 받는 포인트: rows[{id,min,max,times(0은 횟수 없음),cap(같은 종류 하루 최대 또는 null)}], total, activity. 켜진 기능만', responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+   /v1/rewards/stats: { get: { summary: '포인트 현황 (KST 날짜별 earned·spent·balance, 합계·평균·최고·누적). days=7|30|90, 그 밖은 7', parameters: [{ name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+   /v1/rewards/attendance/claim: { post: { summary: 출석 (KST 하루 1회), parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: 갱신된 요약 }, default: { $ref: '#/components/responses/Error' } } } }
+-- 
+2.56.1.windows.1
+

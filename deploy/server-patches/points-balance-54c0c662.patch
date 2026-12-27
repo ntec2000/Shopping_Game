@@ -1,0 +1,1045 @@
+diff --git a/apps/api-php/bin/auto-worker.php b/apps/api-php/bin/auto-worker.php
+index 11c42414..193cba0c 100644
+--- a/apps/api-php/bin/auto-worker.php
++++ b/apps/api-php/bin/auto-worker.php
+@@ -13,7 +13,7 @@ use Kkb\Db;
+ $lock = fopen(sys_get_temp_dir() . '/kg-auto-worker.lock', 'c');
+ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit(0); // 중복 실행 방지
+ $db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+-$app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, Config::load($db));
++$app = new App($db, new KakkabaSessionAuth(), new KgCouponClient($db), false, Config::load($db)->forDay($db));
+ $app->envelopes->refundExpired();
+ $app->bidding->rooms();
+ $until = time() + 58;
+diff --git a/apps/api-php/public/index.php b/apps/api-php/public/index.php
+index 22355292..f28c64b3 100644
+--- a/apps/api-php/public/index.php
++++ b/apps/api-php/public/index.php
+@@ -72,6 +72,7 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
+ };
+ $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
+ $cfg = Config::load($db);
++if ((string) $conf('KG_DAY_VARY', '1') !== '0') $cfg = $cfg->forDay($db); // 지급액은 날마다 바뀐다 (시험은 KG_DAY_VARY=0)
+ $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+ $app->gateway = Kkb\Pay\Pick::gateway($conf, $_SERVER);
+ $app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index 0f790d78..a5421600 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -109,7 +109,7 @@ final class App
+         $this->quizBank = new QuizBank($db, $cfg, $ledger);
+         $this->badges = new Badges($db, $cfg);
+         $this->quizBank->metaPath = "$data/quiz-sample.json";
+-        $this->admin = new Admin($db, $cfg, $ledger, $this->stores, "$data/quiz-sample.json");
++        $this->admin = new Admin($db, $cfg->base(), $ledger, $this->stores, "$data/quiz-sample.json");
+         $this->adPoints = new AdPoints($db, $cfg);
+         $this->admin->adPoints = $this->adPoints;
+         $this->admin->videos = $this->videos;
+@@ -143,7 +143,7 @@ final class App
+         $this->haggle = new Services\Haggle($db,$cfg,$ledger);
+         $this->market = new Market($db, $cfg);
+         $this->owner = new Owner($db, $cfg, $this->market);
+-        $this->admin->v10 = new AdminV10($db, $cfg, $this->owner);
++        $this->admin->v10 = new AdminV10($db, $cfg->base(), $this->owner);
+         $this->perks = new Perks($db, $ledger, $cfg);
+         $this->ai = new AiDraft();
+         $this->admin->perks = $this->perks;
+@@ -543,10 +543,10 @@ final class App
+             ['GET', '#^/v1/mall/review/reviews$#D', fn ($u) => $this->mall->hiddenReviews($u)],
+             ['GET', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall)],
+             ['POST', '#^/v1/mall/review/videos$#D', fn ($u) => $this->videos->manage($u, $this->mall, $body())],
+-            ['GET', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->get($u)],
+-            ['POST', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg, $this->mall))->save($u, $body())],
+-            ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->get($u)],
+-            ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg, $this->mall))->save($u, $body())],
++            ['GET', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg->base(), $this->mall))->get($u)],
++            ['POST', '#^/v1/mall/review/settings$#D', fn ($u) => (new Services\Settings($this->db, $this->cfg->base(), $this->mall))->save($u, $body())],
++            ['GET', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg->base(), $this->mall))->get($u)],
++            ['POST', '#^/v1/mall/review/points-policy$#D', fn ($u) => (new Services\PointsPolicy($this->db, $this->cfg->base(), $this->mall))->save($u, $body())],
+             ['GET', '#^/v1/mall/review/members$#D', fn ($u) => $members()->list($u, $req->query)],
+             ['GET', '#^/v1/mall/review/members/stats$#D', fn ($u) => $members()->stats($u)],
+             ['GET', '#^/v1/mall/review/members/by-talk$#D', fn ($u) => $members()->detail($u, (string) ($req->query['id'] ?? ''))],
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index c43f6d3d..216bd869 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -9,77 +9,86 @@ namespace Kkb;
+  */
+ final class Config
+ {
++    /**
++     * 지급 기준(12-26 밸런스). 1,000P = 1,000원 할인권이므로 작게 잡는다.
++     * 작은 반응 1P, 짧은 참여 2~5P, 글 10P, 긴 글 30P, 게임 한 판 3~30P, 하루 한 번 하는 일 10~100P, 드문 일 100~1,000P.
++     * 표와 까닭은 docs/포인트_지급_기준.md
++     */
+     public const DEFAULTS = [
+         'version' => 'dev-2026-12-11',
+         // 하루 적립 상한 (KST 0시 초기화). 모은 포인트는 그대로 남고 상한만 매일 새로 시작한다.
+-        'daily' => ['total' => 50000, 'caps' => ['activity'=>50000, 'ctxad'=>1000, 'goals'=>800, 'timer'=>2000, 'video'=>8000, 'mini'=>4800, 'quiz'=>3000, 'auction'=>4000, 'gift'=>2000, 'roulette'=>4000, 'fortune'=>200, 'jackpot'=>2000, 'farm'=>6000, 'mission'=>600, 'invite'=>3000, 'stamp'=>2000, 'health'=>200, 'perk'=>3000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>3000]],
+-        'activity' => ['points' => 30],
++        'daily' => ['total' => 50000, 'caps' => ['activity'=>50000, 'ctxad'=>1000, 'goals'=>600, 'timer'=>100, 'video'=>600, 'mini'=>500, 'quiz'=>300, 'auction'=>500, 'gift'=>100, 'roulette'=>100, 'fortune'=>50, 'jackpot'=>100, 'farm'=>500, 'mission'=>100, 'invite'=>3000, 'stamp'=>2000, 'health'=>50, 'perk'=>1000, 'code'=>2000, 'cashback'=>1000, 'etc'=>1000, 'lounge'=>100]],
++        // 날마다 바뀌는 지급액(12-26): 처음 값의 min~max% 사이를 서버가 날마다 뽑아 kg_day_points에 적는다. 톡 글·대화 속 광고·약속한 값(초대·가입·도장)은 고정
++        'dayVary' => ['on' => 1, 'min' => 60, 'max' => 140],
++        'activity' => ['points' => 0, 'daily' => 5], // points: 0이면 actPoints를 쓰고, 0보다 크면 모든 활동이 이 값 하나. daily: 활동 하나를 하루에 받는 횟수
++        // 활동 하나의 값(game은 게임 한 판). 좋아요·댓글 표(events)와 같은 잣대
++        'actPoints' => ['talk'=>3,'post'=>10,'comment'=>3,'answer'=>5,'market'=>10,'work'=>5,'news'=>2,'ai'=>2,'card'=>2,'money'=>3,'pet'=>3,'friend'=>10,'game'=>5],
+         // 가입 환영(한 사람 한 번)과 친구 초대(링크·코드로 가입하면 두 사람에게). 관리자 '포인트 설정'에서 바꾼다
+         'welcome' => ['points' => 1000, 'since' => ''], // since: 스위치를 켠 시각(UTC). 그 뒤에 가입한 회원만
+         'invite' => ['points' => 500, 'max' => 30],
+         // 게임 포인트: 날마다 게임마다 min~max 사이에서 새로 정하고, 오늘의 게임 count개는 max
+         'todayGames' => ['min' => 3, 'max' => 30, 'count' => 3],
+         // returnUrl·returnSecret: 같은 PC talk-api에 '다시 가입한 계정인지' 묻는다(features.returncheck). 비밀값은 서버 설정 파일에만
+-        'talk' => ['msgPoints' => 1, 'returnUrl' => 'https://kkakkabatalk.com/talk-api/returning.php', 'returnSecret' => '', 'returnIp' => '127.0.0.1'], // 주소는 https 그대로(인증서 확인), 연결만 같은 PC로
++        'talk' => ['msgPoints' => 1, 'msgDaily' => 100, 'returnUrl' => 'https://kkakkabatalk.com/talk-api/returning.php', 'returnSecret' => '', 'returnIp' => '127.0.0.1'], // 주소는 https 그대로(인증서 확인), 연결만 같은 PC로
+         // 활동 하나마다(좋아요·댓글·1촌 등). hot: 날마다 두 배가 되는 활동 수
+         'events' => ['like'=>1,'chonAsk'=>1,'visit'=>1,'comment'=>3,'share'=>3,'browse'=>2,'media'=>10,'post'=>10,'chon'=>10,'friend'=>10,'blog'=>30,'profile'=>50,'invite'=>100,'gotLike'=>2,'gotComment'=>2,'gotShare'=>5,'likes10'=>20,'likes50'=>50,'likes100'=>100,'play'=>3,'sing'=>3,'walk'=>5,'sleep'=>5,'call'=>5,'photo'=>5,'greet'=>5,'plan'=>3,'join'=>5,'test'=>3,'air'=>10,'hot'=>0],                  // 톡 글 하나에 (오늘의 포인트 배수 없음)
+         // 활동마다 하루 받을 수 있는 횟수(관리자가 바꿈): 작은 활동 20번·10P 5번·큰 것 1번, 놀이 5·노래 3·걷기 4·잠 1
+         'eventDaily' => ['like'=>20,'chonAsk'=>20,'visit'=>20,'comment'=>20,'share'=>20,'browse'=>20,'media'=>5,'post'=>5,'chon'=>5,'friend'=>5,'blog'=>1,'profile'=>1,'invite'=>1,'gotLike'=>20,'gotComment'=>20,'gotShare'=>5,'likes10'=>1,'likes50'=>1,'likes100'=>1,'play'=>5,'sing'=>3,'walk'=>4,'sleep'=>1,'call'=>3,'photo'=>3,'greet'=>3,'plan'=>3,'join'=>3,'test'=>1,'air'=>1],
+         'ctxAd' => ['showPoints' => 10, 'viewPoints' => 50, 'viewSeconds' => 10], // 대화 속 광고: 보임, 광고 화면을 끝까지 봄
+-        'attendanceWeekBonus' => 70000,
++        'attendanceWeekBonus' => 400,
+         'payoutEnabled' => false,
+-        'attendanceRewards' => [3000,3000,4000,4000,5000,5000,6000],
+-        'lounge' => ['dailyLimit'=>3,'breakout'=>1000],
++        'attendanceRewards' => [50,60,70,80,90,100,150], // 7일 모두 오면 보너스까지 1,000P
++        'lounge' => ['dailyLimit'=>3,'breakout'=>30],
+         'haggle' => ['bots'=>0,'minPlayers'=>20],
+         'plan' => ['price'=>50000],
+-        'timer' => ['intervalSec' => 1200, 'reward' => 100, 'dailyLimit' => 10],
++        'timer' => ['intervalSec' => 1200, 'reward' => 10, 'dailyLimit' => 5],
+         // 영상: 끝까지(90%) 본 영상마다 한 번만 적립 (평생 1회), 하루 10편
+-        'video' => ['completePermille' => 900, 'points' => 400, 'adPoints' => 50, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
+-        'reserveReward' => 100,
++        'video' => ['completePermille' => 900, 'points' => 20, 'adPoints' => 30, 'dailyLimit' => 10, 'toleranceMs' => 1500, 'sessionIdleMs' => 30000],
++        'reserveReward' => 10,
+         'game' => [
+             'cooldownSec' => 15, 'timeCutCooldownSec' => 5, 'extendPermille' => 2,
+             'itemCost' => ['timeCut' => 1, 'extend' => 1, 'auto' => 1, 'cap' => 1, 'shield' => 1],
+             'capPermille' => 50, 'minBidPermille' => 300, 'dailyAuctions' => 6,
+-            'winReward' => 1500, 'dailyWinRewardLimit' => 3,
++            'winReward' => 50, 'dailyWinRewardLimit' => 3,
+             'welcomeCoupons' => 3,
+         ],
+         // 실시간 경매: 15분마다(00·15·30·45분) 시작, 5분 전부터 사전 신청, 10분 동안 5초마다 가격이 내려간다. AI 참가자는 실제와 나눠 표시
+         'live' => ['periodMin' => 15, 'preMin' => 5, 'durationSec' => 600, 'tickSec' => 5, 'floorPermille' => 300,
+-            'joinPoints' => 100, 'winPoints' => 1500, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
++            'joinPoints' => 5, 'winPoints' => 100, 'aiMin' => 10, 'aiMax' => 1000, 'aiWinFromPermille' => 330, 'aiWinToPermille' => 920],
+         // 하루 한 번 즐길거리: 무엇이 나오든 포인트는 정해져 있다(확률로 달라지는 보상 금지)
+-        'fun' => ['rouletteSlots' => 6, 'roulettePoints' => 200, 'giftPoints' => 100, 'fortune' => 100, 'dailySpins' => 5, 'spinPoints' => 20],
++        'fun' => ['rouletteSlots' => 6, 'roulettePoints' => 20, 'giftPoints' => 10, 'fortune' => 10, 'dailySpins' => 5, 'spinPoints' => 5],
+         // 매장 광고 포인트 (회원 포인트와 따로, 현금으로 못 바꿈): 1P = 1원, 홍보 하루 값
+         // v10: 팝업 광고 1주 금액(부가세 포함 표기)·주당 최대 수, 구인 최저 시급(2027 최저임금), 보증금 비율(‰), 구독 회비(0이면 '준비 중')
+         'v10' => ['popupPrice' => 10000, 'popupWeekMax' => 10, 'reportHide' => 3],
+         'adPoints' => ['pointWon' => 1, 'dailyPrice' => 10000, 'minOrder' => 10000, 'maxOrder' => 5000000, 'maxDays' => 90],
+-        // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 20P, 하루 10판
+-        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 20, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
++        // 상식 퀴즈: 한 판 10문제, 맞힌 문제마다 2P, 하루 10판
++        'quizBank' => ['questions' => 10, 'pointsPerCorrect' => 2, 'dailyRuns' => 10, 'autoHideReports' => 5, 'dailyReports' => 30],
+         'exchange' => [
+             ['id' => 'item-coupon', 'title' => '게임 아이템 할인권 1장', 'costPoints' => 2000, 'faceValueWon' => 0, 'validDays' => 30],
+         ],
+         'mini' => [
+             'dailyRewardLimit' => 3, // 게임 종류별 하루 보상 횟수
+-            'memory' => ['pairs' => [6 => 200, 8 => 300, 10 => 400], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
+-            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 300, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
++            'memory' => ['pairs' => [6 => 10, 8 => 15, 10 => 20], 'minMsPerPair' => 1500, 'timeLimitMs' => 180000],
++            'quiz' => ['questions' => 5, 'passScore' => 4, 'reward' => 20, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
+             // 쉬운 게임 5종 (문제형, 서버 판정): 5문제 중 4개 이상이면 보상, 종류별 하루 1회
+-            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 200, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
+-            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 400], [20, 300], [10, 200]], 'comboGapMs' => 700, 'comboPoints' => [2 => 10, 3 => 20, 4 => 40, 5 => 60], 'comboMax' => 300],
++            'easy' => ['kinds' => ['hilo', 'cheapest', 'whichstore', 'budget', 'flash'], 'questions' => 5, 'passScore' => 4, 'reward' => 15, 'dailyRewardLimit' => 3, 'timeLimitMs' => 120000],
++            'shoot' => ['durationMs' => 30000, 'targets' => 40, 'lifeMs' => 4200, 'minHitGapMs' => 90, 'tiers' => [[30, 30], [20, 20], [10, 10]], 'comboGapMs' => 700, 'comboPoints' => [2 => 1, 3 => 2, 4 => 3, 5 => 5], 'comboMax' => 20],
+         ],
+         'stores' => ['autoApprove' => true, 'maxPerUser' => 3, 'maxItems' => 12, 'minItemsForGames' => 4, 'maxImageBytes' => 3_000_000],
+         'rateLimitPerMinute' => 120,
+         // 기능 켜기·끄기 (관리자 > 기능 관리): 0이면 그 기능 API가 403 FEATURE_OFF, 화면에서도 숨김
+-        'bid' => ['winPoints'=>300],
++        'bid' => ['winPoints'=>50],
+         // 예전에 코드 곳곳에 고정했던 포인트와 한도. 관리자 '모든 설정'(Services/Settings.php)에서 바꾼다
+         'rules' => [
+-            'missionPoints' => 300, 'healthPoints' => 100, 'healthMin' => 3, 'stampGoal' => 10, 'stampPoints' => 1000, 'stampMinTotal' => 1000,
+-            'dailyPoints' => 100, 'pollPoints' => 10, 'puzzlePoints' => 500, 'codeMaxPoints' => 1000, 'inquiryOpen' => 3, 'cashback' => 50,
+-            'farmDrops' => 10, 'farmStreak' => 5, 'timeCutPoints' => 200, 'extendPoints' => 1000, 'autoPoints' => 1000, 'restartPoints' => 1000,
++            'missionPoints' => 50, 'healthPoints' => 20, 'healthMin' => 3, 'stampGoal' => 10, 'stampPoints' => 1000, 'stampMinTotal' => 1000,
++            'dailyPoints' => 100, 'pollPoints' => 10, 'puzzlePoints' => 100, 'codeMaxPoints' => 1000, 'inquiryOpen' => 3, 'cashback' => 50,
++            'farmDrops' => 10, 'farmStreak' => 5, 'timeCutPoints' => 50, 'extendPoints' => 100, 'autoPoints' => 100, 'restartPoints' => 100,
+             'giftMin' => 100, 'giftMax' => 1000, 'giftDay' => 3000, 'giftMonth' => 10000, 'giftReceiveDay' => 5000, 'giftAgeDays' => 7,
+             'mallGiftsDay' => 5, 'adSlotsDay' => 3, 'mallItems' => 200, 'mallPhotosDay' => 200, 'postsDay' => 30, 'postsUser' => 1000,
+-            'goalDaily' => 300, 'goalTeam' => 500, 'step1' => 10, 'step5' => 30, 'step20' => 100, 'rank1' => 1000, 'rank2' => 500, 'rank3' => 300, 'emoBasic' => 200, 'emoSpecial' => 300,
++            'goalDaily' => 50, 'goalTeam' => 100, 'step1' => 10, 'step5' => 30, 'step20' => 100, 'rank1' => 1000, 'rank2' => 500, 'rank3' => 300, 'emoBasic' => 200, 'emoSpecial' => 300,
+             'surveysDay' => 5, 'surveyPeople' => 5000, 'pollsDay' => 10,
+         ],
+-        'farm' => ['tomato' => 1000, 'berry' => 1500, 'potato' => 2000, 'apple' => 3000], // 텃밭 작물을 수확하면 주는 포인트
++        'farm' => ['tomato' => 50, 'berry' => 70, 'potato' => 100, 'apple' => 150], // 텃밭 작물을 수확하면 주는 포인트
+         'decor' => ['flower' => 300, 'star' => 300, 'cake' => 500, 'music' => 500, 'cat' => 800, 'balloon' => 800, 'crown' => 2000, 'rainbow' => 2000, 'castle' => 5000, 'rocket' => 5000], // 프로필 꾸미기 값
+         'grade' => [1 => 3000, 2 => 20000, 3 => 100000, 4 => 300000, 5 => 1000000], // 프로필 등급이 시작되는 누적 포인트
+         'shopDocs' => ['checkedDays' => 30, 'uncheckedDays' => 90], // 등록증 사진 보관: 확인 뒤 30일, 확인 안 하면 90일
+@@ -107,6 +116,70 @@ final class Config
+ 
+     public static function defaults(): self { return new self(self::DEFAULTS); }
+ 
++    /** 날마다 바뀌는 지급액. 묶음(왼쪽)마다 하루에 비율 하나. *는 그 아래 전부, +면 그 *마다 따로. 가격(아이템 값)은 넣지 않는다 */
++    private const VARIED = [
++        'att+' => ['attendanceRewards.*'], 'attWeek' => ['attendanceWeekBonus'], 'act+' => ['actPoints.*'], 'evt+' => ['events.*'],
++        'lounge' => ['lounge.breakout'], 'timer' => ['timer.reward'], 'video' => ['video.points'], 'videoAd' => ['video.adPoints'], 'reserve' => ['reserveReward'],
++        'auctionWin' => ['game.winReward'], 'bidWin' => ['bid.winPoints'], 'liveJoin' => ['live.joinPoints'], 'liveWin' => ['live.winPoints'],
++        'roulette' => ['fun.roulettePoints'], 'gift' => ['fun.giftPoints'], 'fortune' => ['fun.fortune'], 'spin' => ['fun.spinPoints'], 'trivia' => ['quizBank.pointsPerCorrect'],
++        'memory' => ['mini.memory.pairs.*'], 'quiz' => ['mini.quiz.reward'], 'easy' => ['mini.easy.reward'], 'shoot' => ['mini.shoot.tiers.*.1', 'mini.shoot.comboPoints.*'],
++        'farm+' => ['farm.*'], 'mission' => ['rules.missionPoints'], 'health' => ['rules.healthPoints'], 'puzzle' => ['rules.puzzlePoints'], 'raffle' => ['rules.dailyPoints'], 'poll' => ['rules.pollPoints'],
++        'step+' => ['rules.step1', 'rules.step5', 'rules.step20'], 'goalDay' => ['rules.goalDaily'], 'goalTeam' => ['rules.goalTeam'],
++    ];
++    private const FIXED = ['actPoints.talk', 'events.hot', 'events.invite'];
++
++    /** 처음 값(관리자가 고치는 값). 설정 화면은 늘 이것을 읽는다 */
++    private ?self $base = null;
++    public function base(): self { return $this->base ?? $this; }
++
++    /** 오늘(한국 날짜)의 지급액을 입힌 설정. 오늘 처음 부르면 비율을 뽑아 적고, 그 뒤에는 적힌 것을 쓴다. 표가 아직 없으면 처음 값 그대로 */
++    public function forDay(Db $db): self
++    {
++        if (!$this->get('dayVary.on')) return $this;
++        $min = max(1, min(100, (int) $this->get('dayVary.min'))); $max = max(100, min(300, (int) $this->get('dayVary.max')));
++        $targets = [];
++        foreach (self::VARIED as $group => $paths) {
++            foreach ($paths as $path) {
++                foreach ($this->expand($this->values, explode('.', $path), []) as [$keys, $star]) {
++                    if (in_array(implode('.', $keys), self::FIXED, true)) continue;
++                    $targets[str_ends_with($group, '+') ? rtrim($group, '+') . '.' . ($star ?? end($keys)) : $group][] = $keys;
++                }
++            }
++        }
++        $day = Db::kstDay($db->nowMs());
++        $read = fn () => array_column($db->all('SELECT item, percent FROM kg_day_points WHERE day = ?', [$day]), 'percent', 'item');
++        try {
++            $rows = $read();
++            $new = array_diff(array_keys($targets), array_keys($rows));
++            // 동시에 불러도 먼저 적힌 값 하나만 남는다
++            foreach ($new as $item) $db->run('INSERT IGNORE INTO kg_day_points (day, item, percent) VALUES (?, ?, ?)', [$day, $item, random_int($min, $max)]);
++            if ($new) $rows = $read();
++        } catch (\PDOException $e) {
++            error_log('[kg-api] day points off: ' . $e->getCode());
++            return $this;
++        }
++        $v = $this->values;
++        foreach ($targets as $item => $list) {
++            foreach ($list as $keys) {
++                $ref = &$v;
++                foreach ($keys as $k) $ref = &$ref[$k];
++                if ((int) $ref > 0) $ref = max(1, (int) round((int) $ref * (int) $rows[$item] / 100));
++                unset($ref);
++            }
++        }
++        $out = new self($v); $out->base = $this;
++        return $out;
++    }
++
++    /** @return list<array{0:list<int|string>,1:int|string|null}> 실제 열쇠 길과 *에 들어간 이름 */
++    private function expand(mixed $v, array $rest, array $at, int|string|null $star = null): array
++    {
++        if (!$rest) return [[$at, $star]];
++        $k = array_shift($rest); $out = [];
++        foreach ($k === '*' ? array_keys($v) : [$k] as $key) $out = [...$out, ...$this->expand($v[$key], $rest, [...$at, $key], $k === '*' ? $key : $star)];
++        return $out;
++    }
++
+     /** 앱 글에 적히는 값. 설정을 바꾸면 앱의 글도 따라 바뀌게 공개 기능 목록에 함께 보낸다. 비밀값은 넣지 않는다 */
+     private const SHOWN = ['daily.total', 'attendanceWeekBonus', 'fun.fortune', 'quizBank.pointsPerCorrect', 'mini.memory.pairs.10', 'mini.shoot.tiers.0.1', 'mini.quiz.reward', 'game.winReward',
+         'rules.missionPoints', 'rules.dailyPoints', 'rules.stampGoal', 'rules.stampPoints', 'rules.giftMin', 'rules.giftMax', 'rules.giftDay', 'rules.giftMonth', 'rules.rank1', 'rules.rank2', 'rules.rank3',
+diff --git a/apps/api-php/src/Services/Activity.php b/apps/api-php/src/Services/Activity.php
+index 95ef28e5..0b75e859 100644
+--- a/apps/api-php/src/Services/Activity.php
++++ b/apps/api-php/src/Services/Activity.php
+@@ -9,6 +9,7 @@ use Kkb\Http\ApiError;
+ /** 클라이언트가 알린 활동. 원문과 방 정보는 받지 않는다. */
+ final class Activity
+ {
++    private const PAID_BY_EVENT = ['post', 'comment', 'friend'];
+     private const ACTS = ['talk', 'post', 'comment', 'answer', 'market', 'work', 'news', 'ai', 'card', 'money', 'pet', 'friend', 'game'];
+ 
+     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger) {}
+@@ -33,8 +34,8 @@ final class Activity
+              AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR) AND created_at < DATE_ADD(?, INTERVAL 15 HOUR)",
+             [$uid, "$day 00:00:00", "$day 00:00:00"],
+         ), 'act'));
+-        $points = max(0, min(1000, (int) $this->cfg->get('activity.points')));
+-        return ['rows' => array_map(fn ($act) => ['id' => $act, 'points' => $dailyPoints[$act] ?? $points,
++        $base = new TodayPoints($this->db, $this->cfg);
++        return ['rows' => array_map(fn ($act) => ['id' => $act, 'points' => $dailyPoints[$act] ?? $base->base($act),
+             'done' => isset($keys[$act])], self::ACTS)];
+     }
+ 
+@@ -53,7 +54,9 @@ final class Activity
+         if (array_key_exists('game', $body) && ($act !== 'game' || !is_string($body['game']) || !preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/D', $body['game']))) {
+             throw ApiError::badRequest('INVALID_REQUEST', '게임 아이디를 확인하세요.');
+         }
++        if ($act === 'game') $ref = null; // 게임은 1분 간격과 하루 횟수로 센다
+         $this->linked($uid, true);
++        if (in_array($act, self::PAID_BY_EVENT, true) && $this->cfg->get('features.actevents')) return $this->paid($uid, 0); // 댓글·글·친구는 event()가 준다. 두 번 주지 않는다
+         if (!$judged && $act === 'game' && ($body['game'] ?? null) === 'cardduel' && $this->cfg->get('features.cardduel')) return $this->paid($uid, 0); // 카드 대전은 서버가 판을 확인한 뒤(duelFinish)에만 준다
+         if (in_array($body['game'] ?? null, MiniRules::IDS, true)) return $this->paid($uid, 0); // 미니게임은 서버가 판을 확인하는 mini-finish로만 준다
+         $now = null;
+@@ -73,6 +76,11 @@ final class Activity
+         }
+         // 게임은 같은 게임 하루 3판까지 그날 값, 그다음은 1P
+         if ($points > 1 && $ref === null && $game !== '' && (int) $this->db->one("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id=? AND source_key LIKE ? AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR)", [$uid, "activity:repeat:game:$game%", Db::kstDay($now) . ' 00:00:00'])['n'] >= 3) $points = 1;
++        // 활동 하나는 하루 activity.daily번까지 (게임별로 세는 오늘의 게임은 위에서 따로 센다)
++        if ($points > 0 && $game === '' && (int) $this->db->one(
++            "SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id=? AND (source_key LIKE ? OR source_key LIKE ? OR source_key LIKE ?) AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR)",
++            [$uid, "activity:$uid:$act:%", "activity:repeat:$act:%", "activity:____-__-__:$act", Db::kstDay($now) . ' 00:00:00']
++        )['n'] >= (int) $this->cfg->get('activity.daily')) $points = 0;
+         $got = $points === 0 ? 0 : $this->ledger->credit($uid, $points, '활동 포인트', $source, $now);
+         return $this->paid($uid, $got);
+     }
+@@ -91,8 +99,10 @@ final class Activity
+         $n = $body['n'] ?? null;
+         if (!is_int($n) || $n < 1 || $n > 1000) throw ApiError::badRequest('INVALID_REQUEST', '보낸 글 수를 확인하세요.');
+         $this->linked($uid, true);
+-        $minute = intdiv($this->db->nowMs(), 60_000);
+-        $points = min($n, 20) * max(0, min(100, (int) $this->cfg->get('talk.msgPoints')));
++        $now = $this->db->nowMs(); $minute = intdiv($now, 60_000);
++        $each = max(0, min(100, (int) $this->cfg->get('talk.msgPoints')));
++        $had = (int) $this->db->one("SELECT COALESCE(SUM(amount), 0) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE ? AND created_at >= DATE_SUB(?, INTERVAL 9 HOUR)", [$uid, "talkmsg:$uid:%", Db::kstDay($now) . ' 00:00:00'])['n'];
++        $points = max(0, min(min($n, 20) * $each, max(0, (int) $this->cfg->get('talk.msgDaily')) * $each - $had));
+         return $this->paid($uid, $points === 0 ? 0 : $this->ledger->credit($uid, $points, '톡 글 포인트', "talkmsg:$uid:$minute"));
+     }
+ 
+diff --git a/apps/api-php/src/Services/Settings.php b/apps/api-php/src/Services/Settings.php
+index 17a26717..ef899720 100644
+--- a/apps/api-php/src/Services/Settings.php
++++ b/apps/api-php/src/Services/Settings.php
+@@ -54,7 +54,7 @@ final class Settings
+             'daily.caps.stamp' => ['스탬프', 0, 100000, 'P'], 'daily.caps.health' => ['건강 체크', 0, 100000, 'P'], 'daily.caps.perk' => ['포인트 더 받기', 0, 100000, 'P'], 'daily.caps.code' => ['보너스 코드', 0, 100000, 'P'], 'daily.caps.cashback' => ['매장 사용 적립', 0, 100000, 'P'], 'daily.caps.etc' => ['그 밖', 0, 100000, 'P'], 'daily.caps.lounge' => ['라운지', 0, 100000, 'P'],
+         ],
+         '활동마다 주는 포인트' => [
+-            'activity.points' => ['활동 한 번', 0, 1000, 'P'], 'events.like' => ['좋아요', 0, 1000, 'P'], 'events.chonAsk' => ['1촌 신청', 0, 1000, 'P'], 'events.visit' => ['방문', 0, 1000, 'P'], 'events.comment' => ['댓글', 0, 1000, 'P'], 'events.share' => ['공유', 0, 1000, 'P'], 'events.browse' => ['둘러보기', 0, 1000, 'P'],
++            'activity.points' => ['모든 활동을 한 값으로(0이면 활동별 값)', 0, 1000, 'P'], 'actPoints.talk' => ['활동: 톡', 0, 1000, 'P'], 'actPoints.post' => ['활동: 글쓰기', 0, 1000, 'P'], 'actPoints.comment' => ['활동: 댓글', 0, 1000, 'P'], 'actPoints.answer' => ['활동: 답변', 0, 1000, 'P'], 'actPoints.market' => ['활동: 장터', 0, 1000, 'P'], 'actPoints.work' => ['활동: 일', 0, 1000, 'P'], 'actPoints.news' => ['활동: 소식', 0, 1000, 'P'], 'actPoints.ai' => ['활동: AI', 0, 1000, 'P'], 'actPoints.card' => ['활동: 카드', 0, 1000, 'P'], 'actPoints.money' => ['활동: 가계부', 0, 1000, 'P'], 'actPoints.pet' => ['활동: 펫', 0, 1000, 'P'], 'actPoints.friend' => ['활동: 친구 추가', 0, 1000, 'P'], 'actPoints.game' => ['활동: 게임 한 판', 0, 1000, 'P'], 'dayVary.on' => ['날마다 지급액 바꾸기 (1 켬)', 0, 1, ''], 'dayVary.min' => ['가장 적은 날 (처음 값의 %)', 1, 100, '%'], 'dayVary.max' => ['가장 많은 날 (처음 값의 %)', 100, 300, '%'], 'activity.daily' => ['활동 하나를 하루에 받는 횟수', 0, 100, '번'], 'talk.msgDaily' => ['톡 글 포인트를 받는 하루 글 수', 0, 10000, '개'], 'events.like' => ['좋아요', 0, 1000, 'P'], 'events.chonAsk' => ['1촌 신청', 0, 1000, 'P'], 'events.visit' => ['방문', 0, 1000, 'P'], 'events.comment' => ['댓글', 0, 1000, 'P'], 'events.share' => ['공유', 0, 1000, 'P'], 'events.browse' => ['둘러보기', 0, 1000, 'P'],
+             'events.media' => ['사진·영상 올리기', 0, 1000, 'P'], 'events.post' => ['글쓰기', 0, 1000, 'P'], 'events.chon' => ['1촌 맺기', 0, 1000, 'P'], 'events.friend' => ['친구 추가', 0, 1000, 'P'], 'events.blog' => ['블로그 글', 0, 1000, 'P'], 'events.profile' => ['프로필 완성', 0, 1000, 'P'], 'events.invite' => ['초대', 0, 1000, 'P'],
+             'events.gotLike' => ['좋아요 받음', 0, 1000, 'P'], 'events.gotComment' => ['댓글 받음', 0, 1000, 'P'], 'events.gotShare' => ['공유 받음', 0, 1000, 'P'], 'events.likes10' => ['좋아요 10개 받음', 0, 1000, 'P'], 'events.likes50' => ['좋아요 50개 받음', 0, 1000, 'P'], 'events.likes100' => ['좋아요 100개 받음', 0, 1000, 'P'],
+             'events.play' => ['놀이', 0, 1000, 'P'], 'events.sing' => ['노래', 0, 1000, 'P'], 'events.walk' => ['걷기', 0, 1000, 'P'], 'events.sleep' => ['잠 기록', 0, 1000, 'P'], 'events.call' => ['통화', 0, 1000, 'P'], 'events.photo' => ['사진 꾸미기', 0, 1000, 'P'], 'events.greet' => ['인사', 0, 1000, 'P'],
+diff --git a/apps/api-php/src/Services/TodayPoints.php b/apps/api-php/src/Services/TodayPoints.php
+index c3840872..264b36fa 100644
+--- a/apps/api-php/src/Services/TodayPoints.php
++++ b/apps/api-php/src/Services/TodayPoints.php
+@@ -41,9 +41,16 @@ final class TodayPoints
+ 
+     private function defaults(): array
+     {
+-        // 활동은 정해진 값(두 배 없음), 게임만 날마다 바뀐다
++        // 활동은 정해진 값, 게임은 오늘의 게임을 켜면 날마다 바뀐다
+         return ['hotCount'=>$this->games() ? 0 : 3, 'hotMin'=>2, 'hotMax'=>3,
+-            'items'=>array_map(fn ($item) => $item + ($this->games() && str_starts_with($item['id'], 'game:') ? ['min'=>3, 'max'=>30] : ['min'=>30, 'max'=>30]), self::catalog())];
++            'items'=>array_map(fn ($item) => $item + ($this->games() && str_starts_with($item['id'], 'game:') ? ['min'=>3, 'max'=>30] : array_fill_keys(['min','max'], $this->base(explode(':', $item['id'])[0]))), self::catalog())];
++    }
++
++    /** 활동 하나의 값: '모든 활동 한 값'(activity.points)을 정했으면 그것, 아니면 활동별 값(actPoints) */
++    public function base(string $act): int
++    {
++        $all = (int) $this->cfg->get('activity.points');
++        return max(0, min(1000, $all > 0 ? $all : (int) $this->cfg->get("actPoints.$act")));
+     }
+ 
+     private function rules(?string $day = null): array
+@@ -131,7 +138,7 @@ final class TodayPoints
+         $rows = array_column($today['rows'], 'points', 'id');
+         // 게임 미지정·알 수 없는 게임은 일반 game 활동으로 돌아간다.
+         $id = $act === 'game' ? 'game:' . ($game ?? '') : $act;
+-        return $rows[$id] ?? $rows[$act] ?? max(0, min(1000, (int) $this->cfg->get('activity.points')));
++        return $rows[$id] ?? $rows[$act] ?? $this->base($act);
+     }
+ 
+     public function admin(): array
+diff --git a/apps/api-php/tests/ActivityTest.php b/apps/api-php/tests/ActivityTest.php
+index fcc26ae5..4544aa4e 100644
+--- a/apps/api-php/tests/ActivityTest.php
++++ b/apps/api-php/tests/ActivityTest.php
+@@ -28,7 +28,7 @@ $check = function (bool $ok, string $name) use (&$pass, &$fail): void {
+ };
+ $defaults = Config::defaults();
+ $check($defaults->get('features.activity') === 0 && isset(Admin::FEATURES['features.activity']), '기본 비활성과 관리 스위치');
+-$check($defaults->get('activity.points') === 30 && $defaults->get('daily.caps.activity') === 50000, '개발용 지급액과 상한(활동 하루 50,000P)');
++$check($defaults->get('activity.points') === 0 && $defaults->get('actPoints.talk') === 3 && $defaults->get('daily.caps.activity') === 50000, '개발용 지급액과 상한(활동 하루 50,000P)');
+ $fake = (new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
+ $service = new Activity($fake, $defaults, new Ledger($fake, $defaults));
+ foreach ([[], ['act'=>'unknown'], ['act'=>'friend','ref'=>null], ['act'=>'friend','ref'=>[]],
+@@ -72,25 +72,36 @@ try {
+     $check($status === 200 && count($before['rows']) === 13 && !in_array(true, array_column($before['rows'], 'done'), true), '연결 회원의 초기 목록');
+     $key = bin2hex(random_bytes(12));
+     [$status, $first] = $request('POST', ['act' => 'talk'], $key);
+-    $check($status === 200 && $first['credited'] === 30 && $first['balance'] === 30, '첫 지급');
++    $check($status === 200 && $first['credited'] === 3 && $first['balance'] === 3, '첫 지급');
+     [$status, $replay] = $request('POST', ['act' => 'talk'], $key);
+     $check($status === 200 && $replay === $first, '같은 요청 재전송');
+     [$status, $again] = $request('POST', ['act' => 'talk'], bin2hex(random_bytes(12)));
+-    $check($status === 200 && $again['credited'] === 0 && $again['balance'] === 30, '다른 요청의 중복 지급 차단');
++    $check($status === 200 && $again['credited'] === 0 && $again['balance'] === 3, '다른 요청의 중복 지급 차단');
+     $check($request('POST', ['act' => 'review'], bin2hex(random_bytes(12)))[0] === 422, '후기 활동 차단');
+     foreach (['post','comment','answer','market','work','news','ai','card','money','pet'] as $act) {
+         [$status, $last] = $request('POST', ['act' => $act], bin2hex(random_bytes(12)));
+         $check($status === 200, '활동 요청 처리');
+     }
+-    $check($last['credited'] === 30 && $last['balance'] === 330, '기본 하루 제한 없음');
++    $check($last['credited'] === 3 && $last['balance'] === 48, '활동별 값');
+     $earn = fn(array $body) => $request('POST', $body, bin2hex(random_bytes(12)))[1]['credited'];
+     $friend = ['act'=>'friend','ref'=>str_repeat('a',64)];
+-    $check($earn($friend)===30 && $earn($friend)===0, '같은 친구는 한 번만');
+-    $check($earn(['act'=>'friend','ref'=>str_repeat('b',16)])===30, '다른 친구 추가');
+-    $check($earn(['act'=>'game'])===30 && $earn(['act'=>'game'])===0, '게임 60초 이내 중복');
++    $check($earn($friend)===10 && $earn($friend)===0, '같은 친구는 한 번만');
++    $check($earn(['act'=>'friend','ref'=>str_repeat('b',16)])===10, '다른 친구 추가');
++    $check($earn(['act'=>'game'])===5 && $earn(['act'=>'game'])===0, '게임 60초 이내 중복');
+     $db->run("UPDATE kg_reward_ledger SET created_at=UTC_TIMESTAMP(3)-INTERVAL 61 SECOND WHERE user_id=? AND source_key LIKE 'activity:repeat:game:%'",[$uid]);
+     usleep(2000);
+-    $check($earn(['act'=>'game'])===30, '60초 뒤 새 게임');
++    $check($earn(['act'=>'game'])===5, '60초 뒤 새 게임');
++    $direct = new Activity($db,$cfg,new Ledger($db,$cfg)); // 분당 요청 한도를 피해 바로 부른다
++    $take = fn(array $body) => $db->tx(fn()=>$direct->claim($uid,$body))['credited'];
++    $check($take(['act'=>'game','ref'=>str_repeat('c',16)])===0, '게임 1분 간격');
++    $more = fn(string $c) => $take(['act'=>'friend','ref'=>str_repeat($c,16)]);
++    $check([$more('c'), $more('d'), $more('e'), $more('f')] === [10, 10, 10, 0], '활동 하나는 하루 5번까지');
++    $onCfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
++    (new ReflectionProperty(Config::class, 'values'))->setValue($onCfg, array_replace_recursive(Config::DEFAULTS,
++        ['features' => ['activity' => 1, 'actevents' => 1, 'talkpoints' => 1], 'talk' => ['msgDaily' => 5]]));
++    $on = new Activity($db,$onCfg,new Ledger($db,$onCfg));
++    $check($db->tx(fn()=>$on->claim($uid,['act'=>'post']))['credited']===0, '좋아요·댓글 표가 주는 활동은 여기서 또 주지 않는다');
++    $check($db->tx(fn()=>$on->talk($uid,['n'=>10]))['credited']===5, '톡 글은 하루 글 수까지만');
+     $done = array_column($request('GET', [], 'unusedkey')[1]['rows'],'done','id');
+     $check($done['friend'] && $done['game'], '오늘 완료한 활동 표시');
+     $db->run('UPDATE kg_reward_ledger SET created_at=UTC_TIMESTAMP(3)-INTERVAL 2 DAY WHERE user_id=? AND source_key=?',
+@@ -107,7 +118,7 @@ try {
+     $totalApp = new App($db, $auth, new KgCouponClient($db, 3), false, $totalCfg);
+     [$status, $partial] = $totalApp->handle(new Request('POST', '/v1/activity',
+         ['origin' => $origin, 'cookie' => $users[1][1], 'idempotency-key' => bin2hex(random_bytes(12))], '{"act":"talk"}'));
+-    $check($status === 200 && $partial['credited'] === 30 && $partial['balance'] === 30, '활동은 별도 한도');
++    $check($status === 200 && $partial['credited'] === 3 && $partial['balance'] === 3, '활동은 별도 한도');
+     $app->admin->user = 'activity-'.bin2hex(random_bytes(4));
+     $pw = bin2hex(random_bytes(16));
+     $app->admin->passHash = password_hash($pw, PASSWORD_DEFAULT);
+@@ -126,7 +137,7 @@ try {
+         $limits=['points'=>20,'dayCap'=>10000];
+         $check($policy('POST',$admin,$limits)[0]===200 && array_intersect_key($policy('GET',$admin)[1],$limits)===$limits,'관리자 정책 저장과 조회'); // 톡 글·광고 값도 함께 돌려준다
+         $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='policy' AND detail LIKE '%daily.caps.activity%'"),'정책 감사 기록');
+-        $db->run("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.daily.caps.activity',50) WHERE config_key='policy'"); // 한도에 닿는 시험만 작은 값으로(화면에서는 1만 단위만)
++        $db->run("UPDATE kg_app_config SET config_value=JSON_SET(config_value,'$.daily.caps.activity',23) WHERE config_key='policy'"); // 한도에 닿는 시험만 작은 값으로(화면에서는 1만 단위만)
+         $limited=new Activity($db,Config::load($db),new Ledger($db,Config::load($db)));
+         $claim=fn($body)=>$db->tx(fn()=>$limited->claim($users[1][0],$body))['credited'];
+         $check($claim($friend)===20 && $claim(['act'=>'game'])===0,'다른 회원 동일 ref 허용과 하루 한도');
+@@ -142,7 +153,7 @@ try {
+     }
+     $zeroCfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
+     (new ReflectionProperty(Config::class, 'values'))->setValue($zeroCfg, array_replace_recursive(Config::DEFAULTS,
+-        ['features' => ['activity' => 1], 'activity' => ['points' => 0]]));
++        ['features' => ['activity' => 1], 'actPoints' => ['talk' => 0]]));
+     $zeroApp = new App($db, $auth, new KgCouponClient($db, 3), false, $zeroCfg);
+     [$status, $zero] = $zeroApp->handle(new Request('POST', '/v1/activity',
+         ['origin' => $origin, 'cookie' => $users[2][1], 'idempotency-key' => bin2hex(random_bytes(12))], '{"act":"talk"}'));
+@@ -164,7 +175,7 @@ try {
+         $check(proc_close($proc) === 0 && $err === '', '동시 시험 프로세스 종료');
+     }
+     sort($results);
+-    $check($results === ['0', '30'], '동시 요청에서 한 번만 지급');
++    $check($results === ['0', '3'], '동시 요청에서 한 번만 지급');
+ } finally {
+     foreach ($users as [$uid]) {
+         foreach (['kg_idempotency', 'kg_rate_limits', 'kg_daily_reward_counters', 'kg_reward_ledger', 'kg_reward_wallets', 'kg_matrix_accounts', 'kg_accounts'] as $table) {
+diff --git a/apps/api-php/tests/ApiTest.php b/apps/api-php/tests/ApiTest.php
+index 7fff9d7c..958b5d7a 100644
+--- a/apps/api-php/tests/ApiTest.php
++++ b/apps/api-php/tests/ApiTest.php
+@@ -16,7 +16,7 @@ check(req('POST', '/v1/rewards/attendance/claim', 1, null, 'x')[0] === 422, '짧
+ $k = idk();
+ [$c1, $r1] = req('POST', '/v1/rewards/attendance/claim', 1, null, $k);
+ [$c2, $r2] = req('POST', '/v1/rewards/attendance/claim', 1, null, $k);
+-check($c1 === 200 && $r1['points'] === 3000 && $r1['attendance']['streak'] === 1, '출석 1일차 3000P');
++check($c1 === 200 && $r1['points'] === 50 && $r1['attendance']['streak'] === 1, '출석 1일차 50P');
+ check($c2 === 200 && $r2 == $r1, '같은 키 재전송은 같은 응답');
+ check(req('POST', '/v1/rewards/attendance/claim', 1)[1]['code'] === 'ALREADY_CLAIMED', '하루 1회');
+ check(req('POST', '/v1/rewards/timer/start', 1, null, $k)[1]['code'] === 'IDEMPOTENCY_CONFLICT', '같은 키 다른 요청 409');
+@@ -31,7 +31,7 @@ check(req('POST', '/v1/rewards/attendance/claim', 2)[1]['attendance']['streak']
+ $sql("UPDATE kg_reward_wallets SET attendance_last_day = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 1 DAY, attendance_streak = 6 WHERE user_id = '00000000-0000-4000-8000-000000000003'");
+ $sql("INSERT IGNORE INTO kg_reward_wallets (user_id, attendance_last_day, attendance_streak) VALUES ('00000000-0000-4000-8000-000000000003', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)) - INTERVAL 1 DAY, 6)");
+ [, $r] = req('POST', '/v1/rewards/attendance/claim', 3);
+-check($r['attendance']['streak'] === 7 && $r['points'] === 76000 && req('GET', '/v1/rewards/summary', 3)[1]['today']['earned'] === 0, '7일차 6000P + 완성 보너스 70,000P (하루 상한 제외)');
++check($r['attendance']['streak'] === 7 && $r['points'] === 550 && req('GET', '/v1/rewards/summary', 3)[1]['today']['earned'] === 0, '7일차 150P + 완성 보너스 400P (하루 상한 제외)');
+ 
+ // ── 20분 타이머 ──
+ check(req('POST', '/v1/rewards/timer/claim', 1)[1]['code'] === 'TIMER_NOT_STARTED', '시작 전 수령 거부');
+@@ -75,11 +75,11 @@ check($events2 === 2 && count($bodies) === 1, '같은 키 100개 → 이벤트 1
+ // 아이템
+ $beforePoints=req('GET','/v1/rewards/summary',1)[1]['points'];
+ check(req('POST', "/v1/rounds/$id/boost",1,['item'=>'timeCut'])[1]['code']==='PRICE_CHANGED','기존 할인권 요청으로 포인트 차감 방지');
+-[$c, $b] = req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>200]);
++[$c, $b] = req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>50]);
+ check($c === 200 && $b['items']['timeCut'] === true && $b['cooldownSec'] === 5, '시간 단축 → 쿨다운 5초');
+-check(req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>200])[1]['code'] === 'ITEM_USED', '아이템 라운드당 1회');
++check(req('POST', "/v1/rounds/$id/boost", 1, ['item'=>'timeCut','expectedPoints'=>50])[1]['code'] === 'ITEM_USED', '아이템 라운드당 1회');
+ $wallet=req('GET','/v1/rewards/summary',1)[1];
+-check($wallet['coupons']===3 && $wallet['points']===$beforePoints-200,'시간 단축 200P 한 번만 차감');
++check($wallet['coupons']===3 && $wallet['points']===$beforePoints-50,'시간 단축 50P 한 번만 차감');
+ // 라운드를 끝까지 진행
+ for ($i = 0; $i < 200; $i++) {
+     $sql('UPDATE kg_rounds SET next_request_at = UTC_TIMESTAMP(3) WHERE id = ?', [$id]);
+@@ -98,18 +98,20 @@ check($replayOk && (string) $c0 === $rr['currentPrice'], 'round_events로 재현
+ // 자동 아이템 작업자
+ [, $r2] = req('POST', '/v1/rounds', 4, ['auctionId' => 'a-vacuum', 'bidPrice' => '75000']);
+ $url="/v1/rounds/{$r2['id']}/boost";
+-check(req('POST',$url,4,['item'=>'auto','expectedPoints'=>1000])[1]['code']==='INSUFFICIENT_POINTS','잔액 부족 시 거부');
++check(req('POST',$url,4,['item'=>'auto','expectedPoints'=>100])[1]['code']==='INSUFFICIENT_POINTS','잔액 부족 시 거부');
+ req('POST','/v1/rewards/attendance/claim',4);
+-check(req('POST',$url,4,['item'=>'extend','expectedPoints'=>1000])[1]['tolerance']==='150','입찰가 기준 0.2%');
++$sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES ('00000000-0000-4000-8000-000000000004', 250, 't', 'admin:boost-test', 't', 300)"); // 확장·재시작·자동 각 100P를 낼 만큼
++$sql("UPDATE kg_reward_wallets SET balance = 300 WHERE user_id = '00000000-0000-4000-8000-000000000004'");
++check(req('POST',$url,4,['item'=>'extend','expectedPoints'=>100])[1]['tolerance']==='150','입찰가 기준 0.2%');
+ $key='restart-fixed-key-1234';
+-$restart=['item'=>'restart','expectedPoints'=>1000];
++$restart=['item'=>'restart','expectedPoints'=>100];
+ [$rc,$next]=req('POST',$url,4,$restart,$key);
+ check($rc===200 && $next['id']!==$r2['id'] && $next['tolerance']==='0' && req('POST',$url,4,$restart,$key)[1]===$next,'재시작 중복 방지');
+ $r2=$next;
+ $listing=req('GET','/v1/auctions/a-vacuum',4)[1];
+ check($listing['activeParticipants']===1,'재시작 후 진행 인원 중복 없음');
+-req('POST', "/v1/rounds/{$r2['id']}/boost",4,['item'=>'auto','expectedPoints'=>1000]);
+-check(req('GET','/v1/rewards/summary',4)[1]['points']===0,'확장 재시작 자동 각 1000P');
++req('POST', "/v1/rounds/{$r2['id']}/boost",4,['item'=>'auto','expectedPoints'=>100]);
++check(req('GET','/v1/rewards/summary',4)[1]['points']===0,'확장 재시작 자동 각 100P');
+ require __DIR__ . '/../src/autoload.php';
+ $db = new Kkb\Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
+ $app = new Kkb\App($db, new Kkb\Auth\DevHeaderAuth(), new Kkb\Coupons\KgCouponClient($db, 3), true, Kkb\Config::load($db));
+@@ -134,13 +136,13 @@ $sql("INSERT IGNORE INTO kg_video_assets (id, title, store_name, duration_ms, co
+ [$cr] = $watch(10, 'v1', $beats(0, 30000));
+ check($cr === 0, '85%만 보면 무지급');
+ [$cr, $sid, $seq] = $watch(11, 'v1', $beats(0, 35000));
+-check($cr === 400, '끝까지 본 영상 400P');
++check($cr === 20, '끝까지 본 영상 20P');
+ [$cr] = $watch(11, 'v1', $beats(0, 35000));
+ check($cr === 0, '같은 영상은 평생 한 번만 적립');
+ [$cr] = $watch(11, 'ad1', $beats(0, 30000));
+ check($cr === 0, '광고 영상은 끝났다는 신호가 있어야 준다');
+ [$cr] = $watch(11, 'ad1', array_merge($beats(0, 30000), [['ended', 30000, 0]]));
+-check($cr === 50, '광고 영상 50P');
++check($cr === 30, '광고 영상 30P');
+ $feed = req('GET', '/v1/videos/feed', 11)[1];
+ check(count(array_filter($feed, fn ($v) => $v['rewarded'])) === 2 && count(array_filter($feed, fn ($v) => $v['ad'])) === 1, '피드에 적립 완료·광고 표시');
+ [$cr] = $watch(15, 'v3', [['playing', 0, 0], ['playing', 25000, 5000]]);
+@@ -151,7 +153,7 @@ check($cr === 0, '일시정지 구간 무지급');
+ check($cr === 0, '백그라운드 무지급');
+ [$crA, $sid, $seq] = $watch(19, 'v3', $beats(0, 25000));
+ [, $rep] = req('POST', "/v1/videos/sessions/$sid/heartbeat", 19, ['seq' => $seq, 'state' => 'playing', 'positionMs' => 25000]);
+-check($crA === 400 && $rep['credited'] === 0 && $rep['rewarded'] === true, '순번 재전송 무지급');
++check($crA === 20 && $rep['credited'] === 0 && $rep['rewarded'] === true, '순번 재전송 무지급');
+ // 다중 기기: 새 세션이 시작되면 기존 세션 적립 중단
+ [, $sA] = req('POST', '/v1/videos/sessions', 20, ['videoId' => 'long']);
+ [, $sB] = req('POST', '/v1/videos/sessions', 20, ['videoId' => 'long2']);
+@@ -162,15 +164,15 @@ $sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) V
+ check($cr === 0, '하루 10편 넘으면 적립 종료 (재생은 허용)');
+ 
+ // ── 하루 50,000P 상한 ──
+-$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(22) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_total', 49900)");
++$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(22) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_total', 49990)");
+ [$cr] = $watch(22, 'v3', $beats(0, 25000));
+-check($cr === 100, '전체 상한: 남은 100P만 적립');
++check($cr === 10, '전체 상한: 남은 10P만 적립');
+ [$cr] = $watch(22, 'v1', $beats(0, 35000));
+ [, $sum22] = req('GET', '/v1/rewards/summary', 22);
+-check($cr === 0 && $sum22['today']['earned'] === 50000 && $sum22['today']['cap'] === 50000 && $sum22['points'] === 100, '상한 도달 후 적립 0, 잔액은 유지');
+-$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(23) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_video', 7800)");
++check($cr === 0 && $sum22['today']['earned'] === 50000 && $sum22['today']['cap'] === 50000 && $sum22['points'] === 10, '상한 도달 후 적립 0, 잔액은 유지');
++$sql("INSERT INTO kg_daily_reward_counters (user_id, kst_date, counter, value) VALUES ('" . u(23) . "', DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 9 HOUR)), 'earn_video', 590)");
+ [$cr] = $watch(23, 'v3', $beats(0, 25000));
+-check($cr === 200, '분류 상한: 영상 8,000P 중 남은 200P');
++check($cr === 10, '분류 상한: 영상 600P 중 남은 10P');
+ 
+ // ── 교환·원장 대사 ──
+ check(req('POST', '/v1/rewards/exchanges', 3, ['itemId' => 'cp-1000'])[1]['code'] === 'UNKNOWN_ITEM' && array_column(req('GET', '/v1/rewards/coupon-catalog', 3)[1], 'id') === ['item-coupon'], '원 금액 할인권으로는 바꿀 수 없다');
+@@ -210,9 +212,9 @@ $miss = array_search(true, array_map(fn ($x) => $x !== $l[0], $l), true);
+ $f2 = req('POST', "/v1/minigames/memory/{$s['id']}/flip", 41, ['index' => $miss])[1];
+ check($f2['result'] === 'miss' && $f2['other']['index'] === 0, '다른 카드면 miss');
+ [, , $last] = $solve(40, 6);
+-check($last['done'] === true && $last['reward'] === 200 && $last['matchedPairs'] === 6, '6쌍 완료 200P');
+-[, , $last] = $solve(40, 10); check($last['reward'] === 400, '10쌍 완료 400P');
+-[, , $last] = $solve(40, 8); check($last['reward'] === 300, '8쌍 완료 300P');
++check($last['done'] === true && $last['reward'] === 10 && $last['matchedPairs'] === 6, '6쌍 완료 10P');
++[, , $last] = $solve(40, 10); check($last['reward'] === 20, '10쌍 완료 20P');
++[, , $last] = $solve(40, 8); check($last['reward'] === 15, '8쌍 완료 15P');
+ [, , $last] = $solve(40, 6); check($last['reward'] === 0 && $last['limitReached'] === true, '카드 뒤집기 하루 3회 한도');
+ $st = req('GET', '/v1/minigames/status', 40)[1];
+ check($st['memory']['rewardedToday'] === 3, '상태: 오늘 보상 3회');
+@@ -235,14 +237,14 @@ $hits[] = ['t' => $tg[0]['t'], 'at' => 999_999];           // 미래 시각
+ $res = burst(8, "/v1/minigames/shoot/{$g['id']}/finish", 43, fn () => idk(), ['hits' => $hits]);
+ $ok = array_values(array_filter($res, fn ($r) => $r[0] === 200));
+ check(count($ok) === 1, '동시 제출 중 한 번만 정산');
+-check($ok[0][1]['hits'] === $good && $good >= 30 && $ok[0][1]['reward'] === 400 + $ok[0][1]['comboBonus'], "유효 명중만 인정 ($good) → 400P + 콤보 {$ok[0][1]['comboBonus']}P");
++check($ok[0][1]['hits'] === $good && $good >= 30 && $ok[0][1]['reward'] === 30 + $ok[0][1]['comboBonus'], "유효 명중만 인정 ($good) → 30P + 콤보 {$ok[0][1]['comboBonus']}P");
+ check($ok[0][1]['totalWon'] > 0, '격파 금액 합계');
+ $cnt = (int) $sql("SELECT COUNT(*) FROM kg_reward_ledger WHERE user_id = '" . u(43) . "' AND reason = '상품 격파 슈팅'")->fetchColumn();
+ check($cnt === 1, '슈팅 보상 원장 1건');
+ [, $g2] = req('POST', '/v1/minigames/shoot', 44, ['storeId' => 's03']);
+ $sql("UPDATE kg_minigame_sessions SET started_at=UTC_TIMESTAMP(3)-INTERVAL 4 SECOND WHERE id=?",[$g2['id']]);
+ $r = req('POST', "/v1/minigames/shoot/{$g2['id']}/finish", 44, ['hits' => array_map(fn ($t) => ['t' => $t['t'], 'at' => $t['spawnMs'] + 1], array_slice($g2['targets'], 0, 12))])[1];
+-check(in_array($r['points'] - $r['comboBonus'], [0, 200], true) && $r['comboBonus'] <= 300, '명중 수에 따른 단계 보상 (+콤보)');
++check(in_array($r['points'] - $r['comboBonus'], [0, 10], true) && $r['comboBonus'] <= 20, '명중 수에 따른 단계 보상 (+콤보)');
+ // 콤보: 0.2초 간격 5연속 → 5콤보 60P
+ [, $g3] = req('POST', '/v1/minigames/shoot', 45, ['storeId' => 's03']);
+ $sql("UPDATE kg_minigame_sessions SET started_at=UTC_TIMESTAMP(3)-INTERVAL 4 SECOND WHERE id=?",[$g3['id']]);
+@@ -258,7 +260,7 @@ $ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WH
+ check(req('POST', "/v1/minigames/quiz/{$qz['id']}/answer", 45, ['q' => 1, 'choice' => 0])[1]['code'] === 'WRONG_ORDER', '순서 건너뛰기 거부');
+ $last = null;
+ foreach ($ans as $i => $a) $last = req('POST', "/v1/minigames/quiz/{$qz['id']}/answer", 45, ['q' => $i, 'choice' => $i === 0 ? ($a + 1) % 4 : $a])[1];
+-check($last['done'] && $last['score'] === 4 && $last['reward'] === 300, '5문제 중 4개 정답 → 300P');
++check($last['done'] && $last['score'] === 4 && $last['reward'] === 20, '5문제 중 4개 정답 → 20P');
+ foreach (range(1, 3) as $n) {
+     [, $qz2] = req('POST', '/v1/minigames/quiz', 45);
+     $ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = '{$qz2['id']}'")->fetchColumn(), true)['answers'];
+@@ -295,7 +297,7 @@ foreach (['hilo', 'cheapest', 'whichstore', 'budget', 'flash'] as $k) {
+     $ans = json_decode((string) $sql("SELECT state_json FROM kg_minigame_sessions WHERE id = ?", [$g['id']])->fetchColumn(), true)['answers'];
+     $last = null;
+     foreach ($ans as $i => $a) $last = req('POST', "/v1/minigames/quiz/{$g['id']}/answer", 50, ['q' => $i, 'choice' => $a])[1];
+-    check($ok && $last['done'] && $last['reward'] === 200, "쉬운 게임 $k: 보기에 정답 가격 숨김·만점 200P");
++    check($ok && $last['done'] && $last['reward'] === 15, "쉬운 게임 $k: 보기에 정답 가격 숨김·만점 15P");
+ }
+ check(req('POST', '/v1/minigames/quiz', 50, ['kind' => 'nope'])[1]['code'] === 'INVALID_GAME', '모르는 게임 종류 400');
+ 
+@@ -450,7 +452,7 @@ check($c === 200 && $lv['next']['id'] === $lid($S) && $lv['next']['status'] ===
+ check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['code'] === 'LIVE_NOT_OPEN', '경매: 너무 이른 신청 409');
+ $GLOBALS['testNow'] = $S - 3 * 60_000;
+ [$c, $rg] = req('POST', "/v1/live/{$lid($S)}/register", 70);
+-check($c === 200 && $rg['credited'] === 100 && $rg['round']['status'] === 'open' && $rg['round']['registered'] && $rg['round']['real'] === 1, '경매: 사전 신청 +100P');
++check($c === 200 && $rg['credited'] === 5 && $rg['round']['status'] === 'open' && $rg['round']['registered'] && $rg['round']['real'] === 1, '경매: 사전 신청 +5P');
+ check($rg['round']['ai'] >= 1 && $rg['round']['ai'] <= 1000 && (bool) array_filter($rg['round']['log'], fn ($e) => $e['kind'] === 'ai' && str_starts_with($e['text'], '입찰자 ')), '경매: 시뮬레이션 참여자 기록');
+ check(req('POST', "/v1/live/{$lid($S)}/register", 70)[1]['credited'] === 0, '경매: 참가 포인트는 회차당 1번');
+ $GLOBALS['testNow'] = $S + 15_001;
+@@ -458,7 +460,7 @@ $GLOBALS['testNow'] = $S + 15_001;
+ check($lv['current']['id'] === $lid($S) && $lv['current']['status'] === 'live' && $lv['current']['step'] === 3 && $lv['current']['price'] < $lv['current']['startPrice'], '경매: 5초마다 가격 내려감');
+ check($lv['current']['viewers'] > $lv['current']['ai'] && (bool) array_filter($lv['current']['log'], fn ($e) => str_contains($e['text'], '입찰')), '경매: 동시 접속자·입찰 기록');
+ [$c, $by] = req('POST', "/v1/live/{$lid($S)}/buy", 71);
+-check($c === 200 && $by['credited'] === 1500 && $by['round']['winner']['kind'] === 'ME' && $by['round']['status'] === 'ended', '경매: 먼저 누른 사람 낙찰 +1,500P');
++check($c === 200 && $by['credited'] === 100 && $by['round']['winner']['kind'] === 'ME' && $by['round']['status'] === 'ended', '경매: 먼저 누른 사람 낙찰 +100P');
+ check(req('POST', "/v1/live/{$lid($S)}/buy", 70)[1]['code'] === 'LIVE_TAKEN', '경매: 두 번째는 409');
+ check(req('GET', '/v1/live', 70)[1]['current']['winner']['kind'] === 'USER', '경매: 남이 낙찰하면 실제 참가자로 표시');
+ $S2 = $S + 1800000; $GLOBALS['testNow'] = $S2 + 599_000;
+@@ -476,14 +478,14 @@ unset($GLOBALS['testNow']);
+ 
+ // ── 룰렛·선물·운세 (하루 1번) ──
+ [$c, $fs] = req('GET', '/v1/fun', 80);
+-check($c === 200 && $fs['roulette']['segments'] === array_fill(0, 6, 200) && !$fs['gift']['done'], '즐길거리: 룰렛 칸 공개');
++check($c === 200 && $fs['roulette']['segments'] === array_fill(0, 6, 20) && !$fs['gift']['done'], '즐길거리: 룰렛 칸 공개');
+ [$c, $rl] = req('POST', '/v1/fun/roulette', 80);
+-check($c === 200 && $rl['prize'] === 200 && $rl['slot'] >= 0 && $rl['slot'] < 6 && $rl['credited'] === $rl['prize'], '룰렛: 어느 칸이든 200P');
++check($c === 200 && $rl['prize'] === 20 && $rl['slot'] >= 0 && $rl['slot'] < 6 && $rl['credited'] === $rl['prize'], '룰렛: 어느 칸이든 20P');
+ check(req('POST', '/v1/fun/roulette', 80)[1]['code'] === 'ALREADY_CLAIMED', '룰렛: 하루 1번');
+ [$c, $gf] = req('POST', '/v1/fun/gift', 80);
+-check($c === 200 && $gf['prize'] === 100, '선물 상자: 늘 100P');
++check($c === 200 && $gf['prize'] === 10, '선물 상자: 늘 10P');
+ [$c, $ft] = req('POST', '/v1/fun/fortune', 80);
+-check($c === 200 && $ft['credited'] === 100, '운세 확인 100P');
++check($c === 200 && $ft['credited'] === 10, '운세 확인 10P');
+ check(req('GET', '/v1/fun', 80)[1]['gift']['done'] === true, '즐길거리: 오늘 한 것 표시');
+ $fr = burst(5, '/v1/fun/gift', 81, fn ($i) => idk());
+ check(count(array_filter($fr, fn ($r) => $r[0] === 200)) === 1, '선물 상자: 동시 5번 눌러도 1번');
+@@ -493,7 +495,7 @@ check(count($fs['roulette']['stores']) === 6 && $fs['jackpot']['dailySpins'] ===
+ $jr = burst(8, '/v1/fun/jackpot', 84, fn ($i) => idk());
+ $ok = array_values(array_filter($jr, fn ($r) => $r[0] === 200));
+ check(count($ok) === 5, '잭팟: 동시에 8번 눌러도 하루 5번');
+-check(!array_filter($ok, fn ($r) => $r[1]['prize'] !== 20 || count($r[1]['reels']) !== 3), '상품 맞추기: 맞은 개수와 상관없이 20P');
++check(!array_filter($ok, fn ($r) => $r[1]['prize'] !== 5 || count($r[1]['reels']) !== 3), '상품 맞추기: 맞은 개수와 상관없이 5P');
+ $sum = (int) $sql("SELECT COALESCE(SUM(amount),0) FROM kg_reward_ledger WHERE user_id = '" . u(84) . "' AND source_key LIKE 'jackpot:%'")->fetchColumn();
+ check($sum === array_sum(array_map(fn ($r) => $r[1]['credited'], $ok)), '잭팟: 원장 합계 일치');
+ 
+@@ -509,7 +511,7 @@ foreach ($run['questions'] as $q) {
+     $score += $a['correct'] ? 1 : 0; $earned += $a['credited']; $last = $a;
+     if ($a['correct'] !== ($a['answer'] === 0)) { check(false, '퀴즈: 채점 일치'); break; }
+ }
+-check($last['done'] && $last['result']['score'] === $score && $last['result']['earned'] === $score * 20 && $earned === $score * 20, '퀴즈: 맞힌 문제마다 20P·결과 통계');
++check($last['done'] && $last['result']['score'] === $score && $last['result']['earned'] === $score * 2 && $earned === $score * 2, '퀴즈: 맞힌 문제마다 2P·결과 통계');
+ check(req('POST', "/v1/quiz/bank/{$run['id']}/answer", 82, ['n' => 0, 'choice' => 1])[1]['code'] === 'ALREADY_ANSWERED', '퀴즈: 같은 문제 두 번 답 불가');
+ $cat = array_values(array_filter(req('GET', '/v1/quiz/bank', 82)[1]['categories'], fn ($x) => $x['id'] === 'capital'))[0];
+ check($cat['my']['answered'] === 10 && $cat['my']['correct'] === $score, '퀴즈: 분야별 내 기록');
+@@ -560,7 +562,7 @@ $pdo->exec("UPDATE kg_farm SET drops = 100 WHERE user_id = '" . u(90) . "'");
+ check(req('POST', '/v1/farm/water', 90, ['count' => 100])[1]['grow'] === 700, '텃밭: 목표를 넘겨 물을 쓰지 않음');
+ $bal0 = (int) $pdo->query("SELECT balance FROM kg_reward_wallets WHERE user_id = '" . u(90) . "'")->fetchColumn();
+ [$c, $fh] = req('POST', '/v1/farm/harvest', 90);
+-check($c === 200 && $fh['points'] === 1000 && $fh['credited'] === 1000 && $fh['crop'] === null && $fh['harvests'] === 1 && $fh['balance'] === $bal0 + 1000, '텃밭: 수확하면 1,000P');
++check($c === 200 && $fh['points'] === 50 && $fh['credited'] === 50 && $fh['crop'] === null && $fh['harvests'] === 1 && $fh['balance'] === $bal0 + 50, '텃밭: 수확하면 50P');
+ check(req('POST', '/v1/farm/harvest', 90)[1]['code'] === 'NOT_READY', '텃밭: 두 번 수확 불가');
+ $codes = burst(6, '/v1/farm/daily', 91, fn ($i) => idk());
+ check(count(array_filter($codes, fn ($x) => $x[0] === 200)) === 1, '텃밭: 동시 요청에도 하루 물방울 한 번');
+@@ -608,10 +610,10 @@ $day95 = $ms['day'];
+ foreach ($ms['missions'] as $i => $m) $sql("INSERT INTO kg_reward_ledger (user_id, amount, reason, source_key, policy_version, balance_after) VALUES (?, 1, 't', ?, 't', 0)", [u(95), "{$m['id']}:t$i"]);
+ check(!in_array(false, array_column(req('GET', '/v1/missions', 95)[1]['missions'], 'done'), true), '미션: 오늘 적립 기록으로 완료 표시');
+ [$c, $mc] = req('POST', '/v1/missions/claim', 95);
+-check($c === 200 && $mc['credited'] === 300, '미션: 3개 마치면 300P');
++check($c === 200 && $mc['credited'] === 50, '미션: 3개 마치면 50P');
+ check(req('POST', '/v1/missions/claim', 95)[1]['code'] === 'ALREADY_CLAIMED', '미션: 보너스는 하루 한 번');
+ [$c, $rk] = req('GET', '/v1/ranking', 95);
+-check($c === 200 && count($rk['top']) <= 10 && $rk['me']['points'] >= 300 && is_int($rk['me']['rank']) && !str_contains(json_encode($rk), u(95)), '랭킹: TOP10·내 순위, 아이디는 가림');
++check($c === 200 && count($rk['top']) <= 10 && $rk['me']['points'] >= 50 && is_int($rk['me']['rank']) && !str_contains(json_encode($rk), u(95)), '랭킹: TOP10·내 순위, 아이디는 가림');
+ [$c, $iv] = req('GET', '/v1/invite', 95);
+ check($c === 200 && preg_match('/^[A-Z2-9]{8}$/', $iv['code']) === 1 && req('GET', '/v1/invite', 95)[1]['code'] === $iv['code'], '초대: 코드 8자리, 늘 같음');
+ check(req('POST', '/v1/invite/redeem', 96, ['code' => $iv['code']])[1]['code'] === 'LINK_FIRST', '초대: 까까바 연결 전엔 못 넣음');
+@@ -633,7 +635,7 @@ check($c === 200 && $sp['stamps'] === 0 && $sp['rewards'] === 1 && $sp['credited
+ check(req('GET', '/v1/stamps', 97)[1]['stores'][0]['rewards'] === 1 && req('GET', '/v1/stamps', 97)[1]['stampedToday'] === true, '스탬프: 목록');
+ check(req('POST', '/v1/health/claim', 95, ['done' => 2])[1]['code'] === 'NOT_DONE', '건강: 3개 미만은 보상 없음');
+ [$c, $hc] = req('POST', '/v1/health/claim', 95, ['done' => 4]);
+-check($c === 200 && $hc['credited'] === 100, '건강: 하루 100P');
++check($c === 200 && $hc['credited'] === 20, '건강: 하루 20P');
+ check(req('POST', '/v1/health/claim', 95, ['done' => 4])[1]['code'] === 'ALREADY_CLAIMED', '건강: 하루 한 번');
+ check($adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 0]])[0] === 200 && req('POST', '/v1/health/claim', 98, ['done' => 4])[0] === 403, '건강: 관리자가 끄면 403');
+ $adm('POST', '/v1/admin/policy', ['values' => ['features.health' => 1]]);
+diff --git a/apps/api-php/tests/BoardPlaysTest.php b/apps/api-php/tests/BoardPlaysTest.php
+index 5781d2a8..bb85d4c1 100644
+--- a/apps/api-php/tests/BoardPlaysTest.php
++++ b/apps/api-php/tests/BoardPlaysTest.php
+@@ -49,14 +49,14 @@ $check($finish(0, $a['id'], array_slice($log, 0, -1))[1]['code'] === 'BOARD_INVA
+ $check($finish(0, $a['id'], $playout('bgland', $a['seed'] ^ 1))[1]['code'] === 'BOARD_INVALID', '다른 씨앗으로 둔 판');
+ foreach ([null, 'x', [], array_fill(0, 801, [0, 1])] as $bad) $check($finish(0, $a['id'], $bad)[0] === 422, '이상한 기보');
+ $calm(); $key = bin2hex(random_bytes(12)); [$st, $r] = $finish(0, $a['id'], $log, $key);
+-$check($st === 200 && $r === ['credited' => 30, 'balance' => 30], '끝까지 둔 판은 활동 포인트');
++$check($st === 200 && $r === ['credited' => 5, 'balance' => 5], '끝까지 둔 판은 활동 포인트');
+ $check($finish(0, $a['id'], $log, $key) === [200, $r] && $finish(0, $a['id'], $log)[0] === 404, '한 판은 한 번만');
+-$check((int) $db->one('SELECT balance b FROM kg_reward_wallets WHERE user_id = ?', [$people[0][0]])['b'] === 30, '지갑도 한 번만');
++$check((int) $db->one('SELECT balance b FROM kg_reward_wallets WHERE user_id = ?', [$people[0][0]])['b'] === 5, '지갑도 한 번만');
+ 
+ $old = $start(2, 'bgisle'); $new = $start(2, 'bgisle'); $age(60);
+ $check($finish(2, $old['id'], $playout('bgisle', $old['seed']))[0] === 404 && (int) $db->one('SELECT COUNT(*) n FROM kg_board_plays WHERE user_id = ?', [$people[2][0]])['n'] === 1, '새로 시작하면 앞의 판은 없어진다');
+ $b = $start(2, 'bgwar'); [$st, $r] = $finish(2, $b['id'], $playout('bgwar', $b['seed'])); $check($st === 200 && $r['credited'] === 0, '10초도 안 걸린 판은 0P');
+-foreach (['bgmarket', 'bgshadow'] as $i => $g) { $c = $start(3, $g); $age(60); [$st, $r] = $finish(3, $c['id'], $playout($g, $c['seed'])); $check($st === 200 && $r['credited'] === ($i ? 0 : 30), "$g: 1분 안의 두 번째 판은 0P"); }
++foreach (['bgmarket', 'bgshadow'] as $i => $g) { $c = $start(3, $g); $age(60); [$st, $r] = $finish(3, $c['id'], $playout($g, $c['seed'])); $check($st === 200 && $r['credited'] === ($i ? 0 : 5), "$g: 1분 안의 두 번째 판은 0P"); }
+ $calm(); for ($i = 0; $i < 12; $i++) $start(3, 'bgland');
+ $check($post($on, 3, '/v1/board/start', ['game' => 'bgland'])[0] === 429, '1분에 12번까지');
+ $noact = $mk(['boardplay' => 1, 'activity' => 0]); $c = $start(1, 'bgland'); $age(60);
+diff --git a/apps/api-php/tests/DayPointsTest.php b/apps/api-php/tests/DayPointsTest.php
+new file mode 100644
+index 00000000..0067813e
+--- /dev/null
++++ b/apps/api-php/tests/DayPointsTest.php
+@@ -0,0 +1,32 @@
++<?php
++declare(strict_types=1);
++// 날마다 바뀌는 지급액. 시험 DB(kg_test*)에서만 돌린다.
++require __DIR__ . '/../src/autoload.php';
++
++use Kkb\{Config, Db};
++
++$dsn = (string) getenv('KG_ACTIVITY_TEST_DSN');
++if (getenv('KG_ACTIVITY_TEST_ALLOW_DB') !== '1' || !preg_match('/(?:^|;)dbname=kg_test(?:_[a-z0-9_]+)?(?:;|$)/i', $dsn)) { echo "SKIP: 시험 DB가 없습니다.\n"; exit(2); }
++$db = new Db($dsn, (string) getenv('KG_ACTIVITY_TEST_USER'), (string) getenv('KG_ACTIVITY_TEST_PASS'));
++$pass = 0; $fail = 0;
++$check = function (bool $ok, string $name) use (&$pass, &$fail): void { if ($ok) $pass++; else { $fail++; echo "FAIL: $name\n"; } };
++
++$db->run('DELETE FROM kg_day_points');
++$base = Config::defaults();
++$today = $base->forDay($db);
++$check($today->base() === $base && $base->get('attendanceWeekBonus') === 400, '처음 값은 그대로');
++$check($today->get('talk.msgPoints') === 1 && $today->get('actPoints.talk') === 3 && $today->get('ctxAd.showPoints') === 10 && $today->get('rules.stampPoints') === 1000 && $today->get('rules.extendPoints') === 100, '톡·약속한 값·가격은 고정');
++$inRange = function (int $got, int $first): bool { return $got >= max(1, (int) round($first * 0.6)) && $got <= max(1, (int) round($first * 1.4)); };
++foreach (['attendanceWeekBonus', 'video.points', 'game.winReward', 'farm.apple', 'actPoints.post', 'events.blog', 'mini.quiz.reward'] as $k) $check($inRange($today->get($k), $base->get($k)), "범위: $k");
++foreach ($today->get('attendanceRewards') as $i => $p) $check($inRange($p, $base->get('attendanceRewards')[$i]) && $p < $today->get('attendanceWeekBonus'), '출석 하루 값은 7일 보너스보다 작다');
++$check($base->forDay($db)->values === $today->values, '같은 날은 같은 값');
++$check((int) $db->one('SELECT COUNT(*) n FROM kg_day_points')['n'] > 30, '뽑은 비율을 적어 둔다');
++$db->run('UPDATE kg_day_points SET percent = 140');
++$high = $base->forDay($db);
++$check($high->get('attendanceWeekBonus') === 560 && $high->get('video.points') === 28 && $high->get('mini.shoot.tiers.0.1') === 42 && $high->get('mini.shoot.tiers.2.1') === 14, '적힌 비율을 쓴다(상품 격파 단계는 같은 비율)');
++$off = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
++(new ReflectionProperty(Config::class, 'values'))->setValue($off, array_replace_recursive(Config::DEFAULTS, ['dayVary' => ['on' => 0]]));
++$check($off->forDay($db) === $off, '끄면 처음 값 그대로');
++$db->run('DELETE FROM kg_day_points');
++echo "day points: $pass passed, $fail failed\n";
++exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/GoalsTest.php b/apps/api-php/tests/GoalsTest.php
+index a401d72b..eda2e618 100644
+--- a/apps/api-php/tests/GoalsTest.php
++++ b/apps/api-php/tests/GoalsTest.php
+@@ -120,11 +120,11 @@ $seedDay($me['id']);
+ $check($req($me, 'GET', 'daily')[1]['complete'] === true, '기존 활동 6종으로 목표 달성');
+ $check($req($you, 'GET', 'daily')[1]['complete'] === false, '다른 회원 활동 제외');
+ $key = bin2hex(random_bytes(12)); $paid = $req($me, 'POST', 'daily/claim', [], $key);
+-$check($paid[1]['credited'] === 300 && $req($me, 'POST', 'daily/claim', [], $key) === $paid, '300P와 같은 키 재시도');
++$check($paid[1]['credited'] === 50 && $req($me, 'POST', 'daily/claim', [], $key) === $paid, '50P와 같은 키 재시도');
+ $check($req($me, 'POST', 'daily/claim')[1]['code'] === 'ALREADY_CLAIMED', '다른 키 중복 방지');
+ $check($req($me, 'POST', 'daily/claim', ['points' => 999], $key)[1]['code'] === 'IDEMPOTENCY_CONFLICT', '같은 키 다른 본문 충돌');
+ $seedDay($you['id']);
+-$db->run("INSERT INTO kg_daily_reward_counters (user_id,kst_date,counter,value) VALUES (?,?,'earn_total',49900)", [$you['id'], $p['day']]);
++$db->run("INSERT INTO kg_daily_reward_counters (user_id,kst_date,counter,value) VALUES (?,?,'earn_total',49960)", [$you['id'], $p['day']]);
+ $check($req($you, 'POST', 'daily/claim')[1]['code'] === 'DAILY_CAP', '부분 지급 대신 상한 차단');
+ $check(!$db->one('SELECT 1 FROM kg_goal_claims WHERE user_id = ?', [$you['id']]) && !$db->one("SELECT 1 FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'goals:%'", [$you['id']]), '상한 오류 지급·원장 롤백');
+ $db->run("DELETE FROM kg_daily_reward_counters WHERE user_id = ? AND counter = 'earn_total'", [$you['id']]);
+@@ -147,7 +147,7 @@ $check($req($zero, 'POST', 'team/claim')[1]['code'] === 'NOT_DONE', '무기여 
+ $check($race([[$me['id'], 'team'], [$me['id'], 'team']]) === ['ALREADY_CLAIMED', 'OK'], '동시 주간 보상 한 번');
+ $check($req($you, 'POST', 'team/leave')[0] === 200, '완성 뒤 나가기');
+ $check($req($you, 'POST', 'team/create', ['metric' => 'games'])[0] === 200 && $req($you, 'GET', 'team')[1]['canClaim'], '새 팀에서도 이전 완성 팀 보상 버튼');
+-$check($req($you, 'POST', 'team/claim')[1]['credited'] === 500, '완성 뒤 팀을 바꿔도 미수령 기여 보상');
++$check($req($you, 'POST', 'team/claim')[1]['credited'] === 100, '완성 뒤 팀을 바꿔도 미수령 기여 보상');
+ $check($req($zero, 'POST', 'team/leave')[0] === 200, '나가기');
+ $check($req($you, 'POST', 'team/claim')[1]['code'] === 'ALREADY_CLAIMED', '팀 바꿔도 주간 한 번');
+ $check((int) $db->one("SELECT COUNT(*) n FROM kg_reward_ledger WHERE user_id = ? AND source_key LIKE 'goals:%'", [$me['id']])['n'] === 2, '하루·주간 서로 다른 유일 키');
+diff --git a/apps/api-php/tests/MiniPlayTest.php b/apps/api-php/tests/MiniPlayTest.php
+index 31d3e031..6a4d5fb6 100644
+--- a/apps/api-php/tests/MiniPlayTest.php
++++ b/apps/api-php/tests/MiniPlayTest.php
+@@ -49,7 +49,7 @@ try {
+     $check($post('/mini-start', ['game' => 'pmpop'], $mk(['features' => ['pointmini' => 0]]))[0] === 403, '미니게임 스위치 꺼짐');
+     $check($post('/mini-start', ['game' => 'blocks'])[0] === 422 && $post('/mini-start', ['game' => 'pmpop', 'seed' => 1])[0] === 422, '없는 게임·다른 값 거부');
+     [$st, $r] = $post('/mini-start', ['game' => 'pmpop']);
+-    $check($st === 200 && $r['seed'] >= 1 && $r['points'] === 30 && $r['left'] === 3, '시작: 씨앗과 포인트');
++    $check($st === 200 && $r['seed'] >= 1 && $r['points'] === 5 && $r['left'] === 3, '시작: 씨앗과 포인트');
+     $k = 'pm:' . substr(hash('sha256', "$uid|pmpop"), 0, 33);
+     // 아는 씨앗과 지난 시각을 넣어 정해진 판을 끝낸다
+     $set = function (int $seed, int $ago) use ($db, $k): void { $db->run('DELETE FROM kg_rate_limits WHERE user_id = ?', [$k]); $db->run('INSERT INTO kg_rate_limits (user_id, window_start, hits) VALUES (?, UTC_TIMESTAMP() - INTERVAL ? SECOND, ?)', [$k, $ago, $seed]); };
+@@ -65,15 +65,15 @@ try {
+     $x = $done($low); $check($x[0] === 200 && $x[1]['score'] === $low['score'] && !$x[1]['passed'] && $x[1]['credited'] === 0 && $x[1]['left'] === 3, '기준에 못 미치면 0P');
+     $set($pop['seed'], 60); $check($done($pop, null, $users[1][1])[1]['code'] === 'GAME_NOT_STARTED', '남의 판은 못 끝낸다');
+     $key = bin2hex(random_bytes(12)); $x = $done($pop, $key);
+-    $check($x[0] === 200 && $x[1] === ['score' => $pop['score'], 'passed' => true, 'credited' => 30, 'left' => 2, 'balance' => 30], '기준을 넘기면 30P');
++    $check($x[0] === 200 && $x[1] === ['score' => $pop['score'], 'passed' => true, 'credited' => 5, 'left' => 2, 'balance' => 5], '기준을 넘기면 그날 게임 값');
+     $check($done($pop, $key) === $x && $done($pop)[1]['code'] === 'GAME_NOT_STARTED', '같은 판은 한 번만');
+     $set($pop['seed'], 60); $check($done($pop)[1]['credited'] === 0, '1분 안에 다시 하면 0P');
+     $old = fn () => $db->run("UPDATE kg_reward_ledger SET created_at = created_at - INTERVAL 61 SECOND WHERE user_id = ? AND source_key LIKE 'activity:repeat:game:%'", [$uid]);
+     $got = []; foreach (range(1, 3) as $_) { $old(); usleep(2000); $set($pop['seed'], 60); $got[] = $done($pop)[1]['credited']; }
+     // 한국 시간 자정 바로 뒤에는 앞 판이 어제가 될 수 있어 그때만 셈을 건너뛴다
+-    if ((time() + 32400) % 86400 > 300) $check($got === [30, 30, 1] && $post('/mini-start', ['game' => 'pmpop'])[1]['points'] === 1, '하루 3판 뒤로는 1P');
++    if ((time() + 32400) % 86400 > 300) $check($got === [5, 5, 1] && $post('/mini-start', ['game' => 'pmpop'])[1]['points'] === 1, '하루 3판 뒤로는 1P');
+     $check($post('', ['act' => 'game', 'game' => 'pmpop'])[1]['credited'] === 0, '알리기만 해서는 받지 못한다');
+-    $app = $mk(['daily' => ['caps' => ['activity' => 100]]]); $old();
++    $app = $mk(['daily' => ['caps' => ['activity' => 10]]]); $old();
+     $db->run('DELETE FROM kg_reward_ledger WHERE user_id = ?', [$uid]); $set($pop['seed'], 60);
+     $check($done($pop)[1]['credited'] === 0, '활동 하루 한도를 넘으면 0P');
+ } finally {
+diff --git a/apps/api-php/tests/ShopStampsTest.php b/apps/api-php/tests/ShopStampsTest.php
+index 7d683498..9db8324e 100644
+--- a/apps/api-php/tests/ShopStampsTest.php
++++ b/apps/api-php/tests/ShopStampsTest.php
+@@ -75,6 +75,6 @@ $check($st['orders'] === (int) $db->one("SELECT COUNT(*) n FROM kg_mall_orders W
+ // 랭킹: 선물·봉투·진급 축하는 순위에 넣지 않음
+ $l = new Ledger($db, $conf([])); $t = bin2hex(random_bytes(4));
+ $db->tx(fn () => $l->credit($bId, 40000, '선물', "pgift:in:$t")); $db->tx(fn () => $l->credit($bId, 70, '진급', 'promo:1')); $db->tx(fn () => $l->credit($bId, 100, '운세', "fortune:$t"));
+-foreach (['day', 'week', 'month'] as $p) { $q = $on->extras->ranking($bId, $p); $check($q['me']['points'] === 100, "랭킹 $p 는 활동으로 모은 100P만"); }
++foreach (['day', 'week', 'month'] as $p) { $q = $on->extras->ranking($bId, $p); $check($q['me']['points'] === 50, "랭킹 $p 는 활동으로 모은 50P만(운세 하루 상한)"); }
+ 
+ echo "ShopStampsTest: $pass passed, $fail failed\n"; exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/TodayPointsTest.php b/apps/api-php/tests/TodayPointsTest.php
+index 6cd7d544..1d406145 100644
+--- a/apps/api-php/tests/TodayPointsTest.php
++++ b/apps/api-php/tests/TodayPointsTest.php
+@@ -57,8 +57,8 @@ try {
+     foreach (['kg_today_points_fixed','kg_today_points','kg_today_points_days','kg_today_points_rules'] as $table) $db->run("DELETE FROM $table");
+     $db->run('UPDATE kg_today_points_settings SET enabled=0');
+     $check(!$svc->enabled() && $svc->today()['rows']===[],'비활성은 표시하지 않음');
+-    $check($svc->amount('talk')===30 && $svc->amount('game','slot')===0,'비활성 기본액과 카지노 0');
+-    $check($svc->amount('game','holdem')===30 && (new TodayPoints($db, todayConfig(['features'=>['todaygames'=>1]])))->amount('game','holdem')===0,'홀덤 0P는 오늘의 게임 스위치를 켰을 때만');
++    $check($svc->amount('talk')===3 && $svc->amount('game','slot')===0,'비활성 기본액과 카지노 0');
++    $check($svc->amount('game','holdem')===5 && (new TodayPoints($db, todayConfig(['features'=>['todaygames'=>1]])))->amount('game','holdem')===0,'홀덤 0P는 오늘의 게임 스위치를 켰을 때만');
+     $day=Db::kstDay($db->nowMs()); $tomorrow=TodayPoints::nextDay($day);
+     $yesterday=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
+     $db->run('INSERT INTO kg_today_points_days (day,generated) VALUES (?,1)',[$yesterday]);
+@@ -84,7 +84,7 @@ try {
+     $check($rows['talk']['points']===123 && $rows['game:race3d']['points']===321,'고정값 우선');
+     $check(count(array_filter($rows,fn($r)=>$r['hot']))===3,'고정 hot을 포함한 hotCount');
+     $check(!$rows['post']['hot'] && !$rows['comment']['hot'] && !$rows['news']['hot'],'전날 높은 항목 제외');
+-    foreach($rows as $id=>$row) if(!in_array($id,['talk','game:race3d','game'],true)) $check($row['hot'] ? in_array($row['points'],[60,90],true) : $row['points']===30,'오늘은 이전 범위와 배수');
++    foreach($rows as $id=>$row) if(!in_array($id,['talk','game:race3d','game'],true)) { $p=$svc->base(explode(':',$id)[0]); $check($row['hot'] ? in_array($row['points'],[$p*2,$p*3],true) : $row['points']===$p,'오늘은 이전 범위와 배수'); }
+     $check($today['resetAt']===(new DateTimeImmutable($tomorrow,new DateTimeZone('Asia/Seoul')))->getTimestamp()*1000,'한국 자정 밀리초');
+     $reject(fn()=>$svc->fix(['day'=>$day,'rows'=>[]]),409);
+     $check($svc->amount('game')===45 && $svc->amount('game','unknown')===45,'게임 누락·미등록 일반 활동값');
+@@ -138,7 +138,7 @@ try {
+     $check(!$db->one('SELECT 1 FROM kg_today_points WHERE day>?',[$day]),'내일 난수 미생성');
+     $check((bool)$db->one("SELECT 1 FROM kg_admin_audit WHERE action='todaypoints.save'"),'감사 기록');
+     $svc->save($off);
+-    $check(!$app->handle(new Request('GET','/v1/features',[],''))[1]['todaypoints'] && $svc->amount('talk')===30,'끄기 즉시 기본액 복구');
++    $check(!$app->handle(new Request('GET','/v1/features',[],''))[1]['todaypoints'] && $svc->amount('talk')===3,'끄기 즉시 기본액 복구');
+     $svc->save($base); $check($svc->today()===$today,'재활성화해도 오늘 값 불변');
+     // DB 시계를 다음 한국 날짜로 이동해 저장한 설정의 발효를 확인한다.
+     $clock=$db->pdo->prepare('SET timestamp=?');
+diff --git a/apps/api-php/tests/V13Test.php b/apps/api-php/tests/V13Test.php
+index 5012ac16..3dc6ec3c 100644
+--- a/apps/api-php/tests/V13Test.php
++++ b/apps/api-php/tests/V13Test.php
+@@ -40,7 +40,7 @@ check($bid(9001,['max'=>null])['myMax']===null,'cancel');
+ $sql('UPDATE kg_bid_rounds SET ends_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE id=?',[$r['id']]);
+ check($bid(9002,['amount'=>$p+500])['code']==='BID_ENDED','ended');
+ $rooms(); $rooms();
+-check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(9001)])->fetchColumn()===300,'settlement once');
++check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(9001)])->fetchColumn()===50,'settlement once');
+ $sql("UPDATE kg_reward_wallets SET balance=100299 WHERE user_id=?",[u(9001)]);
+ $sql("INSERT INTO kg_reward_ledger(user_id,amount,reason,source_key,policy_version,balance_after) VALUES(?,99999,'fixture','test:rank','test',100299)",[u(9001)]);
+ check(req('GET','/v1/ranking',9001)[1]['top'][0]['name']==='Fox1','ranking');
+diff --git a/apps/api-php/tests/V14Checks.php b/apps/api-php/tests/V14Checks.php
+index c9f6a23f..cf699f80 100644
+--- a/apps/api-php/tests/V14Checks.php
++++ b/apps/api-php/tests/V14Checks.php
+@@ -6,11 +6,11 @@ $draws=req('GET','/v1/lotto/draws',9201)[1];
+ check($draws['sample']===false && $draws['count']===count($draws['draws']) && isset($draws['source']),'lotto HTTP');
+ $clear = fn($ms)=>req('POST','/v1/lounge/clear',9201,['game'=>'breakout','level'=>1,'ms'=>$ms])[1];
+ check($clear(19999)===['credited'=>0,'points'=>0,'left'=>3],'lounge short');
+-for ($n=1;$n<=3;$n++) check($clear(20000)===['credited'=>1000,'points'=>$n*1000,'left'=>3-$n],'lounge credit');
++for ($n=1;$n<=3;$n++) check($clear(20000)===['credited'=>30,'points'=>$n*30,'left'=>3-$n],'lounge credit');
+ check($clear(48000)['credited']===0,'lounge limit');
+-check(req('GET','/v1/rewards/summary',9201)[1]['today']['byCategory']['lounge']['earned']===3000,'lounge ledger');
+-check(req('GET','/v1/rewards/summary',9201)[1]['attendance']['rewards']===[3000,3000,4000,4000,5000,5000,6000],'weekly schedule');
+-check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(3)])->fetchColumn()===76000,'refused won coupon keeps points');
++check(req('GET','/v1/rewards/summary',9201)[1]['today']['byCategory']['lounge']['earned']===90,'lounge ledger');
++check(req('GET','/v1/rewards/summary',9201)[1]['attendance']['rewards']===[50,60,70,80,90,100,150],'weekly schedule');
++check((int)$sql("SELECT balance FROM kg_reward_wallets WHERE user_id=?",[u(3)])->fetchColumn()===550,'refused won coupon keeps points');
+ $itemsPath="/v1/admin/stores/$sid/items";
+ [$c,$prod]=$adm('POST',$itemsPath,['name'=>'과일빵','price'=>1000,'detail'=>'소개']);
+ check($c===200 && isset($prod['id']),'item detail');
+diff --git a/apps/api-php/tests/VideoAdTest.php b/apps/api-php/tests/VideoAdTest.php
+index d7edd6f5..fd8f82bb 100644
+--- a/apps/api-php/tests/VideoAdTest.php
++++ b/apps/api-php/tests/VideoAdTest.php
+@@ -69,7 +69,7 @@ $v->adminToggle($id, true);
+ $check($beat(3, 19500) === 0, '광고는 끝나기 전에는 적립 없음');
+ $check($v->end($user, $sid, 1000)['credited'] === 0, '중간에 닫으면 적립 없음');
+ $sid = $v->start($user, $id)['id']; $beat(1, 18000);
+-$check($beat(2, 20000, 'ended') === 50, '끝까지 보면 50P');
++$check($beat(2, 20000, 'ended') === 30, '끝까지 보면 30P');
+ $sid = $v->start($user, $id)['id']; $beat(1, 19000);
+ $v->blockKey = random_bytes(32);
+ $_SERVER['REMOTE_ADDR'] = '192.0.2.1';
+diff --git a/apps/api-php/tests/run-api.sh b/apps/api-php/tests/run-api.sh
+index 45634cae..cf32c8ab 100755
+--- a/apps/api-php/tests/run-api.sh
++++ b/apps/api-php/tests/run-api.sh
+@@ -90,8 +90,10 @@ mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0087_ad_caps.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0088_board_plays.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0089_survey_spots.sql
++mariadb -uroot "$DB" < ../../db/mariadb/0090_point_balance.sql
++mariadb -uroot "$DB" < ../../db/mariadb/0091_day_points.sql
+ php tests/TalkAccountGateTest.php
+-export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
++export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_DAY_VARY=0 KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
+ export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
+ PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
+ SERVER=$!
+@@ -129,6 +131,7 @@ php tests/GoalsTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
+ KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/MiniPlayTest.php
++KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/DayPointsTest.php
+ php tests/Auction2Test.php
+ php tests/SecurityTest.php
+ php tests/StatsTest.php
+diff --git a/db/mariadb/0090_point_balance.sql b/db/mariadb/0090_point_balance.sql
+new file mode 100644
+index 00000000..6bca9695
+--- /dev/null
++++ b/db/mariadb/0090_point_balance.sql
+@@ -0,0 +1,20 @@
++-- 0090: 포인트 지급 밸런스(12-26). 0025가 저장해 둔 옛 처음 값만 새 처음 값으로 바꾼다.
++-- 관리자가 화면에서 직접 바꾼 값(옛 처음 값과 다른 값)은 그대로 둔다. 여러 번 실행해도 같다. 되돌리기는 관리자 '모든 설정'에서.
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.attendanceRewards', JSON_ARRAY(50,60,70,80,90,100,150)) WHERE config_key = 'policy' AND JSON_COMPACT(JSON_EXTRACT(config_value, '$.attendanceRewards')) = '[3000,3000,4000,4000,5000,5000,6000]';
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.attendanceWeekBonus', 400) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.attendanceWeekBonus') = 70000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.goals', 600) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.goals') = 800;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.timer', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.timer') = 2000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.video', 600) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.video') = 8000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.mini', 500) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.mini') = 4800;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.quiz', 300) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.quiz') = 3000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.auction', 500) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.auction') = 4000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.gift', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.gift') = 2000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.roulette', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.roulette') = 4000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.fortune', 50) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.fortune') = 200;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.jackpot', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.jackpot') = 2000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.farm', 500) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.farm') = 6000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.mission', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.mission') = 600;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.health', 50) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.health') = 200;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.perk', 1000) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.perk') = 3000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.daily.caps.lounge', 100) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.daily.caps.lounge') = 3000;
++UPDATE kg_app_config SET config_value = JSON_SET(config_value, '$.activity.points', 0) WHERE config_key = 'policy' AND JSON_EXTRACT(config_value, '$.activity.points') = 30;
+diff --git a/db/mariadb/0091_day_points.sql b/db/mariadb/0091_day_points.sql
+new file mode 100644
+index 00000000..20b40d3c
+--- /dev/null
++++ b/db/mariadb/0091_day_points.sql
+@@ -0,0 +1,7 @@
++-- 0091: 날마다 바뀌는 지급액. 하루에 항목마다 비율 하나를 서버가 뽑아 적는다. 여러 번 실행해도 같다.
++CREATE TABLE IF NOT EXISTS kg_day_points (
++  day DATE NOT NULL,
++  item VARCHAR(48) NOT NULL,
++  percent SMALLINT UNSIGNED NOT NULL,
++  PRIMARY KEY (day, item)
++) ENGINE=InnoDB DEFAULT CHARSET=ascii;
+diff --git "a/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md" "b/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md"
+new file mode 100644
+index 00000000..8e2dec78
+--- /dev/null
++++ "b/docs/\355\217\254\354\235\270\355\212\270_\354\247\200\352\270\211_\352\270\260\354\244\200.md"
+@@ -0,0 +1,79 @@
++# 포인트 지급 기준 (2026-12-26)
++
++1,000P = 1,000원 할인권입니다. 그래서 작게 잡고, 자주 하는 일일수록 적게 줍니다.
++
++| 하는 일의 크기 | 한 번에 |
++|---|---|
++| 작은 반응 (좋아요, 방문) | 1P |
++| 짧은 참여 (댓글, 답하기, 퀴즈 1문제) | 2~5P |
++| 글·사진·친구 추가 | 10P |
++| 긴 글 | 30P |
++| 게임 한 판 | 3~30P |
++| 하루 한 번 하는 일 (출석, 영상, 미션) | 10~100P |
++| 드문 일 (프로필 완성, 초대, 도장판) | 50~1,000P |
++
++## 날마다 바뀌는 지급
++
++- 톡을 뺀 지급액은 날마다 바뀝니다. 아래 표의 값이 가운데 값이고, 서버가 하루에 한 번 **60~140%** 사이에서 항목마다 따로 뽑아 적어 둡니다(한국 시간 0시에 새 값).
++- 같은 날에는 모든 회원이 같은 값입니다. 걸거나 뽑는 것이 아니고, 받는 횟수 제한은 그대로라 같은 것을 두 번 받을 수 없습니다.
++- 출석은 그날의 하루 값을 받고, 7일을 채우면 따로 더 큰 완료 포인트를 받습니다(하루 30~210P, 완료 240~560P).
++- 1~2P짜리 작은 반응은 반올림하면 그대로입니다.
++- **고정:** 톡 글, 첫 대화, 대화 속 광고, 약속한 값(초대·가입 축하·도장판·매장 적립), 아이템 값(쓰는 포인트).
++- 끄기와 폭은 '모든 설정'의 dayVary.on / min / max. 폭을 바꾸면 다음 날부터 적용됩니다.
++
++## 바뀐 값 (가운데 값)
++
++| 항목 | 전 | 후 | 하루 횟수·한도 | '모든 설정' 이름 |
++|---|---|---|---|---|
++| 출석 1~7일차 | 3,000~6,000 | 50~150 | 하루 1번 | attendanceRewards |
++| 출석 7일 보너스 | 70,000 | 400 | 주 1번 (한 주 모두 1,000) | attendanceWeekBonus |
++| 활동 한 번 (전에는 모두 30) | 30 | 톡 3, 글 10, 댓글 3, 답변 5, 장터 10, 일 5, 소식 2, AI 2, 카드 2, 가계부 3, 펫 3, 친구 10, 게임 5 | 활동마다 하루 5번 (새로 생김) | actPoints.*, activity.daily |
++| 톡 글 1개 | 1 | 1 | 하루 100개까지 (새로 생김) | talk.msgDaily |
++| 영상 보기 / 광고 영상 | 400 / 50 | 20 / 30 | 하루 10편, 영상 한도 600 | video.* |
++| 타이머 | 100 | 10 | 하루 5번 | timer.* |
++| 내일 받기 예약 | 100 | 10 | 하루 1번 | reserveReward |
++| 상식 퀴즈 1문제 | 20 | 2 | 하루 10판(100문제) | quizBank.pointsPerCorrect |
++| 카드 뒤집기 | 200~400 | 10~20 | 하루 3번 | mini.memory.pairs.* |
++| 가격 맞히기 / 쉬운 게임 | 300 / 200 | 20 / 15 | 게임마다 하루 3번 | mini.quiz.reward, mini.easy.reward |
++| 상품 격파 | 200~400 (+콤보 300) | 10~30 (+콤보 20) | 하루 3번 | mini.shoot.* |
++| 경매 게임 낙찰 | 1,500 | 50 | 하루 3번 | game.winReward |
++| 입찰 게임 낙찰 | 300 | 50 | 경매 한도 500 | bid.winPoints |
++| 라이브 참여 / 낙찰 | 100 / 1,500 | 5 / 100 | 경매 한도 500 | live.* |
++| 벽돌 깨기 완성 | 1,000 | 30 | 하루 3번 | lounge.breakout |
++| 룰렛 / 선물 상자 / 운세 / 돌리기 | 200 / 100 / 100 / 20 | 20 / 10 / 10 / 5 | 항목별 한도 | fun.* |
++| 텃밭 수확 | 1,000~3,000 | 50~150 | 텃밭 한도 500 | farm.* |
++| 오늘의 미션 3개 | 300 | 50 | 하루 1번 | rules.missionPoints |
++| 건강 체크 | 100 | 20 | 하루 1번 | rules.healthPoints |
++| 조각 9개 모으기 | 500 | 100 | 9일에 1번 | rules.puzzlePoints |
++| 오늘의 목표 / 함께 모으기 | 300 / 500 | 50 / 100 | 하루 1번 / 주 1번 | rules.goalDaily, goalTeam |
++| (쓰는 값) 시간 단축 / 연장·자동·다시 | 200 / 1,000 | 50 / 100 | 게임 도움을 살 때 내는 포인트 | rules.*Points |
++
++항목별 하루 한도도 새 값에 맞춰 낮췄습니다 (daily.caps.*: 목표 600, 타이머 100, 영상 600, 미니게임 500, 퀴즈 300, 경매 500, 선물·룰렛·돌리기 100, 운세 50, 텃밭 500, 미션 100, 건강 50, 단계 보상 1,000, 라운지 100).
++
++## 그대로 둔 값
++
++| 항목 | 값 |
++|---|---|
++| 좋아요·댓글 표 (events) | 좋아요·방문 1, 댓글·공유 3, 둘러보기 2, 글·1촌·친구 10, 블로그 30, 프로필 50, 초대 100 |
++| 대화 속 광고 보임 / 끝까지 보기 | 10 / 50 |
++| 오늘의 게임 (켰을 때) | 3~30, 하루 3개는 30 |
++| 가입 축하 / 추천·초대 | 1,000 / 500 |
++| 도장 10개 | 1,000 |
++| 주간 응모 / 투표 / 1·5·20판 단계 | 100 / 10 / 10·30·100 |
++| 주간 순위 1~3위 (기본 꺼짐) | 1,000·500·300 |
++| 하루 전체 한도 / 활동 한도 | 50,000 (12-23에 정하신 값) |
++
++## 반복해서 받던 것 막기
++
++- 글·댓글·친구 추가는 한 곳에서만 줍니다 (좋아요·댓글 포인트를 켰을 때).
++- 게임과 활동은 하루 횟수가 생겼습니다.
++- 톡 글은 하루 100개까지만 셉니다.
++
++## 바꾸는 곳
++
++총괄 관리자 → 앱 전체 설정 → **모든 설정**. 활동 화면의 '모든 활동 한 값'은 0이면 활동마다 정한 값을 쓰고, 숫자를 넣으면 모든 활동이 그 값 하나가 됩니다.
++'오늘의 포인트' 화면에서 값을 저장한 적이 있으면 그 값이 먼저입니다.
++
++## 설치
++
++SQL `db/mariadb/0090_point_balance.sql`, `0091_day_points.sql` → 서버. 저장해 둔 옛 처음 값만 새 값으로 바꾸고, 관리자가 직접 바꾼 값은 그대로 둡니다. 운영 서버에는 아직 설치하지 않았습니다.

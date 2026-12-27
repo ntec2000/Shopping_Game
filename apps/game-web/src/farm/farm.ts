@@ -7,10 +7,10 @@ export type CropId = 'tomato' | 'berry' | 'potato' | 'apple';
 export interface Crop { id: CropId; icon: string; name: string; goal: number; points: number }
 /** goal = 수확까지 필요한 성장치. 물 1번 = 10. 하루 기본 물방울 10개 기준 약 1~3주 */
 export const CROPS: Crop[] = [
-  { id: 'tomato', icon: '🍅', name: '방울토마토', goal: 700, get points() { return shown('farm.tomato', 1000); } },
-  { id: 'berry', icon: '🍓', name: '딸기', goal: 1000, get points() { return shown('farm.berry', 1500); } },
-  { id: 'potato', icon: '🍠', name: '고구마', goal: 1400, get points() { return shown('farm.potato', 2000); } },
-  { id: 'apple', icon: '🍎', name: '사과', goal: 2100, get points() { return shown('farm.apple', 3000); } },
+  { id: 'tomato', icon: '🍅', name: '방울토마토', goal: 700, get points() { return shown('farm.tomato', 50); } },
+  { id: 'berry', icon: '🍓', name: '딸기', goal: 1000, get points() { return shown('farm.berry', 70); } },
+  { id: 'potato', icon: '🍠', name: '고구마', goal: 1400, get points() { return shown('farm.potato', 100); } },
+  { id: 'apple', icon: '🍎', name: '사과', goal: 2100, get points() { return shown('farm.apple', 150); } },
 ];
 export const STAGES = ['씨앗', '새싹', '떡잎', '줄기', '꽃', '열매'] as const;
 export const GROW_PER_DROP = 10;
