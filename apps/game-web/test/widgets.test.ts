@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT, minePlan, pool, readPlan, shown, WIDGETS } from '../src/ui/widget-data.ts';
+import { DEFAULT, pool, readPlan, shown, WIDGETS } from '../src/ui/widget-data.ts';
+import { minePlan } from '../src/ui/widget-sync.ts';
 
 test('위젯 배치: 회원, 관리자, 처음 배치 순서로 고르고 끈 위젯은 뺀다', () => {
   assert.deepEqual(shown('home', null, null), DEFAULT.home);

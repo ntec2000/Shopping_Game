@@ -19,27 +19,11 @@ export const WIDGETS: Record<string, Widget> = {
 export type Plan = Partial<Record<Screen | 'off', string[]>>;
 export const DEFAULT: Record<Screen, string[]> = { home: ['weather', 'dday', 'plan', 'clock'], friends: ['birthday'], me: ['now', 'memo'] };
 
-const list = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && Object.hasOwn(WIDGETS, x)))] : undefined;
+export const list = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && Object.hasOwn(WIDGETS, x)))] : undefined;
 /** 서버나 기기에 적힌 값. 모르는 위젯은 뺀다. 화면이 하나도 없으면 null(아직 정하지 않음) */
 export function readPlan(v: unknown): Plan | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out: Plan = {};
   for (const k of ['home', 'friends', 'me', 'off'] as const) { const l = list(o[k]); if (l) out[k] = l; }
-  return Object.keys(out).length ? out : null;
-}
-/** 회원이 정한 배치: 계정에 적힌 것이 기준이고, 없으면 이 기기 것 */
-export function minePlan(account: unknown, local: string): Plan | null { return readPlan(account !== undefined ? account : parsed(local)); }
-/** 아직 못 올린 바꿈: 바꾼 화면만. null은 '처음 배치로' */
-export type Edit = Partial<Record<Screen, string[] | null>>;
-const parsed = (s: string): unknown => { try { return JSON.parse(s || 'null'); } catch { return null; } };
-export function readEdit(s: string): Edit {
-  const o = (parsed(s) ?? {}) as Record<string, unknown>, out: Edit = {};
-  for (const k of Object.keys(SCREENS) as Screen[]) { const l = o[k] === null ? null : list(o[k]); if (l !== undefined) out[k] = l; }
-  return out;
-}
-/** 배치 위에 바꾼 화면만 얹는다 */
-export function overlay(base: Plan | null, edit: Edit): Plan | null {
-  const out: Plan = { ...base };
-  for (const [k, l] of Object.entries(edit) as [Screen, string[] | null][]) { if (l) out[k] = l; else delete out[k]; }
   return Object.keys(out).length ? out : null;
 }
 /** 고를 수 있는 위젯: 관리자가 끈 것은 뺀다 */
