@@ -12,7 +12,7 @@ export const DEV_POLICY = {
   /** 라운지 게임 완성 보상 (벽돌 깨기 판 전부 깨기). 하루 횟수 제한 */
   lounge: { breakout: 30, dailyLimit: 3 },
   timer: { intervalSec: 1200, reward: 10, dailyLimit: 5 },
-  video: { completePermille: 900, points: 20, adPoints: 30, dailyLimit: 10, toleranceMs: 1500 },
+  video: { completePermille: 900, points: 20, adPoints: 50, dailyLimit: 10, toleranceMs: 1500 },
   reserveReward: 10,
   game: {
     cooldownSec: 15, timeCutCooldownSec: 5, extendPermille: 2,
