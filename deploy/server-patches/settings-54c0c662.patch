@@ -1590,3 +1590,49 @@ index 70c5e2ad..7d683498 100644
 -- 
 2.43.0
 
+From fc7cc36cc42c98f9aa537235c94e9970daa294ac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 27 Dec 2026 02:01:37 +0000
+Subject: [PATCH] =?UTF-8?q?=EA=B1=B4=EA=B0=95=20=EC=B2=B4=ED=81=AC=20?=
+ =?UTF-8?q?=EC=A1=B0=EA=B1=B4=EA=B3=BC=20=ED=8F=AC=EC=9D=B8=ED=8A=B8?=
+ =?UTF-8?q?=EB=A5=BC=20=EC=95=B1=20=ED=99=94=EB=A9=B4=EC=97=90=EB=8F=84=20?=
+ =?UTF-8?q?=EB=B3=B4=EB=82=B4=EA=B8=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01EUWE7gLBDyxmqg4dzyPjJK
+---
+ apps/api-php/src/Config.php         | 2 +-
+ apps/api-php/tests/SettingsTest.php | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index c43f6d3d..c65d5f2e 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -110,7 +110,7 @@ final class Config
+     /** 앱 글에 적히는 값. 설정을 바꾸면 앱의 글도 따라 바뀌게 공개 기능 목록에 함께 보낸다. 비밀값은 넣지 않는다 */
+     private const SHOWN = ['daily.total', 'attendanceWeekBonus', 'fun.fortune', 'quizBank.pointsPerCorrect', 'mini.memory.pairs.10', 'mini.shoot.tiers.0.1', 'mini.quiz.reward', 'game.winReward',
+         'rules.missionPoints', 'rules.dailyPoints', 'rules.stampGoal', 'rules.stampPoints', 'rules.giftMin', 'rules.giftMax', 'rules.giftDay', 'rules.giftMonth', 'rules.rank1', 'rules.rank2', 'rules.rank3',
+-        'rules.emoBasic', 'rules.emoSpecial', 'farm.tomato', 'farm.berry', 'farm.potato', 'farm.apple'];
++        'rules.healthPoints', 'rules.healthMin', 'rules.emoBasic', 'rules.emoSpecial', 'farm.tomato', 'farm.berry', 'farm.potato', 'farm.apple'];
+ 
+     /** @return array<string,int> */
+     public function shown(): array { $out = []; foreach (self::SHOWN as $k) $out[$k] = (int) $this->get($k); return $out; }
+diff --git a/apps/api-php/tests/SettingsTest.php b/apps/api-php/tests/SettingsTest.php
+index 62114cab..222be4bd 100644
+--- a/apps/api-php/tests/SettingsTest.php
++++ b/apps/api-php/tests/SettingsTest.php
+@@ -49,6 +49,7 @@ try {
+     // 앱 글에 적히는 값은 공개 기능 목록에 함께 나가고, 바꾼 값을 따른다
+     $save(['rules.stampGoal' => 12, 'decor.crown' => 1500, 'grade.1' => 4000]); $c = Config::load($db);
+     $check($c->shown()['rules.stampGoal'] === 12 && $c->shown()['daily.total'] === (int) $c->get('daily.total') && Kkb\Services\Social::grade(3500, $c)['name'] === '새싹' && Kkb\Services\Social::grade(4000, $c)['name'] === '떡잎', '바꾼 값이 공개 목록과 등급에 쓰임');
++    $check($c->shown()['rules.healthMin'] === $c->rule('healthMin') && $c->shown()['rules.healthPoints'] === $c->rule('healthPoints'), '건강 체크 조건과 포인트를 화면에도 보냄');
+     // 주소까지: 쇼핑몰 스위치가 꺼져 있어도 열리고, 관리자가 아니면 막힘
+     $app = new App($db, new Auth(), new Kkb\Coupons\KgCouponClient($db, 3), false, Config::load($db));
+     foreach (['GET', 'POST'] as $m) { [$s, $r] = $app->handle(new Request($m, '/v1/mall/review/settings', ['authorization' => 'Bearer dev-771002', 'idempotency-key' => bin2hex(random_bytes(12))], $m === 'POST' ? '{"values":{"rules.pollPoints":1}}' : '')); $check(($r['code'] ?? '') === 'MATRIX_LINK_REQUIRED', "$m 주소는 있고 회원은 막힘 " . json_encode($r)); }
+-- 
+2.43.0
+
