@@ -1,10 +1,12 @@
-/** 톡 글 포인트와 대화 속 광고 포인트. 서버에는 '몇 개 보냈다', '광고 번호'만 보낸다(글·방·상대는 보내지 않는다) */
+/** 톡 글 포인트와 대화 속 광고 포인트. 서버에는 '몇 개 보냈다', '광고 번호'만 보낸다(글·방·상대는 보내지 않는다).
+ *  서버가 확인을 켰으면(talkverify) 방 번호와 글 번호를 함께 보낸다. 글 내용은 그때도 보내지 않는다 */
 import { api, type BadgeStats } from '../api/index.ts';
 import { acts, fmtNum, h, toast, tr } from '../ui/dom.ts';
 import { earn } from '../ui/earn.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import { openModal } from '../ui/modal.ts';
 import { refreshPoints } from '../ui/shell.ts';
+import { batches, type Spot } from './earn-data.ts';
 
 type Paid = { credited: number; balance: number };
 const status = (e: unknown) => (e as { status?: number } | null)?.status;
@@ -13,24 +15,31 @@ const paid = (r: Paid, what: string) => { if (r.credited > 0) { toast(`${tr(what
 const on = async (f: 'talkpoints' | 'actevents' | 'adpoints') => { await loadFeatures(); return featureOn('activity') && featureOn(f); };
 
 /* 글 보내기: 1분 동안 센 수를 한 번에. 옛 서버(경로 없음)면 예전 '대화' 활동으로 */
-let sent = 0, timer = 0, old = false;
-export function countSent() {
+let sent = 0, timer = 0, old = false, spots: (Spot & { at: number })[] = [];
+export function countSent(spot?: Spot) {
   if (old || !featureOn('talkpoints')) { void earn('talk'); return; }
-  sent++; if (!timer) timer = window.setTimeout(() => void flush(), 60_000);
+  sent++; if (spot && featureOn('talkverify')) spots.push({ ...spot, at: Date.now() }); if (!timer) timer = window.setTimeout(() => void flush(), 60_000);
 }
 async function flush() {
-  clearTimeout(timer); timer = 0; const n = sent; sent = 0; if (!n || !(await on('talkpoints'))) return;
+  clearTimeout(timer); timer = 0; const n = sent, list = spots; sent = 0; spots = []; if (!n || !(await on('talkpoints'))) return;
+  if (featureOn('talkverify')) {
+    for (const b of batches(list, Date.now())) try { paid(await api.raw<Paid>('POST', '/v1/activity/talk', { room_id: b[0]!.room, event_ids: b.map((x) => x.id) }), '톡 글 포인트'); }
+      catch (e) { if (status(e) === 503) { spots.push(...b); sent += b.length; } } // 톡 서버가 잠시 답하지 않음: 다음 묶음에 다시
+    if (sent && !timer) timer = window.setTimeout(() => void flush(), 60_000);
+    return;
+  }
   try { paid(await api.raw<Paid>('POST', '/v1/activity/talk', { n }), '톡 글 포인트'); }
   catch (e) { if (status(e) === 404) { old = true; void earn('talk'); } } // 포인트 때문에 대화가 멈추면 안 된다
 }
 if (typeof document === 'object') document.addEventListener('visibilitychange', () => { if (document.hidden && sent) void flush(); });
 
 /** 활동 하나마다(좋아요·댓글·글·1촌 등). key는 그 일의 번호(이벤트 아이디 등): 기기에서 해시로 바꿔 보내 글·상대는 서버에 가지 않는다 */
-export async function evt(kind: string, key: string, short?: boolean) {
+export async function evt(kind: string, key: string, short?: boolean, spot?: Spot | '') {
   if (!key || !(await on('actevents').catch(() => false))) return;
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}|${key}`)), ref = [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const where = spot && featureOn('talkverify') && ['post', 'comment', 'blog', 'media'].includes(kind) ? { room_id: spot.room, event_id: spot.id } : {};
   try {
-    const r = await api.raw<Paid & { counts?: Partial<BadgeStats> }>('POST', '/v1/activity/event', { kind, ref, ...(short === undefined ? {} : { short }) }); paid(r, '활동 포인트');
+    const r = await api.raw<Paid & { counts?: Partial<BadgeStats> }>('POST', '/v1/activity/event', { kind, ref, ...where, ...(short === undefined ? {} : { short }) }); paid(r, '활동 포인트');
     if (r.counts) for (const x of (await import('../pages/badges-data.ts')).justEarned(kind, r.counts)) toast(tr('새 배지: {0} {1}').replace('{0}', tr(x.badge.name)).replace('{1}', tr(x.tier)));
   } catch { /* 옛 서버(경로 없음)거나 잠시 안 됨: 활동은 그대로 */ }
 }

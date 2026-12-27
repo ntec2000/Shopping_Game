@@ -54,3 +54,10 @@ export function actOf(type: string, content: object): Act | null {
   if (rel === 'm.thread') return 'comment';
   return c[ARTICLE] || c[STORY] || c['com.kkakkabatalk.post'] ? 'post' : 'talk';
 }
+/** 보낸 글 하나의 자리: 방 번호와 글 번호 */
+export interface Spot { room: string; id: string }
+/** 확인할 글을 방마다 20개씩 묶는다. 서버는 10분 안의 글만 받으므로 9분이 지난 것은 뺀다 */
+export function batches(list: readonly (Spot & { at: number })[], now: number): (Spot & { at: number })[][] {
+  const by = new Map<string, (Spot & { at: number })[]>(); for (const x of list) if (now - x.at < 540_000) by.set(x.room, [...(by.get(x.room) ?? []), x]);
+  return [...by.values()].flatMap((v) => Array.from({ length: Math.ceil(v.length / 20) }, (_, i) => v.slice(i * 20, i * 20 + 20)));
+}
