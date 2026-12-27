@@ -23,3 +23,6 @@ export * from './together.ts';
 export * from './world.ts';
 export * from './errors.ts';
 export * from './login.ts';
+export * from './world2.ts';
+export * from './profile2.ts';
+export * from './contacts2.ts';

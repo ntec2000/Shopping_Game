@@ -508,3 +508,8 @@ body { background: var(--bg); color: var(--ink); }
 .profile .row { padding: 0; border-top: 0; grid-template-columns: minmax(0, 1fr) auto; }
 @media (max-width: 360px) { .pf__grades { grid-template-columns: repeat(2, 1fr); } .pf__room li { width: 56px; } }
 .pf__decor .btn { width: 100%; min-width: 0; padding: 0 8px; box-sizing: border-box; justify-self: stretch; }
+
+/* 좁은 화면 넘침 방지 (360px 검사에서 찾음) */
+.input, .select { max-width: 100%; box-sizing: border-box; }
+.nk__in, .nk__row { min-width: 0; }
+.lx-search input, .lx-search .input { min-width: 0; width: 100%; }
