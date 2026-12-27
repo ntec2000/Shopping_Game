@@ -365,3 +365,7 @@ a, button, summary, [role='button'] { touch-action: manipulation; }
 .u353-bk span { font-size: .9375rem; } .corp { font-size: .875rem; }
 .u353 { height: 360px; } .u353-cd { height: 240px; }
 .mybid__now .v-tag, .price__now .v-tag { letter-spacing: 0; margin: 0 0 0 8px; vertical-align: middle; font-size: .8125rem; font-weight: 700; }
+
+/* 까까바 로고는 원래 색(보라·민트) 그대로: 예전 다크판의 흰색 처리(filter) 없앰 */
+.topbar__title img, .tabbar__logo { filter: none; }
+.topbar__title img { height: 22px; }
