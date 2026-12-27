@@ -99,7 +99,7 @@ export function widgetBoard(at: Screen): HTMLElement {
   const draw = () => { seen ||= el.isConnected; lift(); last = JSON.stringify(mine()); const l = shown(at, admin, mine()).filter(usable); set(el, h('div', { class: 'wgs-h' }, h('h2', {}, '내 위젯'), h('button', { type: 'button', class: 'wgs-edit', onclick: edit }, lucide('sliders-horizontal'), h('span', {}, '위젯 고르기'))), l.length ? h('div', { class: 'wgs-g' }, ...l.map((id) => card(id, draw))) : null); };
   const edit = () => {
     const before = shown(at, admin, mine()), p = widgetPicker(before, pool(admin).filter(usable)); let reset = false;
-    const keep = (l: string[] | undefined) => { const now = { ...mine() }; if (l) now[at] = l; else delete now[at]; store(now); draw(); };
+    const keep = (l: string[] | undefined) => { store(at, l ?? null); draw(); };
     // 저장을 누르지 않고 닫아도 고른 것은 남는다. 지금 꺼 둔 기능의 위젯은 지우지 않는다
     const done = () => { const l = p.get(); if (reset || l.join() === before.filter(usable).join()) return; keep([...l, ...before.filter((x) => !usable(x))]); toast('위젯을 바꿨어요.'); };
     const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, tr('{0} 화면 위젯').replace('{0}', tr(SCREENS[at]))), h('p', { class: 'muted' }, '보고 싶은 것을 고르고 차례를 바꿔요. 고른 것은 내 계정에 저장돼 다른 기기에서도 보여요.'), mine()?.[at] ? h('button', { type: 'button', class: 'wgs-edit', onclick: () => { reset = true; keep(undefined); m.close(); } }, '처음 배치로') : null, p.el, h('button', { type: 'button', class: 'btn btn--block', onclick: () => m.close() }, '저장')), { label: '위젯 고르기', onClose: done });

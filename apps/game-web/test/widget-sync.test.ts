@@ -14,7 +14,7 @@ function device(box: Record<string, string> = {}) {
 test('못 올린 위젯은 새 소식이 없어도 쉬었다가 저절로 올라간다', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { d, s } = device(); d.now = d.a; d.a.ok = false;
-  s.keep({ home: ['clock'] }); await flush(); assert.equal(d.a.sent, 1); assert.equal(d.fails, 1);
+  s.keep('home', ['clock']); await flush(); assert.equal(d.a.sent, 1); assert.equal(d.fails, 1);
   s.lift(); assert.equal(d.a.sent, 1, '쉬는 동안에는 보내지 않는다');
   t.mock.timers.tick(30_000); await flush(); assert.equal(d.a.sent, 2); assert.equal(d.fails, 1, '알림은 한 번만');
   d.a.ok = true; t.mock.timers.tick(60_000); await flush();
@@ -25,10 +25,10 @@ test('못 올린 위젯은 새 소식이 없어도 쉬었다가 저절로 올라
 test('다른 계정이 못 올린 배치는 옮기지도 지우지도 않는다', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { d, s } = device(); d.now = d.a; d.a.account.set(DATA, { home: ['news'] }); d.a.ok = false;
-  s.keep({ home: ['clock'] }); await flush();
+  s.keep('home', ['clock']); await flush();
   d.now = d.b; t.mock.timers.tick(30_000); s.lift(); await flush();
   assert.equal(d.b.sent, 0); assert.equal(s.mine(), null);
-  s.keep({ home: ['lotto'] }); await flush(); assert.deepEqual(d.b.account.get(DATA), { home: ['lotto'] });
+  s.keep('home', ['lotto']); await flush(); assert.deepEqual(d.b.account.get(DATA), { home: ['lotto'] });
   d.now = d.a; d.a.ok = true; assert.deepEqual(s.mine(), { home: ['clock'] });
   s.lift(); await flush(); assert.deepEqual(d.a.account.get(DATA), { home: ['clock'] });
 });
@@ -44,6 +44,23 @@ test('예전 이름으로 저장한 배치는 주인에게만 한 번 옮긴다'
 
 test('올리는 동안 또 바꾸면 마지막 것까지 올리고 멈춘다', async () => {
   const { d, s } = device(); d.now = d.a;
-  s.keep({ home: ['clock'] }); s.keep({ home: ['memo'] }); await flush(); await flush();
+  s.keep('home', ['clock']); s.keep('home', ['memo']); await flush(); await flush();
   assert.deepEqual(d.a.account.get(DATA), { home: ['memo'] }); assert.equal(d.a.sent, 2);
+});
+
+test('첫 동기화 전에 바꿔도 다른 화면의 계정 배치는 그대로다', async () => {
+  const { d, s } = device(); d.now = d.a; d.a.ready = false;
+  s.keep('home', ['clock']); assert.deepEqual(s.mine(), { home: ['clock'] }); assert.equal(d.a.sent, 0);
+  d.a.account.set(DATA, { home: ['news'], friends: ['birthday'], me: ['memo'] }); d.a.ready = true;
+  assert.deepEqual(s.mine(), { home: ['clock'], friends: ['birthday'], me: ['memo'] });
+  s.lift(); await flush(); assert.deepEqual(d.a.account.get(DATA), { home: ['clock'], friends: ['birthday'], me: ['memo'] });
+  s.keep('me', null); await flush(); assert.deepEqual(d.a.account.get(DATA), { home: ['clock'], friends: ['birthday'] });
+  assert.equal(d.box['kkb-widgets:@a:x:unsent'], undefined);
+});
+
+test('처음 배치로를 못 올려도 처음 배치로 보이고, 로그인하지 않으면 기기에만 남는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { d, s } = device(); s.keep('home', ['memo']); assert.deepEqual(s.mine(), { home: ['memo'] });
+  d.now = d.a; d.a.ok = false; d.a.account.set(DATA, { home: ['news'] }); s.keep('home', null); await flush();
+  assert.equal(s.mine(), null); d.a.ok = true; t.mock.timers.tick(30_000); await flush(); assert.deepEqual(d.a.account.get(DATA), {});
 });
