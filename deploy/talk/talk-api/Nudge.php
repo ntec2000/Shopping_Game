@@ -33,5 +33,7 @@ final class Nudge
         });
         return $ok;
     }
+    /** 보내지 못했으면 맡은 차례를 돌려놓아 다시 보낼 수 있게 한다 */
+    public static function release(string $dir, string $user): void { LocalHttp::store($dir, 'nudged', ['at' => []], function (array $x) use ($user) { unset($x['at'][$user]); return $x; }); }
     public static function settings(mixed $v): ?array { return is_array($v) && is_bool($v['auto'] ?? null) && is_int($v['days'] ?? null) && $v['days'] >= self::MIN_DAYS && $v['days'] <= 90 ? ['auto' => $v['auto'], 'days' => $v['days']] : null; }
 }

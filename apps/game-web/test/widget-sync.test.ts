@@ -37,6 +37,8 @@ test('예전 이름으로 저장한 배치는 주인에게만 한 번 옮긴다'
   const mark = device({ 'kkb-widgets': '{"home":["clock"]}', 'kkb-widgets-dirty': '@a:x' });
   mark.d.now = mark.d.b; mark.s.lift(); await flush(); assert.equal(mark.d.b.sent, 0);
   mark.d.now = mark.d.a; mark.s.lift(); await flush(); assert.deepEqual(mark.d.a.account.get(DATA), { home: ['clock'] });
+  const reset = device({ 'kkb-widgets': '', 'kkb-widgets-dirty': '@a:x' }); reset.d.a.account.set(DATA, { home: ['news'], me: ['memo'] });
+  reset.d.now = reset.d.a; reset.s.lift(); await flush(); assert.deepEqual(reset.d.a.account.get(DATA), {}, '못 올린 처음 배치로도 옮긴다');
   const old = device({ 'kkb-widgets': '{"home":["memo"]}' });
   old.d.now = old.d.a; old.s.lift(); await flush(); assert.deepEqual(old.d.a.account.get(DATA), { home: ['memo'] });
   old.d.now = old.d.b; old.s.lift(); await flush(); assert.equal(old.d.b.sent, 0, '다음 계정에는 넘어가지 않는다');

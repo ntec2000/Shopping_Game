@@ -19,9 +19,10 @@ $http = function (string $m, string $url, string $tok) use ($users, $id) {
     return [404, null];
 };
 $cfg = ['synapse' => 'http://127.0.0.1:18008', 'origin' => 'https://talk.test', 'serverName' => 'talk.test', 'dir' => $dir, 'adminToken' => 'admin-token-xyz', 'push' => ['dir' => $dir]];
-$noon = gmmktime(3, 0, 0, 1, 2, 2027); $now = $noon; $a = new Admins($cfg, $http, function (array $to) use (&$out) { $out[] = $to; });
+$noon = gmmktime(3, 0, 0, 1, 2, 2027); $now = $noon; $a = new Admins($cfg, $http, function (array $to) use (&$out, &$down) { if ($down) return [502, []]; $out[] = $to; });
 $run = function (string $do, array $q = [], string $who = 'boss') use ($a, &$now) { return $a->handle('POST', ['origin' => 'https://talk.test', 'authorization' => "Bearer token-of-$who"], json_encode(['do' => $do] + $q), '127.0.0.1', $now); };
 $check(array_column($run('members', ['only' => 'id'])[1]['users'], 'user') === [$id('kakao_1'), $id('naver_3')] && array_column($run('members', ['only' => 'name'])[1]['users'], 'user') === [$id('kakao_1')], '정하지 않은 회원만 보기');
+$down = true; $check($run('nudge', ['user' => $id('kakao_1')])[0] === 502 && $run('nudge-all')[1]['fail'] === 1, '알림 서버가 막히면 보냈다고 하지 않음'); $down = false; // 바로 다시 보낼 수 있다
 $check($run('nudge', ['user' => $id('kakao_1')], 'sub')[0] === 200 && count($out) === 1 && str_contains($out[0][0]['data']['text'], '아이디와 이름') && $out[0][0]['data']['endpoint'] === 'e', '한 명에게 보내기');
 $check($run('nudge', ['user' => $id('kakao_1')])[1]['code'] === 'TOO_SOON' && $run('nudge', ['user' => $id('kakao_2')])[1]['code'] === 'ALREADY' && $run('nudge', ['user' => $id('naver_3')])[1]['code'] === 'NO_DEVICE' && $run('nudge', ['user' => $id('kakao_1')], 'jiyu')[0] === 403, '또 보내기, 이미 정함, 알림 꺼짐, 보통 회원');
 $check($run('nudge-set', ['auto' => true, 'days' => 7], 'sub')[0] === 403 && $run('nudge-set', ['auto' => true, 'days' => 1])[0] === 422 && str_contains($a->autoNudge($now), '꺼져') && $run('nudge-set', ['auto' => true, 'days' => 7])[0] === 200 && $run('list')[1]['nudge'] === ['auto' => true, 'days' => 7], '자동 알림은 총관리자만, 7일 이상');

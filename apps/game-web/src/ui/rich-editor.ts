@@ -165,6 +165,6 @@ export function richEditor(opts: EditorOpts) {
   EDITORS.set(area, { read: () => readEditor(area), fill: (ps) => area.replaceChildren(...nodes(ps)) });
   const el = h('div', { class: 'rich-box' }, bar, area);
   return { el, area, bar, read: () => readEditor(area), putPhoto: (key: string, img: HTMLElement) => put(figure(key, img)),
-    /** 보통 글로 읽은 내용. 영상은 주소로 남겨 꾸밈을 모르는 화면에서도 열 수 있다 */
-    text: () => [area.innerText.replace(/[\u200b-\u200d\ufeff]/g, '').trim(), ...readEditor(area).flatMap((p) => p.yt ? [ytLink(p.yt)] : [])].filter(Boolean).join('\n'), clear: () => area.replaceChildren() };
+    /** 보통 글로 읽은 내용. 그림으로 바뀐 스티커는 이름으로, 영상은 주소로 남겨 꾸밈을 모르는 화면에서도 열 수 있다 */
+    text: () => [area.innerText.replace(/[\u200b-\u200d\ufeff]/g, '').trim(), ...[...area.querySelectorAll<HTMLElement>('.rich-sticker')].flatMap((f) => f.querySelector('img') ? [f.dataset.words ?? ''] : []), ...readEditor(area).flatMap((p) => p.yt ? [ytLink(p.yt)] : [])].filter(Boolean).join('\n'), clear: () => area.replaceChildren() };
 }

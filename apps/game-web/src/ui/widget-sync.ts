@@ -28,7 +28,7 @@ export function widgetSync(get: (k: string) => string, put: (k: string, v: strin
   const json = (v: object | null) => (v && Object.keys(v).length ? JSON.stringify(v) : '');
   const adopt = () => {
     const c = client(), owner = get(OLD_OWNER); if (!c || (owner && owner !== c.session.userId) || !(owner || get(KEY))) return;
-    const k = at(c); if (!get(k) && !get(unsent(k))) put(owner ? unsent(k) : k, get(KEY));
+    const k = at(c); if (!get(k) && !get(unsent(k))) put(owner ? unsent(k) : k, owner ? JSON.stringify(Object.fromEntries(Object.keys(SCREENS).map((s) => [s, readEdit(get(KEY))[s as Screen] ?? null]))) : get(KEY)); // 옛 화면은 배치를 통째로 적었다. 빠진 화면은 '처음 배치로'
     put(KEY, ''); put(OLD_OWNER, '');
   };
   const mine = (): Plan | null => { adopt(); const k = at(); return overlay(minePlan(client()?.account.get(DATA), get(k)), readEdit(get(unsent(k)))); };

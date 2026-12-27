@@ -111,9 +111,9 @@ export function talkAdminPage(): Page {
         h('label', { class: 'adm-check' }, auto, '날마다 저절로 보내기'), h('label', { class: 'field' }, '같은 회원에게 다시 보내는 때', days),
         owner() ? acts(actBtn('저장', 'btn--ghost btn--block', async () => { view.nudge = await ask(c, { do: 'nudge-set', auto: auto.checked, days: Number(days.value) }); toast('저장했어요.'); }),
           actBtn('지금 모두에게 보내기', 'btn--block', async () => {
-            if (!await sure(tr('아이디나 이름을 정하지 않은 회원 모두에게 안내 알림을 보낼까요?'))) return; let sent = 0, none = 0;
-            for (let at = 0; ;) { const r = await ask<{ done: boolean; at: number; total: number; sent: number; none: number }>(c, { do: 'nudge-all', from: at }); sent += r.sent; none += r.none; at = r.at; set(said, raw(tr('{0}명 가운데 {1}명까지 봤어요.').replace('{0}', num(r.total)).replace('{1}', num(at)))); if (r.done) break; }
-            set(said, raw(tr('{0}명에게 보냈어요. 알림을 켜지 않은 {1}명은 앱을 열 때 정하는 화면이 나와요.').replace('{0}', num(sent)).replace('{1}', num(none))));
+            if (!await sure(tr('아이디나 이름을 정하지 않은 회원 모두에게 안내 알림을 보낼까요?'))) return; let sent = 0, none = 0, fail = 0;
+            for (let at = 0; ;) { const r = await ask<{ done: boolean; at: number; total: number; sent: number; none: number; fail?: number }>(c, { do: 'nudge-all', from: at }); sent += r.sent; none += r.none; fail += r.fail ?? 0; at = r.at; set(said, raw(tr('{0}명 가운데 {1}명까지 봤어요.').replace('{0}', num(r.total)).replace('{1}', num(at)))); if (r.done) break; }
+            set(said, raw(tr('{0}명에게 보냈어요. 알림을 켜지 않은 {1}명은 앱을 열 때 정하는 화면이 나와요.').replace('{0}', num(sent)).replace('{1}', num(none)) + (fail ? ` ${tr('{0}명에게는 보내지 못했어요. 잠시 뒤에 다시 보내 주세요.').replace('{0}', num(fail))}` : '')));
           })) : note('총관리자만 바꿀 수 있어요.'), said);
     };
     const members = () => {

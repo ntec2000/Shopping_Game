@@ -120,21 +120,24 @@ export function commentBox(c: MatrixClient, r: Room, postId: string, big = false
   const showPhoto = () => { shown.hidden = !photo; if (!photo) { shown.replaceChildren(); return; } const img = h('img', { alt: '붙일 사진' }) as HTMLImageElement; void dataUrl(photo).then((s) => { img.src = s; }); shown.replaceChildren(img, h('button', { type: 'button', 'aria-label': '사진 꾸미기', onclick: async () => { const f = await (await import('../ui/photo-edit.ts')).openEdit(photo!); if (f) { photo = f; showPhoto(); } } }, icPen()), h('button', { type: 'button', 'aria-label': '사진 빼기', onclick: () => { photo = null; showPhoto(); } }, '×')); };
   file.onchange = () => { photo = file.files?.[0] ?? null; file.value = ''; showPhoto(); };
   const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(big ? 260 : 120, input.scrollHeight)}px`; }; input.oninput = grow;
+  const post = async (text: string, more: Record<string, unknown> = {}) => {
+    const [url] = photo ? await uploadPhotos(c, r, { files: [photo] }) : [], { commentContent } = await import('../talk/kit/community.ts');
+    await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...more, ...(to ? { [REPLY_TO]: to.id } : {}), ...(url ? { [COMMENT_PHOTO]: url } : {}) }, txnId());
+    input.value = ''; photo = null; to = undefined; hint.hidden = true; showPhoto(); grow();
+  };
   const send = h('button', { type: 'button', class: 'cs-send', onclick: () => {
     if (busy || !input.value.trim() && !photo) return; busy = send.disabled = true;
     void (async () => {
-      const text = input.value.trim() ? safeText(r, me, input.value) : '', [url] = photo ? await uploadPhotos(c, r, { files: [photo] }) : [], { commentContent } = await import('../talk/kit/community.ts');
-      await c.event(r.id, 'm.room.message', { ...commentContent(postId, text || tr('사진')), ...(to ? { [REPLY_TO]: to.id } : {}), ...(url ? { [COMMENT_PHOTO]: url } : {}) }, txnId());
-      input.value = ''; photo = null; to = undefined; hint.hidden = true; showPhoto(); grow();
+      await post(input.value.trim() ? safeText(r, me, input.value) : '');
     })().catch(fail).finally(() => { busy = send.disabled = false; });
   } }, big ? '등록' : '게시') as HTMLButtonElement;
   /** 꾸며 쓰기: 쓰던 글을 그대로 가져가 같은 글쓰기 도구로 */
   const fancy = async () => {
-    const [{ richEditor }, { writer }, R, { maskRich }, { commentContent }] = await Promise.all([import('../ui/rich-editor.ts'), import('./club.ts'), import('../ui/rich.ts'), import('../talk/app/safety.ts'), import('../talk/kit/community.ts')]);
+    const [{ richEditor }, { writer }, R, { maskRich }] = await Promise.all([import('../ui/rich-editor.ts'), import('./club.ts'), import('../ui/rich.ts'), import('../talk/app/safety.ts')]);
     const ed = richEditor({ label: '댓글을 남겨 보세요', start: input.value.trim() ? R.plainRich(input.value) : [], media: {} });
     writer('댓글 꾸미기', [ed.el], ed.bar, async () => {
-      const text = ed.text().trim(), rich = maskRich(ed.read()); if (!text) throw new KitError('required', '내용을 넣어 주세요.'); if (text.length > 1000) throw new KitError('invalid', '댓글은 1,000자까지 쓸 수 있어요.');
-      await c.event(r.id, 'm.room.message', { ...commentContent(postId, safeText(r, me, text)), ...(R.styled(rich) ? { [R.RICH]: rich } : {}), ...(to ? { [REPLY_TO]: to.id } : {}) }, txnId()); input.value = ''; to = undefined; hint.hidden = true; grow();
+      const text = ed.text().trim(), rich = maskRich(ed.read()); if (!text && !photo) throw new KitError('required', '내용을 넣어 주세요.'); if (text.length > 1000) throw new KitError('invalid', '댓글은 1,000자까지 쓸 수 있어요.');
+      await post(text ? safeText(r, me, text) : '', R.styled(rich) ? { [R.RICH]: rich } : {});
     }, '등록'); ed.area.focus();
   };
   return {

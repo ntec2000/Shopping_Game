@@ -3,6 +3,7 @@ import { h, raw, set, toast, tr } from './dom.ts';
 import { openModal } from './modal.ts';
 import { readRich, renderRich, type Para, type Run } from './rich.ts';
 import { findMisses } from '../talk/app/spell.ts';
+import { client } from '../talk/session.ts';
 
 const tabs = (label: string, names: readonly string[], now: () => number, go: (i: number) => void) => { const el = h('div', { class: 'rx-tabs', role: 'tablist', 'aria-label': label }), draw = () => set(el, ...names.map((n, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(now() === i), onclick: () => { go(i); draw(); } }, n))); draw(); return el; };
 
@@ -39,10 +40,11 @@ export const PART: readonly Tpl[] = [
   { tag: '제목', name: '가운데 큰 제목', ps: [big('제목'), hr(4)] }, { tag: '강조', name: '따옴표 한마디', ps: [q('꼭 하고 싶은 말', 2)] }, { tag: '정보', name: '가게 정보 표', ps: [T(['위치', ''], ['여는 시간', ''], ['전화', ''])] },
   { tag: '비교', name: '좋은 점과 아쉬운 점', ps: [T(['좋은 점', '아쉬운 점'], ['', ''], ['', ''])] }, { tag: '평가', name: '별점과 한 줄 평', ps: [p('★★★★☆', { align: 'center' }, { size: 22 }), p('한 줄로 말하면', { align: 'center' })] }, { tag: '목록', name: '준비물 목록', ps: [H('준비물'), ...li('하나', '둘', '셋')] },
 ];
-const MINE = 'kkb-my-templates', MAX = 20;
+/** 한 기기를 여럿이 써도 남의 템플릿이 보이지 않게 회원마다 따로 둔다 */
+const MINE = () => `kkb-my-templates:${client?.session.userId ?? ''}`, MAX = 20;
 interface Mine { name: string; ps: Para[] }
-const mine = (): Mine[] => { try { const v = JSON.parse(localStorage.getItem(MINE) ?? '[]') as unknown; return (Array.isArray(v) ? v : []).flatMap((x: { name?: unknown; ps?: unknown }) => { const ps = readRich(x?.ps); return typeof x?.name === 'string' && ps.length ? [{ name: x.name.slice(0, 30), ps }] : []; }).slice(0, MAX); } catch { return []; } };
-const keep = (l: readonly Mine[]) => { try { localStorage.setItem(MINE, JSON.stringify(l)); return true; } catch { toast('저장할 공간이 없어요.', 'err'); return false; } };
+const mine = (): Mine[] => { try { const v = JSON.parse(localStorage.getItem(MINE()) ?? '[]') as unknown; return (Array.isArray(v) ? v : []).flatMap((x: { name?: unknown; ps?: unknown }) => { const ps = readRich(x?.ps); return typeof x?.name === 'string' && ps.length ? [{ name: x.name.slice(0, 30), ps }] : []; }).slice(0, MAX); } catch { return []; } };
+const keep = (l: readonly Mine[]) => { try { localStorage.setItem(MINE(), JSON.stringify(l)); return true; } catch { toast('저장할 공간이 없어요.', 'err'); return false; } };
 
 /** 고른 템플릿은 쓰던 글을 지우지 않고 커서 뒤에 넣는다 */
 export function pickTemplate(read: () => Para[], put: (ps: readonly Para[]) => void) {

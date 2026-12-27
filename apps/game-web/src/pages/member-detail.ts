@@ -35,9 +35,11 @@ const factText = (k: FactKey, v: string) => k === 'sex' ? tr(v === 'f' ? '여성
 /** 서명표의 대상. 서버 Members::ticketFor와 같은 계산 */
 async function ticketFor(id: string): Promise<string> { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`member:${id}`)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32); }
 async function load(desk: Desk, id: string): Promise<Detail> {
-  const { ticket } = await desk.ask<{ ticket: string }>({ do: 'shopdoc-ticket', doc: await ticketFor(id), act: 'view' }); // 2단계 인증이 없으면 여기서 멈춘다
-  try { return await api.raw<Detail>('POST', `${BASE}/view`, { id, ticket }); }
-  catch (e) { if ((e as { status?: number }).status !== 404) throw e; return api.raw<Detail>('GET', id.startsWith('@') ? `${BASE}/by-talk?id=${encodeURIComponent(id)}` : `${BASE}/${id}`); } // 옛 서버에는 view 주소가 없다
+  // 2단계 인증이 없으면 여기서 멈춘다. 서버는 인증을 먼저 보고 나서 서명 열쇠가 없다고(DISABLED) 답한다
+  const ticket = await desk.ask<{ ticket: string }>({ do: 'shopdoc-ticket', doc: await ticketFor(id), act: 'view' }).then((r) => r.ticket, (e: Error & { code?: unknown }) => { if (e.code !== 'DISABLED') throw e; return ''; });
+  if (ticket) try { return await api.raw<Detail>('POST', `${BASE}/view`, { id, ticket }); }
+  catch (e) { if ((e as { status?: number }).status !== 404) throw e; } // 옛 서버에는 view 주소가 없다
+  return api.raw<Detail>('GET', id.startsWith('@') ? `${BASE}/by-talk?id=${encodeURIComponent(id)}` : `${BASE}/${id}`);
 }
 
 function rankCard(d: Detail): HTMLElement {

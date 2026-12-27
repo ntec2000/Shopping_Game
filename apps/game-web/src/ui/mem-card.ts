@@ -1,5 +1,5 @@
 /** 멤버십 카드 한 장: 이름과 계급, 쓸 수 있는 포인트, 다음 계급까지, 한 번 눌러 크게 여는 내 QR. 홈·리워드·지갑·멤버십 화면이 같이 쓴다. 포인트와 계급은 서버 값을 보여 주기만 한다 */
-import { api, type LedgerEntry } from '../api/index.ts';
+import { api, type LedgerEntry, type PointDay } from '../api/index.ts';
 import { TALK } from '../talk/flag.ts';
 import { lux, paint, type Lux } from './card-lux.ts';
 import { fmtNum, h, locale, raw, set, tr, type Child } from './dom.ts';
@@ -72,13 +72,14 @@ export function skinPicker(): HTMLElement {
 }
 /** 적립과 사용을 따로: 이번 달 합계와 최근 다섯 건 */
 export function pointFlow(): HTMLElement {
-  const sum = h('div', { class: 'mc-sum' }), list = h('div', { class: 'd-rows' }), day = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); let rows: LedgerEntry[] | null = null, plus = true;
+  const sum = h('div', { class: 'mc-sum' }), list = h('div', { class: 'd-rows' }), day = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); let rows: LedgerEntry[] | null = null, days: PointDay[] | null = null, plus = true;
   const draw = () => {
-    if (!rows) return; const mine = rows.filter((r) => (r.amount > 0) === plus), month = day.formatToParts(new Date()).find((x) => x.type === 'month')!.value, now = mine.filter((r) => Date.now() - Date.parse(r.at) < 32 * 86_400_000 && day.formatToParts(new Date(r.at)).find((x) => x.type === 'month')!.value === month).reduce((n, r) => n + Math.abs(r.amount), 0);
-    set(sum, h('span', {}, plus ? '이번 달 적립' : '이번 달 사용'), h('b', { class: 'num' }, `${plus ? '+' : '-'}${fmtNum(now)}P`));
+    if (!rows) return; const mine = rows.filter((r) => (r.amount > 0) === plus), month = days?.at(-1)?.date.slice(0, 7), now = days?.filter((d) => d.date.startsWith(month!)).reduce((n, d) => n + (plus ? d.earned : d.spent), 0); // 내역은 500건까지만 와서 합계는 날짜별 합으로
+    set(sum, h('span', {}, plus ? '이번 달 적립' : '이번 달 사용'), h('b', { class: 'num' }, now === undefined ? '-' : `${plus ? '+' : '-'}${fmtNum(now)}P`));
     set(list, ...(mine.length ? mine.slice(0, 5).map((r) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, r.reason), h('small', { class: 'num' }, raw(day.format(new Date(r.at))))), h('strong', { class: `num${plus ? ' is-plus' : ''}` }, `${plus ? '+' : ''}${fmtNum(r.amount)}P`))) : [h('p', { class: 'muted' }, plus ? '아직 적립 내역이 없어요.' : '아직 쓴 포인트가 없어요.')]));
   };
   const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': '내역 종류' }, ...([['적립', true], ['사용', false]] as const).map(([n, v]) => h('button', { type: 'button', role: 'tab', class: 'seg__b', 'aria-selected': String(v), onclick: (e: Event) => { plus = v; for (const x of tabs.children) x.setAttribute('aria-selected', String(x === e.currentTarget)); draw(); } }, n)));
+  void api.pointStats(90).then((s) => { days = s.days; draw(); }, () => {});
   void api.ledger().then((l) => { rows = l; draw(); }, () => set(list, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   return h('section', { class: 'd-sheet', 'aria-label': '포인트 적립과 사용' }, tabs, sum, list, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '내역 모두 보기'));
 }

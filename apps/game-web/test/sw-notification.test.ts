@@ -15,4 +15,6 @@ test('열린 앱 알림 클릭은 같은 앱의 대화방을 연다', async () =
   assert.equal(destination, 'https://example.test/app/#/talk/r/!room%3Aserver');
   assert.equal(focused, true);
   assert.equal(closed, true);
+  listeners.notificationclick!({ notification: { data: { roomId: 'name' }, close: () => {} }, waitUntil: (p: Promise<unknown>) => { work = p; } });
+  await work; assert.equal(destination, 'https://example.test/app/#/talk', '아이디·이름 안내도 앱을 연다');
 });

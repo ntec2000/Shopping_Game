@@ -5,7 +5,7 @@ import { h, toast, raw, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { adTop } from '../ui/ads.ts';
-import { avatar, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
+import { avatar, client, talkPage, actBtn, txnId, jpegBlob, dataUrl } from '../talk/session.ts';
 import { SHARED, isSpace, isChat, KIND, kindOf, stateOf, statesOf, MatrixError, type MatrixClient, type Room } from '../talk/matrix.ts';
 import { KitError } from '../talk/kit/errors.ts';
 import type { TEvent } from '../talk/kit/event.ts';
@@ -68,7 +68,7 @@ export function writer(title: string, fields: HTMLElement[], bar: HTMLElement, r
 }
 /** 쓰던 글 임시 저장: 이 기기에만 7일. 글자와 꾸밈을 남기고 올리면 지운다. 사진·파일은 남기지 않는다 */
 function draftOf(id: string, box: HTMLElement) {
-  const key = `kkb-draft:${id}`, WEEK = 7 * 86_400_000;
+  const key = `kkb-draft:${client?.session.userId ?? ''}:${id}`, WEEK = 7 * 86_400_000;
   const fields = () => [...box.querySelectorAll<HTMLElement>('.wr__body input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=datetime-local]), .wr__body textarea, .wr__body [contenteditable="true"]')].filter((el) => !el.closest('.pt-form'));
   const read = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerText;
   /** 꾸밈이 있으면 꾸밈째. 아직 올리지 않은 사진은 이 창에만 있어 뺀다 */
