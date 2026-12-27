@@ -1,6 +1,7 @@
 /** v10 미리보기(모의) 서버: 서버 없이 화면을 볼 수 있게 기기 안에서만 흉내 낸다. 모든 예시는 "[예시]"로 표시 */
 import { ApiFailure } from '../api/types.ts';
 import { KEYWORDS, NOT_PARTY, APP_NAME, levelOf } from './rules.ts';
+import { CO } from '../company.ts';
 import type { Prize } from './types.ts';
 
 interface St { favs: string[]; claims: Record<number, string | null> }
@@ -58,7 +59,7 @@ export class MarketMock {
     if (p === '/v1/reports') return { ok: true, hidden: false };
     if (p === '/v1/season') return { season: null };
     if (p === '/v1/level') return { ...levelOf(0), rule: LEVEL_RULE };
-    if (p === '/v1/company') return { appName: APP_NAME, company: { name: '패스파인더랩스' }, notParty: NOT_PARTY };
+    if (p === '/v1/company') return { appName: APP_NAME, company: { name: CO.name }, notParty: NOT_PARTY };
     throw fail(404, 'NOT_FOUND', '미리보기에서는 쓸 수 없는 기능이에요');
   }
 }

@@ -13,12 +13,19 @@ export const SHORT_MAX = 500;
 
 export function storyRoom(me: string, friends: readonly string[]) {
   return { name: '내 스토리', preset: 'private_chat', visibility: 'private', invite: [...new Set(friends)].filter((f) => f !== me).slice(0, 300),
-    creation_content: { [STORY]: true }, initial_state: [{ type: 'm.room.history_visibility', state_key: '', content: { history_visibility: 'shared' } }],
+    creation_content: { [STORY]: true }, initial_state: [{ type: 'm.room.history_visibility', state_key: '', content: { history_visibility: 'shared' } as Record<string, unknown> }],
     power_level_content_override: { users: { [me]: 100 }, events_default: 100, invite: 100, redact: 100, state_default: 100,
       events: { 'm.reaction': 0 } } }; // 친구는 읽고 공감만
 }
+/** 전체 공개 스토리의 별칭. 가입한 회원 누구나 이 이름으로 찾아 들어와 읽는다 (방 목록에는 올리지 않음) */
+export const storyAlias = (userId: string) => `#kkbstory.${userId.slice(1).split(':')[0]!.toLowerCase()}:${userId.split(':').slice(1).join(':')}`;
+/** 전체 공개 스토리. 비밀 글은 따로 초대한 친구만 있는 storyRoom에 쓴다 */
+export function publicStoryRoom(me: string) {
+  const r = storyRoom(me, []);
+  return { ...r, preset: 'public_chat', room_alias_name: storyAlias(me).slice(1).split(':')[0]!, initial_state: [...r.initial_state, { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'public' } }] };
+}
 export function guestbookRoom(me: string, friends: readonly string[]) {
-  return { name: '방명록', preset: 'private_chat', visibility: 'private', invite: [...new Set(friends)].filter((f) => f !== me).slice(0, 300),
+  return { name: '흔적 남기기', preset: 'private_chat', visibility: 'private', invite: [...new Set(friends)].filter((f) => f !== me).slice(0, 300), initial_state: [{ type: 'm.room.join_rules', state_key: '', content: { join_rule: 'public' } }], // 처음에는 회원 누구나(주인이 바꿀 수 있다). 방 목록에는 올리지 않는다
     creation_content: { [GUESTBOOK]: true }, power_level_content_override: { users: { [me]: 100 }, events_default: 0, invite: 100, redact: 100, state_default: 100 } };
 }
 
@@ -55,7 +62,7 @@ export function feed(rooms: readonly { roomId: string; owner: string; events: re
       const rel = relOf(e), it = !e.redacted && rel.event_id ? items.get(rel.event_id) : undefined;
       if (!it) continue;
       if (rel.rel_type === 'm.thread') it.replies++;
-      if (e.type === 'm.reaction' && !liked.has(`${it.id}|${e.sender}`)) { liked.add(`${it.id}|${e.sender}`); it.likes++; }
+      if (e.type === 'm.reaction' && rel.key !== 'repost' && !liked.has(`${it.id}|${e.sender}`)) { liked.add(`${it.id}|${e.sender}`); it.likes++; }
     }
     out.push(...items.values());
   }

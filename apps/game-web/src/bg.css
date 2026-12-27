@@ -1,0 +1,28 @@
+/*
+ * 배경 효과(2026-12-26). 아홉 가지 가운데 메시 그라데이션, 그레인, 블롭만 쓴다. 까닭과 나머지 여섯은 docs/배경_효과.md.
+ * 쓰는 곳은 둘뿐이다: 로그인·가입 화면(셋 다)과 홈의 맨 위(메시와 그레인만). 대화, 목록, 결제 화면에는 깔지 않는다.
+ * ui/bg.ts가 html.bgfx를 붙인 기기에서만 보인다. 쉬운 화면, '대비 높게', 회원이 고른 테마에서는 끈다(고른 색 위에서는 글자 대비를 다시 맞춰야 해서). 색은 변수만 쓴다.
+ * 스스로 계속 움직이는 것은 없다. 블롭만 화면이 열릴 때 0.9초 자리를 잡고 멈춘다(transform과 opacity만).
+ */
+@media not (prefers-contrast: more) {
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) {
+    --mesh-a: color-mix(in srgb, var(--lime-wash) 76%, transparent); --mesh-b: color-mix(in srgb, var(--lime-wash) 46%, transparent);
+    --grain: url(/grain.png) 0 0 / 96px;
+  }
+  /* 로그인·가입: 세 귀퉁이에서 번지는 색 위에 입자. 고정해 두고 글만 넘어간다 */
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate { position: relative; isolation: isolate; min-height: 100dvh; overflow-x: clip; }
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate::before { content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background: var(--grain), radial-gradient(70% 46% at 4% 0, var(--mesh-a), transparent), radial-gradient(60% 40% at 100% 34%, var(--mesh-b), transparent), radial-gradient(90% 44% at 88% 104%, var(--mesh-a), transparent), var(--surface); }
+  /* 블롭: 오른쪽 위 귀퉁이에 하나. 글자 뒤로 들어가도 읽히는 옅은 연두 */
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate::after { content: ''; position: absolute; top: -72px; inset-inline-end: -84px; z-index: -1; width: 196px; height: 184px; border-radius: 58% 42% 47% 53% / 52% 58% 42% 48%; background: var(--lime-wash); pointer-events: none; }
+  /* 휴대폰의 로그인 상자는 흰 면 대신 배경을 비춘다. 입력칸은 흰 면 그대로 */
+  @media (max-width: 480px) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) main.gate .talk-login { background: none; } }
+
+  /* 홈: 맨 위에만 번진다. 위쪽 줄 아래에서 서서히 나타나 520px에서 사라지게 바탕색을 덮어 경계가 보이지 않는다. 층을 따로 만들지 않고 바탕 그림으로 깐다 */
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .k[data-tab=shop] { background: linear-gradient(var(--bg) 90px, transparent 220px, transparent 380px, var(--bg) 520px), var(--grain), radial-gradient(62% 190px at 0 250px, var(--mesh-b), transparent), radial-gradient(56% 220px at 100% 330px, var(--mesh-b), transparent), var(--bg); }
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .k[data-tab=shop] :is(.main, .d-town-w, .tabbar a) { background-color: transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.kd.bgfx main.gate::after { animation: blob-in .9s var(--glide) backwards; }
+  @keyframes blob-in { from { opacity: 0; transform: translateY(-22px) rotate(-24deg) scale(.82, .94); } }
+}

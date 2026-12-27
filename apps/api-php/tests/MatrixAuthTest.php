@@ -89,6 +89,15 @@ $check($r('GET', '/v1/rewards/summary', ['cookie' => $jc])[0] === 200, '그 계�
 $n = $login('tok-new', $jc);
 $check($n[1]['isNew'] === true, '연결된 쿠키면 새 ID는 새 계정');
 
+// 까까바톡 화면: 톡 아이디와 쿠키의 계정이 같아야 한다 (같은 브라우저에서 계정 전환)
+$who = fn (string $cookie, string $mx) => $r('GET', '/v1/rewards/summary', ['cookie' => $cookie, 'x-matrix-user' => $mx]);
+$check($who($jc, $tokens['tok-jiyu'])[0] === 200, '톡 아이디가 같으면 통과');
+$check($who($jc, $tokens['tok-minsu'])[1]['code'] === 'MATRIX_SESSION_MISMATCH', '다른 톡 아이디면 401');
+$check($who($jc, '')[0] === 401, '빈 톡 아이디도 401');
+$out = $r('POST', '/v1/auth/logout', ['origin' => $origin, 'cookie' => $jc]);
+$check($out[0] === 200 && str_contains($out[2]['Set-Cookie'], 'kg_sid=; Path=/api; Max-Age=0'), '로그아웃하면 쿠키 지움');
+$check($r('POST', '/v1/auth/logout', ['cookie' => $jc])[0] === 403, '로그아웃도 Origin 확인');
+
 // 분당 제한
 $codes = array_map(fn () => $login('tok-bad', null, ['x-test-ip' => 'mx-rate-' . $sfx])[0], range(1, 12));
 $check(in_array(429, $codes, true), 'IP당 분당 10회 제한');

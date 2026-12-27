@@ -1,0 +1,24 @@
+/* 광고 문구 8칸. 색은 design.css 변수만 */
+.adc-box { display: grid; gap: 16px; margin-top: 16px; }
+.adc { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.adc > li { display: grid; gap: 8px; min-width: 0; }
+.adc > li > .muted { margin: 0; font-size: .8125rem; line-height: 1.5; }
+.adc .field { margin: 0; }
+.adc [hidden] { display: none; }
+.adc-h { display: flex; align-items: center; gap: 8px; }
+.adc-h i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: .8125rem; font-style: normal; font-weight: 600; }
+.adc .is-must .adc-h i { background: var(--lime); color: var(--on-lime); }
+.adc-h small { margin-inline-start: auto; color: var(--ink-3); font-size: .8125rem; }
+.adc .is-must .adc-h small { color: var(--ink); font-weight: 600; }
+.adc .is-bad .inp { border-color: var(--ink); }
+.adc-bad { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--lime-wash); color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1.5; }
+.adc-off { color: var(--ink-2); font-size: .8125rem; }
+.adc-look { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.adc-look h4 { margin: 0; font-size: .9375rem; }
+.adc-look .adsl { min-height: 0; padding-bottom: 18px; border-radius: 20px; overflow-wrap: anywhere; }
+.adc-look .adsl::after { display: none; }
+.adc-look .adsl :is(.adsl__t, .adsl__s) { max-width: 100%; }
+.adc-more summary { min-height: 44px; display: flex; align-items: center; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.adc-more .muted { margin: 0; font-size: .8125rem; line-height: 1.5; }
+.adc-full { margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); font-size: .9375rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.adc .ml-two { align-items: end; }

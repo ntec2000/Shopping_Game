@@ -77,7 +77,6 @@ export const en: Dict = {
   'ctx.ad': 'Ad',
   'ctx.info': 'Related',
   'ctx.mute': 'Stop showing these',
-  'ctx.consent': 'We read your messages only on this phone to show related stores and events. Nothing is sent to our server. Some cards are ads.',
   'menu.calendar': 'Calendar',
   'menu.local': 'My neighborhood',
   'menu.market': 'Used & free items',

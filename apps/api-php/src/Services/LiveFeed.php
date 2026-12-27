@@ -17,6 +17,7 @@ final class LiveFeed
     {
         return ['updatedAt'=>gmdate('c'),
             'news'=>empty($this->keys['KG_NAVER_ID']) || empty($this->keys['KG_NAVER_SECRET']) ? null : $this->cached('news',600),
+            'currents'=>empty($this->keys['KG_CURRENTS_KEY']) ? null : $this->cached('currents',1800),
             'weather'=>empty($this->keys['KG_DATA_GO_KEY']) ? null : $this->cached('weather',1800),
             'shows'=>$this->cached('shows',21600)];
     }
@@ -26,13 +27,14 @@ final class LiveFeed
         $key = "live.$part";
         $row = $this->db->one('SELECT config_value FROM kg_app_config WHERE config_key=?',[$key]);
         $old = json_decode($row['config_value']??'{}',true);
+        if ($part === 'currents' && ($old['fetchedAt']??0) < time()-3600) $old['value'] = null;
         if (($old['until']??0)>time()) return $old['value'];
         if (!$this->db->one('SELECT GET_LOCK(?,0) l',[$key])['l']) return $old['value']??null;
         try {
             try { $fresh = $this->$part(); } catch (\Throwable) { $fresh = null; }
             $value = $fresh ?: ($old['value']??null);
             $this->db->run("REPLACE INTO kg_app_config(config_key,config_value,policy_version) VALUES(?,?,'live')",
-                [$key,json_encode(['until'=>time()+($fresh?$ttl:60),'value'=>$value],JSON_UNESCAPED_UNICODE)]);
+                [$key,json_encode(['until'=>time()+($fresh?$ttl:($part === 'currents' ? $ttl : 60)),'value'=>$value,'fetchedAt'=>$fresh ? time() : ($old['fetchedAt']??0)],JSON_UNESCAPED_UNICODE)]);
             return $value;
         } finally {
             $this->db->one('SELECT RELEASE_LOCK(?)',[$key]);
@@ -70,6 +72,32 @@ final class LiveFeed
         return array_slice($out,0,10);
     }
 
+    private function currents(): array
+    {
+        $out = [];
+        foreach ([null, 'arts_culture_entertainment'] as $category) {
+            $params = ['language'=>'ko', 'page_size'=>20];
+            if ($category !== null) $params['category'] = $category;
+            $data = $this->get('https://api.currentsapi.services/v2/latest-news', $params,
+                ['Authorization: Bearer '.$this->keys['KG_CURRENTS_KEY']]);
+            $accepted = 0;
+            foreach ($data['news']??[] as $item) {
+                if (!is_array($item)) continue;
+                $title = trim((string)($item['title']??''));
+                $url = (string)($item['url']??'');
+                $parts = parse_url($url);
+                $at = strtotime((string)($item['published']??''));
+                if ($title === '' || !$at || !filter_var($url,FILTER_VALIDATE_URL) || !is_array($parts)
+                    || ($parts['scheme']??'') !== 'https' || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) continue;
+                $source = preg_replace('/^www\./','',$parts['host']);
+                $out[$url] = ['title'=>$title,'url'=>$url,'source'=>$source,'at'=>gmdate('c',$at)];
+                if (++$accepted >= 10) break;
+            }
+        }
+        usort($out,fn($a,$b)=>$b['at']<=>$a['at']);
+        return array_slice($out,0,20);
+    }
+
     private function weather(): ?array
     {
         $key = rawurldecode($this->keys['KG_DATA_GO_KEY']);
@@ -81,19 +109,19 @@ final class LiveFeed
         $a = $this->get('https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty',
             ['serviceKey'=>$key,'returnType'=>'json','stationName'=>'중구','dataTerm'=>'DAILY','ver'=>'1.3']);
         $pm = $a['response']['body']['items'][0]['pm10Value']??null;
-        if (!is_numeric($pm) || $pm<0) return null;
+        $pm = is_numeric($pm) && $pm >= 0 ? (int) $pm : null;
         [$sky,$text] = match ((int)$v['PTY']) {
             3,7=>['snow','눈'], 2,6=>['snow','비 또는 눈'], 0=>['cloud','강수 없음'], default=>['rain','비']
         };
-        return ['city'=>'서울','temp'=>(float)$v['T1H'],'sky'=>$sky,'text'=>$text,'pm10'=>(int)$pm,
-            'pm10Grade'=>$pm<=30?'좋음':($pm<=80?'보통':($pm<=150?'나쁨':'매우 나쁨'))];
+        return ['city'=>'서울','temp'=>(float)$v['T1H'],'sky'=>$sky,'text'=>$text,'pm10'=>$pm,
+            'pm10Grade'=>$pm === null ? null : ($pm<=30?'좋음':($pm<=80?'보통':($pm<=150?'나쁨':'매우 나쁨')))];
     }
 
     private function shows(): ?array
     {
         $day = new \DateTimeImmutable('monday this week',new \DateTimeZone('Asia/Seoul'));
-        $data = $this->events->feed(['kind'=>'show','from'=>$day->format('Y-m-d'),'to'=>$day->modify('+6 days')->format('Y-m-d')]);
+        $data = $this->events->feed(['from'=>$day->format('Y-m-d'),'to'=>$day->modify('+6 days')->format('Y-m-d')]);
         if (!$data['on'] || $data['sample']) return null;
-        return ['count'=>$data['total'],'items'=>array_map(fn($i)=>['title'=>$i['title'],'place'=>$i['place'],'url'=>'#/events'],array_slice($data['items'],0,4))];
+        return ['count'=>$data['total'],'items'=>array_map(fn($i)=>['title'=>$i['title'],'place'=>$i['place'],'source'=>$i['src'] === 'tour' ? '한국관광공사' : 'KOPIS','url'=>'#/events'],array_slice($data['items'],0,8))];
     }
 }

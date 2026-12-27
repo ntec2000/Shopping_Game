@@ -1,5 +1,5 @@
-/** 까까바톡 파일 P2P 전송 (상대가 접속 중이면 WebRTC, 아니면 서버). 화면 연결은 talk/pages에서. */
-export * from './plan.ts';
-export * from './chunks.ts';
-export * from './transfer.ts';
+/** 통화와 파일 P2P가 함께 쓰는 연결 부분 (설계: docs/P2P-DESIGN.md) */
 export * from './signal.ts';
+export * from './transfer.ts';
+export * from './rtc.ts';
+export * from './call.ts';

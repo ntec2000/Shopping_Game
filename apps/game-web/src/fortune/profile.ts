@@ -1,5 +1,5 @@
 /** 생년월일 입력 (양력/음력·윤달·태어난 시). 이 기기 localStorage에만 저장하고 서버로 보내지 않는다. */
-import { h } from '../ui/dom.ts';
+import { h, tr } from '../ui/dom.ts';
 import { HOURS } from './saju.ts';
 import { kstYmd } from './calc.ts';
 
@@ -54,19 +54,19 @@ export function birthForm(o: { id: string; title: string; button: string; initia
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const yy = +y.value, mm = +m.value, dd = +d.value;
-    if (!yy || !mm || !dd) { err.textContent = '태어난 해·달·날을 모두 골라 주세요'; return; }
+    if (!yy || !mm || !dd) { err.textContent = tr('태어난 해·달·날을 모두 골라 주세요'); return; }
     const hr = +hour.value;
     if (mode === 'solar') {
       const t = new Date(Date.UTC(yy, mm - 1, dd));
-      if (t.getUTCDate() !== dd) { err.textContent = `${mm}월에는 ${dd}일이 없어요`; return; }
+      if (t.getUTCDate() !== dd) { err.textContent = tr(`${mm}월에는 ${dd}일이 없어요`); return; }
       o.onSave({ y: yy, m: mm, d: dd, cal: 'solar', hour: hr }); return;
     }
     try {
       const c = await cal();
-      if (!c.setLunarDate(yy, mm, dd, leap.checked)) { err.textContent = leap.checked ? '그해 그달에는 윤달이 없어요' : '음력에 없는 날짜예요'; return; }
+      if (!c.setLunarDate(yy, mm, dd, leap.checked)) { err.textContent = tr(leap.checked ? '그해 그달에는 윤달이 없어요' : '음력에 없는 날짜예요'); return; }
       const s = c.getSolarCalendar();
       o.onSave({ y: s.year, m: s.month, d: s.day, cal: 'lunar', ly: yy, lm: mm, ld: dd, leap: leap.checked, hour: hr });
-    } catch { err.textContent = '음력 바꾸기를 불러오지 못했어요. 다시 눌러 주세요'; }
+    } catch { err.textContent = tr('음력 바꾸기를 불러오지 못했어요. 다시 눌러 주세요'); }
   });
   return f;
 }

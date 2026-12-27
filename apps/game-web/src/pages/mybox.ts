@@ -3,12 +3,12 @@ import { api, type LiveRound } from '../api/index.ts';
 import type { BidRoom, BidRooms } from '../api/bid-mock.ts';
 import { auctionRecords, isMine, recordSummary } from '../auction/mybox.ts';
 import { trackBidRooms } from '../ui/bid-remind.ts';
-import { fmtNum, fmtPoint, fmtWon, h } from '../ui/dom.ts';
+import { fmtNum, fmtPoint, fmtWon, h, locale } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading } from './common.ts';
 
-const hm = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
-const md = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+const hm = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+const md = new Intl.DateTimeFormat(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
 const left = (ms: number) => ms <= 0 ? '마감' : ms < 60_000 ? `${Math.ceil(ms / 1000)}초 남음` : `${Math.floor(ms / 60_000)}분 남음`;
 
 export function myboxPage(): Page {
@@ -28,7 +28,7 @@ export function myboxPage(): Page {
   function bidSection(d: BidRooms | null) {
     const head = h('div', { class: 'sheet__head' }, h('h2', { id: 'mb-bid' }, '관심 경매'), h('a', { class: 'link', href: '#/bid' }, '입찰하러 가기'));
     const box = h('section', { class: 'sheet', 'aria-labelledby': 'mb-bid' }, head);
-    if (!d) { box.append(h('p', { class: 'muted' }, '실시간 입찰은 곧 열려요.')); return box; }
+    if (!d) { box.append(h('p', { class: 'muted' }, '실시간 입찰은 업데이트 중이에요.')); return box; }
     const mine = d.rooms.filter(isMine), now = Date.parse(d.now);
     if (!mine.length) { box.append(h('p', { class: 'muted' }, '입찰 화면에서 ♡를 누르면 여기에 모이고, 마감 1분 전과 내 1등이 밀렸을 때 알려 드려요.')); return box; }
     box.append(h('ul', { class: 'mybox__list' }, ...mine.map((r) => bidRow(r, now))));

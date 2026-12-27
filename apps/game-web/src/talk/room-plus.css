@@ -1,0 +1,24 @@
+.room-plus { display: grid; gap: 12px; min-width: 0; color: var(--ink); }
+.room-plus button, .room-plus a, .room-plus input, .room-plus select, .room-plus-card button, .room-plus-card a { min-height: 44px; }
+.room-plus button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.talk-room > header button, .talk-room > header a { min-height: 44px; min-width: 44px; }
+.room-plus input, .room-plus select, .room-plus textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.room-plus img, .room-plus audio, .room-plus-card audio { max-width: 100%; }
+.room-plus label { display: grid; gap: 6px; }
+.room-plus-card { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.room-plus-card p { white-space: pre-wrap; }
+.room-plus-card a, .room-plus a { display: inline-flex; align-items: center; color: var(--purple); }
+.room-plus-card button { white-space: normal; max-width: 100%; }
+.room-plus-emoji, .room-plus-album { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.room-plus-emoji button { padding: 6px; font-size: 1.25rem; }
+.room-plus-big { font-size: 2.5625rem; line-height: 1.4; }
+.room-plus-typing { min-height: 20px; margin: 0; font-size: .75rem; color: var(--ink); overflow-wrap: anywhere; }
+@media (max-width: 360px) { .room-plus-emoji { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.talk-room li .room-plus-card p { margin: 4px 0; padding: 0; border: 0; background: none; color: inherit; }
+.talk-room li .room-plus-card .room-plus-big { font-size: 2.5625rem; }
+
+.talk-tr { margin: 4px 0 0; padding: 8px 12px; border-inline-start: 3px solid #b4cf2c; font-size: .9375rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.duel-row { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
+.meet-card { display: grid; gap: 4px; } .meet-card p { margin: 0; } .talk-log .meet-card b { color: var(--ink); font-size: .9375rem; } .talk-log .meet-card a.btn { color: var(--ink); } .meet-card small { color: var(--ink-2); } .meet-card[data-s=yes] small { color: var(--ink); font-weight: 600; } .meet-card__b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.room-plus-anim { display: block; width: 120px; height: 120px; }
+.sheet.room-plus h2, .sheet.room-plus p, .sheet.talk-world h2, .sheet.talk-world p { margin: 0; }

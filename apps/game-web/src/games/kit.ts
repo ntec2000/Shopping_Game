@@ -1,28 +1,42 @@
 /**
- * 게임 라운지 공통 도구. 게임 30종(고급 10·카지노식 10·보드 10)이 같이 쓴다.
- * - 카드·주사위 그림은 cards-art.ts에서 직접 그린 SVG. 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
+ * 게임 라운지 공통 도구. 고급 10·3D 5·해외 인기 6·카지노식 10·보드 10이 같이 쓴다.
+ * - 카드 그림은 public/cards/(CC0), 화투는 public/hwatu/(CC BY-SA 4.0), 주사위는 cards-art.ts. 체스 규칙만 chess.js(BSD-2-Clause)를 쓴다.
  * - 포인트·할인권과 연결하지 않는다. 기록은 이 기기에만 저장한다.
  * - 카지노식 게임의 '재미 칩'은 이 기기 안의 놀이용 숫자일 뿐, 포인트·현금·경품으로 바꿀 수 없다.
  */
 import { h } from '../ui/dom.ts';
-import { play, type Sfx } from '../ui/sfx.ts';
-import { cardFace } from './cards-art.ts';
+import { play, type GameSfx } from '../ui/sfx-game.ts';
+import { isGameKeyboardTarget, normalizeGameKey } from './keyboard.ts';
+import { canStartSwipe, SwipeInput } from './swipe.ts';
 
-export type Cat = 'adv' | 'casino' | 'board';
+export type Cat = 'open' | 'adv' | '3d' | 'world' | 'casino' | 'board' | 'strat' | 'mini';
 export interface GameCtx {
   stage: HTMLElement;
   /** 한 판이 끝났을 때 (점수, 높을수록 좋은지) */
-  end(score: number, text?: string): void;
-  sfx(s: Sfx): void;
+  end(score: number, text?: string, judged?: boolean): void; // judged: 서버가 확인하고 스스로 적립하는 게임
+  sfx(s: GameSfx, n?: number): void;
   /** 정리할 일 등록 (타이머·키 이벤트 등) */
   onDispose(f: () => void): void;
 }
-export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; run(c: GameCtx): void }
+export interface GameDef { id: string; cat: Cat; name: string; desc: string; art: string; unit: string; better: 'high' | 'low'; credit?: string; /** 재미로만 하는 게임: 포인트를 주지 않고 오늘의 포인트 표시도 없다 */ fun?: true; /** 목록에 보일 실제 게임 화면 */ thumb?: string; /** 공개 게임의 갈래 */ tag?: string; run(c: GameCtx): void }
 
 export const rand = (n: number) => Math.floor(Math.random() * n);
 export const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
 export const btn = (text: string, cls = 'btn', on?: () => void) => { const b = h('button', { class: cls, type: 'button' }, text); if (on) b.addEventListener('click', on); return b; };
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const delays = new WeakMap<GameCtx, { active: boolean; timers: Set<number> }>();
+/** 한 판의 대기는 한 묶음으로 관리해 나가기·다시 하기 때 모두 취소한다. */
+export function later(c: GameCtx, run: () => void, ms: number) {
+  let group = delays.get(c);
+  if (!group) {
+    group = { active: true, timers: new Set() }; delays.set(c, group);
+    const own = group;
+    c.onDispose(() => { own.active = false; own.timers.forEach(clearTimeout); own.timers.clear(); });
+  }
+  if (!group.active) return;
+  const own = group, id = window.setTimeout(() => { own.timers.delete(id); if (own.active) run(); }, ms);
+  own.timers.add(id);
+}
+export const sleep = (ms: number, c: GameCtx) => new Promise<void>((r) => later(c, r, ms));
 
 /** 선명한 캔버스 (CSS 크기 w×h, 기기 배율 반영) */
 export function canvas(w: number, hgt: number, label: string) {
@@ -35,30 +49,33 @@ export function canvas(w: number, hgt: number, label: string) {
 /** requestAnimationFrame 반복 (dt 초). 화면이 숨으면 멈춘다 */
 export function loop(c: GameCtx, f: (dt: number) => boolean | void) {
   let raf = 0, last = 0, on = true;
-  const fr = (t: number) => { if (!on) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (f(dt) === false) { on = false; return; } raf = requestAnimationFrame(fr); };
-  raf = requestAnimationFrame(fr);
-  const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); last = 0; } else if (on) raf = requestAnimationFrame(fr); };
+  const fr = (t: number) => { raf = 0; if (!on || document.hidden) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (f(dt) === false) { on = false; return; } if (on && !document.hidden) raf = requestAnimationFrame(fr); };
+  const vis = () => { cancelAnimationFrame(raf); raf = 0; last = 0; if (on && !document.hidden) raf = requestAnimationFrame(fr); };
+  vis();
   document.addEventListener('visibilitychange', vis);
   c.onDispose(() => { on = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); });
 }
 /** 방향 입력: 키보드 화살표·WASD + 화면 밀기 + 버튼 패드 */
 export function dirs(c: GameCtx, el: HTMLElement, on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void) {
   const K: Record<string, 'up' | 'down' | 'left' | 'right' | 'act'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'act' };
-  const key = (e: KeyboardEvent) => { const d = K[e.key]; if (d) { e.preventDefault(); on(d); } };
+  const key = (e: KeyboardEvent) => { if (!isGameKeyboardTarget(e.target)) return; const d = K[normalizeGameKey(e.key)]; if (d) { e.preventDefault(); on(d); } };
   window.addEventListener('keydown', key);
-  let sx = 0, sy = 0;
-  el.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
-  el.addEventListener('pointerup', (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { on('act'); return; } on(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); });
+  const swipe = new SwipeInput();
+  el.addEventListener('pointerdown', (e) => { if (canStartSwipe(e)) swipe.down(e.pointerId, e.clientX, e.clientY); });
+  el.addEventListener('pointercancel', (e) => swipe.cancel(e.pointerId));
+  el.addEventListener('pointerleave', (e) => swipe.cancel(e.pointerId));
+  el.addEventListener('pointerup', (e) => { const direction = swipe.up(e.pointerId, e.clientX, e.clientY); if (direction) on(direction); });
   el.style.touchAction = 'none';
   c.onDispose(() => window.removeEventListener('keydown', key));
 }
 export function pad(on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void, act = '') {
-  const b = (d: 'up' | 'down' | 'left' | 'right' | 'act', t: string, label: string) => { const x = h('button', { class: `gx-pad__${d}`, type: 'button', 'aria-label': label }, t); x.addEventListener('pointerdown', (e) => { e.preventDefault(); on(d); }); return x; };
+  const b = (d: 'up' | 'down' | 'left' | 'right' | 'act', t: string, label: string) => { const x = h('button', { class: `gx-pad__${d}`, type: 'button', 'aria-label': label }, t); x.addEventListener('click', () => on(d)); return x; };
   return h('div', { class: 'gx-pad' }, b('left', '◀', '왼쪽'), b('up', '▲', '위'), b('down', '▼', '아래'), b('right', '▶', '오른쪽'), act ? b('act', act, act) : null);
 }
 
 /** 최고 기록 */
-export const best = (id: string) => Number(localStorage.getItem(`kkb-gx-${id}`) || 0);
+import { readGameNumber } from './storage.ts';
+export const best = (id: string) => readGameNumber(() => localStorage.getItem(`kkb-gx-${id}`), 0);
 export function saveBest(g: GameDef, v: number) {
   const b = best(g.id), better = !b || (g.better === 'low' ? v < b : v > b);
   if (better) { try { localStorage.setItem(`kkb-gx-${g.id}`, String(v)); } catch { /* 무시 */ } }
@@ -67,7 +84,7 @@ export function saveBest(g: GameDef, v: number) {
 
 /* ── 재미 칩 (카지노식 게임 공용, 놀이용) ── */
 const CHIP = 'kkb-fun-chips';
-export const chips = () => { const v = Number(localStorage.getItem(CHIP)); return Number.isFinite(v) && localStorage.getItem(CHIP) !== null ? v : 1000; };
+export const chips = () => readGameNumber(() => localStorage.getItem(CHIP), 1000);
 export function setChips(v: number) { try { localStorage.setItem(CHIP, String(Math.max(0, Math.round(v)))); } catch { /* 무시 */ } document.dispatchEvent(new Event('kkb-chips')); }
 /** 칩 표시 + 걸 칩 고르기. 칩이 없으면 무료로 다시 채운다 (놀이용이라) */
 export function betBar(c: GameCtx, opts: number[] = [10, 50, 100]) {
@@ -91,11 +108,13 @@ export const SUITS = ['♠', '♥', '♦', '♣'] as const;
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
 export interface Card { r: number; s: number } // r 0..12 (A..K), s 0..3
 export const deck = (n = 1) => shuffle(Array.from({ length: 52 * n }, (_, i) => ({ r: i % 13, s: Math.floor(i / 13) % 4 })));
+/** 카드 그림 (Adrian Kennard 트럼프 카드, CC0 — public/cards/) */
+export const cardSrc = (cd: Card) => `cards/${'SHDC'[cd.s]}${RANKS[cd.r]}.svg`;
 export function cardEl(cd: Card | null, small = false) {
   if (!cd) return h('span', { class: `gx-card is-back${small ? ' is-sm' : ''}`, 'aria-label': '뒤집힌 카드' });
   const red = cd.s === 1 || cd.s === 2;
   const el = h('span', { class: `gx-card is-face${red ? ' is-red' : ''}${small ? ' is-sm' : ''}`, role: 'img', 'aria-label': `${['스페이드', '하트', '다이아', '클로버'][cd.s]} ${RANKS[cd.r]}` });
-  el.append(cardFace(cd.r, cd.s));
+  el.append(h('img', { src: cardSrc(cd), alt: '', width: '120', height: '168', decoding: 'async', draggable: 'false' }));
   return el;
 }
 export const note = (t: string) => h('p', { class: 'lx-fine gx-note' }, t);

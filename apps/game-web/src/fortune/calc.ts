@@ -102,7 +102,7 @@ const FOODS: Record<El, Food[]> = {
 export function todayCommon(now: Date) {
   const [y, m, d] = kstYmd(now);
   const p = dayPillar(y, m, d), info = EL_INFO[p.el];
-  return { pillar: p.name, el: p.el, line: `오늘은 ${p.name}일, ${info.name}(${p.el})의 기운이 도는 날이에요. ${info.word}을 살리면 하루가 가벼워져요.` };
+  return { pillar: p.name, el: p.el, line: `오늘은 ${p.name}일, ${info.name}의 기운이 도는 날이에요. ${info.word}을 살리면 하루가 가벼워져요.` };
 }
 export function kstYmd(now: Date): [number, number, number] {
   const k = new Date(now.getTime() + 9 * 3600_000);

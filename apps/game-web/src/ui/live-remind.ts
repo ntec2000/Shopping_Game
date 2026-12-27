@@ -1,3 +1,4 @@
+import { gate } from './access-gate.ts';
 import { play } from './sfx.ts';
 import { fmtNum, fmtWon, h, toast } from './dom.ts';
 import { api, type LiveRound } from '../api/index.ts';
@@ -25,11 +26,11 @@ function notify(text: string) {
   try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('까까바 실시간 경매', { body: text, icon: './kkakkaba-symbol.svg' }); } catch { /* 일부 브라우저는 페이지 알림 생성 불가 */ }
 }
 
-/** 시작 5분 전 입찰 유도 팝업 (회차마다 한 번, 경매 화면을 보고 있으면 생략) */
+/** 시작 5분 전 입찰 유도 팝업 (회차마다 한 번, 경매·채팅 화면을 보고 있으면 생략) */
 const POP = 'kkb-live-pop';
 async function preStartPopup() {
   const p = 30 * 60_000, now = Date.now(), start = now + (p - (now % p)), left = start - now;
-  if (left > 5 * 60_000 || left < 30_000 || location.hash.startsWith('#/live') || modalOpen()) return;
+  if (left > 5 * 60_000 || left < 30_000 || /^#\/(live|talk|friends|g\/|game|quiz|trivia|yut|memory|shoot|pay|mall\/cart)/.test(location.hash) || modalOpen()) return;
   if (localStorage.getItem(POP) === String(start)) return;
   try { localStorage.setItem(POP, String(start)); } catch { return; }
   let r: LiveRound;
@@ -55,6 +56,7 @@ async function preStartPopup() {
 
 export function startLiveReminders() {
   const check = () => {
+    if (gate.locked) return; // 로그인 전에는 쇼핑 알림·광고를 띄우지 않는다
     void preStartPopup();
     const now = Date.now();
     const list = read().filter((r) => Date.parse(r.startsAt) + 10 * 60_000 > now);

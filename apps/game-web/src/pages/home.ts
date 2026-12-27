@@ -1,22 +1,27 @@
-import type { Overview } from '../perks/rules.ts';
+import { shownNum } from '../ui/shown.ts';
+import { attendToday, type Overview } from '../perks/rules.ts';
 import { homeBanners, maybeShowPopup } from '../market/widgets.ts';
 import { api, type RewardSummary } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtNum, fmtPoint, fmtWon, h, toast, withBusy, set } from '../ui/dom.ts';
+import { shouldShowDailyPopup } from '../ui/daily-popup.ts';
+import { fmtClock, fmtNum, fmtPoint, fmtWon, h, prefersReducedMotion, toast, withBusy, set, tr } from '../ui/dom.ts';
+import { burst } from '../ui/fx.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { everySecond, exTag, loading, retryView, showError } from './common.ts';
-import { GAMES } from './play.ts';
+import { GAMES } from './games-list.ts';
 import { stampBoard, stampDates } from '../ui/stamp.ts';
 import { modalOpen, openModal } from '../ui/modal.ts';
-import { maybeShowNotices } from '../ui/ads.ts';
+import { adFeed, maybeShowNotices } from '../ui/ads.ts';
 import { kstDay } from '../config.ts';
 import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
 import { homeHero } from '../ui/hero.ts';
 import { homeTop } from './home-top.ts';
+import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
+  const faceSlot = h('div', {}), widgets = h('div', {}); if (TALK) void import('../ui/widgets.ts').then((m) => { widgets.append(m.widgetBoard('home')); top.el.querySelector('.k-find')?.after(widgets); }, () => {}); // 첫 화면 무게를 늘리지 않게 나중에
   let stopTick = () => {};
   let s: RewardSummary | null = null;
 
@@ -34,11 +39,10 @@ export function homePage(): Page {
   let lastPoints: number | null = null;
   function wallet(sum: RewardSummary) {
     const a = sum.attendance, per = a.rewards[0] ?? 0;
-    const toCoupon = Math.max(0, 1_000 - sum.points); // 1,000P면 바로 교환 가능
     const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
     const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
     const go = a.todayClaimed
-      ? h('a', { class: 'btn btn--block', href: '#/exchange', role: 'button' }, '할인권으로 교환')
+      ? h('a', { class: 'btn btn--block', href: '#/exchange', role: 'button' }, TALK ? '까까바 앱으로 보내기' : '포인트 쓰기')
       : h('button', { class: 'btn btn--block', type: 'button', 'data-feature': 'attendance' }, `출석하고 ${fmtNum(per)}P 받기`);
     if (!a.todayClaimed) go.addEventListener('click', () => openAttendance(s!));
     return h('section', { class: 'wallet', 'aria-label': '오늘 받을 혜택과 내 포인트' },
@@ -48,23 +52,22 @@ export function homePage(): Page {
         exTag()),
       h('div', { class: 'wallet__mine' },
         h('p', { class: 'wallet__label' }, '내 포인트'), amount,
-        h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`),
-        h('p', { class: 'wallet__sub num' }, toCoupon > 0 ? `할인권까지 ${fmtNum(toCoupon)}P` : '지금 할인권으로 바꿀 수 있어요')),
+        TALK ? null : h('p', { class: 'wallet__sub num' }, `보유 할인권 ${fmtNum(sum.coupons)}장`)),
       go,
       todayBar(sum),
       h('div', { class: 'wallet__actions' },
-        a.todayClaimed ? null : h('a', { class: 'btn btn--line', href: '#/exchange', role: 'button' }, '할인권 교환'),
+        a.todayClaimed ? null : h('a', { class: 'btn btn--line', href: '#/exchange', role: 'button' }, TALK ? '까까바 앱으로 보내기' : '포인트 쓰기'),
         h('a', { class: 'btn btn--line', href: '#/history', role: 'button' }, '적립 내역')));
   }
 
-  /** 오늘 적립 막대: 0 ~ 50,000P (매일 0시에 새로 시작, 모은 포인트는 그대로) */
+  /** 오늘 적립 막대: 0 ~ 하루 한도 (매일 0시에 새로 시작, 모은 포인트는 그대로) */
   function todayBar(sum: RewardSummary) {
     const t = sum.today, k = Math.min(1, t.earned / t.cap);
     const fill = h('i', {}); fill.style.width = `${k * 100}%`;
     return h('div', { class: 'today' },
       h('div', { class: 'today__row num' }, h('span', {}, '오늘 모은 포인트'), h('b', {}, `${fmtNum(t.earned)} / ${fmtNum(t.cap)}P`)),
       h('div', { class: 'today__bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': t.cap, 'aria-valuenow': t.earned, 'aria-label': '오늘 적립 한도' }, fill),
-      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : '하루 최대 50,000P까지 모을 수 있어요 (출석은 별도)'));
+      h('p', { class: 'today__hint' }, k >= 1 ? '오늘 적립을 모두 채웠어요. 내일 0시에 다시 모을 수 있어요' : `하루 최대 ${shownNum('daily.total', 50000)}P까지 모을 수 있어요 (출석은 별도)`));
   }
 
   /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
@@ -80,7 +83,7 @@ export function homePage(): Page {
         h('div', {},
           h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
           h('p', { class: 'feature__name' }, r.item.name),
-          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, `입찰자 ${fmtNum(r.real + r.ai)}명`)),
+          h('div', { class: 'feature__price num' }, live ? h('strong', {}, `지금 ${fmtWon(r.price)}`) : h('strong', {}, clock, ' 후 시작'), h('span', {}, `입찰자 ${fmtNum(r.real + r.ai)}명`, r.ai ? ` · ${tr(`이 가운데 AI ${fmtNum(r.ai)}명`)}` : '')),
           exTag('예시 상품·가격')),
         h('a', { class: 'btn btn--block row__wide', href: '#/live', role: 'button' }, live ? '경매 보러 가기' : r.registered ? '신청 완료 · 경매 보기' : '미리 신청하기'));
     }).catch(() => wrap.replaceChildren());
@@ -91,7 +94,7 @@ export function homePage(): Page {
   function attendanceBoard(sum: RewardSummary, onStamp: () => Promise<number | null>) {
     const a = sum.attendance;
     const filled = a.todayClaimed ? a.streak : a.streak % 7;
-    return stampBoard({ filled, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
+    return stampBoard({ filled, todayDone: a.todayClaimed, today: attendToday(a).base, bonus: a.weekBonus,
       dates: stampDates(a.todayClaimed ? Math.max(0, a.streak - 1) : a.streak % 7), onStamp });
   }
   function openAttendance(sum: RewardSummary) {
@@ -107,14 +110,14 @@ export function homePage(): Page {
     const card = h('div', { class: 'att' },
       h('div', { class: 'att__hero', 'aria-hidden': 'true' }, h('img', { src: './kkakkaba-symbol.svg', alt: '' }), h('span', { class: 'att__coin' }, 'P')),
       h('h2', { class: 'att__t' }, '7일 연속 출석하고 포인트 받기'),
-      h('p', { class: 'att__sub' }, `매일 ${fmtNum(sum.attendance.rewards[0] ?? 0)}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
+      h('p', { class: 'att__sub' }, `오늘 ${fmtNum(attendToday(sum.attendance).base)}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
       board.el, amount);
     const m = openModal(card, { label: '출석 도장', onClose: () => { if (got !== null) render(); } });
     // 도장이 찍히면 금액이 튀어 오른다
     card.querySelector('.u353-go')?.addEventListener('click', () => {
       const t = setInterval(() => {
         if (got === null) return; clearInterval(t);
-        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); void refreshPoints(s!.points);
+        amount.textContent = `+${fmtNum(got)}P`; amount.classList.add('is-on'); if (!prefersReducedMotion()) burst(card, 18); void refreshPoints(s!.points);
         toast(s!.attendance.streak === 7 ? `7일 완성! ${fmtNum(s!.attendance.weekBonus)}P 보너스` : `출석 ${fmtNum(got)}P 받았어요`);
         setTimeout(m.close, 1900);
       }, 120);
@@ -126,7 +129,7 @@ export function homePage(): Page {
     const board = attendanceBoard(sum, async () => { openAttendance(s!); return null; });
     // 하루 한 번 자동 팝업 (출석 전일 때만)
     const day = kstDay(Date.now());
-    if (featureOn('attendance') && !a.todayClaimed && localStorage.getItem('kkb-att-pop') !== day) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
+    if (featureOn('attendance') && !a.todayClaimed && shouldShowDailyPopup(() => localStorage.getItem('kkb-att-pop'), day)) { try { localStorage.setItem('kkb-att-pop', day); } catch { /* 무시 */ } setTimeout(async () => { while (modalOpen()) await new Promise((r) => document.addEventListener('kkb-modal', r, { once: true })); if (/^#?\/?$/.test(location.hash)) openAttendance(s!); }, 400); }
     return h('div', { class: 'row row--stamp', 'data-feature': 'attendance' }, h('div', { class: 'row__wide' }, board.el, h('p', { class: 'row__meta' }, a.periodLabel)));
   }
 
@@ -136,10 +139,10 @@ export function homePage(): Page {
     const meta = h('p', { class: 'row__meta num' }, `오늘 ${t.claimedToday}/${t.dailyLimit}번 받았어요`);
     const paint = () => {
       const left = t.nextClaimAt ? Date.parse(t.nextClaimAt) - Date.now() : 0;
-      if (t.state === 'limit') { btn.disabled = true; btn.textContent = '내일 다시'; return; }
-      if (t.state === 'idle') { btn.disabled = false; btn.textContent = '타이머 시작'; return; }
-      if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', `${Math.ceil(left / 60000)}분 후 받을 수 있어요`); }
-      else { btn.disabled = false; btn.textContent = '받기'; btn.removeAttribute('aria-label'); }
+      if (t.state === 'limit') { btn.disabled = true; btn.textContent = tr('내일 다시'); return; }
+      if (t.state === 'idle') { btn.disabled = false; btn.textContent = tr('타이머 시작'); return; }
+      if (left > 0) { btn.disabled = true; btn.textContent = fmtClock(left); btn.setAttribute('aria-label', tr(`${Math.ceil(left / 60000)}분 후 받을 수 있어요`)); }
+      else { btn.disabled = false; btn.textContent = tr('받기'); btn.removeAttribute('aria-label'); }
     };
     // 선 위에 받은 횟수를 번호로: 1…dailyLimit. 받은 칸은 채우고, 지금 기다리는 칸까지 선이 차오른다
     const fillLine = h('i', { class: 'tm-line__fill' });
@@ -198,31 +201,31 @@ export function homePage(): Page {
   const banners = homeBanners();
   const leftSlot = h('div', { class: 'tl-slot' });
   if (featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
+  const feedAd = adFeed(0); // 게임과 미션 사이 광고 한 칸 (다시 그려도 같은 칸을 쓴다)
   const tickers: (() => void)[] = [];
   function render() {
     if (!s) return;
+    if (TALK) void Promise.all([import('../talk/session.ts'), import('../talk/profile-nudge.ts')]).then(([t, x]) => set(faceSlot, t.client ? x.profileBanner(t.client) : null), () => {}); // 사진이 없으면 프로필 완성 띠
     tickers.length = 0;
     set(el,
-      top.el,
-      wallet(s),
-      hero,
-      banners,
+      ...(TALK ? [top.el, faceSlot, banners, h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auctionRow())] : [top.el, wallet(s), hero, banners]),
       leftSlot,
       api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
-      h('section', { class: 'sheet', 'aria-labelledby': 'games' },
+      TALK ? null : h('section', { class: 'sheet', 'aria-labelledby': 'games' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기', exTag('예시 보상')), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
+      feedAd,
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
-        attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      h('p', { class: 'foot' }, '포인트는 까까바 할인권으로만 교환할 수 있고 현금으로 바꿀 수 없습니다. 하루 적립 한도는 50,000P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. ',
+        attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `,
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 
   async function load() {
-    set(el, loading(4));
-    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, retryView(load)); }
+    if (TALK) set(el, top.el); else set(el, loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, TALK ? top.el : null, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));

@@ -1,7 +1,7 @@
 /**
  * 캘린더: 내 일정 + 단체방 공유 일정. 반복·알림, 그리고 일정이 되면 할 일(경매 열기·모임 출석·예약 메시지 등)을 연결한다.
  * - 내 일정: 계정 데이터 com.kkakkabatalk.calendar (500개까지)
- * - 방 일정: 방 상태 com.kkakkabatalk.event (state_key = 일정 id) → 방 사람 모두의 달력에 보인다
+ * - 방 일정: 방 상태 com.kkakkabatalk.event (state_key = 올린 사람, items 안에 일정 id) → 방 사람 모두의 달력에 보인다
  * - 시각은 기기 시간대 기준(Date의 지역 시각), 저장은 ms.
  */
 import { kitError } from '../kit/errors.ts';

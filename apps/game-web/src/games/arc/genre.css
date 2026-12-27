@@ -1,0 +1,36 @@
+/* 방파제 낚시 대회 · 한 그릇 라면집 · 지도 탐험 퀴즈 */
+.gx-stage:has(> .gr-pot, > .gr-quiz, > .gr-packs) { scroll-margin-top: 72px; } .kd .gx-stage:has(> .gr-pot, > .gr-quiz, > .gr-packs) { scroll-margin-top: 4px; }
+.gr-big { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pm-intro:has(> .gr-book, > .gr-pot) li { line-height: 1.45; word-break: keep-all; }
+/* 낚시 */
+.gr-sea.ark-cv { max-width: min(380px, 50dvh); cursor: pointer; }
+.gr-book { width: 100%; padding: 14px; border-radius: var(--r-card, 20px); background: var(--surface-2); box-sizing: border-box; } .gr-book__n { margin: 0 0 8px; font-weight: 700; color: var(--ink); }
+.pm-intro .gr-book ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 6px; } .pm-intro .gr-book li { display: grid; justify-items: center; padding: 0; } .gr-book small { font-size: .8125rem; line-height: 1.25; color: var(--ink-2); text-align: center; }
+.gr-fish { width: 100%; height: auto; }
+/* 라면집 */
+.gr-pot { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+@media (max-height: 820px) { .gr-pot { max-width: 262px; } .gx-stage > .gr-pot { margin-block: -4px; } .gr-in { min-height: 64px; } }
+.gr-order { display: flex; align-items: center; gap: 12px; } .gr-order img { flex: none; }
+.gr-say { position: relative; flex: 1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--surface-2); list-style: none; color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.5; min-height: 46px; align-content: center; }
+.gr-say::before { content: ''; position: absolute; left: -7px; top: 50%; width: 14px; height: 14px; background: inherit; transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+.gr-gauge { position: relative; margin: 0; text-align: center; font-size: 1.25rem; font-weight: 700; color: var(--ink); } .gr-gauge::after { content: ''; position: absolute; left: 25%; right: 25%; bottom: -4px; height: 4px; border-radius: 2px; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+.gr-tools { display: grid; gap: 10px; } .gr-two { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; } .gr-two .btn { padding-inline: 8px; }
+.gr-tools .ark-tip { line-height: 1.5; word-break: keep-all; text-wrap: balance; }
+.gr-shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .gr-in { position: relative; font: inherit; color: var(--ink); min-height: 72px; } .gr-item { width: 40px; height: 40px; } .gr-in.is-in { background: var(--lime-wash); box-shadow: inset 0 0 0 2px var(--ink); }
+.gr-count { position: absolute; right: 6px; top: 5px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--deep); color: white; font-size: .8125rem; line-height: 20px; } .gr-count:empty { display: none; }
+.gr-card { padding: 14px 16px; border-radius: var(--r-card, 20px); background: var(--surface-2); } .gr-card__t { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; color: var(--ink); word-break: keep-all; } .gr-card__t b { font-size: 1.5rem; }
+.gr-card ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .gr-card li { display: grid; grid-template-columns: 36px 1fr 28px; align-items: center; gap: 8px; font-size: .875rem; color: var(--ink); } .gr-card li b { text-align: right; }
+.gr-bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .gr-bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transform-origin: 0 50%; }
+/* 지도 퀴즈 */
+.gr-packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .gr-packs > p { grid-column: 1 / -1; } .gr-lead { margin: 4px 0; font-size: 1.125rem; font-weight: 700; color: var(--ink); }
+.gr-pack { display: grid; align-content: end; justify-items: start; gap: 2px; min-height: 104px; padding: 14px; border: 0; border-radius: var(--r-card, 20px); background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; } .gr-pack.is-map { min-height: 144px; background: var(--lime); color: var(--on-lime); }
+.gr-pack b { font-size: 1.375rem; } .gr-pack span { font-size: .875rem; } .gr-pack small { font-size: .8125rem; margin-top: 4px; } .gr-pack:active, .gr-opt:active { transform: scale(.98); }
+.gr-quiz, .gr-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .gr-q { margin: 0; font-size: 1.125rem; line-height: 1.4; color: var(--ink); word-break: keep-all; text-wrap: balance; } .gr-q:focus { outline: none; }
+.gr-map { overflow: auto hidden; overscroll-behavior-x: contain; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); cursor: crosshair; } .gr-map svg { display: block; margin-inline: auto; } .gr-map.is-korea svg { width: 100%; max-height: 52dvh; } .gr-map.is-world svg { height: min(320px, 44dvh); width: auto; }
+.gr-map:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.gr-land { fill: var(--lime); stroke: var(--deep); stroke-width: 1.6; stroke-linejoin: round; } .gr-near { fill: var(--line); } .is-korea .gr-land { stroke-width: 2.4; }
+.gr-pin path { stroke: var(--deep); stroke-width: 1.6; } .gr-pin circle { fill: white; } .is-mine path { fill: white; } .is-mine circle, .is-goal path { fill: var(--deep); } .gr-line { stroke: var(--deep); stroke-width: 5; stroke-dasharray: 2 14; stroke-linecap: round; fill: none; }
+.gr-opts { display: grid; gap: 8px; } .gr-opt { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border: 0; border-radius: var(--r-ctl, 14px); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-weight: 600; text-align: left; word-break: keep-all; }
+.gr-no { flex: none; width: 30px; height: 30px; border-radius: 15px; box-shadow: inset 0 0 0 2px var(--line); text-align: center; line-height: 30px; } .gr-opt[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); } .gr-opt[aria-pressed=true] .gr-no { background: var(--deep); color: white; box-shadow: none; }
+.gr-opt:disabled { opacity: 1; } .gr-opt.is-right { background: var(--lime); color: var(--on-lime); box-shadow: none; } .gr-opt.is-wrong { box-shadow: inset 0 0 0 2px var(--ink); } .gr-opt.is-pick.is-wrong span { text-decoration: line-through; }
+.gr-why { display: grid; gap: 2px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); color: var(--ink); line-height: 1.45; word-break: keep-all; }

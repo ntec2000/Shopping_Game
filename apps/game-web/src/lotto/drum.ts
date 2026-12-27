@@ -3,6 +3,7 @@
  * 투명한 둥근 통 안에서 번호 공이 바람에 날려 계속 구르고, 하나씩 아래 관으로 빠져나온다.
  * 번호는 밖에서 정해 넘긴다(뽑기 규칙은 lotto.ts·stats.ts). 이 파일은 보여 주기만 한다.
  */
+import { APP_FONT } from '../ui/font.ts';
 import { play } from '../ui/sfx.ts';
 import { prefersReducedMotion } from '../ui/dom.ts';
 
@@ -21,7 +22,7 @@ function sprite(n: number, r: number, dpr: number) {
   grd.addColorStop(0, '#fff'); grd.addColorStop(.25, base); grd.addColorStop(1, shade(base, -.45));
   g.fillStyle = grd; g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.arc(r, r, r * .55, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#111'; g.font = `900 ${Math.round(r * .78)}px Pretendard Variable, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#111'; g.font = `800 ${Math.round(r * .78)}px ${APP_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(String(n), r, r + r * .05);
   sprites.set(key, c);
   return c;
@@ -31,7 +32,22 @@ function shade(hex: string, k: number) {
   return `rgb(${f(v >> 16)},${f((v >> 8) & 255)},${f(v & 255)})`;
 }
 
-export interface Drum { spin(on: boolean): void; draw(nums: number[], onEach?: (n: number, i: number) => void, gapMs?: number): Promise<void>; reset(): void; dispose(): void }
+const CALM_KEY = 'kkb-lotto-calm';
+let calm = (() => { try { return localStorage.getItem(CALM_KEY) === '1'; } catch { return false; } })();
+/** '움직임 끄기'를 누른 기기에서만 공을 멈춘다. 기기의 '애니메이션 줄이기'는 멈추지 않고 천천히 돌린다(추첨은 사람이 누른 동작이라) */
+export const drumCalm = () => calm;
+export function setDrumCalm(on: boolean) { calm = on; try { if (on) localStorage.setItem(CALM_KEY, '1'); else localStorage.removeItem(CALM_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ } }
+export interface Drum { spin(on: boolean): void; draw(nums: number[], onEach?: (n: number, i: number) => void, gapMs?: number): Promise<void>; /** 남은 공을 기다리지 않고 바로 보여 준다 */ skip(): void; reset(): void; dispose(): void }
+
+/** 공 사이의 쉬는 시간. 건너뛰면 기다리던 것과 남은 것이 모두 바로 끝난다 */
+export function hurryUp() {
+  let on = false, wake: (() => void) | null = null;
+  return {
+    get on() { return on; }, start() { on = false; },
+    now() { on = true; wake?.(); },
+    wait: (ms: number) => on ? Promise.resolve() : new Promise<void>((res) => { const id = setTimeout(done, ms); function done() { clearTimeout(id); wake = null; res(); } wake = done; }),
+  };
+}
 
 /** mini: 홈 카드용 (공 18개, 소리 없음, 관 없음) */
 export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = {}): Drum {
@@ -40,9 +56,11 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
   canvas.width = W * dpr; canvas.height = H * dpr;
   const g = canvas.getContext('2d')!; g.scale(dpr, dpr);
   const cx = W / 2, cy = opt.mini ? 92 : 165, R = opt.mini ? 78 : 140, r = opt.mini ? 9 : 14;
-  const reduce = prefersReducedMotion();
+  const gentle = prefersReducedMotion();
   let balls: Ball[] = [], spinning = !!opt.mini, raf = 0, last = 0, visible = true, wind = 0, alive = true;
   let flying: Ball | null = null, flyT = 0, flyDone: (() => void) | null = null;
+
+  const rest = hurryUp();
 
   function fill() {
     const nums = opt.mini ? [3, 7, 11, 14, 19, 22, 24, 27, 31, 33, 36, 38, 41, 42, 44, 5, 16, 29] : Array.from({ length: 45 }, (_, i) => i + 1);
@@ -108,14 +126,15 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
     raf = 0;
     if (!alive) return;
     const dt = Math.min(0.033, last ? (t - last) / 1000 : 0.016); last = t;
-    if (!reduce) { step(dt / 2); step(dt / 2); }
+    if (!calm) { if (gentle) step(dt / 2); else { step(dt / 2); step(dt / 2); } }
     if (flying) { // 공이 관을 따라 내려간다
       flyT += dt / 0.7; const k = Math.min(1, flyT), e = k * k;
       flying.x = cx; flying.y = cy + R * .7 + e * (R * .3 + 42); flying.a += dt * 8;
       if (k >= 1) { flying = null; const f = flyDone; flyDone = null; f?.(); }
     }
     paint();
-    if (visible && (spinning || flying || balls.some((b) => Math.abs(b.vy) > 5))) raf = requestAnimationFrame(frame);
+    // 뽑는 중 화면 밖으로 스크롤해도 공 이동 완료와 다음 번호 표시가 멈추지 않는다.
+    if (flying || (visible && (spinning || balls.some((b) => Math.abs(b.vy) > 5)))) raf = requestAnimationFrame(frame);
     else last = 0;
   }
   const kick = () => { if (!raf && alive) raf = requestAnimationFrame(frame); };
@@ -126,19 +145,28 @@ export function createDrum(canvas: HTMLCanvasElement, opt: { mini?: boolean } = 
   return {
     spin(on) { spinning = on; if (on && !opt.mini) play('whoosh'); kick(); },
     async draw(nums, onEach, gapMs = 1100) {
-      spinning = true; kick();
+      spinning = true; rest.start(); kick();
       if (!opt.mini) play('whoosh');
       for (let i = 0; i < nums.length && alive; i++) {
-        await new Promise((res) => setTimeout(res, reduce ? 150 : gapMs));
+        await rest.wait(calm ? 150 : gapMs);
         const n = nums[i]!, idx = balls.findIndex((b) => b.n === n);
         const b = idx >= 0 ? balls.splice(idx, 1)[0]! : { n, x: cx, y: cy, vx: 0, vy: 0, a: 0 };
         flying = b; flyT = 0; kick();
-        await new Promise<void>((res) => { flyDone = res; if (reduce) { flying = null; flyDone = null; res(); } });
-        play('popup'); onEach?.(n, i);
+        await new Promise<void>((res) => {
+          let finished = false;
+          const finish = () => { if (finished) return; finished = true; clearTimeout(fallback); flying = null; flyDone = null; res(); };
+          const fallback = setTimeout(finish, 1200);
+          flyDone = finish;
+          if (calm || rest.on || !alive) finish();
+        });
+        if (!alive) break;
+        if (!rest.on) play('popup');
+        onEach?.(n, i);
       }
       spinning = false; kick();
     },
+    skip() { rest.now(); flyDone?.(); },
     reset() { fill(); flying = null; kick(); },
-    dispose() { alive = false; io.disconnect(); if (raf) cancelAnimationFrame(raf); },
+    dispose() { alive = false; io.disconnect(); if (raf) cancelAnimationFrame(raf); flyDone?.(); },
   };
 }

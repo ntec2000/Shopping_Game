@@ -2,8 +2,9 @@
  * 고급 게임 10종 — 오래 붙잡고 할 수 있는 게임(단계·기록·점점 빨라짐). 모두 직접 만든 코드.
  * 블록 낙하·꼬리 뱀·벽돌 깨기·지뢰 찾기·스도쿠·날갯짓 비행·우주 방어·보석 맞추기·점프 러너·색 채우기.
  */
-import { h } from '../ui/dom.ts';
-import { btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
+import { APP_FONT } from '../ui/font.ts';
+import { h, tr } from '../ui/dom.ts';
+import { later, btn, canvas, dirs, loop, loungeReward, pad, rand, shuffle, type GameCtx, type GameDef } from './kit.ts';
 
 const G = (id: string, name: string, desc: string, art: string, unit: string, better: 'high' | 'low', run: (c: GameCtx) => void): GameDef => ({ id, cat: 'adv', name, desc, art, unit, better, run });
 const hud = () => { const el = h('div', { class: 'gx-hud num' }); return { el, set: (...kv: [string, string | number][]) => el.replaceChildren(...kv.map(([k, v]) => h('span', {}, k, ' ', h('b', {}, String(v))))) }; };
@@ -57,7 +58,7 @@ const snake = G('snake', '꼬리 뱀', '먹이를 먹을수록 길어지고 빨�
     g.fillStyle = BG; g.fillRect(0, 0, N * S, N * S);
     g.fillStyle = '#ff5f55'; g.beginPath(); g.arc(food[0]! * S + S / 2, food[1]! * S + S / 2, S / 2.4, 0, 7); g.fill();
     body.forEach(([x, y], i) => { g.fillStyle = i ? '#a9c43a' : LIME; g.beginPath(); g.roundRect(x! * S + 1, y! * S + 1, S - 2, S - 2, 5); g.fill(); });
-    if (!go) { g.fillStyle = '#fff'; g.font = '800 16px sans-serif'; g.textAlign = 'center'; g.fillText('방향을 누르면 시작', N * S / 2, N * S / 2 + 50); }
+    if (!go) { g.fillStyle = '#fff'; g.font = `800 16px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('방향을 누르면 시작', N * S / 2, N * S / 2 + 50); }
     hd.set(['먹이', score], ['길이', body.length]);
   });
   c.stage.replaceChildren(hd.el, cv, pad(turn));
@@ -98,13 +99,13 @@ const mines = G('mines', '지뢰 찾기', '숫자를 보고 지뢰를 피해 칸
     shuffle(Array.from({ length: N * N }, (_, i) => i).filter((i) => !ban.has(i))).slice(0, M).forEach((i) => (grid[i]!.m = true)); grid.forEach((g2, i) => (g2.n = nb(i).filter((j) => grid[j]!.m).length)); };
   const open = (i: number) => { const s = grid[i]!; if (s.o || s.f) return; s.o = true; opened++; if (!s.n && !s.m) nb(i).forEach(open); };
   const paint = () => box.replaceChildren(...Array.from({ length: N * N }, (_, i) => { const s = grid[i];
-    const b = h('button', { type: 'button', class: `gx-mc${s?.o ? ' is-o' : ''}${s?.o && s.m ? ' is-boom' : ''}`, 'data-n': s?.o ? String(s.n) : '' }, s?.f ? '🚩' : s?.o ? (s.m ? '💣' : s.n || '') : '');
+    const b = h('button', { type: 'button', class: `gx-mc${s?.o ? ' is-o' : ''}${s?.o && s.m ? ' is-boom' : ''}`, 'data-n': s?.o ? String(s.n) : '', 'aria-label': `${Math.floor(i / N) + 1}줄 ${i % N + 1}칸, ${s?.f ? '깃발' : s?.o ? (s.m ? '지뢰' : `주변 지뢰 ${s.n}개`) : '닫힘'}` }, s?.f ? '🚩' : s?.o ? (s.m ? '💣' : s.n || '') : '');
     b.addEventListener('click', () => { if (done) return; if (first) { init(i); first = false; t0 = performance.now(); }
       const s2 = grid[i]!; if (flag) { if (!s2.o) { s2.f = !s2.f; c.sfx('tap'); } paint(); return; }
-      if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); setTimeout(() => c.end(0, '지뢰를 밟았어요'), 900); return; }
+      if (s2.f) return; if (s2.m) { grid.forEach((x) => { if (x.m) x.o = true; }); done = true; c.sfx('boom'); paint(); later(c, () => c.end(0, '지뢰를 밟았어요'), 900); return; }
       open(i); c.sfx('flip'); paint(); if (opened === N * N - M) { done = true; c.end(Math.round((performance.now() - t0) / 100) / 10); } });
     return b; }));
-  const fb = btn('🚩 깃발 꽂기: 꺼짐', 'btn btn--line btn--block', () => { flag = !flag; fb.textContent = `🚩 깃발 꽂기: ${flag ? '켜짐' : '꺼짐'}`; fb.setAttribute('aria-pressed', String(flag)); });
+  const fb = btn('🚩 깃발 꽂기: 꺼짐', 'btn btn--line btn--block', () => { flag = !flag; fb.textContent = tr(`🚩 깃발 꽂기: ${flag ? '켜짐' : '꺼짐'}`); fb.setAttribute('aria-pressed', String(flag)); });
   hd.set(['지뢰', M], ['판', `${N}×${N}`]); paint(); c.stage.replaceChildren(hd.el, box, fb);
 });
 
@@ -126,7 +127,7 @@ const sudoku = G('sudoku', '스도쿠', '가로·세로·3×3에 1~9를 한 번�
   let holes = 0; for (const i of shuffle(Array.from({ length: 81 }, (_, i) => i))) { if (holes >= 42) break; const v = cur[i]!; cur[i] = 0; if (sudokuCount(cur) === 1) { given[i] = false; holes++; } else cur[i] = v; }
   let sel = -1, mistakes = 0; const hd = hud(), box = h('div', { class: 'gx-sdk' });
   const paint = () => { hd.set(['실수', `${mistakes}/3`], ['남은 칸', cur.filter((v) => !v).length]);
-    box.replaceChildren(...cur.map((v, i) => { const b = h('button', { type: 'button', class: `gx-sc${given[i] ? ' is-g' : ''}${i === sel ? ' is-sel' : ''}${sel >= 0 && v && v === cur[sel] ? ' is-same' : ''}`, 'data-r': String(Math.floor(i / 9)), 'data-c': String(i % 9) }, v || '');
+    box.replaceChildren(...cur.map((v, i) => { const b = h('button', { type: 'button', class: `gx-sc${given[i] ? ' is-g' : ''}${i === sel ? ' is-sel' : ''}${sel >= 0 && v && v === cur[sel] ? ' is-same' : ''}`, 'data-r': String(Math.floor(i / 9)), 'data-c': String(i % 9), 'aria-label': `${Math.floor(i / 9) + 1}줄 ${i % 9 + 1}칸, ${v || '빈칸'}` }, v || '');
       b.addEventListener('click', () => { sel = i; c.sfx('tap'); paint(); }); return b; })); };
   const put = (v: number) => { if (sel < 0 || given[sel]) return; if (sol[sel] === v) { cur[sel] = v; given[sel] = true; c.sfx('correct'); if (cur.every((x, i) => x === sol[i])) { c.end(Math.round((performance.now() - t0) / 1000)); return; } }
     else { mistakes++; c.sfx('wrong'); if (mistakes >= 3) { c.end(0, '실수 3번이에요'); return; } } paint(); };
@@ -148,7 +149,7 @@ const flyer = G('flyer', '날갯짓 비행', '눌러서 날아올라 기둥 사�
     while (pipes[0] && pipes[0].x < -60) pipes.shift();
     if (y > H - 42 || y < 0) over = true;
     g.save(); g.translate(70, y); g.rotate(Math.max(-.5, Math.min(1.2, v / 500))); g.fillStyle = '#f8c630'; g.beginPath(); g.ellipse(0, 0, 16, 12, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(6, -4, 4, 0, 7); g.fill(); g.fillStyle = '#ff9f43'; g.beginPath(); g.moveTo(14, 0); g.lineTo(24, 3); g.lineTo(14, 6); g.fill(); g.restore();
-    if (!started) { g.fillStyle = '#fff'; g.font = '800 18px sans-serif'; g.textAlign = 'center'; g.fillText('화면을 눌러 시작', W / 2, H / 2 + 60); }
+    if (!started) { g.fillStyle = '#fff'; g.font = `800 18px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('화면을 눌러 시작', W / 2, H / 2 + 60); }
     hd.set(['점수', score]);
     if (over) { c.sfx('boom'); c.end(score); return false; }
   });
@@ -190,8 +191,8 @@ const gems = G('gems', '보석 맞추기', '이웃 보석을 바꿔 3개 이상 
   while (runs().size) b = b.map(() => rand(6));
   const paint = () => box.replaceChildren(...b.map((v, i) => { const e = h('button', { type: 'button', class: `gx-gem${i === sel ? ' is-sel' : ''}`, 'aria-label': `보석 ${i + 1}` }, h('i', {})); (e.firstChild as HTMLElement).style.background = v >= 0 ? GEM[v]! : 'transparent';
     e.addEventListener('click', () => tap(i)); return e; }));
-  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise((r) => setTimeout(r, 180));
-      for (let x = 0; x < N; x++) { const col = [] as number[]; for (let y = N - 1; y >= 0; y--) if (b[y * N + x]! >= 0) col.push(b[y * N + x]!); for (let y = N - 1, k = 0; y >= 0; y--, k++) b[y * N + x] = col[k] ?? rand(6); } paint(); await new Promise((r) => setTimeout(r, 140)); } busy = false; };
+  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise<void>((r) => later(c, r, 180));
+      for (let x = 0; x < N; x++) { const col = [] as number[]; for (let y = N - 1; y >= 0; y--) if (b[y * N + x]! >= 0) col.push(b[y * N + x]!); for (let y = N - 1, k = 0; y >= 0; y--, k++) b[y * N + x] = col[k] ?? rand(6); } paint(); await new Promise<void>((r) => later(c, r, 140)); } busy = false; };
   const tap = (i: number) => { if (busy || left <= 0) return; if (sel < 0) { sel = i; c.sfx('tap'); paint(); return; }
     const a = sel; sel = -1; const adj = Math.abs(a - i) === N || (Math.abs(a - i) === 1 && Math.floor(a / N) === Math.floor(i / N));
     if (!adj) { sel = i; paint(); return; } [b[a], b[i]] = [b[i]!, b[a]!];
@@ -207,7 +208,7 @@ const runner = G('runner', '점프 러너', '눌러서 장애물을 뛰어넘어
   const jump = () => { go = true; if (y >= GY - 1) { v = -470; c.sfx('flip'); } };
   cv.addEventListener('pointerdown', jump); dirs(c, h('div'), (d) => { if (d === 'act' || d === 'up') jump(); });
   loop(c, (dt) => {
-    if (over) return false; if (!go) { g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = LIME; g.beginPath(); g.roundRect(46, GY - 30, 28, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = '800 16px sans-serif'; g.textAlign = 'center'; g.fillText('점프를 누르면 시작', W / 2, H / 2); return; } speed += dt * 6; dist += speed * dt / 10; v += 1300 * dt; y = Math.min(GY, y + v * dt); t += dt;
+    if (over) return false; if (!go) { g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = LIME; g.beginPath(); g.roundRect(46, GY - 30, 28, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = `800 16px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('점프를 누르면 시작', W / 2, H / 2); return; } speed += dt * 6; dist += speed * dt / 10; v += 1300 * dt; y = Math.min(GY, y + v * dt); t += dt;
     if (t > .9 + Math.random() * .9) { t = 0; const fly = dist > 150 && !rand(4); obs.push({ x: W + 10, w: 16 + rand(18), h: fly ? 16 : 24 + rand(26), fly }); }
     g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = '#2c2c31'; g.fillRect(0, GY, W, 2);
     for (let i = obs.length - 1; i >= 0; i--) { const o = obs[i]!; o.x -= speed * dt; const oy = o.fly ? GY - 62 : GY - o.h; g.fillStyle = o.fly ? '#ff9f43' : '#ff5f55'; g.fillRect(o.x, oy, o.w, o.h);
@@ -227,7 +228,7 @@ const flood = G('flood', '색 채우기', '왼쪽 위부터 같은 색으로 22�
   const pick = (col: number) => { const from = b[0]!; if (col === from) return; moves++; const st = [0], seen = new Set<number>();
     while (st.length) { const i = st.pop()!; if (seen.has(i) || b[i] !== from) continue; seen.add(i); b[i] = col; const x = i % N; if (x > 0) st.push(i - 1); if (x < N - 1) st.push(i + 1); if (i >= N) st.push(i - N); if (i < N * N - N) st.push(i + N); }
     c.sfx('flip'); paint(); if (b.every((v) => v === b[0])) c.end(moves); else if (moves >= MAX) c.end(0, '횟수를 다 썼어요'); };
-  paint(); c.stage.replaceChildren(hd.el, cv, h('div', { class: 'gx-fcs' }, ...FC.map((col, i) => { const e = btn('', 'gx-fc', () => pick(i)); e.style.background = col; e.setAttribute('aria-label', `${['빨강', '노랑', '초록', '파랑', '보라', '라임'][i]}`); return e; })));
+  paint(); c.stage.replaceChildren(hd.el, cv, h('div', { class: 'gx-fcs' }, ...FC.map((col, i) => { const e = btn('', 'gx-fc', () => pick(i)); e.style.background = col; e.setAttribute('aria-label', tr(`${['빨강', '노랑', '초록', '파랑', '보라', '라임'][i]}`)); return e; })));
 });
 
 export const ADV: GameDef[] = [blocks, snake, breakout, mines, sudoku, flyer, shooter, gems, runner, flood];

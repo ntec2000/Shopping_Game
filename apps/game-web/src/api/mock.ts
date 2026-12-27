@@ -10,7 +10,7 @@ import {
   type ItemKind, type LedgerEntry, type RewardSummary, type RoundView, type VideoItem, type VideoSession,
 } from './types.ts';
 import { addInterval, covered } from './intervals.ts';
-import { pointStats } from './point-stats.ts';
+import { earnedOf, pointStats } from './point-stats.ts';
 import { socialMock, type SocialStore } from './social-mock.ts';
 import { MarketMock } from '../market/mock.ts';
 import catalog from '../../../../data/catalog.json';
@@ -22,13 +22,13 @@ import { liveId as liveIdOf, liveStart, liveView, periodMs, type LiveStored } fr
 import { makeQuestion, memoryLayout, shootSchedule, tierPoints, validHits, SHOOT_MODES, type ShootMode } from './minigames.ts';
 import { comboOf } from './combo.ts';
 import { CROPS, activityDrops, claimDaily, harvest as farmHarvest, newFarm, plant, water, type FarmState } from '../farm/farm.ts';
-import { PRIZES, WEEK_CAP, drawWinners } from '../raffle/raffle.ts';
+import { ordersMock } from './orders-mock.ts';
 import { sampleRows } from '../lotto/stats.ts';
 import { liveFeedSample } from './live-feed-sample.ts';
 import { prizeMock } from './prize-mock.ts';
 import { haggleMock } from './haggle-mock.ts';
 import { bidMock } from './bid-mock.ts';
-import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, StampResult } from './types.ts';
+import type { FarmView, RaffleView, MissionsView, PointsResult, RankingView, InviteView, StampsView, ShopStampCard, StampResult } from './types.ts';
 import { perksMock, type PerkCtx } from '../perks/mock.ts';
 import { MISSIONS, MISSION_BONUS, INVITE_MAX, INVITE_POINTS, STAMP_GOAL, STAMP_POINTS, HEALTH_MIN, HEALTH_POINTS, maskName, mondayOf, pickMissions, validCode } from '../extras/extras.ts';
 import type { AdPointsInfo, JackpotResult, Ad, FunKind, TriviaAnswer, TriviaRun, TriviaReportReason, BadgeStats, CardItem, EasyKind, FlipResult, MemoryGame, MiniStatus, MyStore, QuizAnswer, QuizGame, QuizKind, ShootGame, ShootHit, ShootResult, StoreCatalog } from './types.ts';
@@ -46,6 +46,7 @@ interface StoredRound {
 interface VideoState { intervals: [number, number][] }
 interface Session { id: string; videoId: string; token: string; lastSeq: number; lastAt: number; lastPos: number; lastState: string; ended: boolean }
 interface State {
+  goals?: import('./goals-mock.ts').GoalsMockState;
   ledger: LedgerEntry[]; points: number; coupons: number; couponHolds: Record<string, number>;
   attendance: { lastDay: string | null; streak: number };
   timer: { nextClaimAt: number | null; day: string; claimed: number };
@@ -62,7 +63,7 @@ interface State {
   trivia?: { day: string; runs: number; stats: Record<string, { answered: number; correct: number; best: number }>; cur: { id: string; cat: string; ans: number[]; picks: (number | null)[]; earned: number } | null };
   reports?: string[];
   farm?: FarmState & { actDay?: string; actGiven?: number };
-  raffle?: { days: string[]; draws: Record<string, { seed: string; wins: { rank: number; points: number; id: string }[]; entrants: number }> };
+  raffle?: { days: string[] };
   extras?: { claims: string[]; invite?: string; invited?: number; stamps: Record<string, { stamps: number; rewards: number }> };
   rounds: Record<string, StoredRound>;
   activeRoundId: string | null;
@@ -102,7 +103,7 @@ function crc32(str: string): number {
   for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
   return (~c) >>> 0;
 }
-const CATEGORY: Record<string, string> = { lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
+const CATEGORY: Record<string, string> = { activity: 'activity', goals: 'goals', lounge: 'lounge', attendance: 'attendance', timer: 'timer', reserve: 'etc', video: 'video', mini: 'mini', quiz: 'quiz', game: 'auction', live: 'auction', gift: 'gift', roulette: 'roulette', fortune: 'fortune', jackpot: 'jackpot', farm: 'farm', mission3: 'mission', invite: 'invite', invited: 'invite', stamp: 'stamp', health: 'health', perk: 'perk', bonuscode: 'code', cashback: 'cashback' };
 const EXEMPT = ['attendance', 'attendance-week', 'merge', 'admin', 'raffle', 'rankbonus'];
 const fail = (status: number, code: string, message: string, retryAfterMs?: number): never => {
   throw new ApiFailure({ status, code, message, retryAfterMs });
@@ -115,8 +116,51 @@ export class MockApi implements Api {
   private market?: MarketMock;
   async raw<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     const p = path.split('?')[0]!;
+    if (p.startsWith('/v1/goals/')) {
+      const { goalsMock } = await import('./goals-mock.ts');
+      try {
+        return goalsMock({ state: (this.s.goals ??= { claims: [], clips: [] }), enabled: (await this.features()).goals, now: this.now(), stores: (await this.stores()).stores,
+          count: (task, start, end) => {
+            // 미리보기의 기존 지급 기록만 사용한다. 실제 판 수 판정은 PHP 완료 세션을 따른다.
+            const prefixes: Record<string, string[]> = { checkin: ['attendance:'], game3: ['mini:'], quiz: ['quiz:'], video: ['video:'], auctionVisit: ['live:join:', 'game:'] };
+            if (task === 'storeVisit') return this.ex().claims.includes(`stamp:${kstDay(start)}`) ? 1 : 0;
+            return this.s.ledger.filter((e) => Date.parse(e.at) >= start && Date.parse(e.at) < end && (prefixes[task] ?? []).some((prefix) => e.id.startsWith(prefix))).length;
+          }, room: () => { this.rollDay(); return Math.min(C.daily.total - this.s.earn!.total, 800 - (this.s.earn!.byCat.goals ?? 0)); },
+          credit: (a, r, k) => this.credit(a, r, k), save: () => this.save(),
+        }, method, p, (body ?? {}) as Record<string, unknown>) as T;
+      } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure(x); }
+    }
+    if (p.startsWith('/v1/auction2/')) {
+      const { auction2Mock } = await import('./auction2-mock.ts');
+      let nick = ''; try { nick = localStorage.getItem('kkb-nick') ?? ''; } catch { /* 닉네임 없음 */ }
+      return await auction2Mock.call(method, p, (body ?? {}) as Record<string, unknown>, nick, (await this.features()).auction2) as T;
+    }
     if (p.startsWith('/v1/bid/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
       try { return bidMock(method, p, (body ?? {}) as object, nick) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/mall') || p.startsWith('/v1/orders')) {
+      const m = await import('../mall/mock.ts'), id = /^\/v1\/orders\/([\w-]+)\/cancel$/.exec(p)?.[1];
+      if (p.startsWith('/v1/mall') || m.mallOrders().some((o) => o.id === id)) { await delay(); try { return m.mallMock(method, id ? `/v1/mall/orders/${id}/cancel` : p, (body ?? {}) as Record<string, unknown>) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+      if (p === '/v1/orders' && method === 'GET') { const r = ordersMock(method, p, {}, (await this.stores()).stores) as { rows: unknown[] }; return { rows: [...m.mallOrders().map((o) => ({ ...o, storeId: '' })), ...r.rows] } as T; }
+    }
+    if (p.startsWith('/v1/orders')) { await delay(); try { return ordersMock(method, p, (body ?? {}) as Record<string, unknown>, (await this.stores()).stores) as T; } catch (e) { const x = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: x.code, status: x.status, message: x.message }); } }
+    if (p.startsWith('/v1/deals')) { await delay(); const { dealMock } = await import('./deal-mock.ts');
+      try { return dealMock(method, p, (body ?? {}) as Record<string, unknown>, this.now()) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/rewards/earned') { await delay(); return earnedOf(this.s.ledger, this.now()) as T; }
+    if (p.startsWith('/v1/donations')) { await delay(); const { donateMock } = await import('./donate-mock.ts');
+      try { return donateMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/points/app') || p === '/v1/link/unlink') { await delay(); const { pointSendMock } = await import('./point-send-mock.ts');
+      try { return pointSendMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), coded: !!this.s.link, points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/ranks') { await delay(); return (await import('./rank-mock.ts')).rankMock(this.s.ledger.reduce((n, e) => n + Math.max(0, e.amount), 0)) as T; }
+    if (p.startsWith('/v1/activity/mini-')) { await delay(); const { miniMock } = await import('./mini-mock.ts');
+      try { return miniMock(p, (body ?? {}) as Record<string, unknown>, { day: kstDay(this.now()), points: () => this.s.points, has: (k) => this.s.ledger.some((e) => e.id === k), credit: (a, r, k) => { const n = this.credit(a, r, k); this.save(); return n; } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p === '/v1/activity') { await delay(); const { activityMock } = await import('./activity-mock.ts');
+      try { return activityMock(method, (body ?? {}) as Record<string, unknown>, { day: kstDay(this.now()), points: () => this.s.points, has: (k) => this.s.ledger.some((e) => e.id === k), credit: (a, r, k) => { const n = this.credit(a, r, k); this.save(); return n; } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/emoticons')) { await delay(); const { emoticonMock } = await import('./emoticon-mock.ts');
+      try { return emoticonMock(method, p, (body ?? {}) as Record<string, unknown>, { points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as ConstructorParameters<typeof ApiFailure>[0]); } }
+    if (p.startsWith('/v1/talk-gifts') || p.startsWith('/v1/envelopes')) { await delay(); const { giftMock } = await import('./gift-mock.ts');
+      try { return giftMock(method, p, (body ?? {}) as Record<string, unknown>, { now: this.now(), points: () => this.s.points, credit: (a, r, k) => { this.credit(a, r, k); this.save(); } }) as T; } catch (e) { throw new ApiFailure(e as { code: string; status: number; message: string }); } }
+    if (p.startsWith('/v1/stamps/shop/')) return await this.shopStampClaim(p.slice(16)) as T;
+    if (p === '/v1/me/withdraw') { await delay(); return { ok: true } as T; }
     if (p === '/v1/me/nickname') { await delay(); return { nickname: String((body as { nickname?: string })?.nickname ?? '') } as T; }
     if (p === '/v1/feed/live') { await delay(); return liveFeedSample() as T; }
     if (p.startsWith('/v1/haggle/')) { await delay(); const nick = (() => { try { return localStorage.getItem('kkb-nick') ?? '나'; } catch { return '나'; } })();
@@ -136,6 +180,7 @@ export class MockApi implements Api {
           method, path, (body ?? {}) as Record<string, unknown>) as T;
       } catch (e) { const z = e as { code: string; status: number; message: string }; throw new ApiFailure({ code: z.code, status: z.status, message: z.message }); }
     }
+    if (p === '/v1/ranking/board') { await delay(); return (await import('./activity-mock.ts')).boardRankMock(/period=(day|month)/.exec(path)?.[1], kstDay(this.now())) as T; }
     if (p === '/v1/ranking') { const period = /period=(day|month)/.exec(path)?.[1] as 'day' | 'month' | undefined; return this.ranking(period) as Promise<T>; }
     if (p.startsWith('/v1/perks')) {
       await delay();
@@ -272,22 +317,15 @@ export class MockApi implements Api {
 
   async exchangeCatalog() { await delay(); return C.exchange.map((e) => ({ ...e })); }
 
-  /** 까까바 할인권은 코드를 만들어 보관함에 둔다 (앱 연결 전 HELD). 게임 아이템 할인권은 바로 지급. */
+  /** 게임 아이템 할인권만 바꾼다 */
   async exchange(itemId: string) {
     await delay();
     const item = C.exchange.find((e) => e.id === itemId) ?? fail(422, 'UNKNOWN_ITEM', '없는 교환 상품입니다');
     if (this.s.points < item.costPoints) fail(422, 'INSUFFICIENT_POINTS', '포인트가 부족해요');
     const id = rid();
     this.credit(-item.costPoints, `교환: ${item.title}`, `exchange:${id}`);
-    let order: ExchangeOrder;
-    if (item.faceValueWon <= 0) { this.s.coupons += 1; order = { id, itemId, status: 'SETTLED', couponCode: null }; }
-    else {
-      const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint32Array(8); crypto.getRandomValues(b);
-      const c = [...b].map((x) => abc[x % abc.length]).join('');
-      const code = `KKB-${c.slice(0, 4)}-${c.slice(4)}`;
-      (this.s.coupons2 ??= []).unshift({ id, title: item.title, faceValueWon: item.faceValueWon, code, status: 'HELD', at: new Date().toISOString() });
-      order = { id, itemId, status: 'HELD', couponCode: code };
-    }
+    this.s.coupons += 1;
+    const order: ExchangeOrder = { id, itemId, status: 'SETTLED', couponCode: null };
     this.s.orders.unshift(order);
     this.save();
     return order;
@@ -348,11 +386,11 @@ export class MockApi implements Api {
   async fun() {
     await delay();
     const f = this.funToday(), one = (k: FunKind) => ({ done: !!f.done[k], prize: f.done[k]?.prize ?? null, credited: f.done[k]?.credited ?? 0 });
-    const ids = this.todayStores(), J = C.fun.jackpot;
-    return { roulette: { ...one('roulette'), segments: C.fun.roulette.map((x) => x[0]!), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
-      jackpot: { spins: f.spins ?? 0, dailySpins: J.dailySpins, stores: ids, pays: { three: J.three, two: J.two, none: J.none } } };
+    const ids = this.todayStores(), p = C.fun.spin;
+    return { roulette: { ...one('roulette'), segments: Array.from({ length: C.fun.rouletteSlots }, () => C.fun.roulette), stores: ids, slot: f.done.roulette?.slot ?? null }, gift: one('gift'), fortune: { ...one('fortune'), points: C.fun.fortune },
+      jackpot: { spins: f.spins ?? 0, dailySpins: C.fun.dailySpins, stores: ids, pays: { three: p, two: p, none: p } } };
   }
-  private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.roulette.length); }
+  private todayStores() { const day = `${kstDay(this.now())}:${Math.floor(this.now() / 600_000)}`; return this.STORES.map((x) => x.id).sort((a, b) => crc32(`${day}:${a}`) - crc32(`${day}:${b}`) || (a < b ? -1 : 1)).slice(0, C.fun.rouletteSlots); }
   // ───── 까까 텃밭 (서버 Farm.php와 같은 규칙) ─────
   private farmState() { return (this.s.farm ??= { ...newFarm() }); }
   private farmView(extra: Partial<FarmView> = {}): FarmView {
@@ -387,35 +425,23 @@ export class MockApi implements Api {
     });
   }
 
-  // ───── 주간 경품 응모 (서버 Raffle.php와 같은 규칙, 다른 참가자는 가상) ─────
+  // ───── 매일 포인트 (서버 Raffle.php와 같은 규칙) ─────
   private static raffleWeek(ms: number) { // 일요일 21시 KST에 다음 주로
     const d = new Date(ms + 12 * 3600_000); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
     const y = d.getUTCFullYear(), w = 1 + Math.round((d.getTime() - Date.UTC(y, 0, 4)) / 86400_000 / 7 - 3 / 7 + ((new Date(Date.UTC(y, 0, 4)).getUTCDay() + 6) % 7) / 7);
     return `${y}-W${String(w).padStart(2, '0')}`;
   }
-  private static raffleDrawAt(ms: number) { const d = new Date(ms + 12 * 3600_000); const dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 6 - dow, 12); }
   private raffleView(): RaffleView {
-    const r = (this.s.raffle ??= { days: [], draws: {} }), now = this.now(), week = MockApi.raffleWeek(now), d = kstDay(now);
-    const byWeek: Record<string, number> = {};
-    for (const day of r.days) { const w = MockApi.raffleWeek(Date.parse(`${day}T03:00:00Z`)); byWeek[w] = (byWeek[w] ?? 0) + 1; }
-    for (const [w, n] of Object.entries(byWeek)) if (w < week && !r.draws[w]) {
-      const entries = [{ id: 'me', tickets: Math.min(WEEK_CAP, n) }, ...Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, tickets: 1 + (i % 7) }))];
-      const wins = drawWinners(w, entries, PRIZES).map((x) => ({ rank: x.rank, points: PRIZES.find((p) => p.rank === x.rank)!.points, id: x.id }));
-      for (const [i, x] of wins.entries()) if (x.id === 'me') this.credit(x.points, `주간 경품 ${x.rank}등`, `raffle:${w}:${x.rank}:${i}`);
-      r.draws[w] = { seed: w, wins, entrants: entries.length }; this.save();
-    }
-    const lastW = Object.keys(r.draws).sort().pop(), last = lastW ? r.draws[lastW]! : null, me = last?.wins.find((x) => x.id === 'me');
-    return { week, drawAt: new Date(MockApi.raffleDrawAt(now)).toISOString(), tickets: byWeek[week] ?? 0, cap: WEEK_CAP, claimedToday: r.days.includes(d),
-      prizes: PRIZES.map((p) => ({ rank: p.rank, points: p.points, count: p.count })),
-      last: last && lastW ? { week: lastW, seed: last.seed, entrants: last.entrants, winners: last.wins.slice(0, 6).map((x) => ({ rank: x.rank, points: x.points, name: x.id === 'me' ? '나' : `회원 ${x.id.toUpperCase()}` })), myRank: me?.rank ?? null, myPoints: me?.points ?? 0 } : null };
+    const r = (this.s.raffle ??= { days: [] }), now = this.now(), week = MockApi.raffleWeek(now);
+    return { tickets: r.days.filter((d) => MockApi.raffleWeek(Date.parse(`${d}T03:00:00Z`)) === week).length, cap: 7, dayPoints: 100, claimedToday: r.days.includes(kstDay(now)) };
   }
   async raffle() { await delay(); return this.raffleView(); }
   async raffleClaim() {
     await delay();
-    const v = this.raffleView();
-    if (v.claimedToday || v.tickets >= v.cap) fail(409, 'ALREADY_CLAIMED', '오늘 응모권은 이미 받았어요');
-    this.s.raffle!.days.push(kstDay(this.now())); this.save();
-    return this.raffleView();
+    const v = this.raffleView(), d = kstDay(this.now());
+    if (v.claimedToday) fail(409, 'ALREADY_CLAIMED', '오늘은 이미 받았어요');
+    this.s.raffle!.days.push(d); const credited = this.credit(v.dayPoints, '매일 포인트', `raffle:${d}`); this.save();
+    return { ...this.raffleView(), credited };
   }
 
   // ───── v9 작은 기능 (서버 Extras.php 와 같은 규칙, 랭킹 이웃은 가상) ─────
@@ -455,7 +481,20 @@ export class MockApi implements Api {
   async stamps(): Promise<StampsView> {
     await delay();
     const x = this.ex();
-    return { goal: STAMP_GOAL, points: STAMP_POINTS, stampedToday: x.claims.includes(`stamp:${kstDay(this.now())}`), stores: Object.entries(x.stamps).map(([storeId, v]) => ({ storeId, ...v })) };
+    return { goal: STAMP_GOAL, points: STAMP_POINTS, stampedToday: x.claims.includes(`stamp:${kstDay(this.now())}`), stores: Object.entries(x.stamps).map(([storeId, v]) => ({ storeId, ...v })), shops: await this.shopStamps() };
+  }
+  /** 쇼핑몰 가게 도장 (서버 ShopStamps.php와 같은 규칙: 끝난 주문만, 가게마다 하루 1개, 1,000원부터) */
+  private async shopStamps(): Promise<ShopStampCard[]> {
+    const days = new Map<string, { name: string; days: Set<string> }>();
+    for (const o of (await import('../mall/mock.ts')).mallOrders()) if (['picked', 'delivered'].includes(o.status) && o.total >= 1000) {
+      const v = days.get(o.shopId) ?? { name: o.storeName, days: new Set<string>() }; v.days.add(kstDay(Date.parse(o.createdAt))); days.set(o.shopId, v);
+    }
+    return [...days].map(([shopId, v]) => { const rewards = this.s.ledger.filter((e) => e.id.startsWith(`shopstamp:${shopId}:`)).length, left = Math.max(0, v.days.size - rewards * STAMP_GOAL); return { shopId, name: v.name, stamps: left % STAMP_GOAL, rewards, ready: Math.floor(left / STAMP_GOAL) }; });
+  }
+  private async shopStampClaim(id: string) {
+    await delay(); const c = (await this.shopStamps()).find((x) => x.shopId === id) ?? fail(404, 'NOT_FOUND', '이 가게에서 끝난 주문이 없어요');
+    if (!c.ready) fail(409, 'NOT_DONE', '도장 10개를 모으면 받을 수 있어요');
+    return this.pts(this.credit(STAMP_POINTS, '가게 도장 10개', `shopstamp:${id}:${c.rewards + 1}`));
   }
   async stamp(storeId: string): Promise<StampResult> {
     await delay();
@@ -478,26 +517,21 @@ export class MockApi implements Api {
 
   async jackpot(): Promise<JackpotResult> {
     await delay();
-    const f = this.funToday(), J = C.fun.jackpot, n = this.todayStores().length;
+    const f = this.funToday(), prize = C.fun.spin, dailySpins = C.fun.dailySpins, n = this.todayStores().length;
     const spin = (f.spins ?? 0) + 1;
-    if (spin > J.dailySpins) fail(409, 'ALREADY_CLAIMED', '오늘 잭팟은 다 돌렸어요. 내일 다시 할 수 있어요');
+    if (spin > dailySpins) fail(409, 'ALREADY_CLAIMED', '오늘 상품 맞추기는 다 했어요. 내일 다시 할 수 있어요');
     f.spins = spin;
     const reels = [0, 1, 2].map(() => Math.floor(Math.random() * n));
     const cnt: Record<number, number> = {}; for (const r of reels) cnt[r] = (cnt[r] ?? 0) + 1;
-    const match = Math.max(...Object.values(cnt)), prize = match === 3 ? J.three : match === 2 ? J.two : J.none;
-    const credited = this.credit(prize, match === 3 ? '잭팟 777' : '잭팟', `jackpot:${f.day}:${spin}`); this.save();
-    return { reels, match, prize, credited, spins: spin, dailySpins: J.dailySpins, points: this.s.points, limited: credited < prize };
+    const match = Math.max(...Object.values(cnt));
+    const credited = this.credit(prize, '상품 맞추기', `jackpot:${f.day}:${spin}`); this.save();
+    return { reels, match, prize, credited, spins: spin, dailySpins, points: this.s.points, limited: credited < prize };
   }
   async funPlay(kind: FunKind) {
     await delay();
     const f = this.funToday();
     if (f.done[kind]) fail(409, 'ALREADY_CLAIMED', '오늘은 이미 했어요. 내일 다시 할 수 있어요');
-    let prize: number = C.fun.fortune, slot: number | null = null;
-    if (kind !== 'fortune') {
-      const t = C.fun[kind], sum = t.reduce((a, x) => a + x[1]!, 0);
-      let x = 1 + Math.floor(Math.random() * sum);
-      for (let i = 0; i < t.length; i++) { x -= t[i]![1]!; if (x <= 0) { prize = t[i]![0]!; slot = i; break; } }
-    }
+    const prize = C.fun[kind], slot = kind === 'roulette' ? Math.floor(Math.random() * C.fun.rouletteSlots) : null;
     const names = { roulette: '오늘의 룰렛', gift: '깜짝 선물 상자', fortune: '오늘의 운세 확인' };
     const credited = this.credit(prize, names[kind], `${kind}:${f.day}`);
     f.done[kind] = { prize, slot, credited }; this.save();
@@ -556,6 +590,8 @@ export class MockApi implements Api {
       quizCategories: st.filter((x) => x.answered > 0).length, quizPerfect: 0,
       auctionWins: Object.values(this.s.rounds).filter((r) => r.status === 'WON').length,
       liveEntries: Object.keys(this.s.live ?? {}).length, liveWins: 0, videos: cnt(/^video:done:/), miniGames: cnt(/^mini:/),
+      orders: (await import('../mall/mock.ts')).mallOrders().filter((o) => ['picked', 'delivered'].includes(o.status)).length, shops: (await this.shopStamps()).length, stampCards: cnt(/^(stamp|shopstamp):/), streak: cnt(/^attendance:/),
+      posts: 24, comments: 61, photoPosts: 7, longPosts: 2, boardDays: 12,
     } };
   }
   async triviaReport(runId: string, n: number, _reason: TriviaReportReason) {
@@ -567,7 +603,9 @@ export class MockApi implements Api {
     const duplicate = rep.includes(key); if (!duplicate) { rep.push(key); this.save(); }
     return { ok: true as const, duplicate };
   }
-  async features() { return {}; }
+  async features() { return { mallrich: true, photoblocks: true, boardrank: true, goals: localStorage.getItem('kkb-goals-preview') === '1', auction2: import.meta.env?.VITE_AUCTION2_DEMO === '1', shopstamps: true, shopmall: true, goodsshop: true, talkgift: true, envelope: true, emoticon: true, donate: true, apppoints: true, deals: true, activity: true }; }
+  auction2Rooms = () => this.raw<import('./types.ts').Auction2Rooms>('GET', '/v1/auction2/rooms');
+  auction2Bid = (id: string, amount: number) => this.raw<import('./types.ts').Auction2Room>('POST', `/v1/auction2/${id}/bid`, { amount });
   /** mock: 미리보기용 예시 공지 (실제는 관리자 > 한 줄 공지에서 씀) */
   /** mock: 예시 공연·행사 (날짜는 오늘 기준). 실제는 서버가 KOPIS·TourAPI에서 가져와 캐시 */
   async events(q: EventsQuery = {}) {
@@ -706,8 +744,10 @@ export class MockApi implements Api {
     return this.view(r);
   }
 
-  async boost(roundId: string, item: ItemKind) {
+  async boost(roundId: string, item: ItemKind | 'restart', expectedPoints?: number) {
     await delay();
+    // 포인트 아이템은 실제 서버에만 있다. 여기서는 아무것도 빼지 않고 거절
+    if (expectedPoints !== undefined || item === 'restart') return fail(501, 'UNSUPPORTED', '아직 준비 중인 아이템이에요');
     const r = this.mustRound(roundId);
     if (r.status !== 'ACTIVE') fail(409, 'ROUND_FINISHED', '이미 끝난 라운드예요');
     if (!(item in C.game.itemCost)) fail(422, 'UNKNOWN_ITEM', '없는 아이템이에요');

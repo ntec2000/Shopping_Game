@@ -1,0 +1,1 @@
+ALTER TABLE kg_shop_orders ADD qr_hash CHAR(64) CHARACTER SET ascii NULL UNIQUE, ADD qr_until BIGINT NULL;

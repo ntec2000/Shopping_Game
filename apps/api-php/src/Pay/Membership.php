@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+namespace Kkb\Pay;
+use Kkb\Db;
+use Kkb\Http\ApiError;
+
+// 활동 지갑과 다른 결제 건별 장부. 월말은 다음 달의 마지막 날로 제한한다.
+final class Membership
+{
+    public static function apply(Db $db,array $r,int $delta): void
+    {
+        $uid=$r['uid']; $id=$r['id'];
+        $db->run('INSERT IGNORE INTO kg_members(uid) VALUES(?)',[$uid]);
+        $until=$db->one('SELECT until_ms FROM kg_members WHERE uid=? FOR UPDATE',[$uid])['until_ms'];
+        if ($delta>0) {
+            $start=max($r['paid_ms'],$until);
+            $time=(new \DateTimeImmutable('@'.intdiv($start,1000)))->setTimezone(new \DateTimeZone('Asia/Seoul'));
+            $next=$time->modify('first day of next month');
+            $end=$next->modify('+'.(min((int)$time->format('j'),(int)$next->format('t'))-1).' days')->getTimestamp()*1000+$start%1000;
+            $db->run('INSERT INTO kg_charged(order_id,uid,amount,remaining,starts,ends) VALUES(?,?,?,?,?,?)',[$id,$uid,$delta,$delta,$start,$end]);
+        } else {
+            $lot=$db->one('SELECT * FROM kg_charged WHERE order_id=? FOR UPDATE',[$id]);
+            if (!$lot || $lot['used_discount'] || $lot['remaining']< -$delta || $until!==$lot['ends'] || $until<=$db->nowMs())
+                throw ApiError::conflict('USED','이미 이용했거나 이후 결제가 있는 이용권입니다.');
+            $end=$lot['starts']+intdiv(($lot['ends']-$lot['starts'])*($lot['remaining']+$delta),$lot['remaining']);
+            $db->run('UPDATE kg_charged SET remaining=remaining+?,ends=? WHERE order_id=?',[$delta,$end,$id]);
+        }
+        $db->run('UPDATE kg_members SET until_ms=? WHERE uid=?',[$end,$uid]);
+    }
+
+    public static function winRate(Db $db,string $uid): int
+    {
+        $now=$db->nowMs();
+        $lot=$db->one('SELECT order_id FROM kg_charged WHERE uid=? AND starts<=? AND ends>? AND remaining>0 FOR UPDATE',[$uid,$now,$now]);
+        if (!$lot) return 100;
+        $db->run('UPDATE kg_charged SET used_discount=1 WHERE order_id=?',[$lot['order_id']]);
+        return 10;
+    }
+}

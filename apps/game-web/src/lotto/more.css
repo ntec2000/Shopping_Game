@@ -1,0 +1,46 @@
+/* 로또 화면의 '모의 추첨'과 '긁기·조 번호' (pages/lotto-more.ts) */
+.lt-sum { margin: 12px 0 0; font-size: .9375rem; color: var(--ink-2); }
+.lt-net { display: block; margin: 2px 0 12px; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.lt-money { grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); }
+.lt-money b { overflow-wrap: anywhere; font-size: 1rem; }
+.lt-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.lt-table :is(th, td) { padding: 10px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.lt-table :is(th, td):first-child { text-align: left; }
+.lt-table thead th { color: var(--ink-3); font-size: .8125rem; font-weight: 600; }
+.lt-table tbody th { font-weight: 600; }
+.lt-run { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.lt-run > :last-child { grid-column: 1 / -1; }
+.lt-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; font-size: .9375rem; font-weight: 600; }
+
+.lt-scratch { position: relative; max-width: 330px; margin: 12px auto; border-radius: 20px; overflow: hidden; background: var(--surface-2); }
+.lt-cells { display: grid; grid-template-columns: repeat(3, 1fr); }
+.lt-cells > span { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); }
+.lt-cells .xb { width: 60px; height: 60px; font-size: 1.375rem; transition: transform .24s var(--ease-out); }
+.lt-cells .is-hit { background: var(--lime-wash); }
+.lt-cells .is-hit .xb { transform: scale(1.12); }
+.lt-scratch canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; transition: opacity .24s ease; }
+.lt-scratch.is-open canvas { opacity: 0; pointer-events: none; }
+.lt-say { min-height: 1.5em; margin: 8px 0 12px; text-align: center; font-weight: 600; }
+
+.lt-ticket { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; gap: 8px; margin: 12px 0; font-size: .875rem; font-weight: 600; }
+.lt-digits { display: grid; grid-template-columns: 1.4fr repeat(6, 1fr); gap: 4px; }
+.lt-digits > span { display: grid; place-items: center; height: 48px; border-radius: 12px; background: var(--surface-2); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lt-digits > :first-child { font-size: .9375rem; margin-right: 4px; }
+.lt-digits > .is-hit { background: var(--lime); color: var(--on-lime); }
+.lt-split { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+
+.sheet > .lt-table + .btn.btn, .lt-split > .btn.btn + .btn { margin-top: 12px; }
+.lx-line__head .num { min-width: 0; }
+.lx-list .lx-line .lx-line__head .lx-res { flex: none; margin-left: auto; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.xb.is-miss { opacity: .32; }
+.lx-stage .lx-pick { display: block; margin: 12px auto 0; }
+.lx-opts .lt-field { font-weight: 400; }
+html.kd .lx-opts .lt-field select { width: 128px; }
+.lx-stage .lx-switches { flex-wrap: wrap; }
+.lx-stage .lx-switch { white-space: nowrap; }
+.lt-all { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+@media (max-width: 359px) {
+  .lt-table { font-size: .75rem; } .lt-table :is(th, td) { padding-inline: 2px; } .lt-table thead th { font-size: .75rem; }
+  html.kd .lx-line .lx-line__balls .xb { width: 32px; height: 32px; }
+  .lt-all { grid-template-columns: 1fr 1fr; } .lt-all > :last-child { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .lt-cells .xb, .lt-scratch canvas { transition: none; } }

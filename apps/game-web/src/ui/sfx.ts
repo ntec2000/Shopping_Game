@@ -15,6 +15,8 @@ function ac(): AudioContext | null {
   ctx = new C(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
   return ctx;
 }
+/** 게임 소리(sfx-game.ts)가 같은 소리 장치를 쓰게 */
+export const audio = () => { const c = ac(); return c && master ? { c, out: master } : null; };
 if (typeof window !== 'undefined') {
   const wake = () => { const c = ac(); if (c?.state === 'suspended') void c.resume(); };
   window.addEventListener('pointerdown', wake, { passive: true });

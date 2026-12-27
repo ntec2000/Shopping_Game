@@ -1,26 +1,394 @@
 openapi: 3.1.0
 info:
-  title: 까까바 쇼핑 게임·리워드 API
+  title: 까까바톡 게임쇼핑 API
   version: 0.1.0-draft
   description: |
     apps/game-web가 호출하는 계약 초안. 서버 구현(PHP 또는 Node)은 미정이며 현재는 mock만 있다.
     금액(원)은 정밀도를 위해 정수 문자열, 포인트는 정수. 시간은 ISO-8601 UTC.
-    모든 POST는 Idempotency-Key 필수. 같은 키 + 다른 payload는 409.
+    회원 POST는 Idempotency-Key 필수. 같은 키 + 다른 payload는 409.
+    추천 집계는 개인정보 보호를 위해 본문 해시·응답을 저장하지 않으며 회원·날짜 중복은 0건이다.
+    기존 관리자 화면은 키를 보내지 않는다. 신고·제재 관리자 POST는 키를 선택적으로 받으며 주어지면 멱등 처리한다.
+    회원 인증 후 유효한 suspend·ban은 403 SUSPENDED(사유와 종료일 포함). 해제·만료는 다음 요청에 바로 반영한다.
+    제재 확인은 요청당 조회 한 번이며 0029 표가 없는 오류 1146만 제재 없음으로 처리한다.
+    서버 설정 KG_REQUIRE_TALK_LOGIN=1은 회원 API 및 기존 공개 GET을 톡 계정이 연결된 쇼핑 세션에 한해 허용하고 게스트 발급을 401로 거절한다.
+    POST /v1/auth/matrix와 /v1/auth/logout은 로그인·로그아웃을 위해 별도로 처리한다. 관리자·매장·서버 간 연결은 각자의 기존 인증을 유지한다.
+    이 설정은 기본 꺼짐이며, 화면의 공개 요청 처리와 실제 Synapse 세션 종료·계정 전환 검증이 끝나기 전 켜지 않는다. 보호 모드 응답은 private, no-store다.
 servers:
   - url: https://kkakkaba.com/api
 security: [{ bearer: [] }]
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
+    adminCookie: { type: apiKey, in: cookie, name: kg_admin }
+    ownerCode: { type: apiKey, in: header, name: X-KG-Store }
   parameters:
     Idem: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
     Id: { name: id, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    AdminWrite: { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+    AdminIdem: { name: Idempotency-Key, in: header, required: false, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
   responses:
     Error:
       description: 오류 (401 인증, 404 없음/타인 소유, 409 상태 충돌·중복, 422 유효성, 429 쿨다운·속도 제한)
       headers: { Retry-After: { schema: { type: integer }, description: 429일 때 초 } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    ShopChannel: { type: string, enum: [delivery, parcel, pickup, visit, gift, trip, quote] }
+    ShopState: { type: string, enum: [placed, accepted, rejected, canceled, cooking, shipped, done, returning, refunded] }
+    ShopLines:
+      type: array
+      minItems: 1
+      maxItems: 30
+      items:
+        type: object
+        additionalProperties: false
+        required: [goods, name, price, qty]
+        properties:
+          goods: { type: string, maxLength: 255 }
+          name: { type: string, maxLength: 40 }
+          price: { type: integer, minimum: 0, maximum: 1000000000 }
+          qty: { type: integer, minimum: 1, maximum: 20 }
+    TalkShopInput:
+      type: object
+      additionalProperties: false
+      required: [room, name, biz]
+      properties:
+        room: { type: string, maxLength: 255 }
+        name: { type: string, maxLength: 100 }
+        biz: { type: string, maxLength: 40 }
+    TalkShopResult:
+      type: object
+      required: [shop]
+      properties:
+        shop: { type: string }
+    ShopOrderInput:
+      description: 원 단위 정수와 밀리초 시각을 사용한다. 주소와 연락처는 대화방에만 남긴다.
+      type: object
+      additionalProperties: false
+      required: [shop, channel, lines, tip, total]
+      properties:
+        shop: { type: string, maxLength: 255 }
+        channel: { $ref: '#/components/schemas/ShopChannel' }
+        lines: { $ref: '#/components/schemas/ShopLines' }
+        tip: { type: integer, minimum: 0, maximum: 1000000 }
+        total: { type: integer, minimum: 0, maximum: 1000000000 }
+        at: { type: integer, format: int64 }
+        until: { type: integer, format: int64, description: at 이후 }
+        gift: { type: string, maxLength: 255, description: 선물일 때만 필수인 수신자 Matrix ID }
+    ShopParcel:
+      type: object
+      additionalProperties: false
+      required: [carrier, 'no']
+      properties:
+        carrier: { type: string, enum: [cj, hanjin, lotte, epost, logen] }
+        'no': { type: string, pattern: '^[0-9]{8,14}$' }
+    ShopActionInput:
+      description: 택배·선물 발송은 송장 필수. 반품 신청과 거절은 사유 필수. 나머지는 빈 객체.
+      oneOf:
+        - { type: object, maxProperties: 0 }
+        - { $ref: '#/components/schemas/ShopParcel' }
+        - type: object
+          additionalProperties: false
+          required: [reason]
+          properties:
+            reason: { type: string, minLength: 1, maxLength: 200 }
+    ShopOrder:
+      type: object
+      required: [id, shop, shopName, channel, state, lines, tip, total, refunded, at, until, parcel, created, updated]
+      properties:
+        id: { type: string }
+        shop: { type: string }
+        shopName: { type: string }
+        buyer: { type: string, description: 관리자에게만 앞 두 글자까지 표시 }
+        channel: { $ref: '#/components/schemas/ShopChannel' }
+        state: { $ref: '#/components/schemas/ShopState' }
+        lines: { $ref: '#/components/schemas/ShopLines' }
+        tip: { type: integer }
+        total: { type: integer }
+        refunded: { type: integer, description: 판매자가 기록한 환불 금액 }
+        at: { type: [integer, 'null'], format: int64 }
+        until: { type: [integer, 'null'], format: int64 }
+        parcel:
+          description: 선물을 보낸 사람에게는 송장 비공개
+          anyOf: [{ type: 'null' }, { $ref: '#/components/schemas/ShopParcel' }]
+        created: { type: integer, format: int64 }
+        updated: { type: integer, format: int64 }
+        log:
+          type: array
+          items:
+            type: object
+            required: [at, by, do]
+            properties:
+              at: { type: integer, format: int64 }
+              by: { type: string, enum: [buyer, seller, admin, system] }
+              do: { type: string }
+    ShopOrderList:
+      type: object
+      required: [orders, before]
+      properties:
+        orders: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ShopOrder' } }
+        before: { type: [string, 'null'] }
+    ShopOrderSummary:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [shop, shopName, owner, channels, waiting]
+            properties:
+              shop: { type: string }
+              shopName: { type: string }
+              owner: { type: string }
+              waiting: { type: integer }
+              channels:
+                type: object
+                additionalProperties:
+                  type: object
+                  required: [n, won, back]
+                  properties:
+                    n: { type: integer }
+                    won: { type: integer }
+                    back: { type: integer }
+    Auction2Room:
+      type: object
+      additionalProperties: false
+      required: [id, mode, item, status, startPrice, step, maxAmount, winPoints, startsAt, windowAt, latestAt, participantCount, myAmounts]
+      description: |
+        무료 연습 경매. 실결제·배송·입찰 포인트 차감 없음. 한 회차 최대 5분.
+        sealed는 한 번, 최고가가 승리하고 두 번째 금액을 표시(한 명이면 시작가, 동률은 접수 시각·번호 순).
+        unique는 10원부터 10원 단위, 서로 다른 금액 5번. 겹치지 않은 최저 금액이 승리하며 없으면 낙찰자 없음.
+        candy는 시작가부터 100원 단위로 올림. 선두의 연속 입찰 불가. 마지막 1분 안 실제 마감은 서버가 random_int로 미리 정함.
+        마감 정각 및 이후 입찰은 무효. 서버 DB UTC 시각만 사용한다.
+        봉인·유일가는 마감 전 남의 금액·최고가·순위·겹침 힌트를 보내지 않는다. myAmounts는 요청자 본인 것만.
+        계정 합치기는 기존 입찰·횟수를 모두 옮긴다. 봉인 두 번째 가격은 합쳐진 자기 금액을 제외한다.
+        탈퇴 입찰은 회원 번호만 비우고 판정에 남겨 다른 참가자의 가격·유일 여부를 바꾸지 않는다. 탈퇴자는 적립하지 않는다.
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        mode: { type: string, enum: [sealed, unique, candy] }
+        item:
+          type: object
+          required: [name, emoji]
+          properties:
+            name: { type: string }
+            emoji: { type: string }
+        status: { type: string, enum: [live, ended] }
+        startPrice: { type: integer, minimum: 10 }
+        step: { type: integer, enum: [10, 100] }
+        maxAmount: { type: integer, const: 9007199254740900 }
+        winPoints: { type: integer, minimum: 0, description: 회차 생성 때의 bid.winPoints }
+        startsAt: { type: string, format: date-time }
+        windowAt: { type: string, format: date-time, description: candy 마감 가능 구간 시작. 나머지는 latestAt과 같음 }
+        latestAt: { type: string, format: date-time, description: 공개된 최종 마감. candy 실제 마감은 이 시각 미만 }
+        participantCount: { type: integer, minimum: 0, description: 탈퇴자를 제외한 서로 다른 참가자 수 }
+        myAmounts: { type: array, items: { type: integer } }
+        commitment:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: 'candy 전용. SHA-256(회차번호:실제마감Unix밀리초:64자리nonce)의 소문자 hex. 원문 인코딩 UTF-8.'
+        top: { type: [integer, 'null'], description: candy만, 공개된 최고 입찰 금액 }
+        leader: { type: [string, 'null'], description: candy만, 최고 입찰자 닉네임 }
+        leaderMe: { type: boolean, description: candy만 }
+        endsAt: { type: string, format: date-time, description: 마감 뒤만 공개되는 실제 시각 }
+        winner: { type: [string, 'null'], description: 마감 뒤 닉네임. 낙찰자 없음은 null, 탈퇴자는 탈퇴한 회원 }
+        winnerMe: { type: boolean, description: 마감 뒤만 }
+        price: { type: [integer, 'null'], description: 표시 금액. 실제 결제 없음. 마감 뒤만 }
+        awardedPoints: { type: integer, minimum: 0, description: 실제 Ledger 적립량. 일일 제한에 걸리면 0. 마감 뒤만 }
+        reveal:
+          type: object
+          additionalProperties: false
+          required: [endMs, nonce]
+          description: candy 마감 뒤만 공개. 원문을 해시하고 commitment·공지 구간과 비교할 수 있다.
+          properties:
+            endMs: { type: integer }
+            nonce: { type: string, pattern: '^[a-f0-9]{64}$' }
+      allOf:
+        - if: { properties: { status: { const: live } } }
+          then:
+            not:
+              anyOf:
+                - { required: [endsAt] }
+                - { required: [winner] }
+                - { required: [winnerMe] }
+                - { required: [price] }
+                - { required: [awardedPoints] }
+                - { required: [reveal] }
+          else: { required: [endsAt, winner, winnerMe, price, awardedPoints] }
+        - if: { properties: { mode: { enum: [sealed, unique] } } }
+          then:
+            not:
+              anyOf:
+                - { required: [top] }
+                - { required: [leader] }
+                - { required: [leaderMe] }
+                - { required: [commitment] }
+                - { required: [reveal] }
+          else: { required: [commitment, top, leader, leaderMe] }
+    Auction2Rooms:
+      type: object
+      required: [now, nickname, rooms, history]
+      properties:
+        now: { type: string, format: date-time }
+        nickname: { type: [string, 'null'], description: 서버에 등록된 요청자 닉네임 }
+        rooms: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/Auction2Room' } }
+        history:
+          type: object
+          required: [sealed, unique, candy]
+          properties:
+            sealed: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
+            unique: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
+            candy: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Auction2Room' } }
+    StoreOrderInput:
+      type: object
+      additionalProperties: false
+      required: [storeId, lines, expectTotal, pickupAt, method]
+      properties:
+        storeId: { type: string, pattern: '^[A-Za-z0-9_-]{1,16}$' }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: 한 매장 상품만 가능. 같은 상품은 합쳐서 1~10개.
+          items:
+            type: object
+            additionalProperties: false
+            required: [itemId, qty]
+            properties:
+              itemId: { type: string, pattern: '^[A-Za-z0-9_-]{1,24}$' }
+              qty: { type: integer, minimum: 1, maximum: 10 }
+        expectTotal: { type: integer, minimum: 0, description: 원 단위 정수. 서버 상품 가격 합계와 다르면 409 PRICE_CHANGED }
+        pickupAt:
+          description: DB 현재 시각에서 30분 뒤~7일 이내(양끝 포함). ISO는 초·시간대 필수, 소수초 3자리까지.
+          oneOf:
+            - { type: string, format: date-time }
+            - { type: integer, description: Unix 밀리초 }
+        method: { type: string, enum: [store], description: 매장 결제만. 앱 결제·포인트·할인권 사용 없음 }
+    StoreOrderStatus:
+      type: string
+      enum: [placed, accepted, ready, picked, canceled, noshow]
+    StoreOrderAdminRow:
+      type: object
+      required: [id, storeId, storeName, summary, total, pickupAt, status]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        storeId: { type: string }
+        storeName: { type: string, description: 주문 당시 매장 이름 }
+        summary: { type: string, description: 첫 상품 이름. 다른 상품 종류가 있으면 ' 외 n개' 추가 }
+        total: { type: integer, minimum: 0, description: 서버가 계산한 원 단위 정수 }
+        pickupAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/StoreOrderStatus' }
+    StoreOrder:
+      allOf:
+        - { $ref: '#/components/schemas/StoreOrderAdminRow' }
+        - type: object
+          required: [lines, pickupCode, createdAt]
+          properties:
+            lines:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [itemId, name, unit, qty, sum]
+                properties:
+                  itemId: { type: string }
+                  name: { type: string, description: 주문 당시 상품 이름 }
+                  unit: { type: integer, description: 주문 당시 단가(원) }
+                  qty: { type: integer, minimum: 1, maximum: 10 }
+                  sum: { type: integer, description: 단가 곱하기 수량(원) }
+            pickupCode: { type: string, pattern: '^[0-9]{4}$', description: 같은 매장의 진행 중 주문끼리 겹치지 않는 번호. 인증 수단이 아님 }
+            createdAt: { type: string, format: date-time }
+    MallOrder:
+      type: object
+      required: [id, shopId, total, status, lines]
+      properties:
+        id: { type: string }
+        shopId: { type: string }
+        total: { type: integer }
+        status: { type: string }
+        lines: { type: array, items: { type: object } }
+        talk: { type: string, description: 취소·탈퇴를 제외한 배송 주문의 상대 톡 ID }
+        shipping: { type: [object, 'null'] }
+    StoreOrderRows:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/StoreOrder' } }
+    ReportInput:
+      type: object
+      additionalProperties: false
+      required: [kind, targetId, reason]
+      properties:
+        kind: { type: string, enum: [user, message, room, post, listing, live, groupbuy] }
+        targetId: { type: string, minLength: 1, maxLength: 255 }
+        reason: { type: string, enum: [spam, abuse, sexual, scam, illegal, minor, privacy, other] }
+        detail: { type: string, maxLength: 300, default: '', description: 제어문자 제거 후 300자까지 }
+    ReportRow:
+      type: object
+      required: [id, kind, targetId, reason, count, detail, status, createdAt]
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [user, message, room, post, listing, live, groupbuy] }
+        targetId: { type: string }
+        reason: { type: string, enum: [spam, abuse, sexual, scam, illegal, minor, privacy, other] }
+        count: { type: integer, minimum: 1 }
+        detail: { type: string }
+        status: { type: string, enum: [open, hidden, actioned, dismissed] }
+        createdAt: { type: string, format: date-time }
+    SanctionRow:
+      type: object
+      required: [id, userId, kind, reason, createdAt, until]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        kind: { type: string, enum: [warn, mute, suspend, ban] }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+        until: { type: [string, 'null'], format: date-time, description: null이면 기한 없음 }
+    CtxEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, topic, words, title, route]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9-]{1,40}$' }
+        kind: { enum: [ad, info] }
+        topic: { type: string, pattern: '^[a-z0-9-]{1,40}$', description: loadCatalog와 같은 주제 식별자 규칙 }
+        words: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, minLength: 2, maxLength: 20 } }
+        title: { type: string, minLength: 1, maxLength: 40 }
+        sub: { type: string, maxLength: 60 }
+        emoji: { type: string, maxLength: 2 }
+        route:
+          type: string
+          pattern: '^#/(live|bid|haggle|results|mybox|play|game|stores|events|nearby|perks|prize|videos|g/[a-z0-9-]{1,40}|store/[a-z0-9-]{1,40})(\?q=[^&#]{1,90})?$'
+        adultOnly: { type: boolean, default: false }
+        until: { type: number, description: 만료 UTC Unix 밀리초 }
+        weight: { type: integer, minimum: 1, maximum: 3, default: 1 }
+    CtxImpression:
+      type: object
+      additionalProperties: false
+      required: [id, day, shown, clicked]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9-]{1,40}$', description: 현재 유효한 카드 목록의 ID }
+        day: { type: string, format: date, description: 한국 시간 어제만 허용 }
+        shown: { type: integer, minimum: 0, maximum: 30 }
+        clicked: { type: integer, minimum: 0, description: 요청 행 순서로 합계 30까지 자름 }
+    Envelope:
+      type: object
+      additionalProperties: false
+      required: [id, total, count, each, memo, until, opened, left, expired, mine, sender, received, refund]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        total: { type: integer, description: floor(요청 total / count) * count만 차감한 총액 }
+        count: { type: integer, minimum: 2, maximum: 20 }
+        each: { type: integer, minimum: 10, maximum: 500 }
+        memo: { type: string, maxLength: 30 }
+        until: { type: integer, description: 생성 24시간 후 UTC Unix 밀리초 }
+        opened: { type: integer, minimum: 0, maximum: 20 }
+        left: { type: integer, minimum: 0, maximum: 20, description: 열리지 않은 몫 수. 만료 뒤에는 받을 수 없음 }
+        expired: { type: boolean }
+        mine: { type: boolean, description: 요청한 회원이 이미 받았는지 }
+        sender: { type: boolean, description: 요청한 회원이 보낸 사람인지 }
+        received: { type: integer, description: 요청한 회원이 받은 포인트 }
+        refund: { type: integer, description: 보낸 사람에게 이미 반환한 포인트 }
     Error:
       type: object
       required: [code, message]
@@ -78,7 +446,1053 @@ components:
         seq: { type: integer, minimum: 1 }
         state: { enum: [playing, paused, buffering, ended, seek, hidden] }
         positionMs: { type: integer, minimum: 0 }
+    GoalsDaily:
+      type: object
+      required: [day, tasks, bonus, complete, claimed]
+      properties:
+        day: { type: string, format: date }
+        bonus: { type: integer, const: 300 }
+        complete: { type: boolean }
+        claimed: { type: boolean }
+        tasks:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            required: [id, name, href, target, count, done]
+            properties:
+              id: { enum: [checkin, game3, quiz, video, auctionVisit, storeVisit] }
+              name: { type: string }
+              href: { type: string }
+              target: { type: integer }
+              count: { type: integer, minimum: 0 }
+              done: { type: boolean }
+    GoalsTeam:
+      type: object
+      required: [team, claimed, canClaim]
+      properties:
+        claimed: { type: boolean }
+        canClaim: { type: boolean, description: 현재 팀 또는 이미 완성한 팀의 이번 주 미수령 보상 여부 }
+        team:
+          type: [object, 'null']
+          required: [code, week, endsAt, metric, target, perMemberCap, sum, contributors, complete, bonus, active, myContribution, members]
+          properties:
+            code: { type: string, minLength: 8, maxLength: 8 }
+            week: { type: string, format: date }
+            endsAt: { type: string, format: date-time }
+            metric: { enum: [games, checkins] }
+            target: { enum: [60, 10] }
+            perMemberCap: { enum: [30, 5] }
+            sum: { type: integer, minimum: 0 }
+            contributors: { type: integer, minimum: 0 }
+            complete: { type: boolean }
+            bonus: { type: integer, const: 500 }
+            active: { type: boolean }
+            myContribution: { type: integer, minimum: 0 }
+            members:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [nickname, contribution]
+                properties:
+                  nickname: { type: string }
+                  contribution: { type: integer, minimum: 0 }
+    GoalsClips:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [itemId, name, price, storeId, storeName, expiresAt]
+            properties:
+              itemId: { type: string }
+              name: { type: string }
+              price: { type: integer }
+              storeId: { type: string }
+              storeName: { type: string }
+              expiresAt: { type: string, format: date-time }
+    GoalItemInput:
+      type: object
+      additionalProperties: false
+      required: [itemId]
+      properties:
+        itemId: { type: string, pattern: '^[A-Za-z0-9_-]{1,24}$' }
 paths:
+  /v1/hwatu: { get: { summary: '화투 전적(맞고·고스톱·코이코이). 재미로만 하고 포인트를 주지 않음', responses: { '200': { description: 'stats.matgo·gostop·koikoi마다 plays, wins, draws, streak, bestStreak, best, marks, recent' }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/hwatu/{game}: { post: { summary: '새 판. 서버가 화투를 섞음. 끝내지 않은 앞 판은 버림', parameters: [{ name: game, in: path, required: true, schema: { type: string, enum: [matgo, gostop, koikoi] } }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [level], properties: { level: { type: integer, enum: [1, 2], description: 1 쉬움·2 보통 } } } } } }, responses: { '200': { description: 'id, deck(0~47 순서), first(먼저 두는 자리), mult(나가리 배수), level' }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/hwatu/{game}/{id}/finish: { post: { summary: '끝난 판을 서버가 다시 두어 전적에 적음(여러 번 보내도 한 번만). 다른 판이면 409, 규칙에 맞지 않으면 422', parameters: [{ name: game, in: path, required: true, schema: { type: string, enum: [matgo, gostop, koikoi] } }, { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [steps], properties: { steps: { type: array, maxItems: 80, description: '내가 고른 것만 차례로. 고·코이코이 1, 스톱 0, 화투는 [번호, 바닥에서 고른 순서, 뒤집은 뒤 고른 순서, 0 그냥·1 폭탄·2 흔들기]', items: {} } } } } } }, responses: { '200': { description: stats }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/admin/activity-policy:
+    get:
+      summary: 총관리자의 활동 지급 정책 조회
+      responses:
+        '200':
+          description: 현재 정책. dayCap 0은 활동 적립 한도 없음
+          content:
+            application/json:
+              schema: &activityPolicy
+                type: object
+                additionalProperties: false
+                required: [points, dayCap]
+                properties:
+                  points: { type: integer, minimum: 0, maximum: 1000, default: 30 }
+                  dayCap: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+        '401': { description: 관리자 로그인 필요 }
+    post:
+      summary: 총관리자의 활동 지급 정책 변경과 감사 기록
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *activityPolicy
+      responses:
+        '200':
+          description: 저장한 정책
+          content:
+            application/json:
+              schema: *activityPolicy
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 요청 헤더 필요 }
+        '422': { description: 정책 값 오류 }
+  /v1/today-points:
+    get:
+      summary: 오늘의 공통 활동·게임 포인트 (공개)
+      security: []
+      description: 날짜 조회 인자는 받지 않는다. 한국 자정마다 한 번 확정하며 미래 난수는 생성하지 않는다. 비활성일 때 rows는 빈 배열. features.todaypoints는 설정 on과 features.activity가 모두 켜진 경우에만 true.
+      responses:
+        '200':
+          description: 오늘 값 (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, resetAt, rows]
+                properties:
+                  day: { type: string, format: date }
+                  resetAt: { type: integer, format: int64, description: 다음 한국 자정 밀리초 }
+                  rows:
+                    type: array
+                    items: &todayPointRow
+                      type: object
+                      additionalProperties: false
+                      required: [id, points, hot]
+                      properties:
+                        id: { type: string, description: today-points-ids.json의 59개 아이디 }
+                        points: { type: integer, minimum: 0, maximum: 1000 }
+                        hot: { type: boolean }
+        '422': { description: 조회 인자 금지 }
+  /v1/admin/today-points:
+    get:
+      summary: 오늘의 포인트 설정과 직접 입력한 예약값
+      description: 관리자 세션 필수. fixed는 오늘 이후 직접 입력한 값만 포함하고 미래 난수는 공개하지 않는다.
+      responses:
+        '200':
+          description: 저장된 설정
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  on: { type: boolean }
+                  hotCount: { type: integer, minimum: 0, maximum: 59 }
+                  hotMin: { type: integer, minimum: 1, maximum: 1000 }
+                  hotMax: { type: integer, minimum: 1, maximum: 1000 }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        min: { type: integer, minimum: 0, maximum: 1000 }
+                        max: { type: integer, minimum: 0, maximum: 1000 }
+                  fixed:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        id: { type: string }
+                        points: { type: integer, minimum: 0, maximum: 1000 }
+                        hot: { type: boolean }
+        '401': { description: 관리자 로그인 필요 }
+    post:
+      summary: 오늘의 포인트 설정 저장
+      description: on은 즉시 적용. 범위와 배수는 다음 한국 날짜부터 적용. 59개 항목을 모두 보내며 이름은 서버 목록 사용. hotCount가 양수면 max 곱하기 hotMax가 1000 이하이어야 한다.
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on, hotCount, hotMin, hotMax, items]
+              properties:
+                on: { type: boolean }
+                hotCount: { type: integer, minimum: 0, maximum: 59 }
+                hotMin: { type: integer, minimum: 1, maximum: 1000 }
+                hotMax: { type: integer, minimum: 1, maximum: 1000 }
+                items:
+                  type: array
+                  minItems: 59
+                  maxItems: 59
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, min, max]
+                    properties:
+                      id: { type: string }
+                      min: { type: integer, minimum: 0, maximum: 1000 }
+                      max: { type: integer, minimum: 0, maximum: 1000 }
+      responses:
+        '200': { description: GET과 같은 저장된 설정 }
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 쓰기 헤더 필요 }
+        '409': { description: 멱등키 충돌 }
+        '422': { description: 범위·항목·멱등키 오류 }
+  /v1/admin/today-points/fix:
+    post:
+      summary: 미확정 날짜의 직접 지정 값 저장
+      description: 해당 날짜의 예약 전체를 대체한다. 빈 rows는 예약 취소. 확정된 날짜는 409, 지난 날짜는 422. 일부만 지정하면 나머지는 그날 설정으로 생성한다. 직접 지정한 hot은 전날 제외 규칙보다 우선하며 hotCount에 포함한다. 후보가 부족하면 가능한 수만 hot으로 지정한다.
+      parameters:
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [day, rows]
+              properties:
+                day: { type: string, format: date }
+                rows:
+                  type: array
+                  maxItems: 59
+                  items: *todayPointRow
+      responses:
+        '200': { description: 저장한 day와 rows }
+        '401': { description: 관리자 로그인 필요 }
+        '403': { description: 관리자 쓰기 헤더 필요 }
+        '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
+        '422': { description: 지난 날짜·잘못된 입력 }
+  /v1/activity/mini-start:
+    post:
+      summary: 포인트 미니게임 시작
+      description: 서버가 씨앗과 시작 시각을 정한다. 회원·게임마다 진행 중인 판은 하나이며 다시 부르면 앞 판은 버린다. 기능 스위치는 activity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [game], properties: { game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] } } }
+      responses:
+        '200':
+          description: 이번 판의 씨앗, 기준을 넘기면 받을 포인트, 그날 값을 더 받을 수 있는 판 수
+          content:
+            application/json:
+              schema: { type: object, required: [seed, points, left], properties: { seed: { type: integer, minimum: 1 }, points: { type: integer, minimum: 0 }, left: { type: integer, minimum: 0, maximum: 3 } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 없는 게임 }
+  /v1/activity/mini-finish:
+    post:
+      summary: 포인트 미니게임 끝
+      description: 동작 기록을 서버가 다시 돌려 점수를 정한다. 점수와 금액은 받지 않는다. 같은 게임은 하루 3판까지 그날 값, 그다음은 1P, 1분에 한 번이며 활동 하루 한도를 따른다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [game, log, end]
+              properties:
+                game: { type: string, enum: [pmcross, pmcandle, pmpop, pmjuice, pmtiles] }
+                end: { type: integer, minimum: 1, description: 끝난 박자(1초 60번) }
+                log: { type: array, maxItems: 1500, items: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 0 } }, description: '[박자, 동작] 목록. 박자는 앞보다 커야 한다' }
+      responses:
+        '200':
+          description: 서버가 확인한 점수와 지급 결과
+          content:
+            application/json:
+              schema: { type: object, required: [score, passed, credited, left, balance], properties: { score: { type: integer }, passed: { type: boolean }, credited: { type: integer }, left: { type: integer }, balance: { type: integer } } }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '422': { description: 'GAME_NOT_STARTED, GAME_TOO_FAST, GAME_MISMATCH, INVALID_REQUEST' }
+  /v1/activity:
+    get:
+      summary: 오늘의 활동 포인트 상태
+      description: 톡 계정에 연결된 회원만 사용. 기본 기능 스위치는 꺼져 있음.
+      responses:
+        '200':
+          description: 활동별 서버 지급액과 오늘 수령 여부
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, points, done]
+                      properties:
+                        id: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet, friend, game] }
+                        points: { type: integer, minimum: 0 }
+                        done: { type: boolean }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+    post:
+      summary: 활동 포인트 받기
+      description: 톡 계정에 연결된 회원만 사용. ref가 있으면 회원·활동·ref별 최초 1회, 없으면 같은 활동에 60초 간격. 한국 날짜 기준 활동 한도를 초과하면 지급액 0. 게임은 앱이 한 판을 마칠 때 보고한다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [act]
+              properties:
+                act: { type: string, enum: [talk, post, comment, answer, market, work, news, ai, card, money, pet, friend, game] }
+                ref: { type: string, pattern: '^[a-z0-9]{16,64}$' }
+                game: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$', description: act가 game일 때만 사용. 미지정·미등록은 일반 game 활동의 오늘 값. 카지노 게임 10종은 기능 on 여부와 무관하게 0P. }
+      responses:
+        '200':
+          description: 지급액과 잔액. 이미 받은 활동은 새 요청에 0 지급.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [credited, balance]
+                properties:
+                  credited: { type: integer, minimum: 0 }
+                  balance: { type: integer, minimum: 0 }
+        '401': { description: 로그인 또는 톡 계정 연결 필요 }
+        '403': { description: 기능이 꺼짐 }
+        '409': { description: 같은 요청 키에 다른 내용 사용 }
+        '422': { description: 활동 또는 요청 형식 오류 }
+        '429': { description: 분당 요청 한도 초과 }
+  /v1/goals/daily:
+    get:
+      summary: 오늘의 목표 4개와 서버 진행 기록
+      description: |
+        모든 goals 경로는 인증이 필요하며 features.goals 기본 0, 꺼짐은 403 FEATURE_OFF.
+        KST 날짜마다 6개 후보 중 연속 4개를 날짜 순번으로 선택해 모두에게 같은 목표를 준다.
+        출석 원장, 완료된 미니게임(퀴즈 제외) 3판, 완료 퀴즈 세션, 영상 지급 원장,
+        무료 경매 참여(실시간 입장·직접 입찰·경매 게임 시작), 방문 도장 기록만 센다.
+        게임 성공이나 적립액은 조건이 아니다. 영상은 기존 서버의 시청 적립 완료 기준이다.
+        기존 오늘의 미션 3개와 별도이며 걸음 수는 제외한다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsDaily' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/daily/claim:
+    post:
+      summary: 목표 4개 완성 보상 300P 받기
+      description: |
+        모든 goals POST는 지갑 잠금과 멱등 응답을 같은 트랜잭션에 저장한다.
+        NOT_DONE·ALREADY_CLAIMED·DAILY_CAP·PERIOD_ENDED는 409. 입력의 추가 필드는 422 UNKNOWN_FIELD.
+        Ledger를 통해 전체 하루 상한 및 goals 분류 하루 800P를 적용한다.
+        300P 전액을 지급할 수 없으면 원장·카운터·청구 기록을 모두 롤백한다.
+        회원·daily·KST 날짜 유일 키로 다른 멱등 키도 중복 지급하지 않는다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [credited], properties: { credited: { type: integer, const: 300 } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team:
+    get:
+      summary: 내 이번 주 팀과 수령 가능 여부
+      description: |
+        KST 월요일 00시~다음 월요일 00시 미만. 진행 팀을 우선 표시하고 없으면 완성한 팀을 표시한다.
+        게임은 완료 미니게임(퀴즈 제외) 60판, 개인 30판 상한. 출석은 10회, 개인 5회 상한.
+        가입 시각 이후의 해당 주 기록만 센다. 회원 번호는 반환하지 않는다.
+        팀원은 닉네임과 기여 수만 표시한다. 첫 지급 또는 목표 달성 뒤 나가기 때 기여를 확정한다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/create:
+    post:
+      summary: 무료 팀 생성과 8자 초대 코드
+      description: 진행 팀은 한 사람당 하나(409 TEAM_ACTIVE). 처음 한 명은 모집 상태이며 두 명 이상 기여해야 완성된다. 목표 수와 보상은 서버 고정값이다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [metric], properties: { metric: { enum: [games, checkins] } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/join:
+    post:
+      summary: 초대 코드로 무료 참여
+      description: |
+        팀 행 FOR UPDATE와 active_user 유일 키로 인원·중복 참여를 직렬화한다. 최대 10명(409 TEAM_FULL).
+        이번 주 진행 팀만 가능(404 NOT_FOUND). 이미 목표를 채웠으면 409 TEAM_DONE. 잘못된 코드 형식은 422 BAD_CODE.
+        계정·IP 각각 분당 5회(실패·재시도 포함), 초과는 429 RATE_LIMITED. 제한 횟수는 실패 롤백 밖에서 기록한다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [code], properties: { code: { type: string, pattern: '^[23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz]{8}$' } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsTeam' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/leave:
+    post:
+      summary: 팀 나가기
+      description: 완성 전 기여는 제외한다. 재가입하면 새 가입 시각부터 센다. 이미 확정된 기여 보상은 그 주 안에 받을 수 있다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ok: { const: true } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/team/claim:
+    post:
+      summary: 내가 기여한 완성 팀의 주간 500P 받기
+      description: |
+        목표 달성·두 명 이상 기여·본인 기여 1 이상을 서버에서 확인한다(409 NOT_DONE).
+        기여한 사람이 각자 요청하며 다른 회원 지갑에 지급하거나 포인트를 주고받지 않는다.
+        회원·team·KST 월요일 날짜 유일 키로 팀 이동과 계정 합치기 후에도 한 주 한 번(409 ALREADY_CLAIMED).
+        Ledger의 하루 상한이 부족하면 전부 롤백(409 DAILY_CAP). 같은 주 안에 다시 받을 수 있다.
+        계정을 합치면 지급 이력·완성 팀 수령 자격·담은 상품을 옮기고 옛 계정의 진행 팀 참여는 제거한다.
+        탈퇴하면 새 세 표의 회원 기록을 지운다. 팀 표에는 회원 번호를 저장하지 않는다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [credited], properties: { credited: { type: integer, const: 500 } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/clips:
+    get:
+      summary: 내 담은 상품 최대 20개
+      description: 만료·삭제 상품·미승인 매장은 제외. 만료 시각 내림차순. 현재 상품 정보만 표시하며 할인·재고·주문을 예약하지 않는다.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: 상품 7일 담기
+      description: APPROVED 매장 상품만 가능. 20개 초과 409 CLIP_LIMIT. 같은 상품은 기간을 갱신한다. 서버 UTC 현재 시각부터 정확히 7일이며 회원 지갑 잠금 아래 처리한다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GoalItemInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/goals/clips/remove:
+    post:
+      summary: 내 담은 상품 제거
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GoalItemInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GoalsClips' } } } }
+  /v1/auction2/rooms:
+    get:
+      summary: 이색 경매 세 방과 방식별 최근 5개 결과
+      description: |
+        features.auction2 기본 0. 꺼지면 403 FEATURE_OFF. 게스트 포함 로그인 필수.
+        조회 트랜잭션이 슬롯·회차를 FOR UPDATE로 잠가 마감하고 기존 OPEN 상품으로 다음 회차를 만든다. 상품이 없으면 해당 방은 없다.
+        정산 시점 KST 날짜로 세 방식 합쳐 회원당 한 번 보상 기회를 사용한다(상한으로 0P여도 사용).
+        kg_auction2_awards 회원·날짜 유일 키와 Ledger source_key=auction2:회차번호로 중복 지급 방지.
+        적립은 기존 daily.total 및 daily.caps.auction 상한 적용. 동시 정산·입찰·계정 합치기·탈퇴는 잠금과 교착 재시도로 처리.
+      responses:
+        '200':
+          description: 본인 입찰과 공개 가능한 필드만 포함. Cache-Control no-store.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Auction2Rooms' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/auction2/{id}/bid:
+    post:
+      summary: 이색 경매 무료 입찰
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' }
+      description: |
+        features.auction2=1, 로그인(게스트 포함), 서버 닉네임 필요. id는 소문자 hex 32자리.
+        요청자의 지갑과 회차를 잠그고 입찰 및 멱등 응답을 한 트랜잭션으로 확정한다.
+        같은 키·본문이면 같은 응답, 같은 키·다른 요청은 409 IDEMPOTENCY_CONFLICT.
+        기존 회원별 분당 제한 및 이색 경매 세 방 합쳐 초당 두 번 적용(429 BID_RATE).
+        403 NICK_REQUIRED, 409 BID_ENDED/BID_LIMIT/BID_DUPLICATE/BID_LEADING,
+        400 BAD_AMOUNT/UNKNOWN_FIELD/IDEMPOTENCY_KEY_REQUIRED. 화면의 시간·보상·회원 번호는 받지 않는다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount]
+              properties:
+                amount: { type: integer, minimum: 10, maximum: 9007199254740900, description: 원 단위 정수. 문자열·실수 불가. mode별 최소가·단위는 회차 응답 참조 }
+      responses:
+        '200':
+          description: 접수 직후 본인 기준 회차. 남의 비공개 금액 없음.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Auction2Room' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/talk-shops:
+    post:
+      summary: 톡 가게 방 생성자 확인 및 등록
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TalkShopInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TalkShopResult' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders:
+    get:
+      summary: 내 주문 또는 내 가게 주문
+      parameters:
+        - { name: as, in: query, schema: { type: string, enum: [buyer, seller] } }
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: channel, in: query, schema: { $ref: '#/components/schemas/ShopChannel' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ShopState' } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderList' } } } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: 주문 생성 및 금액 검증 (불일치 시 409 PRICE_CHANGED)
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/{id}:
+    get:
+      summary: 주문과 상태 변경 기록 조회
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/{id}/{do}:
+    post:
+      summary: 주문 상태 변경 (불가 시 409 BAD_STATE)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { $ref: '#/components/parameters/Idem' }
+        - { name: do, in: path, required: true, schema: { type: string, enum: [accept, reject, cancel, cook, ship, done, return, approve, deny] } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ShopActionInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/summary:
+    get:
+      summary: 내 가게 월별 주문 집계
+      parameters:
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderSummary' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/shop-orders/hidden-gifts:
+    get:
+      summary: 선물 목록에서 제외할 상품 번호
+      parameters:
+        - { name: shop, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: goods 배열 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/gift-visibility:
+    post:
+      summary: 관리자 선물 상품 숨김 및 복원
+      parameters:
+        - { $ref: '#/components/parameters/Idem' }
+        - { name: X-KG-Admin, in: header, required: true, schema: { type: string, enum: ['1'] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shop, goods, hidden]
+              properties:
+                shop: { type: string, format: uuid }
+                goods: { type: string, minLength: 1, maxLength: 255 }
+                hidden: { type: boolean }
+      responses:
+        '200': { description: 'shop, goods, hidden' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/reward-blocks:
+    get:
+      summary: 최근 30일 영상 적립 차단 내역 최대 100건
+      responses:
+        '200': { description: 'rows에 at, reason, ipHash' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders:
+    get:
+      summary: 전체 주문 조회 (구매자 식별 정보 일부 숨김)
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: shop, in: query, schema: { type: string } }
+        - { name: channel, in: query, schema: { $ref: '#/components/schemas/ShopChannel' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ShopState' } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderList' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/{id}:
+    get:
+      summary: 관리자 주문 상세 조회 및 열람 기록
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/shop-orders/summary:
+    get:
+      summary: 판매자별 월별 주문 집계
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderSummary' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/orders:
+    get:
+      summary: 내 쇼핑몰 주문과 매장 주문
+      description: 배송 주문에만 상대 판매자 talk가 있으며 취소·탈퇴·미연결 시 생략한다.
+      responses:
+        '200':
+          description: 주문 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      anyOf:
+                        - { $ref: '#/components/schemas/StoreOrder' }
+                        - { $ref: '#/components/schemas/MallOrder' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: 매장 결제 픽업 주문 생성
+      description: |
+        features.mall 기본값 0. 꺼지면 403 FEATURE_OFF. 기존 주문 조회·취소·매장 처리는 계속 가능하다.
+        APPROVED 매장만 주문 가능하며 진행 중(placed/accepted/ready) 주문은 회원당 5건까지(409 ORDER_LIMIT).
+        상품 이름·단가·매장 이름을 보관한다. 재고 차감이나 결제·포인트·할인권 처리는 하지 않는다.
+        금액 불일치는 409 PRICE_CHANGED, 잘못된 시각은 422 BAD_PICKUP_TIME, 다른 매장 상품·미승인 매장은 404.
+        전화번호·이름·주소 등 계약에 없는 항목은 422 UNKNOWN_FIELD.
+        변경과 멱등 응답을 같은 트랜잭션에서 저장한다. 같은 키의 다른 요청은 409 IDEMPOTENCY_CONFLICT.
+        탈퇴하면 진행 중 주문을 취소하고 회원 번호를 새 무작위 번호로 바꿔 매장 기록을 남긴다.
+        계정 합치기는 전체 주문을 새 계정으로 옮긴다. 합쳐서 5건을 넘으면 정리되기 전 새 주문을 막는다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrderInput' } } }
+      responses:
+        '200': { description: 생성한 주문, content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/orders/{id}/cancel:
+    post:
+      summary: 내 주문 취소
+      description: placed·accepted에서만 canceled로 변경. 타인 주문은 404, 다른 상태는 409 BAD_STATUS. 주문 행을 잠근다.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: 변경한 주문, content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/owner/orders:
+    get:
+      summary: 인증된 매장의 주문 최근 50건
+      security: [{ ownerCode: [] }]
+      description: 기존 매장 코드 인증 사용. 생성 시각·주문 ID 내림차순.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrderRows' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/owner/orders/{id}/{action}:
+    post:
+      summary: 자기 매장 주문 상태 변경
+      security: [{ ownerCode: [] }]
+      description: |
+        주문 행 잠금. placed→accepted|canceled, accepted→ready|canceled, ready→picked|noshow만 가능.
+        다른 이동은 409 BAD_STATUS, 다른 매장 주문은 404. 멱등 키는 매장별로 구분한다.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [accept, ready, picked, cancel, noshow] } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: 변경한 주문, content: { application/json: { schema: { $ref: '#/components/schemas/StoreOrder' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/orders:
+    get:
+      summary: 관리자 주문 목록 최근 50건
+      security: [{ adminCookie: [] }]
+      description: 상태 생략 또는 빈 문자열이면 전체. 생성 시각·주문 ID 내림차순. 상세 상품·픽업 번호·회원 번호는 제외한다.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: ['', placed, accepted, ready, picked, canceled, noshow] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/StoreOrderAdminRow' } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/orders/{id}/{action}:
+    post:
+      summary: 관리자 주문 상태 변경·감사 기록
+      security: [{ adminCookie: [] }]
+      description: |
+        매장과 같은 상태 이동 규칙, 행 잠금 사용. 잘못된 이동은 409 BAD_STATUS, 없는 주문은 404.
+        기존 관리자 화면과 같이 키 생략을 허용한다. 키가 있으면 기존 관리자 멱등 처리를 사용한다.
+        변경·감사(order.action, 주문 ID·결과 상태)·멱등 기록은 같은 트랜잭션에서 확정한다.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [accept, ready, picked, cancel, noshow] } }
+        - { $ref: '#/components/parameters/AdminWrite' }
+        - { $ref: '#/components/parameters/AdminIdem' }
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: 빈 객체, content: { application/json: { schema: { type: object, additionalProperties: false } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/reports:
+    post:
+      summary: 로그인 회원의 신고 접수
+      description: |
+        한국 날짜별 새 대상 20건까지(429 REPORT_LIMIT). 같은 회원·종류·대상의 중복은 accepted 0이며 한도에 더하지 않는다.
+        같은 대상은 관리자 목록에서 한 줄로 모인다. 다른 신고자 정보는 응답하지 않는다.
+        처리된 대상도 다른 회원의 새 신고는 open으로 접수한다. 이미 처리한 신고 ID는 그대로 남는다.
+        기존 리뷰 화면만 targetId 대신 양의 정수 ref를 보낼 수 있다. 후기 사유는 spam·abuse·privacy·fraud·etc이고 관리자 후기 화면에서 처리한다.
+        리뷰는 존재 확인 후 서로 다른 3명의 신고가 모이면 기존 방식으로 30일 숨긴다.
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/ReportInput'
+                - type: object
+                  additionalProperties: false
+                  required: [kind, ref, reason]
+                  properties:
+                    kind: { const: review }
+                    ref: { type: integer, minimum: 1 }
+                    reason: { type: string, enum: [spam, abuse, sexual, scam, illegal, minor, privacy, other] }
+                    detail: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: 신고 접수 또는 중복 무시
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, accepted]
+                properties:
+                  ok: { const: true }
+                  accepted: { type: integer, enum: [0, 1] }
+                  hidden: { type: boolean, description: 새 리뷰 신고로 자동 숨김 기준에 도달했는지 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/talk:
+    get:
+      summary: 톡 서버 상태 (talk-admin.php로 서명해 넘긴 결과)
+      security: [{ adminCookie: [] }]
+      description: 설정(KG_TALK_ADMIN_URL·SECRET)이 없으면 404, 톡 서버가 실패하면 502 TALK_FAIL. 알 수 없는 값은 null이다.
+      responses:
+        '200': { description: 상태 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/talk/{action}:
+    post:
+      summary: 톡 메시지 지우기·방 막기·이용자 제재
+      security: [{ adminCookie: [] }]
+      description: redact는 roomId·eventId, block-room은 roomId, sanction은 userId·kind만 받는다. 틀린 값은 422 BAD_TALK.
+      parameters:
+        - { name: action, in: path, required: true, schema: { type: string, enum: [redact, block-room, sanction] } }
+        - $ref: '#/components/parameters/AdminWrite'
+        - $ref: '#/components/parameters/AdminIdem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { roomId: { type: string, maxLength: 255 }, eventId: { type: string, maxLength: 255 }, userId: { type: string, maxLength: 255 }, kind: { type: string } } }
+      responses:
+        '200': { description: 처리 결과 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/reports:
+    get:
+      summary: 대상별 신고 목록
+      security: [{ adminCookie: [] }]
+      description: 상태별 최신 200개. 같은 종류·대상당 한 줄이며 count는 서로 다른 신고자 수. reason·detail은 최초 신고 내용이다.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, hidden, actioned, dismissed], default: open } }
+      responses:
+        '200':
+          description: 신고자 식별 정보 없는 목록
+          content:
+            application/json:
+              schema: { type: object, required: [rows], properties: { rows: { type: array, items: { $ref: '#/components/schemas/ReportRow' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/reports/{id}/{action}:
+    post:
+      summary: 열린 신고 처리
+      security: [{ adminCookie: [] }]
+      description: |
+        hide는 hidden, action은 actioned, dismiss는 dismissed로 바꾼다. open이 아니면 409 REPORT_CLOSED.
+        변경과 기존 logged 감사 기록은 같은 트랜잭션이다. 같은 멱등키 재전송은 최초 응답을 반환한다.
+        리뷰 hide는 기존 리뷰도 30일 숨긴다. 그 외 대상은 신고 처리 상태만 기록하며 Matrix 원격 조치는 하지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: action, in: path, required: true, schema: { type: string, enum: [hide, action, dismiss] } }
+        - $ref: '#/components/parameters/AdminWrite'
+        - $ref: '#/components/parameters/AdminIdem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { memo: { type: string, maxLength: 200, default: '' } } }
+      responses:
+        '200':
+          description: 처리 결과
+          content:
+            application/json:
+              schema: { type: object, required: [ok, id, status], properties: { ok: { const: true }, id: { type: integer }, status: { enum: [hidden, actioned, dismissed] } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/sanctions:
+    get:
+      summary: 회원 제재 목록
+      security: [{ adminCookie: [] }]
+      description: 최신 200개. active=1은 해제되지 않고 종료 기한 전인 제재만 반환한다. 시각은 ISO-8601 UTC이다.
+      parameters:
+        - { name: active, in: query, schema: { type: string, enum: ['0', '1'], default: '1' } }
+      responses:
+        '200':
+          description: 제재 목록
+          content:
+            application/json:
+              schema: { type: object, required: [rows], properties: { rows: { type: array, items: { $ref: '#/components/schemas/SanctionRow' } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/users/{id}/sanction:
+    post:
+      summary: 회원 제재 등록
+      security: [{ adminCookie: [] }]
+      description: |
+        kg 회원 ID 또는 URL 인코딩한 @아이디:서버. Matrix ID는 kg_matrix_accounts에서 찾고 없으면 404.
+        days=0은 기한 없음이며 ban은 days와 무관하게 영구 제재한다. warn·mute는 기록만 한다.
+        suspend·ban은 유효한 동안 회원 인증 API에서 403 SUSPENDED. 메시지에는 사유와 한국 시간 종료일 또는 기한 없음이 포함된다.
+        Matrix 로그인은 계정 합치기 전에 검사한다. Synapse 서버 제재는 이 API에서 실행하지 않는다.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 255 } }
+        - $ref: '#/components/parameters/AdminWrite'
+        - $ref: '#/components/parameters/AdminIdem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, days, reason]
+              properties:
+                kind: { type: string, enum: [warn, mute, suspend, ban] }
+                days: { type: integer, enum: [0, 1, 3, 7, 30] }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: 등록 및 감사 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, id, userId, kind, reason, until]
+                properties:
+                  ok: { const: true }
+                  id: { type: integer }
+                  userId: { type: string }
+                  kind: { enum: [warn, mute, suspend, ban] }
+                  reason: { type: string }
+                  until: { type: [string, 'null'], format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/admin/sanctions/{id}/lift:
+    post:
+      summary: 제재 해제
+      security: [{ adminCookie: [] }]
+      description: 다음 회원 요청부터 즉시 반영한다. 다른 유효한 suspend·ban이 있으면 계속 차단한다. 없는 제재는 404.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/AdminWrite'
+        - $ref: '#/components/parameters/AdminIdem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: 해제 및 감사 완료
+          content:
+            application/json:
+              schema: { type: object, required: [ok, id], properties: { ok: { const: true }, id: { type: integer } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/ctx/catalog:
+    get:
+      summary: 대화 속 추천 카드 목록
+      description: 공개 목록 최대 2000개. 초기 목록은 CTX_SAMPLE의 정보 카드 3개이며 광고는 없다. 대화 글은 받지 않는다.
+      security: []
+      parameters:
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 카드 목록
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'public, max-age=86400' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, maxItems: 2000, items: { $ref: '#/components/schemas/CtxEntry' } }
+        '304':
+          description: 같은 목록. 응답 본문 없음.
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/ctx/impressions:
+    post:
+      summary: 추천 카드 하루 집계
+      description: |
+        로그인과 Idempotency-Key 필수. 한국 시간 어제 날짜만 받는다.
+        kg_ctx_sent에는 회원·날짜만, kg_ctx_impressions에는 카드·날짜별 익명 합계만 저장한다.
+        같은 회원·날짜를 다시 보내면 키와 관계없이 accepted 0. 요청 본문·해시·카드 목록을 멱등 저장이나 로그에 남기지 않는다.
+        shown 합이 30을 넘으면 422 BAD_COUNT. clicked는 요청 행 순서대로 하루 합계 30까지 자른다.
+        글·방·상대 등 알 수 없는 필드는 거절한다. 잘못된 묶음은 전체 롤백한다.
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rows]
+              properties:
+                rows: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/CtxImpression' } }
+      responses:
+        '200':
+          description: 이번 요청에서 처음 저장한 행 수
+          content:
+            application/json:
+              schema: { type: object, required: [accepted], properties: { accepted: { type: integer, minimum: 0, maximum: 100 } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes:
+    post:
+      summary: 똑같이 나누는 포인트 봉투 생성
+      description: |
+        envelope 기본 false. 꺼져 있으면 403 FEATURE_OFF. 회원 연결과 가입 7일 경과가 필요하다.
+        total은 100~1000 정수, count는 2~20, floor(total/count)는 최소 10.
+        화면 world2.ts처럼 나머지는 차감하지 않는다. 무작위 금액은 없다.
+        기존 선물과 합쳐 송신 하루 3000P·월 10000P, 수신 하루 5000P(한국 시간).
+        만료 환불을 받아도 송신 한도 사용량은 줄지 않는다.
+        auto-worker 실행 시 최대 100개, GET /v1/rewards/summary(별칭 /v1/summary) 시 본인 만료 봉투 최대 100개를 환불한다.
+        후보는 색인 조회 한 번으로 찾고 봉투별 별도 트랜잭션으로 환불한다. 개별 실패는 다음 환불·원래 응답을 막지 않는다.
+        생성과 멱등 응답은 같은 트랜잭션으로 저장한다. 동일 키의 다른 요청은 409.
+        방 정보는 받지 않으며 Matrix 알림 이벤트는 아직 전송하지 않는다.
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [total, count]
+              properties:
+                total: { type: integer, minimum: 100, maximum: 1000 }
+                count: { type: integer, minimum: 2, maximum: 20 }
+                memo: { type: string, description: 정리 후 30자로 제한. 기본 포인트 봉투 }
+      responses:
+        '200':
+          description: 생성된 봉투
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes/{id}:
+    get:
+      summary: 봉투 조회와 만료 정산
+      description: |
+        로그인 필요. 생성 24시간 뒤 남은 몫을 보낸 사람에게 정확히 한 번 반환한다.
+        기능을 꺼도 인증된 조회·열기 요청의 만료 정산은 먼저 확정하고 403 FEATURE_OFF를 반환한다.
+        예약 작업은 없으며 조회·열기 요청이 있어야 정산한다. 수신자 목록은 공개하지 않는다.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+      responses:
+        '200':
+          description: 봉투 상태
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/envelopes/{id}/open:
+    post:
+      summary: 남은 봉투 한 몫 받기
+      description: |
+        로그인·회원 연결·Idempotency-Key 필수. 먼저 처리된 순서대로 고정 금액을 받는다.
+        보낸 사람은 422 SELF_GIFT, 두 번째 열기는 409 ALREADY_OPENED,
+        남은 몫 없음은 409 ENVELOPE_EMPTY, 만료는 409 ENVELOPE_EXPIRED.
+        선물과 합산한 수신 하루 한도 초과는 409 RECEIVE_LIMIT.
+        같은 키로 재요청하면 처음 성공한 응답을 반환한다. 꺼진 기능은 403 FEATURE_OFF.
+        지갑·봉투 잠금과 원장·멱등 응답을 한 트랜잭션으로 처리한다.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+        - { $ref: '#/components/parameters/Idem' }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: 본인의 수신 금액과 봉투 상태
+          content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } }
+        default: { $ref: '#/components/responses/Error' }
   /v1/auth/matrix:
     post:
       summary: 채팅(까까바톡) 계정으로 쇼핑 로그인
@@ -108,6 +1522,29 @@ paths:
         '429': { description: RATE_LIMITED }
         '502': { description: MATRIX_UNREACHABLE }
         '503': { description: MATRIX_DISABLED }
+  /v1/auth/logout:
+    post:
+      summary: 이 기기의 쇼핑 쿠키 지우기 (톡 로그아웃 때)
+      description: |
+        까까바톡 화면은 회원 요청마다 X-Matrix-User(톡 아이디)를 보낸다. 쿠키의 계정에 연결된 아이디와 다르면 401 MATRIX_SESSION_MISMATCH.
+      responses:
+        '200': { description: kg_sid 쿠키 삭제 }
+        '403': { description: FORBIDDEN_ORIGIN }
+  /v1/me/withdraw:
+    post:
+      summary: 탈퇴. 이 계정의 쇼핑 기록을 모두 지우고 쿠키를 지운다 (되돌릴 수 없음)
+      description: 톡 계정은 화면이 채팅 서버에서 따로 지운다. 남기는 기록은 Services/Withdraw.php의 KEEP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, const: 탈퇴 }, check: { type: boolean, description: true면 탈퇴할 수 있는지만 확인 } } }
+      responses:
+        '200': { description: ok }
+        '400': { description: CONFIRM_REQUIRED }
+        '401': { description: UNAUTHORIZED, MATRIX_SESSION_MISMATCH }
+        '403': { description: FORBIDDEN_ORIGIN, SUSPENDED }
+        '409': { description: STORE_OWNER }
   /v1/me/nickname:
     post:
       parameters: [{ $ref: '#/components/parameters/Idem' }]
@@ -148,7 +1585,7 @@ paths:
     get:
       security: []
       responses:
-        '200': { description: 'updatedAt, news, weather, shows (unavailable sections are null)' }
+        '200': { description: 'updatedAt, news, currents, weather, shows (unavailable sections are null)' }
   /v1/rewards/summary: { get: { summary: 리워드 홈 요약, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RewardSummary' } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/stats: { get: { summary: '포인트 현황 (KST 날짜별 earned·spent·balance, 합계·평균·최고·누적). days=7|30|90, 그 밖은 7', parameters: [{ name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rewards/ledger: { get: { summary: 포인트 내역 (최근 100건), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
@@ -163,10 +1600,161 @@ paths:
   /v1/auctions: { get: { summary: 경매 상품 목록, responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Auction' } } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/game/config: { get: { summary: 쿨다운·아이템 비용 (app_config), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds: { post: { summary: 라운드 생성 (사용자당 진행 중 1개), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [auctionId, bidPrice], properties: { auctionId: { type: string }, bidPrice: { $ref: '#/components/schemas/Money' } } } } } }, responses: { '201': { description: 생성, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/showcase:
+    get:
+      summary: "공개 배너와 기획전"
+      parameters: []
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/review/showcase:
+    get:
+      summary: "관리자 기획전 조회"
+      parameters: []
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+    post:
+      summary: "관리자 기획전 교체"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["banners","events"],"properties":{"banners":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","image","itemId"],"properties":{"title":{"type":"string"},"image":{"type":"string"},"itemId":{"type":"string"}},"additionalProperties":false}},"events":{"type":"array","maxItems":10,"items":{"type":"object","required":["title","itemIds"],"properties":{"title":{"type":"string"},"itemIds":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":50}},"additionalProperties":false}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"banners, events"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/suggest:
+    get:
+      summary: "상품명 추천"
+      parameters: [{"name":"q","in":"query","required":false,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"rows 상품명 최대 10개"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/benefits:
+    get:
+      summary: "가게별 할인 자격"
+      parameters: [{"name":"shopId","in":"query","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"first, spent"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/alerts:
+    get:
+      summary: "판매자 새 주문과 재고 부족"
+      parameters: [{"name":"threshold","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":100,"default":5}}]
+      responses: {"200":{"description":"orders, stock"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/sales:
+    get:
+      summary: "한국 주문일 기준 수령 매출"
+      parameters: [{"name":"from","in":"query","required":true,"schema":{"type":"string","format":"date"}},{"name":"to","in":"query","required":true,"schema":{"type":"string","format":"date"}}]
+      responses: {"200":{"description":"rows 날짜별 건수와 금액"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/bulk/items:
+    post:
+      summary: "상품 일괄 등록"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"rows 행별 결과"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/bulk/shipments:
+    post:
+      summary: "송장 일괄 등록"
+      parameters: [{"$ref":"#/components/parameters/Idem"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","required":["id","carrier","no"],"properties":{"id":{"type":"string"},"carrier":{"type":"string"},"no":{"type":"string"}},"additionalProperties":false}}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"rows 행별 결과"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall/orders/{id}/partial:
+    get:
+      summary: 부분 취소 후 잔액 미리 보기
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: itemId, in: query, required: true, schema: { type: string } }
+        - { name: key, in: query, required: true, allowEmptyValue: true, schema: { type: string } }
+        - { name: qty, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: total }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      summary: "판매자 부분 취소"
+      parameters: [{"$ref":"#/components/parameters/Idem"},{"$ref":"#/components/parameters/Id"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["itemId","key","qty","expectTotal"],"properties":{"itemId":{"type":"string"},"key":{"type":"string"},"qty":{"type":"integer","minimum":1},"expectTotal":{"type":"integer","minimum":0}},"additionalProperties":false}}}}
+      responses: {"200":{"description":"재계산한 주문"},"default":{"$ref":"#/components/responses/Error"}}
+  /v1/mall: { get: { summary: 쇼핑몰 첫 화면 (자세한 모양은 API-MALL.md), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}: { get: { summary: 상품 하나, description: 'page는 기존 블록과 rich(paragraphs), discount(text 최대 200자)를 지원한다. rich는 문단 100개, 문단당 runs 200개, 전체 글 20000자까지이며 허용 서식만 저장한다. 화면 계약은 src/ui/rich.ts와 같다.', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/review/gift-visibility:
+    post:
+      summary: 선물 상품 표시
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/reward-blocks:
+    get:
+      summary: 적립 차단 기록
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/coupons:
+    get:
+      summary: 가게별 할인권 집계
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/returns:
+    post:
+      summary: 반품 처리 시작
+      parameters: [{ $ref: '#/components/parameters/Idem' }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      summary: 반품 처리 기록
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/settlement:
+    get:
+      summary: 월별 예상 수수료와 가게 이름(shopName)
+      parameters: [{ name: month, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: API-MALL.md 참조 }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/mine:
+    get:
+      summary: 내 가게와 배송 기능
+      responses:
+        '200':
+          description: 미입점 시에도 can 제공. 주문의 talk는 구매자 ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [can, orders]
+                properties:
+                  can: { type: array, items: { type: string, enum: [personal, shipping] } }
+                  orders: { type: array, items: { $ref: '#/components/schemas/MallOrder' } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/review/orders:
+    get:
+      summary: 톡 관리자 전체 주문
+      parameters:
+        - { in: query, name: source, schema: { type: string, enum: [mall, store, talk] } }
+        - { in: query, name: channel, schema: { type: string } }
+        - { in: query, name: state, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { in: query, name: offset, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: 전체 주문과 다음 offset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, next]
+                properties:
+                  rows: { type: array, items: { type: object, required: [source, id, shop, channel, state, total, created] } }
+                  next: { type: [integer, 'null'] }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/mall/shop: { post: { summary: 가게 만들기·고치기, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items: { post: { summary: 상품 저장, responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}/remove: { post: { summary: 상품 지우기, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/photos: { post: { summary: 상품 사진 올리기 (다시 그려서 저장), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/coupons/{id}/claim: { post: { summary: 할인권 받기, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}/ask: { post: { summary: 상품 문의, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/asks/{id}/answer: { post: { summary: 문의에 답하기, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/items/{id}/review: { post: { summary: 후기 (받아 간 사람만), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/orders: { post: { summary: 매장 수령 또는 배송 주문, parameters: [{ $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/orders/{id}/{action}: { post: { summary: 주문 상태 바꾸기, parameters: [{ $ref: '#/components/parameters/Id' }, { name: action, in: path, required: true, schema: { type: string, enum: [accept, ready, picked, noshow, cancel, ship, receive, exchange, return, approve, deny, reship] } }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/review: { get: { summary: 입점 심사 목록 (톡 관리자만), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/mall/review/{id}: { post: { summary: 입점 승인·보류 (톡 관리자만), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds/active: { get: { summary: 진행 중 라운드 (없으면 null), responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds/{id}: { get: { summary: 라운드 조회 (본인 것만), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/rounds/{id}/discount: { post: { summary: 할인 요청 (트랜잭션 FOR UPDATE → 쿨다운 → 엔진 → round_events → 갱신), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
-  /v1/rounds/{id}/boost: { post: { summary: 아이템 사용 (할인권 hold, 라운드 종료 시 settle), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { item: { enum: [timeCut, extend, auto] } } } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
+  /v1/rounds/{id}/boost: { post: { summary: 아이템 사용 (네 종류는 포인트 확인 필요. cap과 shield는 할인권 사용), parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, required: [item], properties: { item: { enum: [timeCut, extend, auto, restart, cap, shield] }, expectedPoints: { type: integer, enum: [200, 1000], description: 시간 단축 200 또는 확장·자동·재시작 1000 } } } } } }, responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Round' } } } }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/videos/feed: { get: { summary: 영상 피드 (미시청 우선, 서명 URL), parameters: [{ name: cursor, in: query, schema: { type: string } }], responses: { '200': { description: OK }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/videos/sessions: { post: { summary: 시청 세션 시작 (단일 활성 lease), parameters: [{ $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { type: object, properties: { videoId: { type: string } } } } } }, responses: { '200': { description: 세션 }, default: { $ref: '#/components/responses/Error' } } } }
   /v1/videos/sessions/{id}/heartbeat: { post: { summary: 재생 상태 (5초 간격·상태 변경 시). 서버가 경과시간·위치·기존 구간을 검증해 60초마다 적립, parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Idem' }], requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Heartbeat' } } } }, responses: { '200': { description: 적립 결과 }, default: { $ref: '#/components/responses/Error' } } } }

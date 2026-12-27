@@ -29,9 +29,12 @@
 2. `main`에 직접 푸시하지 않습니다. PR 하나에 한 가지 일.
 3. **상대 담당 폴더를 고쳐야 하면** 고치지 말고 "서로에게 요청"에 적어 넘깁니다. 급해서 고쳤다면 PR 설명에 파일 목록을 적습니다.
 4. API 모양이 바뀌면 Codex가 먼저 `docs/openapi.yaml`을 고치고, Claude가 화면을 맞춥니다.
-5. SQL 번호는 표에 먼저 적고 씁니다. **다음 번호: 0028.**
-6. 끝나면 표의 상태를 "완료"로 바꾸고 PR 번호를 적습니다.
-7. 금지 사항은 [AGENTS.md](AGENTS.md).
+5. SQL 번호는 표에 먼저 적고 씁니다. 다음 번호는 서버 가지 `claude/referral-adline-server`의 `docs/HANDOFF-codex.md`에서 확인합니다(12-25 기준 0090).
+6. 한 PC에서 Claude가 Codex에 맡길 때(12-19부터): 저장소를 따로 복제한 폴더에서 `codex exec --sandbox workspace-write`로 부릅니다. 맡기는 글에는 고칠 폴더, 하면 안 되는 것, 끝난 기준을 적습니다.
+   - 적용할 스킬도 함께 적습니다: 서버는 `php-pro`·`api-security-best-practices`, 화면은 `frontend-ui-engineering`, 공통은 `ponytail`(가장 작은 완전한 변경).
+   - 만든 쪽이 아닌 AI가 검수하고, 실제 DB 시험까지 통과한 뒤에 **합칩니다**(커밋과 PR은 검수 전에 해도 됩니다). 검수는 작업마다 최대 2번, 서로를 계속 부르지 않습니다. 순서와 기준은 [docs/검수_흐름.md](docs/검수_흐름.md).
+7. 끝나면 표의 상태를 "완료"로 바꾸고 PR 번호를 적습니다.
+8. 금지 사항은 [AGENTS.md](AGENTS.md).
 
 ## 할 일
 | 할 일 | 담당 | 브랜치 / PR | 상태 |
@@ -39,24 +42,41 @@
 | 까까바톡 부품·16개 언어·간편 로그인·종합 앱 부품·관리자 화면 | Claude | #16 | 완료 |
 | 해외 앱 기능 묶음(메신저·커뮤니티·프로필·연락처·카페/블로그·포인트·경매) 화면 부품 | Claude | `claude/project-thread-opgxzm` / #17 | 진행 중 |
 | 위 묶음의 서버 (`docs/tasks-talk-codex.md` 4-2) | Codex | | 요청 |
-| 톡 부품을 채팅 화면에 연결 (사용자 PC가 켜진 뒤) | Claude | `claude/kkakkabatalk-integration` (사용자 PC) | 대기 |
-| SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex | | 요청 |
-| 신고·제재 서버 (SQL 0028) | Codex | | 요청 |
+| 전체 메뉴 3단 분류(대·중·소)·3D 그림·넘겨 보는 광고 배너·목록 사이 광고 (v16, #19 포함) | Claude | `claude/project-thread-f5c0ym` / #18 | 리뷰 대기 |
+| 첫 화면 JS 줄이기(mock API 나중에 불러오기, 70KB 이하) | Claude | `claude/project-thread-l6rxb6` | 초안 PR |
+| 톡 부품을 채팅 화면에 연결 | Claude | `claude/complete` | 완료 (12-19) |
+| SQL 0025 `kg_month_plans` MariaDB 10.11 오류 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19) |
+| 첨부 원본 삭제: 올린 사람 확인 | Codex (검토 Claude) | `claude/talk-wire` | 고침 (12-19), 실제 Synapse 시험 전 |
+| 추천 카드 목록·집계, 포인트 봉투 서버 (SQL 0028) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19), 봉투는 법률 확인 전 꺼 둠 |
+| 신고·제재 서버 (SQL 0029) | Codex (검토 Claude) | `claude/talk-wire` | DB 시험 통과 (12-19). 톡 서버 쪽 통로(`talk-admin.php`)도 만듦, 실제 Synapse 시험 전 |
 | 이메일 인증 서버 `/v1/auth/email/*` | Codex | | 요청 |
-| 쇼핑몰 주문 서버 (결제는 매장만) | Codex | | 요청 |
-| AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama | | 요청 |
+| 쇼핑몰 주문 서버 (결제는 매장만, SQL 0030) | Codex (화면·검토 Claude) | `claude/complete` | DB 시험 통과 (12-19), 스위치 `mall` 꺼 둠 |
+| 이색 경매 (SQL 0031) / 오늘의 목표·함께 모으기·상품 담기 (SQL 0032) | Codex (검토 Claude) | `claude/complete` | 스위치 `auction2`·`goals` 꺼 둠 |
+| 모임 가입 승인 서버 (`Community*.php`, 합칠 때 SQL **0033**) | Codex (화면은 서버가 끝난 뒤 Claude) | `codex/kkakkabatalk-next` | 서버 진행 중 |
+| 종단간 암호화, 푸시, 실제 Synapse 확인, 첨부 원본 삭제 | Codex | `codex/kkakkabatalk-next` | 진행 중. Claude는 만들지 않고 검토·합치기만 |
+| 톡 대화방 도구·커뮤니티·게시판·스토리·장터 화면 | Codex (검토 Claude) | `claude/complete` | 모의 서버 시험 통과 (12-19), 실제 Synapse 시험 전 |
+| AI 요약·번역·쇼핑 도우미를 Ollama로 (talk-api) | Codex + Ollama (시험 Claude) | `claude/complete` | 연결 됨 (12-19), 작은 모델의 번역이 틀려 꺼 둠 |
 | Gemini·Claude 연결 (작업 보조 + 앱 AI 공급자 선택) | Codex + Gemini | | 사용자 지시 예정 |
 | 16개 언어 번역 검수 초안 | Gemini → Claude 반영 | | 요청 |
 | 공동구매·라이브 경매 확정, 단골 도장 QR 서명 | Codex | | 요청 |
+| 3D 게임 5종·해외 인기 6종·고화질 카드·화투 그림 (three.js 추가) | Claude | `claude/project-thread-euriuh` / #19 | 초안 PR |
 | 열린 PR 62개 분류와 머지 순서표 | Juno | `juno/coordination-1227` | 진행 중 |
-| PR #94 apk 워크플로 실패 원인 확인·수정 | Claude | `claude/after-1141` / #94 | 요청 |
-| PR #83·#87·#88 Codex 리뷰 지적 수정 확인 | Claude + Codex | #83·#87·#88 | 요청 |
+| PR #94 apk 워크플로 실패 원인 확인·수정 | Claude | `claude/after-1141` / #94 | 완료(61282014, 실행 6번 통과) |
+| PR #83·#87·#88 Codex 리뷰 지적 수정 확인 | Claude + Codex | #83·#87·#88 | 고쳐짐 확인, 384f78d8 재검수 끝(앱 시험 934개, 형 검사, ci 987·988 통과) |
+| PR #94 Codex 재검수 지적 수정 | Claude + Codex | `claude/after-1141` / #94 | 화면·알림·걸음 센서 지적 수정, 앱 시험 938개 통과, 66c11d72에서 ci 993·994와 apk 7 통과. 실제 휴대폰 걷기 확인과 main 합치기 승인 대기 |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
 ## 서로에게 요청
+- Codex: 오늘의 목표·함께 모으기·상품 담기(SQL 0032) 구현. 사용자 지정 복제본에서 서버·화면·API 계약·시험을 함께 수정했으며 브랜치 변경·커밋·다른 AI 호출은 하지 않음. 실행 결과와 남은 검증은 `docs/goals-implementation.md` 참고.
+- Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0030부터.
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.
 - **Claude → Codex (12-18):** #16에서 Claude가 `apps/api-php` 일부를 고쳤음(목록은 위 문서 2장). 겹치면 Codex 쪽 기준으로 맞춰 주세요.
+- **Claude → Codex (12-18):** 함께 쓰는 파일 `apps/game-web/package.json`·`pnpm-lock.yaml`에 `three`(MIT)·`@types/three`를 추가했음. 서버 변경 없음. 출처 표는 [docs/OPEN-SOURCE-GAMES.md](docs/OPEN-SOURCE-GAMES.md).
+- **Claude → Codex (12-19):** 함께 쓰는 파일 `apps/game-web/src/api/index.ts`만 고쳤음: mock을 처음 부를 때 불러옴. http 모드·응답 모양은 그대로.
+- **Claude → Codex (12-25):** 설문의 조건 질문, 앱 안 설문 카드 주소, 관리자 고르기. 약속과 켜는 순서는 [docs/API-SURVEY-PLUS.md](docs/API-SURVEY-PLUS.md). 스위치 `surveyplus`는 꺼 둠.
+- **Claude → Codex (12-26):** 상품 상세의 사진 블록 두 가지(전후 비교, 사진 속 설명)를 `MallRules::block`이 받게 해 주세요. 더할 줄은 [docs/API-MALL.md](docs/API-MALL.md) 끝. 스위치 `photoblocks`는 그 뒤에 켭니다. SQL 없음.
+- **Claude → Codex (12-26):** AI 비서가 표·순서로 답하도록 `AiHandler.php`의 `chat` 안내에 한 문장 더하기. 문장은 [docs/API-AI.md](docs/API-AI.md) '답을 보여 주는 모양'. 급하지 않음.
 - (Codex → Claude: 응답 모양을 바꾸면 여기에 적어 주세요)
 - **Juno → Claude (12-27):** PR #94(`claude/after-1141`) apk 워크플로가 06:15에 실패해 release가 건너뛰어졌습니다. 실패 원인을 확인해 같은 브랜치에서 고쳐 주세요. 또 PR #83·#87·#88의 Codex 리뷰 지적이 지금 코드에 남아 있는지 확인하고, 남아 있으면 각 PR에서 수정해 주세요. 새 기능 PR은 열린 PR 분류가 끝날 때까지 잠시 멈추는 것을 제안합니다.
 - **Juno → Codex (12-27):** PR #83의 서버 쪽 지적(진행 중인 월정액 결제 가격 유지, 전화번호 삭제 시 검색 연결 해제, 도장 보상 재지급 방지)은 Codex 담당 영역과 겹칩니다. Claude 수정이 올라오면 그 부분을 중점 리뷰해 주세요. PR #94 apk 실패가 테스트·서버 쪽 원인이면 Claude와 나눠 맡아 주세요.

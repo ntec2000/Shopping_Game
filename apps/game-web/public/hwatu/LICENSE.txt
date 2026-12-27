@@ -1,0 +1,7 @@
+화투 그림 (public/hwatu/<월>-<순서>.svg)
+- 원작: Louie Mantia, Jr. (Hanafuda SVG), 한국 화투 색으로 고친 것: Marcus Richert / Spenĉjo
+- 받은 곳: 위키미디어 공용 Category:SVG Hwatu — 예) https://commons.wikimedia.org/wiki/File:Hwatu_January_Hikari.svg
+- 라이선스: CC BY-SA 4.0 — 상업적 사용 가능. 조건: 출처 표시, 그림을 고쳐 배포하면 같은 라이선스로.
+  https://creativecommons.org/licenses/by-sa/4.0/
+- 우리가 바꾼 것: 파일 이름(<월>-<순서>), svgo로 크기 줄임. 그림 내용은 바꾸지 않음.
+- 파일 순서: 그 달 카드를 광 → 열끗 → 띠 → 피 순서로 0부터 번호 매김 (src/games/board.ts HWATU 표와 같음)

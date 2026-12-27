@@ -19,7 +19,7 @@ export const RECALLED = 'com.kkakkabatalk.recalled';
 export const recallReason = () => ({ reason: RECALLED });
 export const isRecalled = (e: TEvent) => !!e.redacted && (e.content as { reason?: unknown }).reason === RECALLED;
 
-/* ── LINE: 방 앨범 ── 방 상태 com.kkakkabatalk.album (state_key = 앨범 id). 사진은 mxc 주소만, 앨범당 300장 */
+/* ── LINE: 방 앨범 ── 방 상태 com.kkakkabatalk.album (state_key = 올린 사람, items 안에 앨범 id). 사진은 mxc 주소만, 앨범당 300장 */
 export const ALBUM = 'com.kkakkabatalk.album';
 export const ALBUM_MAX = 300, ALBUMS_MAX = 100;
 export interface Album { name: string; photos: string[]; cover?: string; by: string; at: number }
@@ -90,10 +90,10 @@ export const shakeRequest = (lat: number, lon: number, at = Date.now()) => {
 /* ── WeChat: 미니 프로그램 ── 톡 안에서 여는 까까바 작은 앱(게임·쇼핑·경매). 우리 주소의 정해진 화면만 연다. */
 export const MINI = 'com.kkakkabatalk.mini';
 export const MINI_APPS = [
-  { id: 'games', name: '게임', icon: '🎮', path: '#/play' }, { id: 'live', name: '경매', icon: '🔨', path: '#/live' },
-  { id: 'haggle', name: '흥정', icon: '🤝', path: '#/haggle' }, { id: 'stores', name: '매장', icon: '🏪', path: '#/stores' },
-  { id: 'lotto', name: '행운 번호', icon: '🍀', path: '#/lotto' }, { id: 'points', name: '포인트', icon: '💰', path: '#/points' },
-  { id: 'quiz', name: '퀴즈', icon: '❓', path: '#/quiz' }, { id: 'fortune', name: '운세', icon: '🔮', path: '#/fortune' },
+  { id: 'games', name: '게임', icon: '🎮', line: 'gamepad-2', path: '#/play' }, { id: 'live', name: '경매', icon: '🔨', line: 'radio', path: '#/live' },
+  { id: 'haggle', name: '흥정', icon: '🤝', line: 'handshake', path: '#/haggle' }, { id: 'stores', name: '매장', icon: '🏪', line: 'store', path: '#/stores' },
+  { id: 'lotto', name: '행운 번호', icon: '🍀', line: 'sparkles', path: '#/lotto' }, { id: 'points', name: '포인트', icon: '💰', line: 'star', path: '#/points' },
+  { id: 'quiz', name: '퀴즈', icon: '❓', line: 'lightbulb', path: '#/quiz' }, { id: 'fortune', name: '운세', icon: '🔮', line: 'moon', path: '#/fortune' },
 ] as const;
 export type MiniId = (typeof MINI_APPS)[number]['id'];
 export const MINI_ORIGIN = 'https://kkakkaba.com/reward/';

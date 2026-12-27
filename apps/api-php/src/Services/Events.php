@@ -266,8 +266,10 @@ final class Events
     private static function date(mixed $v): ?string
     {
         if (!is_string($v)) return null;
-        if (preg_match('/^(\d{4})-?(\d{2})-?(\d{2})$/', trim($v), $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return null;
-        return "$m[1]-$m[2]-$m[3]";
+        $v = trim($v);
+        if (preg_match('/^\d{8}$/D', $v) === 1) $v = substr($v, 0, 4) . '-' . substr($v, 4, 2) . '-' . substr($v, 6, 2);
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return null;
+        return $v;
     }
 
     public static function today(): string { return (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Seoul')))->format('Y-m-d'); }

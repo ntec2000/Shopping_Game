@@ -2,7 +2,8 @@
 # 로컬 MariaDB에 테스트 DB를 새로 만들고 PHP 내장 서버(워커 16개)로 통합 테스트를 실행한다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DB=${KG_TEST_DB:-kg_test}
+DB=${KG_TEST_DB:-kg_test_api}
+[[ "$DB" =~ ^kg_test_[a-zA-Z0-9_]+$ ]] || { echo 'kg_test_ 일회용 DB만 허용합니다.' >&2; exit 2; }
 mariadb -uroot -e "DROP DATABASE IF EXISTS $DB; CREATE DATABASE $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mariadb -uroot "$DB" < ../../db/mariadb/0001_game_rewards.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0002_seed_dev.sql
@@ -32,6 +33,35 @@ mariadb -uroot "$DB" < ../../db/mariadb/0024_bid.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0025_v14.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0026_matrix_accounts.sql
 mariadb -uroot "$DB" < ../../db/mariadb/0027_profile_social.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0028_ctx_envelopes.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0029_reports_sanctions.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0030_store_orders.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0031_auction2.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0032_goals.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0035_mall.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0036_shop_orders.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0037_mall_shipping.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0038_mall_review_photos.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0039_mall_showcase.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0040_mall_pricing.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0041_order_controls.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0042_review.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0043_pay.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0044_live.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0045_membership.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0046_campaigns.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0047_haggle.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0048_shop_deals.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0049_shop_codes.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0050_shop_slots.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0051_shop_reviews.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0052_reward_policy.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0053_rich_posts.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0054_mall_pages.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0055_mall_suggest.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0056_today_points.sql
+mariadb -uroot "$DB" < ../../db/mariadb/0086_hwatu.sql
+php tests/TalkAccountGateTest.php
 export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
 export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
 PHP_CLI_SERVER_WORKERS=16 php -S 127.0.0.1:8099 -t public public/index.php >/tmp/kg-php-server.log 2>&1 &
@@ -39,15 +69,45 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 php tests/PolicyTest.php
+php tests/ClientIpTest.php
 php tests/EngineTest.php
+php tests/RequestPathTest.php
+php tests/RequestBodyTest.php
+php tests/RequestJsonObjectTest.php
+php tests/TalkLoginGateTest.php
+php tests/OwnerDateTest.php
+php tests/AdminAdDateTest.php
+php tests/AdminAdPeriodTest.php
+php tests/EventDateTest.php
+php tests/PollOptionsTest.php
 php tests/ApiTest.php
 php tests/AuthTest.php
 php tests/MatrixAuthTest.php
+php tests/WithdrawTest.php
+php tests/OrderTest.php
+php tests/MallSellerTest.php
+php tests/MallTest.php
+php tests/ShopCreatorTest.php
+php tests/ShopOrderRulesTest.php
+php tests/ShopOrdersDbTest.php
+php tests/VideoAdTest.php
+php tests/StampQrTest.php
+php tests/GoalsTest.php
+KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/ActivityTest.php
+KG_ACTIVITY_TEST_ALLOW_DB=1 KG_ACTIVITY_TEST_DSN="$KG_DB_DSN" KG_ACTIVITY_TEST_USER="$KG_DB_USER" KG_ACTIVITY_TEST_PASS="$KG_DB_PASS" php tests/TodayPointsTest.php
+php tests/Auction2Test.php
 php tests/SecurityTest.php
 php tests/StatsTest.php
 php tests/SocialTest.php
+php tests/CtxEnvelopeTest.php
+php tests/ReportSanctionTest.php
 php tests/NewsTest.php
 php tests/EventsTest.php
 php tests/LottoTest.php
 php tests/V13Test.php
 php tests/HaggleTest.php
+php tests/Core2220Test.php
+php tests/DesignTest.php
+php tests/RichTest.php
+php tests/AccessTest.php
+php tests/HwatuTest.php

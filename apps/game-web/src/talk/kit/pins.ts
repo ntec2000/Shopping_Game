@@ -12,7 +12,7 @@ export function pin(current: unknown, eventId: string) {
 export function unpin(current: unknown, eventId: string) {
   return { pinned: clean(current).filter((x) => x !== eventId) };
 }
-/** 방 위에 띄울 공지: 맨 앞 것. 지워진 메시지는 건너뛴다 */
-export function notice(current: unknown, gone: (id: string) => boolean = () => false): string | null {
-  return clean(current).find((id) => !gone(id)) ?? null;
+/** 방 위에 띄울 공지. 새것부터, 지워진 메시지는 건너뛴다 */
+export function notices(current: unknown, gone: (id: string) => boolean = () => false): string[] {
+  return clean(current).filter((id) => !gone(id));
 }

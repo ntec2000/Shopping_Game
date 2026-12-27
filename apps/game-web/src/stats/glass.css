@@ -1,0 +1,42 @@
+/*
+ * 통계 화면의 유리 카드(2026-12-26). 규칙은 docs/디자인규칙.md의 '유리 면'. 직접 만든 모양이고 숫자와 계산은 건드리지 않는다.
+ * .st-glass를 붙인 자리에만 보인다: 통계 한 벌(statsBox), 포인트 현황, 매출. 뒤에 연두 빛을 그림 한 장으로 깔고 그 위에 유리 카드를 놓는다.
+ * 흐림(backdrop-filter)은 빛이 비치는 맨 위 카드 두 장까지만 쓴다. 아래 카드는 반투명 흰 면이라 길게 내려도 느려지지 않는다.
+ * 켜지는 조건은 bg.css와 같다. 저사양·쉬운 화면·대비 높게·회원이 고른 테마에서는 예전 흰 카드 그대로다.
+ */
+@media not (prefers-contrast: more) {
+  html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .st-glass {
+    position: relative; isolation: isolate;
+    &::before { content: ''; position: absolute; inset: -12px -16px 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(circle 92px at calc(100% - 30px) 214px, var(--lime) calc(100% - 1px), transparent) no-repeat,
+        radial-gradient(circle 58px at 22px 452px, var(--lime) calc(100% - 1px), transparent) no-repeat,
+        radial-gradient(70% 230px at 100% 250px, var(--lime-wash), transparent) 0 0 / 100% 900px repeat-y,
+        radial-gradient(64% 280px at 0 560px, var(--lime-wash), transparent) 0 0 / 100% 900px repeat-y; }
+
+    /* 카드: 위에서 빛을 받는 반투명 흰 면. 흰 바탕 위에서도 자리가 보이게 가는 선과 그림자를 둔다 */
+    .sheet:not(.st-member), .sc-card {
+      border: 1px solid var(--surface);
+      background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--surface) 64%, transparent) 60%, color-mix(in srgb, var(--surface) 80%, transparent));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 18px 36px -24px color-mix(in srgb, var(--lime-ink) 45%, transparent);
+    }
+    :is(.eb, .st-body > .sheet:nth-child(-n + 2), .sc-card), > .sheet:first-child { backdrop-filter: blur(18px) saturate(1.4); }
+
+    /* 카드 안의 작은 칸: 유리에 얹은 얇은 판. 고른 칸은 검은 테두리와 연두 빛으로 함께 알린다 */
+    .st-tiles button, .st-tiles.is-flat > div, .st-two > div:not(.is-best), .eb-vs > div { border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
+    .st-tiles button { transition: transform .16s var(--glide), border-color .16s ease, box-shadow .16s ease; }
+    .st-tiles [aria-pressed='true'] { border-color: var(--ink); background: color-mix(in srgb, var(--lime) 34%, var(--surface)); box-shadow: inset 0 0 0 1px var(--ink), 0 10px 22px -10px var(--lime-press); }
+    .st-rows i, .st-art rect { --surface-2: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+    /* 기간을 바꿔 불러오는 동안: 묶음째 흐리면 유리의 흐림이 풀리므로 카드마다 흐린다 */
+    &[aria-busy] .st-body { opacity: 1; }
+    &[aria-busy] .st-body > * { opacity: .55; transition: opacity .16s ease; }
+
+    @media (min-width: 700px) { &::before { mask-image: linear-gradient(90deg, transparent, black 16px calc(100% - 16px), transparent); } } /* 넓은 화면에서는 옆이 화면 끝이 아니므로 빛이 칼로 자른 듯 끊기지 않게 */
+    @media (hover: hover) and (pointer: fine) { .st-tiles button:not(:active, [aria-pressed='true']):hover { transform: translateY(-2px); border-color: var(--ink); box-shadow: 0 10px 20px -14px var(--ink); } }
+  }
+  /* 유리를 그릴 수 없거나 '투명도 줄이기'를 켠 기기에서는 불투명한 흰 카드 */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .st-glass :is(.sheet:not(.st-member), .sc-card) { background: var(--surface); } }
+  @media (prefers-reduced-transparency: reduce) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .st-glass :is(.sheet:not(.st-member), .sc-card) { background: var(--surface); backdrop-filter: none; } }
+  @media (prefers-reduced-motion: reduce) { html.kd.bgfx:not(.big-ui, [style*='--theme-bg']) .st-glass .st-tiles button { transition: none; transform: none; } }
+}

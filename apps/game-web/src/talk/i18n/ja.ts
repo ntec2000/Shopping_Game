@@ -77,7 +77,6 @@ export const ja: Dict = {
   'ctx.ad': '広告',
   'ctx.info': '関連情報',
   'ctx.mute': 'このカードを表示しない',
-  'ctx.consent': 'メッセージはこの端末の中だけで読み、関連するお店やイベントを表示します。内容はサーバーに送りません。広告を含みます。',
   'menu.calendar': 'カレンダー',
   'menu.local': 'わたしの町',
   'menu.market': '中古取引・ゆずります',

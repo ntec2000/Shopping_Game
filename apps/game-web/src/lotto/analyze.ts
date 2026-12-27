@@ -8,6 +8,32 @@ import type { DrawRow } from './stats.ts';
 const mains = (r: DrawRow) => r.slice(2, 8) as number[];
 const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
 
+/** 생성한 번호 조합의 단순 구성 정보. 당첨 가능성 예측이 아니다. */
+export function lineSummary(nums: readonly number[]): { sum: number; odd: number; even: number; low: number; high: number; consecutive: number } {
+  const odd = nums.filter((n) => n % 2 !== 0).length, low = nums.filter((n) => n <= 22).length;
+  return { sum: nums.reduce((total, n) => total + n, 0), odd, even: nums.length - odd, low, high: nums.length - low, consecutive: nums.filter((n) => nums.includes(n + 1)).length };
+}
+
+/** 번호 조합을 복사할 때 누구나 읽기 쉬운 형식으로 만든다. */
+export function formatLine(nums: readonly number[]): string { return nums.join(', '); }
+
+/** 회차 번호 접두어로 최근 기록을 찾는다. */
+export function searchRounds(rows: readonly DrawRow[], query: string, limit = 30): DrawRow[] {
+  const text = query.trim();
+  if (text && !/^\d+$/.test(text)) return [];
+  return [...rows].sort((a, b) => b[0] - a[0]).filter((row) => !text || String(row[0]).startsWith(text)).slice(0, limit);
+}
+
+/** 직접 입력한 번호는 숫자 6개가 모두 유효하고 서로 달라야 한다. */
+export function parseHistoryLine(input: string): number[] | null {
+  const text = input.trim();
+  if (!text || !/^[\d\s,]+$/.test(text)) return null;
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  const nums = parts.map(Number);
+  if (nums.length !== 6 || nums.some((n) => !Number.isInteger(n) || n < 1 || n > MAX) || new Set(nums).size !== 6) return null;
+  return nums.sort((a, b) => a - b);
+}
+
 export interface Analysis {
   total: number;
   oddEven: [string, number][];   // '홀3:짝3' → 횟수
@@ -55,6 +81,12 @@ export function historyHits(rows: readonly DrawRow[], line: readonly number[]): 
     if (rank) out.push({ rank, round: r[0] });
   }
   return out.sort((a, b) => a.rank - b.rank || b.round - a.round);
+}
+
+/** 저장한 뒤 처음 열린 추첨. 토요일 판매 마감(20시)을 넘겨 저장했으면 다음 회차와 맞춘다. 아직이면 null */
+export function drawAfter(rows: readonly DrawRow[], savedAt: string): DrawRow | null {
+  const t = Date.parse(savedAt);
+  return rows.reduce<DrawRow | null>((m, r) => (Date.parse(`${r[1]}T20:00:00+09:00`) > t && (!m || r[0] < m[0]) ? r : m), null);
 }
 
 /** 연속 번호가 limit쌍보다 많은지 */

@@ -6,7 +6,7 @@
 > 이번 PR은 사용자 요청이 많아 Claude가 `apps/api-php`도 일부 고쳤다 → 아래 "Claude가 고친 서버 파일"을 먼저 확인해 주세요.
 
 ## 1. 환경 (사용자 설명)
-- **톡 서버 = 사용자 원격 PC.** Synapse(Matrix) + XAMPP(PHP). Tailscale 100.112.6.92:18008 로 시험 중, 공개 DNS·HTTPS는 아직.
+- **톡 서버 = 사용자 원격 PC.** Synapse(Matrix) + XAMPP(PHP). Tailscale 내부 주소 로 시험 중, 공개 DNS·HTTPS는 아직.
 - **같은 PC에 로컬 AI(Ollama)가 돌고 있고 Codex가 그것과 연결해 협업 중.**
   → AI 요약·번역·쇼핑 도우미는 외부 API 키 대신 이 Ollama를 쓸 수 있다(아래 4-4).
 - 사용자 PC가 꺼져 있을 때 Claude는 클라우드에서 "서버 없이 되는 부품 + 시험"만 만들었다. 채팅 화면 코드(talk/**)는 사용자 PC 브랜치 `claude/kkakkabatalk-integration`에만 있다(GitHub 없음).
@@ -81,7 +81,7 @@
 
 ## 4-3. 대화 속 추천 카드 (12-19, PR #17) — 서버가 필요한 것
 
-화면 부품: `apps/game-web/src/talk/app/context-ads.ts`. **대화 글은 서버로 오지 않습니다.** 각 기기가 카드 목록을 내려받아 기기 안에서 맞춥니다.
+화면 부품: `apps/game-web/src/talk/app/context-ads.ts`. **대화 글은 서버로 오지 않습니다.** 각 기기가 카드 목록을 내려받아 회원이 직접 고른 관심사와 맞춥니다. 대화 글은 기기에서도 보지 않습니다(2026-12-26 사용자 결정).
 
 | 경로 | 하는 일 | 주의 |
 |---|---|---|

@@ -77,7 +77,6 @@ export const zh: Dict = {
   'ctx.ad': '广告',
   'ctx.info': '相关信息',
   'ctx.mute': '不再显示此类卡片',
-  'ctx.consent': '仅在本机读取聊天内容，显示相关店铺和活动卡片。聊天内容不会发送到服务器。部分卡片为广告。',
   'menu.calendar': '日历',
   'menu.local': '我的街区',
   'menu.market': '二手交易·赠送',

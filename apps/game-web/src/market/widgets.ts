@@ -1,15 +1,21 @@
-/** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 레벨 배지, 운영사 정보 */
+/** v10 작은 조각: 홈 팝업 광고·타임세일·시즌 배너, 매장 추가 정보, 운영사 정보 */
+import { reviewRule } from '../ui/review-rule.ts';
 import { api } from '../api/index.ts';
-import { fmtWon, h, toast, withBusy } from '../ui/dom.ts';
+import { savedTalkSession } from '../api/talk-shop.ts';
+import { fmtWon, h, raw, toast, withBusy, tr, locale } from '../ui/dom.ts';
 import { featureOn } from '../ui/features.ts';
+import { TALK } from '../talk/flag.ts';
 import { openModal, modalOpen } from '../ui/modal.ts';
 import { showError } from '../pages/common.ts';
+import { bizPage, CO } from '../company.ts';
+import { deskInfo } from '../talk/desk.ts';
 import { KEYWORDS, NOT_PARTY, REPORT_REASONS } from './rules.ts';
-import type { Company, Level, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
+import type { Company, PopupAd, Sale, Season, Seller, StoreExtras } from './types.ts';
+import { icHeart } from '../ui/icons.ts';
 
 const kst = (ms = Date.now()) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
-const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
-export const fmtTime = (iso: string) => hm.format(new Date(iso));
+const hm = () => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+export const fmtTime = (iso: string) => hm().format(new Date(iso));
 
 /** 팝업 광고: 하루 1번, "광고" 표시, 닫기·오늘 하루 안 보기 */
 const POP_KEY = 'kkb-adpop-day';
@@ -66,13 +72,13 @@ export function sellerInfo(s: Seller | null | undefined): HTMLElement | null {
 
 /** 찜 하트 */
 export function favButton(kind: 'store', ref: string, on: boolean): HTMLButtonElement {
-  const b = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(on), 'aria-label': on ? '찜 풀기' : '찜하기' }, on ? '♥' : '♡');
+  const b = h('button', { type: 'button', class: 'fav', 'aria-pressed': String(on), 'aria-label': on ? '찜 풀기' : '찜하기' }, icHeart());
   if (!featureOn('favorites')) b.hidden = true;
   b.addEventListener('click', () => void withBusy(b, async () => {
     const next = b.getAttribute('aria-pressed') !== 'true';
     try {
       await api.raw('POST', '/v1/favorites', { kind, ref, on: next });
-      b.setAttribute('aria-pressed', String(next)); b.textContent = next ? '♥' : '♡'; b.setAttribute('aria-label', next ? '찜 풀기' : '찜하기');
+      b.setAttribute('aria-pressed', String(next)); b.setAttribute('aria-label', tr(next ? '찜 풀기' : '찜하기'));
       toast(next ? '찜했어요. 소식이 생기면 알림함에 보여요' : '찜을 풀었어요');
     } catch (e) { showError(e); }
   }));
@@ -144,50 +150,37 @@ function reviewBlock(storeId: string, x: StoreExtras, reload: () => void) {
     form,
     r.list.length ? h('ul', { class: 'rv-list' }, ...r.list.slice(0, 10).map((v) => h('li', {}, h('p', {}, h('b', {}, v.name), ' ', v.keywords.join(' · ')), v.body ? h('p', {}, v.body) : null,
       v.reply ? h('p', { class: 'rv-reply' }, '사장님: ', v.reply) : null, v.mine ? null : reportButton('review', v.id)))) : null,
-    h('p', { class: 'muted small' }, '후기는 이 매장 경품을 매장에서 쓴 사람만 1번 쓸 수 있어요. 나쁜 말 대신 칭찬 키워드로만 남겨요.'));
-}
-
-/** 내 정보 화면 레벨 배지 (꾸미기만, 혜택 없음) */
-export function levelBadge(): HTMLElement {
-  const el = h('div', { class: 'lv', hidden: true });
-  if (featureOn('levels')) void api.raw<Level>('GET', '/v1/level').then((l) => {
-    const pct = l.next ? Math.min(100, Math.round((l.score / l.next) * 100)) : 100;
-    const bar = h('span', { class: 'lv__bar' }, h('span', { class: 'lv__fill' }));
-    (bar.firstChild as HTMLElement).style.width = `${pct}%`;
-    el.replaceChildren(h('span', { class: `lv__badge lv--${Math.min(l.level, 10)}`, 'aria-hidden': 'true' }, `Lv.${l.level}`),
-      h('span', { class: 'lv__t' }, h('b', {}, l.name), h('small', {}, l.next ? `다음 레벨까지 ${l.next - l.score}점` : '최고 레벨'), bar),
-      h('details', { class: 'lv__rule' }, h('summary', {}, '점수 규칙'), h('p', {}, l.rule ?? '')));
-    el.hidden = false;
-  }, () => {});
-  return el;
+    reviewRule('store'));
 }
 
 /** 하단 운영사 정보 (전자상거래법 사이버몰 운영자 표시) */
 let companyCache: Promise<Company | null> | null = null;
-/** 푸터 (v13): 로고·바로가기 묶음·운영사 정보·약관·오픈 소스 표기·맨 위로 */
-const FOOT_LINKS: [string, [string, string][]][] = [
-  ['즐길거리', [['#/lotto', '로또 행운 번호'], ['#/fortune', '오늘의 운세'], ['#/events', '공연·행사'], ['#/trivia', '상식 퀴즈']]],
-  ['게임', [['#/play?tab=adv', '고급 게임'], ['#/play?tab=casino', '카지노 (재미)'], ['#/play?tab=board', '보드·카드'], ['#/play?tab=point', '포인트 게임']]],
-  ['쇼핑', [['#/live', '실시간 경매'], ['#/bid', '실시간 입찰'], ['#/nearby', '동네 매장'], ['#/ranking', '랭킹']]],
-  ['내 정보', [['#/me', '닉네임·포인트'], ['#/history', '적립 내역'], ['#/exchange', '할인권 교환'], ['#/ad-info', '매장 광고 안내']]],
-];
+const DOC = { terms: '이용약관', privacy: '개인정보처리방침', refund: '환불 정책', cookies: '쿠키 정책' } as const;
+/** 약관 링크. 서버에 따로 정한 주소가 없으면 앱에 든 약관을 연다 */
+const legal = (k: Company['company'] = {}) => [...(['terms', 'privacy', 'refund', 'cookies'] as const).map((d) => { const name = d === 'privacy' ? h('b', {}, DOC[d]) : DOC[d];
+  const own = d === 'terms' || d === 'privacy' ? k[d] : null; return own ? h('a', { href: own, target: '_blank', rel: 'noopener noreferrer' }, name) : h('button', { type: 'button', onclick: () => void import('../talk/legal-view.ts').then((x) => x.openDoc(d)).catch(showError) }, name); }),
+  h('button', { type: 'button', onclick: () => void import('../talk/data-ask.ts').then((x) => x.openDataAsk()).catch(showError) }, '개인정보 요청'),
+  h('a', { href: bizPage(), target: '_blank', rel: 'noopener noreferrer' }, '사업자정보 확인')];
+/** 톡은 로그인 전에 쇼핑 서버를 부르지 않는다(401). 회사 정보는 앱과 app-info의 값으로 보이고, 실패는 기억하지 않는다 */
+const company = async () => TALK && !savedTalkSession() ? null : companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => companyCache = null);
+const companyLine = () => h('p', {}, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['', CO.address], ['고객센터', CO.phone], ['', CO.email]].filter(([, v]) => v).flatMap(([t, v], i) => [raw(i ? ' · ' : ''), t ? h('span', {}, t) : null, raw(`${t ? ' ' : ''}${v}`)]));
+/** 로그인 화면 아래: 약관과 회사 정보 (가입 전에도 볼 수 있어야 한다) */
+export function legalLinks(): HTMLElement {
+  const links = h('div', { class: 'talk-legal' }, ...legal());
+  void company().then((c) => { if (c) links.replaceChildren(...legal(c.company)); });
+  const line = h('div', {}, companyLine()); if (TALK) void deskInfo().then(() => { line.replaceChildren(companyLine()); void company().then((c) => links.replaceChildren(...legal(c?.company))); });
+  return h('section', { class: 'talk-corp', 'aria-label': '회사 정보' }, links, line);
+}
+const corp = () => h('dl', { class: 'xf__corp' }, ...[['상호', CO.name], ['대표', CO.ceo], ['사업자등록번호', CO.bizNo], ['통신판매업', CO.mailOrderNo], ['주소', CO.address], ['고객센터', CO.phone], ['이메일', CO.email]].filter(([, v]) => v).flatMap(([t, v]) => [h('dt', {}, t!), h('dd', {}, raw(v!))]));
+/** 푸터: 약관 한 줄 + 상호 한 줄. 사업자 정보·이용 안내는 눌러서 펼친다(모바일 첫 화면을 가리지 않게) */
 export function companyFooter(): HTMLElement {
-  const info = h('div', { class: 'xf__info' });
-  const top = h('button', { class: 'xf__top', type: 'button', 'aria-label': '맨 위로' }, '↑');
-  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-  const el = h('footer', { class: 'xf', 'aria-label': '사이트 정보' },
-    h('div', { class: 'xf__brand' }, h('img', { src: './kkakkaba-wordmark.png', alt: '까까바', loading: 'lazy' }), h('p', {}, '동네 매장 할인을 게임처럼. 흥정하고, 즐기고, 아껴요.'), top),
-    h('nav', { class: 'xf__cols', 'aria-label': '바로가기' }, ...FOOT_LINKS.map(([t, ls]) => h('div', {}, h('b', {}, t), ...ls.map(([href, name]) => h('a', { href }, name))))),
-    info,
-    h('p', { class: 'xf__fine' }, '포인트는 까까바 할인권으로만 바꿀 수 있고 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
-    h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.'));
-  void (companyCache ??= api.raw<Company>('GET', '/v1/company').catch(() => null)).then((c) => {
-    if (!c) return;
-    const k = c.company;
-    const line = [k.name && `상호 ${k.name}`, k.ceo && `대표 ${k.ceo}`, k.bizNo && `사업자등록번호 ${k.bizNo}`, k.mailOrderNo && `통신판매업 ${k.mailOrderNo}`, k.address, k.phone && `고객센터 ${k.phone}`, k.email].filter(Boolean).join(' · ');
-    info.replaceChildren(h('p', {}, h('b', {}, c.appName)), h('p', { hidden: !line }, line), h('p', {}, c.notParty),
-      h('p', { class: 'xf__legal' }, k.terms ? h('a', { href: k.terms, target: '_blank', rel: 'noopener noreferrer' }, '이용약관') : null,
-        k.privacy ? h('a', { href: k.privacy, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, '개인정보처리방침')) : null));
-  });
-  return el;
+  const links = h('p', { class: 'xf__legal' }, ...legal());
+  const more = h('div', { class: 'xf__more' }), name = h('span', {}, raw(CO.name));
+  const fill = (c: Company | null) => { links.replaceChildren(...legal(c?.company)); more.replaceChildren(corp(), h('p', { class: 'xf__fine' }, c?.notParty ?? NOT_PARTY),
+    h('p', { class: 'xf__fine' }, '포인트는 현금으로 바꿀 수 없어요. 카지노·보드 게임은 재미로만 하며 포인트·상품을 걸지 않아요. 로또 행운 번호는 지난 당첨 통계를 이용한 재미 기능으로 당첨을 보장하지 않아요.'),
+    h('p', { class: 'xf__fine' }, '오픈 소스: chess.js (BSD-2-Clause) · Pretendard (OFL) · 뉴스는 제목과 원문 링크만 보여 줘요.')); };
+  fill(null); void company().then((c) => { if (c) fill(c); });
+  if (TALK) void deskInfo().then(() => company()).then((c) => { fill(c); name.textContent = CO.name; });
+  return h('footer', { class: 'xf xf--slim', 'aria-label': '사이트 정보' }, links,
+    h('details', {}, h('summary', {}, h('span', {}, raw(`© ${new Date().getFullYear()} `), name), h('b', {}, '사업자 정보')), more));
 }

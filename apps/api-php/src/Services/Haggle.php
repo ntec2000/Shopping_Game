@@ -8,6 +8,23 @@ use Kkb\Http\ApiError;
 
 final class Haggle
 {
+    // 모집 중에는 범위 확장만 유료이고 한 사람당 한 번이다.
+    private function settleEnrollment(int $through): void
+    {
+        $pending=$this->db->all("SELECT id,entries,min_players FROM kg_haggle WHERE enrollment='pending' AND id<=? ORDER BY id FOR UPDATE",[$through]);
+        foreach ($pending as $r) {
+            $entries=json_decode($r['entries'],true,16,JSON_THROW_ON_ERROR);
+            $people=array_filter($entries,fn($k)=>!str_starts_with((string)$k,'bot'),ARRAY_FILTER_USE_KEY);
+            $cancel=count($people)<$r['min_players'];
+            if ($cancel) {
+                $day=Db::kstDay($r['id']*300000);
+                foreach ($people as $user=>$entry) if ($entry['wide']) {
+                    $this->db->run("UPDATE kg_daily_reward_counters SET value=value-1 WHERE user_id=? AND kst_date=? AND counter='hg_used' AND value>0",[$user,$day]);
+                }
+            }
+            $this->db->run('UPDATE kg_haggle SET enrollment=? WHERE id=?',[$cancel?'cancelled':'started',$r['id']]);
+        }
+    }
     private const ITEMS = [
         ['한우 불고기 600g','🥩',36000], ['제철 과일 바구니','🧺',28000],
         ['수제 케이크 1호','🎂',32000], ['프리미엄 커피 원두 1kg','☕',30000]
@@ -26,7 +43,7 @@ final class Haggle
             $entries["bot$i"] = ['nick'=>"테스트$i",'at'=>$id*300000+random_int(0,59999),
                 'target'=>random_int(intdiv($floor,100),intdiv($start,100)-1)*100,'wide'=>false,'out'=>false,'changed'=>false];
         }
-        $this->db->run('INSERT IGNORE INTO kg_haggle(id,prices,entries) VALUES(?,?,?)',[$id,json_encode($prices),json_encode($entries)]);
+        $this->db->run("INSERT IGNORE INTO kg_haggle(id,prices,entries,min_players,enrollment) VALUES(?,?,?,?,'pending')",[$id,json_encode($prices),json_encode($entries),max(1,(int)$this->cfg->get('haggle.minPlayers'))]);
     }
 
     // Resolve only new ticks under the round lock. Editing an aim never rewrites an earlier result.
@@ -61,18 +78,22 @@ final class Haggle
             [$name,$emoji,$start] = self::ITEMS[$id%4];
             $floor = intdiv($start*3,1000)*100;
             if (!$this->db->one('SELECT id FROM kg_haggle WHERE id=?',[$id])) $this->start($id,$start,$floor);
+            $this->settleEnrollment($now >= $drop ? $id : $id-1);
             $row = $this->db->one('SELECT * FROM kg_haggle WHERE id=? FOR UPDATE',[$id]);
             $prices = json_decode($row['prices'],true);
             $entries = json_decode($row['entries'],true);
             $winner = $row['winner'];
             $tick = (int)$row['tick'];
             $until = min(count($prices)-1,intdiv($now-$drop,3000));
-            while (!$winner && $tick<$until) {
+            // Only real accounts enrolled before the first price drop count.
+            $real=count(array_filter(array_keys($entries),fn($key)=>!str_starts_with((string)$key,'bot')));
+            $cancelled=$row['enrollment']==='cancelled' || ($row['enrollment']==='legacy' && $now >= $drop && $real < $row['min_players'] && $tick===0 && !$winner);
+            while (!$cancelled && !$winner && $tick<$until) {
                 $tick++;
                 $winner = self::resolve($entries,$prices[$tick],$drop+$tick*3000);
             }
             $price = $prices[$tick];
-            $phase = $winner || $tick>=79 || $price<=$floor ? 'done' : ($now<$drop?'aim':'drop');
+            $phase = $cancelled || $winner || $tick>=79 || $price<=$floor ? 'done' : ($now<$drop?'aim':'drop');
             $day = Db::kstDay($now);
             $left = max(0,3-$this->ledger->counter($uid,$day,'hg_used'));
             $me = $entries[$uid]??null;
@@ -103,12 +124,12 @@ final class Haggle
                 $this->db->run('UPDATE kg_haggle SET entries=?,tick=?,winner=? WHERE id=?',[json_encode($entries),$tick,$winner,$id]);
             $history=[];
             for ($i=0;$i<=$tick;$i++) $history[]=[$drop+$i*3000,$prices[$i]];
-            $players = array_filter($entries,fn($e)=>$e['at']<=$now);
+            $players = array_filter($entries,fn($e,$key)=>!str_starts_with((string)$key,'bot') && $e['at']<=$now,ARRAY_FILTER_USE_BOTH);
             $changed = $me['changed']??false;
             if ($me) { unset($me['changed']); $me['me']=true; }
             return ['id'=>$id,'item'=>compact('name','emoji'),'startPrice'=>$start,'floor'=>$floor,'phase'=>$phase,
                 'startsAt'=>$starts,'dropAt'=>$drop,'endsAt'=>$starts+300000,'price'=>$price,'history'=>$history,
-                'players'=>count($players),'alive'=>count(array_filter($players,fn($e)=>!$e['out'])),'me'=>$me,
+                'players'=>count($players),'minPlayers'=>(int)$row['min_players'],'cancelled'=>$cancelled,'alive'=>count(array_filter($players,fn($e)=>!$e['out'])),'me'=>$me,
                 'winner'=>$winner?['nick'=>$entries[$winner]['nick'],'price'=>$price,'me'=>$winner===$uid]:null,
                 'itemsLeft'=>$left,'changed'=>$changed];
         });

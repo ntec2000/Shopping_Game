@@ -1,7 +1,7 @@
 import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type LiveOverview, type LiveRound } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { fmtNum, fmtWon, h, prefersReducedMotion, toast, withBusy, tr, locale, raw } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { rememberLive } from '../ui/live-remind.ts';
 import { inviteButton } from '../ui/invite-share.ts';
@@ -10,8 +10,8 @@ import { auctionTabs } from './bid.ts';
 import { priceChart } from '../ui/pricechart.ts';
 
 const POLL_MS = 2000;
-const hm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
-const hms = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const hm = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+const hms = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const hueOf = (id: string) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
@@ -68,13 +68,13 @@ export function livePage(): Page {
             h('li', {}, `${data.policy.periodMin}분마다(매시 00·15·30·45분) 시작하고, 시작 ${data.policy.preMin}분 전부터 미리 신청할 수 있어요.`),
             h('li', {}, '10분 동안 5초마다 가격이 내려가요. 가장 먼저 "지금 낙찰"을 누른 한 명이 낙찰돼요.'),
             h('li', {}, `참가하면 ${fmtNum(data.policy.joinPoints)}P, 낙찰하면 ${fmtNum(data.policy.winPoints)}P를 받아요. 실제 상품 구매는 아니에요.`),
-            h('li', {}, '입찰자 수·동시 접속자 수와 경매 기록에는 시뮬레이션 참여자가 포함돼요. 참여자는 들어오고 나가며 계속 바뀌어요.')),
+            h('li', {}, '입찰자 수와 경매 기록에는 AI 참여자가 포함돼요. AI가 사람보다 먼저 낙찰할 수 있어요.')),
           h('a', { class: 'link', href: '#/game' }, '혼자 하는 경매 할인 게임도 있어요')));
     }
     fillCounts(curCounts, c); fillCounts(nextCounts, n);
     const lr = c.status === 'live' || n.status !== 'open' ? c : n;
     logBox.replaceChildren(lr.log.length ? h('ol', { class: 'lv-log' }, ...lr.log.map((e) => h('li', { class: `is-${e.kind}` },
-      h('time', { class: 'num', datetime: e.at }, hms.format(new Date(e.at))), h('span', {}, e.text))))
+      h('time', { class: 'num', datetime: e.at }, hms.format(new Date(e.at))), h('span', {}, e.kind === 'ai' ? h('b', {}, raw('AI ')) : null, e.text))))
       : h('p', { class: 'muted' }, '신청이 열리면 기록이 보여요.'));
     paintLive();
   }
@@ -84,9 +84,8 @@ export function livePage(): Page {
     el2.dataset.n = String(total);
     const diff = total - prev;
     el2.replaceChildren(...[
-      h('span', { class: 'lv__real' }, '입찰자 ', h('b', {}, fmtNum(total)), '명'),
-      diff ? h('span', { class: `lv__diff ${diff > 0 ? 'is-up' : 'is-down'}` }, `${diff > 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff))}`) : null,
-      r.viewers ? h('span', { class: 'lv__view' }, h('i', { class: 'lv__live-dot', 'aria-hidden': 'true' }), '동시 접속 ', h('b', {}, fmtNum(r.viewers)), '명') : null].filter((x): x is HTMLSpanElement => !!x));
+      h('span', { class: 'lv__real' }, '입찰자 ', h('b', {}, fmtNum(total)), '명'), r.ai ? h('span', {}, `이 가운데 AI ${fmtNum(r.ai)}명`) : null, // 동시 접속 수는 서버가 실제로 세지 않고 지어낸 수라 보이지 않는다
+      diff ? h('span', { class: `lv__diff ${diff > 0 ? 'is-up' : 'is-down'}` }, `${diff > 0 ? '▲' : '▼'}${fmtNum(Math.abs(diff))}`) : null].filter((x): x is HTMLSpanElement => !!x));
   }
 
   function liveCard(r: LiveRound) {
@@ -110,7 +109,7 @@ export function livePage(): Page {
 
   function resultCard(r: LiveRound) {
     const w = r.winner;
-    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : `${w.label}님이 낙찰했어요`;
+    const msg = !w ? '낙찰자 없이 끝났어요' : w.kind === 'ME' ? '내가 낙찰했어요!' : w.kind === 'AI' ? 'AI 참여자가 낙찰했어요' : `${w.label}님이 낙찰했어요`;
     return h('section', { class: `lv lv--done${w?.kind === 'ME' ? ' is-me' : ''}`, 'aria-labelledby': 'lv-res' },
       h('div', { class: 'lv__top' }, h('span', { class: 'lv__tag' }, `${hm.format(new Date(r.startsAt))} 회차 결과`)),
       h('div', { class: 'lv__body' }, art(r, 'lv__art'),
@@ -135,7 +134,7 @@ export function livePage(): Page {
       h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-next' }, `다음 경매 ${hm.format(new Date(r.startsAt))}`), h('span', { class: 'lv-next__in' }, nextClock, ' 후 시작')),
       h('div', { class: 'lv-next__row' }, art(r, 'aart--sm'),
         h('div', {}, h('p', { class: 'lot__name' }, r.item.name), h('p', { class: 'lot__price num' }, `시작가 ${fmtWon(r.startPrice)}`), nextCounts)),
-      btn, r.status === 'open' ? inviteButton('#/live', r.item.name, `${hm.format(new Date(r.startsAt))}에 시작해요`) : null);
+      btn, r.status === 'open' ? inviteButton('#/live', r.item.name, `${hm.format(new Date(r.startsAt))}에 시작해요`, r.startsAt) : null);
   }
 
   function logCard() {
@@ -161,13 +160,13 @@ export function livePage(): Page {
       const pts: [number, number][] = [];
       for (let i = 0; i <= step; i++) { const t = start + i * c.tickMs, v = Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * i) / c.steps)) / 100) * 100; if (i) pts.push([t, pts.at(-1)![1]]); pts.push([t, v]); }
       pts.push([now, price]);
-      chartBox.replaceChildren(priceChart(pts, { floor: c.floorPrice, label: `가격 그래프: ${fmtWon(c.startPrice)}에서 지금 ${fmtWon(price)}`, color: '#e5352b' }),
-        h('p', {}, h('span', {}, '빨간 선: 지금 가격'), h('span', {}, '점선: 최저가')));
+      chartBox.replaceChildren(priceChart(pts, { floor: c.floorPrice, label: `가격 그래프: ${fmtWon(c.startPrice)}에서 지금 ${fmtWon(price)}`, color: 'var(--ink)' }),
+        h('p', {}, h('span', {}, '실선: 지금 가격'), h('span', {}, '점선: 최저가')));
     }
     barFill.style.width = `${((c.startPrice - price) / k) * 100}%`;
     const toNext = start + (step + 1) * c.tickMs - now;
-    nextEl.textContent = step >= c.steps ? '최저가예요' : `${Math.ceil(toNext / 1000)}초 후 ${fmtWon(Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * (step + 1)) / c.steps)) / 100) * 100)}`;
-    clockEl.textContent = `남은 시간 ${mmss(Date.parse(c.endsAt) - now)}`;
+    nextEl.textContent = tr(step >= c.steps ? '최저가예요' : `${Math.ceil(toNext / 1000)}초 후 ${fmtWon(Math.floor((c.startPrice - Math.floor(((c.startPrice - c.floorPrice) * (step + 1)) / c.steps)) / 100) * 100)}`);
+    clockEl.textContent = tr(`남은 시간 ${mmss(Date.parse(c.endsAt) - now)}`);
   }
 
   const onVis = () => { if (!document.hidden) void load(); };

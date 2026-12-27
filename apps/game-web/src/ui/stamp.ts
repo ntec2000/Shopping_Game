@@ -1,7 +1,7 @@
 import { icGift } from './icons.ts';
 // Lucian UX/UI Prompt #353 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#353
 // 출석 도장판: 7칸, 까까바 로고 도장. 고무도장이 내려와 꾹 눌렀다 들리고, 7칸이 차면 판이 뒤집히며 완성 보너스가 보인다.
-import { fmtNum, h, prefersReducedMotion, svg } from './dom.ts';
+import { fmtNum, h, prefersReducedMotion, svg, tr } from './dom.ts';
 
 const logo = (cls: string) => h('img', { class: cls, src: './kkakkaba-symbol.svg', alt: '', draggable: 'false' });
 
@@ -17,7 +17,7 @@ export function stampDates(todayIdx: number, now = Date.now()): string[] {
   });
 }
 
-export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: number; bonus: number; dates?: string[]; onStamp: () => Promise<number | null> }): StampBoard {
+export function stampBoard(opts: { filled: number; todayDone: boolean; today: number; bonus: number; dates?: string[]; onStamp: () => Promise<number | null> }): StampBoard {
   const slots = Array.from({ length: 7 }, (_, i) => {
     const ink = h('span', { class: 'u353-ink' }, logo('u353-logo'), h('b', { class: 'num' }, `${i + 1}일`));
     ink.style.setProperty('--r', `${((i * 37) % 30) - 15}deg`);
@@ -31,18 +31,18 @@ export function stampBoard(opts: { filled: number; todayDone: boolean; perDay: n
   const num = h('span', { class: 'u353-n num', 'aria-live': 'polite' });
   const go = h('button', { type: 'button', class: 'u353-go' });
   const tool = svg('svg', { class: 'u353-stp', viewBox: '0 0 54 70', 'aria-hidden': 'true' },
-    svg('rect', { x: 19, y: 0, width: 16, height: 30, rx: 7, fill: '#4A2BB0' }), svg('rect', { x: 10, y: 28, width: 34, height: 14, rx: 4, fill: '#7950EA' }), svg('rect', { x: 6, y: 40, width: 42, height: 12, rx: 3, fill: '#30D1B4' }));
+    svg('rect', { x: 19, y: 0, width: 16, height: 30, rx: 7, fill: '#101010' }), svg('rect', { x: 10, y: 28, width: 34, height: 14, rx: 4, fill: '#2b2b2e' }), svg('rect', { x: 6, y: 40, width: 42, height: 12, rx: 3, fill: '#30D1B4' }));
   const root = h('div', { class: `u353${n >= 7 ? ' is-done' : ''}` },
     h('div', { class: 'u353-cd' }, h('div', { class: 'u353-in' },
       h('div', { class: 'u353-fr' },
-        h('div', { class: 'u353-tt' }, h('b', {}, '7일 출석 도장'), h('span', {}, `매일 ${fmtNum(opts.perDay)}P · 7일 완성하면 ${fmtNum(opts.bonus)}P 더`)),
+        h('div', { class: 'u353-tt' }, h('b', {}, '7일 출석 도장'), h('span', {}, `오늘 ${fmtNum(opts.today)}P · 7일 완성하면 ${fmtNum(opts.bonus)}P 더`)),
         h('div', { class: 'u353-gd' }, ...slots)),
       h('div', { class: 'u353-bk', 'aria-live': 'polite' }, logo('u353-biglogo'), h('b', { class: 'num' }, `+${fmtNum(opts.bonus)}P`), h('span', {}, '7일 출석 완성! 내일부터 새 도장판이 시작돼요')))),
     tool,
     h('div', { class: 'u353-ft' }, num, h('span', { class: 'u353-bar' }, bar), go));
   const info = (today: boolean) => {
-    num.textContent = `${Math.min(n, 7)}/7일`; bar.style.width = `${(Math.min(n, 7) / 7) * 100}%`;
-    go.textContent = today ? '오늘 출석 완료' : '출석 도장 찍기'; go.disabled = today;
+    num.textContent = tr(`${Math.min(n, 7)}/7일`); bar.style.width = `${(Math.min(n, 7) / 7) * 100}%`;
+    go.textContent = tr(today ? '오늘 출석 완료' : '출석 도장 찍기'); go.disabled = today;
   };
   info(opts.todayDone);
 

@@ -1,6 +1,6 @@
 /** v10 규칙 (서버 apps/api-php/src/Services/Market.php 와 같은 숫자) */
-export const APP_NAME = '까까바 흥정 게임쇼핑';
-export const NOT_PARTY = '까까바 흥정 게임쇼핑은 거래 당사자가 아니며, 매장 상품·서비스와 결제의 책임은 각 매장에 있어요.';
+export const APP_NAME = '까까바톡 게임쇼핑';
+export const NOT_PARTY = '까까바톡 게임쇼핑은 거래 당사자가 아니며, 매장 상품·서비스와 결제의 책임은 각 매장에 있어요.';
 export const KEYWORDS = ['친절해요', '맛있어요', '양이 많아요', '깨끗해요', '가성비 좋아요', '빨리 나와요', '포장이 꼼꼼해요', '또 올게요'] as const;
 export const REPORT_REASONS: Record<string, string> = { spam: '광고·도배', abuse: '욕설·비방', privacy: '개인정보 노출', fraud: '거짓 내용', etc: '기타' };
 export const AREAS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'] as const;

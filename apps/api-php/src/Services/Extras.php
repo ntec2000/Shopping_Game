@@ -21,6 +21,8 @@ final class Extras
     public string $secret = '';
     /** @var callable():array<int,string> 매장 id 목록 */
     public $storeIds;
+    /** @var callable(string,mixed):bool 매장 QR 확인 (features.stampQr가 꺼져 있으면 늘 true) */
+    public $stampQr;
 
     public function __construct(private readonly Db $db, private readonly Ledger $ledger) {}
 
@@ -132,9 +134,10 @@ final class Extras
             'stores' => array_map(fn ($r) => ['storeId' => $r['store_id'], 'stamps' => (int) $r['stamps'], 'rewards' => (int) $r['rewards']], $rows)];
     }
 
-    public function stamp(string $uid, string $store): array
+    public function stamp(string $uid, string $store, mixed $code = null): array
     {
         if (!in_array($store, ($this->storeIds)(), true)) throw ApiError::notFound('없는 매장이에요');
+        if (!($this->stampQr)($store, $code)) throw new ApiError(403, 'STAMP_QR', '매장에 있는 QR을 새로 찍어 주세요. QR은 5분마다 바뀌어요');
         $day = $this->day();
         $res = $this->db->tx(function () use ($uid, $store, $day) {
             $this->ledger->lockWallet($uid);

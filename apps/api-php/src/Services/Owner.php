@@ -25,6 +25,21 @@ final class Owner
     private function now(): int { return $this->db->nowMs(); }
     public function hashKey(string $code): string { return hash_hmac('sha256', "owner|$code", $this->secret ?: 'kg'); }
 
+    private function stampSig(string $sid, int $window): string { return rtrim(strtr(base64_encode(hash_hmac('sha256', "stamp|$sid|$window", $this->secret, true)), '+/', '-_'), '='); }
+    /** 계산대 도장 QR: 매장·5분 창·서명. 지금 창과 바로 앞 창만 받는다 */
+    private function stampCode(string $sid): array
+    {
+        if ((int) $this->cfg->get('features.stampQr') !== 1 || strlen($this->secret) < 32) throw new ApiError(403, 'FEATURE_OFF', '지금은 쉬고 있는 기능이에요');
+        $w = intdiv($this->now(), 300_000);
+        return ['code' => "$sid:$w:" . $this->stampSig($sid, $w), 'nextMs' => ($w + 1) * 300_000 - $this->now()];
+    }
+    public function stampValid(string $store, mixed $code): bool
+    {
+        if (strlen($this->secret) < 32 || !is_string($code) || !preg_match('/^([\w-]{1,16}):(\d{1,12}):([A-Za-z0-9_-]{43})$/D', $code, $m) || $m[1] !== $store) return false;
+        $age = intdiv($this->now(), 300_000) - (int) $m[2];
+        return ($age === 0 || $age === 1) && hash_equals($this->stampSig($store, (int) $m[2]), $m[3]);
+    }
+
     /** 관리자: 새 매장 코드 발급 (이전 코드는 바로 무효) */
     public function issueKey(string $storeId): array
     {
@@ -39,7 +54,7 @@ final class Owner
         $h = (string) ($req->header('x-kg-store') ?? '');
         if (!preg_match('/^([\w-]{1,16}):([A-Z2-9]{10})$/', $h, $m)) throw new ApiError(401, 'OWNER_LOGIN', '매장 코드를 넣어 주세요');
         // 틀린 코드는 IP당 분당 10번까지 (무작위 대입 막기). IP는 해시로만 저장
-        $ipKey = 'own:' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? $req->header('x-test-ip') ?? '')), 0, 32);
+        $ipKey = 'own:' . substr(hash('sha256', \Kkb\Http\ClientIp::get($req)), 0, 32);
         $window = gmdate('Y-m-d H:i:00');
         $fails = (int) ($this->db->one('SELECT hits FROM kg_rate_limits WHERE user_id = ? AND window_start = ?', [$ipKey, $window])['hits'] ?? 0);
         if ($fails >= 10) throw new ApiError(429, 'RATE_LIMITED', '매장 코드를 여러 번 틀렸어요. 1분 뒤 다시 시도하세요', 60_000);
@@ -59,7 +74,11 @@ final class Owner
         $m = $req->method;
         $b = fn () => $req->json();
         $r = match (true) {
+            $m === 'GET' && $p === '/v1/owner/orders' => (new Orders($this->db, $this->cfg))->listing('store', $sid),
+            $m === 'POST' && preg_match('#^/v1/owner/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
+                $this->orderWrite($req, $sid, $mm[1], $mm[2]),
             $m === 'POST' && $p === '/v1/owner/plan' => (new Plans($this->db,$this->cfg))->apply($sid,$b()),
+            $m === 'GET' && $p === '/v1/owner/stamp' => $this->stampCode($sid),
             $m === 'GET' && $p === '/v1/owner' => $this->dashboard($sid),
             $m === 'POST' && $p === '/v1/owner/popups' => $this->popup($sid, $b()),
             $m === 'POST' && (bool) preg_match('#^/v1/owner/popups/(\d{1,12})/cancel$#', $p, $mm) => $this->cancelPopup($sid, (int) $mm[1]),
@@ -72,12 +91,31 @@ final class Owner
         return [200, $r];
     }
 
+    /** 기존 관리자와 같은 예약 행 방식으로 변경과 멱등 응답을 함께 저장한다. */
+    private function orderWrite(Request $req, string $sid, string $id, string $action): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $uid = 'owner:' . $sid;
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        return $this->db->tx(function () use ($req, $sid, $id, $action, $uid, $key, $hash) {
+            $this->db->run("INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, 200, 'null')
+                ON DUPLICATE KEY UPDATE idem_key = idem_key", [$uid, $key, 'owner.order.' . $action, $hash]);
+            $saved = $this->db->one('SELECT request_hash, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ? FOR UPDATE', [$uid, $key]);
+            if (!hash_equals($saved['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            if ($saved['response_json'] !== 'null') return json_decode($saved['response_json'], true, 512, JSON_THROW_ON_ERROR);
+            $result = (new Orders($this->db, $this->cfg))->transition('store', $sid, $id, $action, $req->json());
+            $this->db->run('UPDATE kg_idempotency SET response_json = ? WHERE user_id = ? AND idem_key = ?', [json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $uid, $key]);
+            return $result;
+        });
+    }
+
     public function dashboard(string $sid): array
     {
         $ad = (int) ($this->db->one('SELECT COALESCE(SUM(delta),0) b FROM kg_ad_ledger WHERE store_id = ?', [$sid])['b'] ?? 0);
         return [
             'store' => $this->market->seller($sid) + ['id' => $sid], 'adBalance' => $ad,
-            'popupPrice' => $this->v('popupPrice'),
+            'popupPrice' => $this->v('popupPrice'), 'stampQr' => (int) $this->cfg->get('features.stampQr') === 1,
             'popups' => $this->db->all('SELECT id, week_start, title, body, status, views, clicks FROM kg_popup_ads WHERE store_id = ? ORDER BY id DESC LIMIT 20', [$sid]),
             'prizes' => $this->db->all("SELECT p.id, p.title, p.qty, p.mode, p.status, p.valid_until, (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id) AS claims,
                 (SELECT COUNT(*) FROM kg_prize_claims c WHERE c.prize_id = p.id AND c.used_at IS NOT NULL) AS used FROM kg_store_prizes p WHERE p.store_id = ? ORDER BY p.id DESC LIMIT 20", [$sid]),
@@ -93,13 +131,14 @@ final class Owner
     }
     private static function date(mixed $v, string $name): string
     {
-        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !strtotime($v)) throw ApiError::badRequest('BAD_DATE', "$name 날짜를 확인해 주세요");
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) throw ApiError::badRequest('BAD_DATE', "$name 날짜를 확인해 주세요");
         return $v;
     }
     /** "2026-12-20T18:00" (한국 시간) → UTC DATETIME */
     private static function kstDt(mixed $v, string $name): int
     {
-        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $v)) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/D', $v, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) || (int) $parts[4] > 23 || (int) $parts[5] > 59) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
         $t = strtotime("$v:00+09:00");
         if ($t === false) throw ApiError::badRequest('BAD_DATE', "$name 시간을 확인해 주세요");
         return $t * 1000;

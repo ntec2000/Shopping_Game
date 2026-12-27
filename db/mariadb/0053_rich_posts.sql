@@ -1,0 +1,6 @@
+CREATE TABLE kg_rich_posts (
+ id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ body TEXT NOT NULL CHECK (JSON_VALID(body)), created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ INDEX(user_id,created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

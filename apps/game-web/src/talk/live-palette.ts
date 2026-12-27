@@ -1,0 +1,3 @@
+/** 영상 꾸미기 그림물감 (화면 색이 아니라 배경 그림과 소품을 칠하는 색) */
+export const INK = { night: ['#10151c', '#26313a'], lamp: ['#ffd99a', '#fff3d6', '#d8f34e', '#9fc7d8'], sea: ['#bfe3ee', '#eef8f4', '#5fa9b8', '#2f7f92', '#f1e3c4'], cafe: ['#e9dfd0', '#c9b79c', '#7a5b41', '#fff8ea', '#5f8a4a', '#86b060'], field: ['#dff0f4', '#f8fbe9', '#a9cf5a', '#6fa53a', '#ffffff', '#ffd34d', '#f39ab0'], studio: ['#f4f4f0', '#c9cac4', '#8f918b'], space: ['#05070a', '#1b2430', '#ffffff'],
+  leaf: ['#5f9440', '#86b85a'], bloom: ['#ffffff', '#ffc2d1', '#ffe08a'], fur: ['#3a302b', '#f4b8bd', '#f6f1ee'], heart: '#ff5d7d', petal: '#ffc2d1', gold: '#ffe08a', white: '#ffffff', deep: '#101010', lime: '#d8f34e' } as const;

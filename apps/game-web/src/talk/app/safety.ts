@@ -56,10 +56,32 @@ const PII: [RegExp, string][] = [
   [/\b\d{2,6}-\d{2,6}-\d{2,8}(-\d{1,4})?\b/g, '***-***-****'],      // 계좌번호 모양
   [/[\w.+-]+@[\w-]+\.[\w.]+/g, '***@***'],                          // 이메일
 ];
+/** 2026-12-23처럼 실제로 있는 날짜(1900~2099년)는 계좌번호로 보지 않는다 */
+const isDate = (m: string) => { const x = /^(19|20)(\d{2})-(\d{2})-(\d{2})$/.exec(m); if (!x) return false; const y = Number(x[1]! + x[2]), mo = Number(x[3]), d = Number(x[4]); return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
+const INVISIBLE = /[\u200b-\u200d\ufeff]/g;
 export function maskPii(text: string): { text: string; found: boolean } {
-  let found = false, t = text;
-  for (const [re, rep] of PII) t = t.replace(re, () => { found = true; return rep; });
+  let found = false, t = text.replace(INVISIBLE, '');
+  for (const [re, rep] of PII) t = t.replace(re, (m) => { if (isDate(m)) return m; found = true; return rep; });
   return { text: t, found };
+}
+
+/** 꾸민 글(문단·글 조각)도 가린다. 번호가 여러 조각에 나뉘어 있어도 문단을 이어 붙여 찾고,
+ *  같은 길이의 *로 바꿔 조각마다 모양(굵게·색 등)은 그대로 둔다. 보낼 때와 보여 줄 때(이미 올라간 글) 모두 쓴다 */
+export function maskRich<P extends { runs: { text: string }[] }>(ps: readonly P[]): P[] {
+  // 1) 문단마다 가린다(앞 문단 끝 글자 때문에 \b가 어긋나지 않게). 2) 이어 붙여 한 번 더 가린다(예전 글은 굵게 한 낱말마다 문단이 나뉘어 번호가 쪼개져 있다).
+  // 같은 길이의 *로 바꾸므로 조각 위치가 그대로다. 보이지 않는 글자는 지운다
+  const hide = (t: string) => { for (const [re] of PII) t = t.replace(re, (m) => isDate(m) ? m : m.replace(/[^-@ .]/g, '*')); return t; };
+  const clean = ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, text: r.text.replace(INVISIBLE, '') })).filter((r) => r.text) })).filter((p) => p.runs.length);
+  const one = clean.map((p) => hide(p.runs.map((r) => r.text).join('')));
+  // 이어 붙일 때: 날짜·시각·다섯 자리 넘는 수만 있는 줄은 따로 떼고(줄 넘는 날짜·가격을 번호로 잘못 보지 않게),
+  // '-'로 이어지는 줄은 늘 붙이고(3333-01-/1234567), 글자 뒤에 수가 끝난 줄과 수로 시작하는 줄 사이에는 띄어쓰기를 넣는다("가격 35000"/"010-1234-5678"의 번호를 찾게)
+  // shortcut: 숫자만 있는 다섯 자리 넘는 두 줄로 나눈 주민번호는 가리지 않는다. 그런 옛 글이 나오면 이 규칙을 좁힌다
+  const whole = (x: string) => { const v = x.trim(); return isDate(v) || /^\d{1,2}:\d{2}$/.test(v) || (/^[\d,]+$/.test(v) && v.replace(/,/g, '').length >= 5); };
+  let joined = ''; const starts = one.map((x, i) => { const prev = one[i - 1];
+    if (prev !== undefined) joined += /-$/.test(prev) || /^-/.test(x) ? '' : whole(prev) || whole(x) ? '\n' : /\d$/.test(prev) && /^\d/.test(x) && /\D/.test(prev) ? ' ' : '';
+    const at = joined.length; joined += x; return at; });
+  const t = hide(joined);
+  return clean.map((p, i) => { let at = starts[i]!; return { ...p, runs: p.runs.map((r) => { const x = { ...r, text: t.slice(at, at + r.text.length) }; at += r.text.length; return x; }) }; });
 }
 
 /* ── 금지 품목·사행성 ── */
@@ -73,5 +95,12 @@ const squash = (s: string) => s.replace(/[\s\p{P}\p{S}_]/gu, '').toLowerCase();
 const find = (list: readonly string[], text: string) => { const t = squash(text); return list.find((w) => t.includes(squash(w))) ?? null; };
 /** 금지 낱말이 있으면 그 낱말을 돌려준다 (띄어쓰기·기호로 피해 가는 것도 잡음). sale=true면 거래 금지 품목까지 */
 export const bannedWord = (text: string, sale = false): string | null => find(sale ? BANNED_SALE_WORDS : BANNED_WORDS, text);
+/** 찾기에서 막는 성인·음란·도박 낱말. 짧은 말은 다른 낱말 속에 우연히 들 수 있어(분야 동향) 낱말 첫머리만 본다 */
+const ADULT = /포르노|음란물|성인\s*(?:영상|동영상|방송|사이트|만화|웹툰|용품|게임)|조건\s*만남|성매매|원조\s*교제|몰래\s*카메라|불법\s*촬영|누드\s*(?:사진|영상)|자위|섹스|에로\s*(?:영화|영상|배우)|유흥\s*업소|오피\s*걸|(?:^|\s)(?:야동|야설|야사|19금|몰카|떡방)|\b(?:porno?|xxx|sex|hentai|nude|nsfw|av\s*배우)\b/i;
+export const blockedSearch = (q: string): boolean => { const t = q.replace(INVISIBLE, '').replace(/[#._*~!-]+/g, ' ').trim(); const w = bannedWord(t); return ADULT.test(t) || !!w && w !== '환전'; }; // 환전은 환율을 찾는 말이기도 하다
 /** 돈·포인트를 거는 내기(챌린지·대결)는 막는다 */
 export const WAGER = /(내기|걸고|판돈|배팅|베팅|돈\s*걸|포인트\s*걸)/;
+/** 대화에 계좌번호 모양이나 송금 부탁이 보이면 주의 문구를 띄운다 (막지는 않는다) */
+export const moneyCaution = (text: string) => (text.match(/\d[\d-]{8,}\d/g) ?? []).some((x) => {
+  const n = x.replace(/-/g, ''); return n.length >= 10 && !/^0(1[016789]|2|[3-7]\d)\d{7,8}$/.test(n) && (x.split('-').length > 2 || /(계좌|입금|송금|이체|은행|국민|신한|우리|하나|농협|기업|카카오뱅크|토스)/.test(text));
+});

@@ -1,0 +1,7 @@
+{% extends "_base.html" %}
+{% block title %}확인했어요{% endblock %}
+{% block header %}<style>{% include "sso.css" without context %}</style>{% endblock %}
+{% block body %}
+<header><h1>본인 확인을 마쳤어요</h1><p>이 창을 닫고 까까바톡으로 돌아가 [탈퇴하기]를 눌러 주세요.</p></header>
+<main><button type="button" class="primary-button" onclick="window.close()">창 닫기</button></main>
+{% endblock %}

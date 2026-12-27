@@ -5,7 +5,7 @@
  */
 import { api, type Store } from '../api/index.ts';
 import type { PrizeDraw, PrizeWheel, WalletCoupon } from '../api/prize-mock.ts';
-import { h, toast } from '../ui/dom.ts';
+import { h, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { prizeWheel } from '../ui/prizewheel.ts';
 import { qrImg } from '../ui/qr.ts';
@@ -42,7 +42,7 @@ export function prizePage(): Page {
     wheel?.dispose(); wheel = null;
     body.replaceChildren(loading(1));
     try { if (tab === 'wallet') await walletView(); else await wheelView(); }
-    catch (e) { const code = (e as { status?: number }).status; body.replaceChildren(code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '경품 응모는 곧 열려요'), h('p', { class: 'muted' }, '매장 경품이 준비되면 여기서 무료로 응모할 수 있어요.')) : retryView(paint)); }
+    catch (e) { const code = (e as { status?: number }).status; body.replaceChildren(code === 404 || code === 403 ? h('section', { class: 'sheet' }, h('h2', { class: 'x-h' }, '경품 응모는 업데이트 중이에요'), h('p', { class: 'muted' }, '매장 경품이 준비되면 여기서 무료로 응모할 수 있어요.')) : retryView(paint)); }
   }
 
   async function walletView() {
@@ -70,10 +70,10 @@ export function prizePage(): Page {
       try {
         const r = await api.raw<PrizeDraw>('POST', '/v1/prize/draw', { storeId: cur, mode });
         const i = w.slices.findIndex((s) => s.id === r.sliceId);
-        msg.textContent = mode === 'bow' ? '활시위를 당겨요…' : '두근두근…'; play(mode === 'bow' ? 'whoosh' : 'spin');
+        msg.textContent = tr(mode === 'bow' ? '활시위를 당겨요…' : '두근두근…'); play(mode === 'bow' ? 'whoosh' : 'spin');
         await (mode === 'bow' ? wheel.shoot(i) : wheel.spinTo(i)); play(r.win ? 'win' : 'lose');
-        msg.textContent = r.win ? `당첨! ${r.coupon!.title} · 내 지갑에 넣었어요` : '꽝! 내일 또 응모해요';
-        openModal(h('div', {}, r.coupon ? h('div', { class: 'wl-qr' }, h('p', { class: 'x-hero__k' }, 'WIN'), h('h2', { class: 'x-h' }, r.coupon.title), h('p', { class: 'muted' }, '내 지갑에 넣었어요. 매장에서 QR을 보여 주세요.')) : h('p', { class: 'x-h' }, '아쉬워요, 꽝!'),
+        msg.textContent = tr(r.win ? `당첨! ${r.coupon!.title} · 내 지갑에 넣었어요` : '꽝! 내일 또 응모해요');
+        openModal(h('div', {}, r.coupon ? h('div', { class: 'wl-qr' }, h('p', { class: 'x-hero__k' }, '당첨'), h('h2', { class: 'x-h' }, r.coupon.title), h('p', { class: 'muted' }, '내 지갑에 넣었어요. 매장에서 QR을 보여 주세요.')) : h('p', { class: 'x-h' }, '아쉬워요, 꽝!'),
           storePromoCard(store, { badge: r.win ? '당첨 매장' : '오늘의 매장' })), { label: r.win ? '당첨' : '꽝' });
       } catch (e) { showError(e); btns.forEach((x) => (x.disabled = false)); void btn; }
     };
@@ -82,14 +82,14 @@ export function prizePage(): Page {
     const btns = [spinB, bowB];
     spinB.addEventListener('click', () => void go('spin', spinB)); bowB.addEventListener('click', () => void go('bow', bowB));
     if (w.entered) btns.forEach((x) => (x.disabled = true));
-    const legend = h('p', { class: 'pz-legend' }, ...([['#d8f34e', '시식권'], ['#7950EA', '상품'], ['#ffc531', '상품교환권'], ['#30d1b4', '할인권'], ['#ececea', '꽝']] as const).map(([c, t]) => { const i = h('i', {}); i.style.background = c; return h('span', {}, i, t); }));
+    const legend = h('p', { class: 'pz-legend' }, ...([['#d8f34e', '시식권'], ['#2b2b2e', '상품'], ['#ffffff', '상품교환권'], ['#a8c43a', '할인권'], ['#ececea', '꽝']] as const).map(([c, t]) => { const i = h('i', {}); i.style.background = c; return h('span', {}, i, t); }));
     body.replaceChildren(chips, h('section', { class: 'sheet' }, h('div', { class: 'sheet__head' }, h('h2', {}, store.name), h('span', { class: 'muted' }, w.plan)),
       wheel.el, legend, msg, h('div', { class: 'lx-ctl' }, spinB, bowB),
       h('p', { class: 'lx-fine' }, '무료 응모예요. 매장마다 하루 한 번, 돈이나 포인트를 쓰지 않아요. 결과는 추첨으로 정해지고 돌리기·활쏘기는 결과를 보여 주는 연출이에요. 칸이 클수록 잘 나와요.')));
   }
 
   void paint();
-  const el = h('div', {}, h('section', { class: 'x-hero x-hero--slim' }, h('p', { class: 'x-hero__k' }, 'FREE LUCKY DRAW'), h('h2', { class: 'x-hero__t' }, '경품 ', h('em', { style: 'display:inline' }, '응모')),
+  const el = h('div', {}, h('section', { class: 'x-hero x-hero--slim' }, h('h2', { class: 'x-hero__t' }, '경품 ', h('em', { style: 'display:inline' }, '응모')),
     h('p', { class: 'x-hero__note' }, '동네 매장 시식권·상품교환권을 무료로 응모해요')), tabs, body);
   return { el, title: '경품 응모', dispose: () => wheel?.dispose() };
 }

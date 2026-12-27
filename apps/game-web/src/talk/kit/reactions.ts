@@ -5,7 +5,7 @@
 import { relOf, type TEvent } from './event.ts';
 
 /** 카톡식 공감 6종 */
-export const REACTIONS = ['❤️', '👍', '😆', '😮', '😢', '✅'] as const;
+export const REACTIONS = ['❤️', '👍', '💕', '😆', '😮', '😢', '✅'] as const;
 
 export const reactionContent = (eventId: string, key: string) => ({ 'm.relates_to': { rel_type: 'm.annotation', event_id: eventId, key } });
 

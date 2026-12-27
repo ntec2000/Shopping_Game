@@ -1,5 +1,6 @@
 import { api, ApiFailure } from '../api/index.ts';
-import { fmtNum, h, toast } from '../ui/dom.ts';
+import { menuIcon } from '../ui/menu-icon.ts';
+import { fmtNum, h, toast, locale } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { personal, todayCommon, type Birth } from '../fortune/calc.ts';
 import { birthForm, birthText, readProfile, saveProfile } from '../fortune/profile.ts';
@@ -7,14 +8,14 @@ import { loadStores } from './play.ts';
 
 const readBirth = (): Birth | null => readProfile();
 export const FORTUNE_MENU: [string, string, string, string][] = [ // 경로, 그림, 이름, 설명
-  ['saju', '☯️', '사주·명리', '네 기둥과 오행'], ['tojeong', '📜', '토정비결', '올해 열두 달'], ['match', '💞', '궁합', '두 사람 비교'],
-  ['name', '🖋️', '성명학', '한자 획수 풀이'], ['iching', '䷀', '주역', '동전 던져 괘 뽑기'], ['star', '♌', '별자리', '오늘의 별자리'], ['tarot', '🃏', '타로', '카드 석 장'],
+  ['saju', '📅', '사주·명리', '네 기둥과 오행'], ['tojeong', '📖', '토정비결', '올해 열두 달'], ['match', '💞', '궁합', '두 사람 비교'],
+  ['name', '🖋️', '성명학', '한자 획수 풀이'], ['iching', '🪙', '주역', '동전 던져 괘 뽑기'], ['star', '⭐', '별자리', '오늘의 별자리'], ['tarot', '💳', '타로', '섞고 골라 직접 뒤집기'], ['dream', '🔮', '꿈해몽', '꿈에 나온 것을 카드로 풀기'], ['birth', '💎', '탄생석', '달마다 다른 보석과 꽃말'],
 ];
 export function fortuneMenu(active?: string) {
   return h('nav', { class: 'ft-menu', 'aria-label': '운세 메뉴' },
-    h('a', { href: '#/fortune', class: 'ft-menu__tile', 'aria-current': active ? undefined : 'page' }, h('span', { 'aria-hidden': 'true' }, '🔮'), h('b', {}, '오늘의 운세')),
+    h('a', { href: '#/fortune', class: 'ft-menu__tile', 'aria-current': active ? undefined : 'page' }, h('span', { 'aria-hidden': 'true' }, menuIcon('🍀', 36)), h('b', {}, '오늘의 운세')),
     ...FORTUNE_MENU.map(([k, ic, name]) => h('a', { href: `#/fortune/${k}`, class: 'ft-menu__tile', 'aria-current': active === k ? 'page' : undefined },
-      h('span', { 'aria-hidden': 'true' }, ic), h('b', {}, name))));
+      h('span', { 'aria-hidden': 'true' }, menuIcon(ic, 36)), h('b', {}, name))));
 }
 const stars = (n: number) => h('span', { class: 'ft-stars', 'aria-label': `5점 중 ${n}점` }, '★'.repeat(n), h('i', {}, '★'.repeat(5 - n)));
 
@@ -27,7 +28,7 @@ export function fortunePage(): Page {
     const c = todayCommon(now), b = readBirth();
     el.replaceChildren(
       h('section', { class: 'ft-today', 'aria-labelledby': 'ft-t' },
-        h('p', { class: 'ft-today__date num' }, new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now)),
+        h('p', { class: 'ft-today__date num' }, new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now)),
         h('h2', { id: 'ft-t' }, '오늘의 운세'), h('span', { class: 'ft-fun' }, '재미로 보는 운세'),
         h('p', {}, c.line)),
       fortuneMenu(),

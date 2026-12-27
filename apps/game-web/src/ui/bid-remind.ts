@@ -2,6 +2,7 @@
  * 관심 입찰방 알림 (앱·웹이 열려 있을 때): 마감 1분 전, 내가 1등에서 밀렸을 때.
  * 관심·입찰한 방이 있을 때만 20초마다 방 목록을 본다.
  */
+import { gate } from './access-gate.ts';
 import { api } from '../api/index.ts';
 import type { BidRooms } from '../api/bid-mock.ts';
 import { emptyMemo, isMine, watchAlerts, type WatchMemo } from '../auction/mybox.ts';
@@ -18,6 +19,7 @@ function memo(): WatchMemo { try { return { ...emptyMemo(), ...JSON.parse(localS
 
 export function startBidReminders() {
   const check = async () => {
+    if (gate.locked) return; // 로그인 전에는 쇼핑 알림·광고를 띄우지 않는다
     if (!localStorage.getItem(FLAG) || location.hash.startsWith('#/bid')) return; // 입찰 화면에서는 화면이 직접 보여 준다
     let d: BidRooms;
     try { d = await api.raw<BidRooms>('GET', '/v1/bid/rooms'); } catch { return; }

@@ -1,7 +1,7 @@
 // 경매 상품 상세: 리셀·리퍼브·가격비교 몰의 "항목 구성"만 참고 (상태 등급, 정가 대비, 가격 추이, 검수, 구성품, 알림).
 // 값은 모두 게임용 예시이고, 가격 추이도 실제 거래 기록이 아니라 상품 id로 만든 예시 곡선이다.
 import type { Auction } from '../api/index.ts';
-import { fmtWon, h, svg, toast } from './dom.ts';
+import { fmtWon, h, svg, toast, tr } from './dom.ts';
 
 const COND_TONE: Record<string, string> = { 새상품: 'new', 미개봉: 'new', '이월 새상품': 'new', 전시: 'disp', 리퍼브: 'refurb' };
 const COND_HELP: Record<string, string> = {
@@ -41,12 +41,12 @@ export function auctionDetail(a: Auction) {
   bell.addEventListener('click', () => {
     on = !on; const list = watched().filter((x) => x !== a.id); if (on) list.push(a.id);
     try { localStorage.setItem(WATCH, JSON.stringify(list.slice(-30))); } catch { /* 무시 */ }
-    bell.setAttribute('aria-pressed', String(on)); bell.textContent = on ? '알림 받는 중' : '경매 열리면 알림';
+    bell.setAttribute('aria-pressed', String(on)); bell.textContent = tr(on ? '알림 받는 중' : '경매 열리면 알림');
     toast(on ? '이 상품 경매가 열리면 알려 드릴게요 (미리보기)' : '알림을 껐어요');
   });
   const photos = (a.photos ?? (a.img ? [a.img] : [])).filter(Boolean);
-  const gallery = photos.length > 1 ? h('div', { class: 'adt-gallery', role: 'list', 'aria-label': `${a.name} 사진 ${photos.length}장` },
-    ...photos.map((p, i) => h('img', { src: p, alt: `${a.name} 사진 ${i + 1}`, loading: 'lazy', decoding: 'async', role: 'listitem' }))) : null;
+  const gallery: HTMLElement | null = photos.length > 1 ? h('div', { class: 'adt-gallery', role: 'list', 'aria-label': `${a.name} 사진 ${photos.length}장` },
+    ...photos.map((p, i) => h('div', { role: 'listitem' }, h('button', { type: 'button', 'aria-label': tr('{0}번째 사진 크게 보기').replace('{0}', String(i + 1)), onclick: () => void import('./photo-show.ts').then((m) => m.openPics(photos.map((src) => ({ src, alt: a.name })), i, '사진', gallery!.children)) }, h('img', { src: p, alt: '', loading: 'lazy', decoding: 'async' }))))) : null;
   return h('details', { class: 'detail adt', open: true },
     h('summary', {}, '상품 상세'), gallery,
     h('div', { class: 'adt-top' },

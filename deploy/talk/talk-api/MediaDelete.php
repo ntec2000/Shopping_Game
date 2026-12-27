@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/LocalHttp.php';
 
 /**
  * 까까바톡 첨부 원본 삭제 (서버 PC 전용, docs/talk-push-media-design.md 2절).
@@ -20,7 +21,7 @@ final class MediaDelete
     }
 
     /** @return array{0:int,1:array} [HTTP 상태, 응답] */
-    public function handle(string $method, array $headers, string $body): array
+    public function handle(string $method, array $headers, string $body, string $ip = ''): array
     {
         try {
             if ($method !== 'POST') return [405, self::err('METHOD_NOT_ALLOWED', '허용되지 않는 요청이에요')];
@@ -30,17 +31,22 @@ final class MediaDelete
             $b = json_decode($body, true);
             $room = is_array($b) ? ($b['roomId'] ?? null) : null;
             $event = is_array($b) ? ($b['eventId'] ?? null) : null;
+            // 암호화된 방은 서버가 내용을 못 읽어 화면이 파일 주소를 알려 준다. 지우기 전에 올린 사람이 나인지 서버가 따로 확인한다
+            $given = is_array($b) ? ($b['media'] ?? []) : [];
+            if (!is_array($given) || !array_is_list($given) || count($given) > 10) return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
             if (!is_string($room) || !is_string($event) || strlen($room) > 255 || strlen($event) > 255
-                || preg_match('/^![\x21-\x39\x3b-\x7e]+:[A-Za-z0-9.:\[\]-]+$/', $room) !== 1 || preg_match('/^\$[A-Za-z0-9._~+\/=:-]+$/', $event) !== 1) {
+                || preg_match('/^![\x21-\x39\x3b-\x7e]+(:[A-Za-z0-9.:\[\]-]+)?$/', $room) !== 1 || preg_match('/^\$[A-Za-z0-9._~+\/=:-]+$/', $event) !== 1) {
                 return [422, self::err('INVALID_REQUEST', '요청 형식이 올바르지 않아요')];
             }
 
+            // 로그인 확인 전에도 접속 주소마다 막아 채팅 서버가 가짜 토큰으로 바빠지지 않게 한다
+            if (!LocalHttp::perMinute($this->cfg['rateDir'], 'ip:' . $ip, 60, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
             $base = rtrim($this->cfg['synapse'], '/');
             [$s, $who] = ($this->http)('GET', "$base/_matrix/client/v3/account/whoami", $tok);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
             $me = is_array($who) ? ($who['user_id'] ?? null) : null;
             if ($s !== 200 || !is_string($me)) return [401, self::err('UNAUTHORIZED', '다시 로그인해 주세요')];
-            if (!$this->allow($me)) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
+            if (!LocalHttp::perMinute($this->cfg['rateDir'], $me, $this->cfg['perMinute'] ?? 10, time())) return [429, self::err('RATE_LIMITED', '잠시 후 다시 시도하세요')];
 
             [$s, $ev] = ($this->http)('GET', "$base/_synapse/admin/v1/fetch_event/" . rawurlencode($event), $this->cfg['adminToken']);
             if ($s === 0 || $s >= 500) return [502, self::err('MATRIX_UNREACHABLE', '채팅 서버에 연결하지 못했어요')];
@@ -50,8 +56,16 @@ final class MediaDelete
             if (($e['room_id'] ?? null) !== $room || ($e['sender'] ?? null) !== $me) return [403, self::err('NOT_YOURS', '내가 보낸 메시지의 사진만 지울 수 있어요')];
 
             $deleted = 0;
-            foreach ($this->mediaIds(is_array($e['content'] ?? null) ? $e['content'] : []) as $id) {
-                [$s] = ($this->http)('DELETE', "$base/_synapse/admin/v1/media/" . rawurlencode($this->cfg['serverName']) . '/' . rawurlencode($id), $this->cfg['adminToken']);
+            $ids = $this->mediaIds(is_array($e['content'] ?? null) ? $e['content'] : []);
+            foreach ($given as $u) foreach ($this->mediaIds(['url' => $u]) as $id) if (!in_array($id, $ids, true)) $ids[] = $id;
+            foreach ($ids as $id) {
+                $url = "$base/_synapse/admin/v1/media/" . rawurlencode($this->cfg['serverName']) . '/' . rawurlencode($id);
+                // 전달한 파일도 있으므로 원본과 미리보기의 업로더를 각각 확인한다.
+                [$s, $media] = ($this->http)('GET', $url, $this->cfg['adminToken']);
+                if ($s !== 200 && $s !== 404) return [502, self::err('MATRIX_ERROR', '사진을 지우지 못했어요. 잠시 후 다시 시도하세요')]; // 누가 올렸는지 모르면 지우지 않고 알린다
+                $info = is_array($media) ? ($media['media_info'] ?? null) : null;
+                if ($s !== 200 || !is_array($info) || ($info['user_id'] ?? null) !== $me) continue;
+                [$s] = ($this->http)('DELETE', $url, $this->cfg['adminToken']);
                 if ($s === 200) $deleted++;
                 elseif ($s !== 404) return [502, self::err('MATRIX_ERROR', '사진을 지우지 못했어요. 잠시 후 다시 시도하세요')]; // 404는 이미 지워짐
             }
@@ -74,21 +88,6 @@ final class MediaDelete
             if (preg_match('/^[A-Za-z0-9_-]{1,255}$/', $id) === 1 && !in_array($id, $ids, true)) $ids[] = $id;
         }
         return $ids;
-    }
-
-    /** 사용자당 분당 N회 (DB 없이 파일로) */
-    private function allow(string $user): bool
-    {
-        $dir = $this->cfg['rateDir'];
-        if (!is_dir($dir)) @mkdir($dir, 0700, true);
-        $f = $dir . '/' . hash('sha256', $user) . '-' . gmdate('YmdHi');
-        $h = @fopen($f, 'c+');
-        if ($h === false) return true; // 기록을 못 하면 막지 않음 (삭제는 본인 메시지에만 되므로)
-        flock($h, LOCK_EX);
-        $n = (int) stream_get_contents($h) + 1;
-        ftruncate($h, 0); rewind($h); fwrite($h, (string) $n);
-        flock($h, LOCK_UN); fclose($h);
-        return $n <= ($this->cfg['perMinute'] ?? 10);
     }
 
     /** @return array{0:int,1:?array} */

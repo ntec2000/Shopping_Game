@@ -1,0 +1,7 @@
+/* 화면 전환(turn.ts). 규칙은 docs/화면_전환.md */
+.push-in { position: relative; overflow-x: hidden; overflow-x: clip; } .push-old.push-old { position: absolute; margin: 0; box-sizing: border-box; pointer-events: none; }
+.fly { position: fixed; z-index: 221; max-width: none; margin: 0; pointer-events: none; will-change: transform, clip-path; } .is-coming > * { opacity: 0; }
+/* 원형 리빌: 옛 화면은 그대로 두고 새 화면만 둥글게 드러난다. 아래 메뉴와 탭 줄도 한 장으로 */
+html.vt-ring::view-transition-old(root), html.vt-ring::view-transition-new(root) { animation: none; mix-blend-mode: normal; } html.vt-ring.kd :is(.tabbar, .talk-start--top) { view-transition-name: none; }
+/* 사진 부채(fan.ts): 배경과 단추는 흐려지고 사진만 자란다 */
+.lightbox :is(.lightbox__scrim, .lightbox__x, .lightbox__cap, .lightbox__nav) { transition: opacity .2s ease; } @starting-style { .lightbox :is(.lightbox__scrim, .lightbox__x, .lightbox__cap, .lightbox__nav) { opacity: 0; } } .lightbox.is-out { pointer-events: none; } .lightbox.is-out :is(.lightbox__scrim, .lightbox__x, .lightbox__cap, .lightbox__nav) { opacity: 0; }

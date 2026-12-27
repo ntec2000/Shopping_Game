@@ -7,14 +7,14 @@ import { kitError } from './errors.ts';
 import { relOf, bodyOf, type TEvent } from './event.ts';
 import { NO_FORWARD } from './secure.ts';
 
-/* 콕 찌르기: 상대 프로필을 두 번 톡 → "민수님이 지유님을 콕 찔렀어요" + 내가 정한 꼬리말 */
+/* 콕 찌르기(m.notice는 알림이 가지 않아 m.text와 멘션으로 보낸다): 상대 프로필을 두 번 톡 → "민수님이 지유님을 콕 찔렀어요" + 내가 정한 꼬리말 */
 export const NUDGE = 'com.kkakkabatalk.nudge';
 export const NUDGE_GAP_MS = 10_000;
 export function nudgeContent(me: string, to: string, myName: string, toName: string, tail = '', lastAt = 0, now = Date.now()) {
   if (me === to && !tail) throw kitError('nudgeSelf', '나를 찌르려면 꼬리말을 정해 주세요');
   if (now - lastAt < NUDGE_GAP_MS) throw kitError('wait', '잠시 뒤에 다시 찔러 주세요');
   const t = tail.replace(/[\r\n]/g, ' ').trim().slice(0, 20);
-  return { msgtype: 'm.notice', body: `👉 ${myName}님이 ${toName}님을 콕 찔렀어요${t ? ` ${t}` : ''}`, [NUDGE]: { to, tail: t } };
+  return { msgtype: 'm.text', 'm.mentions': { user_ids: [to] }, body: `👉 ${myName}님이 ${toName}님을 콕 찔렀어요${t ? ` ${t}` : ''}`, [NUDGE]: { to, tail: t } };
 }
 
 /* 꼭 확인: 중요한 메시지에 표시하고, 안 읽은 사람만 골라 다시 알림 (하루 3번까지) */
@@ -113,7 +113,7 @@ export function myActivity(events: readonly TEvent[], me: string, since = 0, lim
   for (const e of events) {
     if (e.sender === me || e.redacted || e.origin_server_ts < since) continue;
     const r = relOf(e);
-    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.event_id && mine.has(r.event_id)) out.push({ kind: 'reaction', from: e.sender, eventId: e.event_id, target: r.event_id, at: e.origin_server_ts, key: r.key });
+    if (e.type === 'm.reaction' && r.rel_type === 'm.annotation' && r.key !== 'repost' && r.event_id && mine.has(r.event_id)) out.push({ kind: 'reaction', from: e.sender, eventId: e.event_id, target: r.event_id, at: e.origin_server_ts, key: r.key });
     else if (e.type === 'm.room.message') {
       const reply = (e.content['m.relates_to'] as { 'm.in_reply_to'?: { event_id?: string } } | undefined)?.['m.in_reply_to']?.event_id;
       if (reply && mine.has(reply)) out.push({ kind: 'reply', from: e.sender, eventId: e.event_id, target: reply, at: e.origin_server_ts });

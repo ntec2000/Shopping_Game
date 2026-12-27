@@ -1,7 +1,7 @@
 import { play as sfx } from '../ui/sfx.ts';
 import { api, type CardItem, type PublicItem, type QuizGame, type QuizKind } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
+import { acts, fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { burst, loading, retryView, showError } from './common.ts';
 import { productArt } from './play.ts';
@@ -100,8 +100,8 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
         h('div', { class: 'result__ring num', style: `--p:${score / g.questions.length}` }, h('b', {}, String(score)), h('small', {}, `/ ${g.questions.length}`)),
         h('p', { class: 'result__big num', id: 'rt' }, reward > 0 ? `+${reward}P` : score >= g.passScore ? '성공!' : '아쉬워요'),
         h('p', { class: 'muted' }, reward > 0 ? `${score}개를 맞혀 포인트를 받았어요.` : limit ? '오늘 이 게임 보상은 이미 받았어요.' : `${g.passScore}개 이상 맞히면 포인트를 받아요.`),
-        h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void intro() }, '다시 하기'),
-        h('a', { class: 'btn btn--line btn--block', href: '#/play', role: 'button' }, '다른 게임'));
+        acts(h('button', { class: 'btn btn--mint btn--block', type: 'button', onclick: () => void intro() }, '다시 하기'),
+        h('a', { class: 'btn btn--line btn--block', href: '#/play', role: 'button' }, '다른 게임')));
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' }, card));
       sfx(reward > 0 ? 'win' : 'lose');
       if (reward > 0 && !prefersReducedMotion()) burst(card, 18);

@@ -30,7 +30,7 @@ final class Admin
 
     /** 관리자가 바꿀 수 있는 정책 값과 범위 */
     private const POLICY = [
-        'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
+        'activity.points'=>[0,1000], 'daily.caps.activity'=>[0,1000000], 'haggle.bots'=>[0,50], 'plan.price'=>[1,10000000],
         'daily.total' => [1000, 100000], 'attendanceWeekBonus' => [0, 100000], 'timer.reward' => [0, 5000],
         'video.points' => [0, 5000], 'video.adPoints' => [0, 5000], 'video.dailyLimit' => [0, 100],
         'live.joinPoints' => [0, 5000], 'live.winPoints' => [0, 10000], 'live.aiMin' => [0, 5000], 'live.aiMax' => [1, 5000], 'live.floorPermille' => [100, 900],
@@ -39,9 +39,13 @@ final class Admin
         'v10.popupPrice' => [1000, 1000000], 'v10.popupWeekMax' => [1, 100],
     ] + self::FEATURES;
     /** 기능 켜기(1)·끄기(0) */
-    public const FEATURES = ['features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+    public const FEATURES = [
+        'features.adcpc'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+        'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1],
+        'features.mehome'=>[0,1], 'features.designadmin'=>[0,1],
+        'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
         'features.popupAds' => [0, 1], 'features.prizes' => [0, 1], 'features.favorites' => [0, 1], 'features.reviews' => [0, 1], 'features.timesale' => [0, 1], 'features.season' => [0, 1], 'features.levels' => [0, 1], 'features.map' => [0, 1], 'features.perks' => [0, 1], 'features.codes' => [0, 1], 'features.poll' => [0, 1], 'features.cashback' => [0, 1], 'features.rankBonus' => [0, 1]];
-    private const CAPS = ['lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
+    private const CAPS = ['activity','goals','lounge','farm','mission','invite','stamp','health', 'timer', 'video', 'mini', 'quiz', 'auction', 'gift', 'roulette', 'fortune', 'jackpot', 'perk', 'code', 'cashback', 'etc'];
 
     public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Ledger $ledger, private readonly Stores $stores, private readonly string $quizMeta) {}
 
@@ -68,10 +72,97 @@ final class Admin
         if ($m === 'POST' && $p === '/v1/admin/logout') { $this->audit('logout'); return [200, ['ok' => true], ['Set-Cookie' => $this->cookie('', 0)]]; }
         $b = fn () => $req->json();
         $q = $req->query;
+        if (preg_match('#^/v1/admin/video-uploads(?:/([a-f0-9]{32})(/finish)?)?$#D',$p,$match)) {
+            $id=$match[1]??'';
+            $op=match(true) {
+                $m==='POST' && $id==='' => 'start',
+                $m==='POST' && isset($match[2]) => 'finish',
+                $m==='POST' => 'append',
+                $m==='GET' && $id!=='' && !isset($match[2]) => 'status',
+                default => throw ApiError::notFound()
+            };
+            $out=(new VideoUpload($this->vd()->dir))->handle($id,$op,$b());
+            if ($op==='finish') $this->audit('video.upload',true,$out);
+            return [200,$out];
+        }
+        if (in_array($p, ['/v1/admin/today-points', '/v1/admin/today-points/fix'], true)) {
+            $today = new TodayPoints($this->db, $this->cfg);
+            if ($q) throw ApiError::badRequest('INVALID_REQUEST', '날짜 조회는 지원하지 않아요.');
+            if ($m === 'GET' && $p === '/v1/admin/today-points') return [200, $today->admin(), ['Cache-Control'=>'no-store']];
+            if ($m === 'POST') {
+                if (!$req->header('idempotency-key')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', '요청 번호가 필요해요.');
+                return [200, $this->moderationWrite($req, $p === '/v1/admin/today-points' ? 'todaypoints.save' : 'todaypoints.fix',
+                    fn () => $p === '/v1/admin/today-points' ? $today->save($b()) : $today->fix($b())), ['Cache-Control'=>'no-store']];
+            }
+            throw ApiError::notFound();
+        }
+        if ($p === '/v1/admin/activity-policy') {
+            if ($m === 'GET') {
+                $policy = Config::load($this->db);
+                return [200, ['points'=>$policy->get('activity.points'), 'dayCap'=>$policy->get('daily.caps.activity')]];
+            }
+            if ($m === 'POST') {
+                $body = $b();
+                ContextCards::only($body, ['points','dayCap']);
+                // 기존 정책 저장에서 범위 검사, 설정 잠금, 감사 기록을 함께 처리한다.
+                $this->savePolicy(['values'=>['activity.points'=>$body['points'] ?? null,
+                    'daily.caps.activity'=>$body['dayCap'] ?? null]]);
+                return [200, $body];
+            }
+        }
+        if(in_array($p,['/v1/admin/reward-policy','/v1/admin/home','/v1/admin/coupon-issues'],true)){
+            if(!$this->cfg->get('features.designadmin')) throw ApiError::notFound();
+            $reports=new DesignAdmin($this->db);
+            if($m==='GET') return [200,match($p){
+                '/v1/admin/home'=>$reports->home(),
+                '/v1/admin/coupon-issues'=>$reports->issues(),
+                default=>$reports->policy()
+            }];
+            if($m==='POST' && $p==='/v1/admin/reward-policy')
+                return [200,$this->moderationWrite($req,'reward.policy',fn()=>$reports->policy($b()))];
+            throw ApiError::notFound();
+        }
+        if ($m === 'GET' && $p === '/v1/admin/reward-blocks') {
+            return [200, $this->vd()->blocks()];
+        }
+        if ($m === 'POST' && $p === '/v1/admin/shop-orders/gift-visibility') {
+            if ((int)$this->cfg->get('features.shoporders') !== 1) throw ApiError::notFound();
+            if (!$req->header('idempotency-key')) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED','요청 번호가 필요해요.');
+            return [200, $this->moderationWrite($req, 'gift.visibility', fn()=>(new ShopOrders($this->db))->visibility($b()))];
+        }
+        if ($m === 'GET' && $p === '/v1/admin/all-orders') {
+            $result = AdminOrderList::page($this->db, $q);
+            $this->audit('orders.list');
+            return [200, $result];
+        }
+        if ($m === 'GET' && preg_match('#^/v1/admin/shop-orders(?:/(summary|[1-9][0-9]{0,18}))?$#D', $p, $parts)) {
+            if ((int)$this->cfg->get('features.shoporders') !== 1) throw ApiError::notFound('없는 경로예요');
+            $orders = new ShopOrders($this->db);
+            $target = $parts[1] ?? '';
+            if ($target === '') return [200, $orders->listing(null, $q)];
+            if ($target === 'summary') return [200, $orders->summary(null, $q)];
+            $detail = $orders->detail(null, $target);
+            $this->audit('shop-order.view', true, ['order'=>$target]);
+            return [200, $detail];
+        }
         $r = match (true) {
+            $m === 'GET' && $p === '/v1/admin/orders' => (new Orders($this->db, $this->cfg))->listing('admin', '', $q['status'] ?? ''),
+            $m === 'POST' && preg_match('#^/v1/admin/orders/([a-f0-9]{32})/(accept|ready|picked|cancel|noshow)$#D', $p, $mm) === 1 =>
+                $this->orderWrite($req, $mm[1], $mm[2]),
+            $m === 'GET' && $p === '/v1/admin/talk' => $this->talkRelay()->call('status'),
+            $m === 'POST' && preg_match('#^/v1/admin/talk/(redact|block-room|sanction)$#D', $p, $mm) === 1 =>
+                $this->logged('talk.' . $mm[1], $this->talkRelay()->call($mm[1], $b()) + $b()),
             $m === 'GET' && $p === '/v1/admin/me' => ['user' => $this->user],
             $m === 'GET' && $p === '/v1/admin/dashboard' => $this->dashboard(),
             $m === 'GET' && $p === '/v1/admin/users' => $this->users((string) ($q['q'] ?? '')),
+            $m === 'GET' && $p === '/v1/admin/reports' => (new ReportSanctions($this->db))->reports($q['status'] ?? 'open'),
+            $m === 'GET' && $p === '/v1/admin/sanctions' => (new ReportSanctions($this->db))->sanctions($q['active'] ?? '1'),
+            $m === 'POST' && preg_match('#^/v1/admin/reports/([1-9][0-9]{0,17})/(hide|action|dismiss)$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'report.' . $mm[2], fn () => (new ReportSanctions($this->db))->decide((int) $mm[1], $mm[2], $b())),
+            $m === 'POST' && preg_match('#^/v1/admin/users/([^/]{1,765})/sanction$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'sanction.create', fn () => (new ReportSanctions($this->db))->sanction(rawurldecode($mm[1]), $b())),
+            $m === 'POST' && preg_match('#^/v1/admin/sanctions/([1-9][0-9]{0,17})/lift$#D', $p, $mm) === 1 =>
+                $this->moderationWrite($req, 'sanction.lift', fn () => (new ReportSanctions($this->db))->lift((int) $mm[1], $b())),
             $m === 'POST' && $p === '/v1/admin/points' => $this->points($b()),
             $m === 'GET' && $p === '/v1/admin/policy' => $this->policy(),
             $m === 'POST' && $p === '/v1/admin/policy' => $this->savePolicy($b()),
@@ -93,6 +184,9 @@ final class Admin
             $m === 'GET' && $p === '/v1/admin/ads' => ['ads' => $this->db->all('SELECT * FROM kg_ads ORDER BY slot, sort_order, id')],
             $m === 'POST' && $p === '/v1/admin/ads' => $this->saveAd($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/ads/([\w-]{1,40})/delete$#', $p, $mm) => $this->deleteAd($mm[1]),
+            $m === 'GET' && $p === '/v1/admin/videos' => $this->vd()->adminList(),
+            $m === 'POST' && $p === '/v1/admin/videos' => $this->logged('video.save', $this->vd()->adminSave($b(), self::adDateUtc($b()['endsAt'] ?? null))),
+            $m === 'POST' && preg_match('#^/v1/admin/videos/([\w-]{1,36})/toggle$#D', $p, $mm) === 1 => $this->logged('video.toggle', $this->vd()->adminToggle($mm[1], $b()['on'] ?? null)),
             $m === 'GET' && $p === '/v1/admin/quiz' => $this->quizList((string) ($q['category'] ?? ''), (string) ($q['q'] ?? '')),
             $m === 'POST' && $p === '/v1/admin/quiz' => $this->saveQuiz($b()),
             $m === 'POST' && (bool) preg_match('#^/v1/admin/quiz/(\d{1,9})/toggle$#', $p, $mm) => $this->toggleQuiz((int) $mm[1]),
@@ -135,6 +229,7 @@ final class Admin
     }
 
     public ?AdPoints $adPoints = null;
+    public ?Videos $videos = null;
     public ?News $news = null;
     public ?AuctionMeta $auctionMeta = null;
     private function am(): AuctionMeta { return $this->auctionMeta ?? throw ApiError::notFound('경매 상세가 없어요'); }
@@ -145,13 +240,46 @@ final class Admin
     public ?Perks $perks = null;
     public ?Extras $extras = null;
     public ?AiDraft $ai = null;
+    public ?TalkRelay $talk = null;
     private function pk(): Perks { return $this->perks ?? throw ApiError::notFound('v11 기능이 없어요'); }
     private function v10(): AdminV10 { return $this->v10 ?? throw ApiError::notFound('v10 기능이 없어요'); }
     private function lt(): LottoDraws { return $this->lotto ?? throw ApiError::notFound('로또 자료 기능이 없어요'); }
     private function ev(): Events { return $this->events ?? throw ApiError::notFound('공연·행사 기능이 없어요'); }
     private function nw(): News { return $this->news ?? throw ApiError::notFound('뉴스 티커가 없어요'); }
+    private function vd(): Videos { return $this->videos ?? throw ApiError::notFound('영상 기능이 없어요'); }
     private function ap(): AdPoints { return $this->adPoints ?? throw ApiError::notFound('광고 포인트가 꺼져 있어요'); }
+    private function talkRelay(): TalkRelay { return $this->talk ?? new TalkRelay('', ''); }
     private function logged(string $action, array $result): array { $this->audit($action, true, $result); return $result; }
+
+    /** 신규 관리 경로는 변경·멱등 응답·감사 기록을 한 번에 저장한다. */
+    private function moderationWrite(Request $req, string $action, callable $fn): array
+    {
+        $key = $req->header('idempotency-key') ?? '';
+        // 기존 관리자 화면은 키를 보내지 않는다. 그 경우에도 변경과 감사는 함께 확정한다.
+        if ($key === '') return $this->db->tx(fn () => $this->logged($action, $fn()));
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) throw ApiError::badRequest('IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요해요');
+        $uid = 'admin:' . substr(hash('sha256', $this->user), 0, 30);
+        $hash = hash('sha256', $req->method . ' ' . $req->path . "\n" . $req->rawBody);
+        return $this->db->tx(function () use ($uid, $key, $hash, $action, $fn) {
+            $this->db->run("INSERT INTO kg_idempotency (user_id, idem_key, route, request_hash, status_code, response_json) VALUES (?, ?, ?, ?, 200, 'null')
+                ON DUPLICATE KEY UPDATE idem_key = idem_key", [$uid, $key, $action, $hash]);
+            $saved = $this->db->one('SELECT request_hash, response_json FROM kg_idempotency WHERE user_id = ? AND idem_key = ? FOR UPDATE', [$uid, $key]);
+            if (!hash_equals($saved['request_hash'], $hash)) throw ApiError::conflict('IDEMPOTENCY_CONFLICT', '같은 요청 키로 다른 요청을 보냈어요');
+            if ($saved['response_json'] !== 'null') return json_decode($saved['response_json'], true, 512, JSON_THROW_ON_ERROR);
+            $result = $this->logged($action, $fn());
+            $this->db->run('UPDATE kg_idempotency SET response_json = ? WHERE user_id = ? AND idem_key = ?', [json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $uid, $key]);
+            return $result;
+        });
+    }
+
+    private function orderWrite(Request $req, string $id, string $action): object
+    {
+        $this->moderationWrite($req, 'order.' . $action, function () use ($req, $id, $action) {
+            $order = (new Orders($this->db, $this->cfg))->transition('admin', '', $id, $action, $req->json());
+            return ['id' => $id, 'status' => $order['status']];
+        });
+        return (object) [];
+    }
 
     // ───────── 로그인·세션 ─────────
     private function login(Request $req): array
@@ -322,6 +450,26 @@ final class Admin
     }
 
     // ───────── 광고 ─────────
+    private static function adDateUtc(mixed $v): ?string
+    {
+        if ($v === null || $v === '') return null;
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/D', $v, $m)
+            || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || (int) ($m[4] ?? 0) > 23 || (int) ($m[5] ?? 0) > 59) {
+            throw ApiError::badRequest('BAD_AD', '날짜는 2026-12-31 또는 2026-12-31 09:00 형식이에요');
+        }
+        $time = strtotime($v . (strlen($v) === 10 ? ' 00:00:00' : ':00') . ' +09:00');
+        if ($time === false) throw ApiError::badRequest('BAD_AD', '날짜를 확인해 주세요');
+        return gmdate('Y-m-d H:i:s', $time);
+    }
+
+    private static function adPeriod(mixed $start, mixed $end): array
+    {
+        $start = self::adDateUtc($start);
+        $end = self::adDateUtc($end);
+        if ($start !== null && $end !== null && $end < $start) throw ApiError::badRequest('BAD_AD', '종료 시간은 시작 시간보다 빨라서는 안 돼요');
+        return [$start, $end];
+    }
+
     private function saveAd(array $b): array
     {
         $id = (string) ($b['id'] ?? '') ?: 'ad-' . bin2hex(random_bytes(4));
@@ -331,13 +479,12 @@ final class Admin
         if ($title === '' || mb_strlen($title) > 60) throw ApiError::badRequest('BAD_AD', '제목은 1~60자예요');
         $href = trim((string) ($b['href'] ?? ''));
         if ($href !== '' && !preg_match('~^(#/[\w\-/?=&]*|https://[^\s"<>]{4,290})$~', $href)) throw ApiError::badRequest('BAD_AD', '링크는 #/... 또는 https:// 주소만 돼요');
-        $dt = function ($v) { if ($v === null || $v === '') return null; if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/', $v)) throw ApiError::badRequest('BAD_AD', '날짜는 2026-12-31 또는 2026-12-31 09:00 형식이에요'); return strlen($v) === 10 ? "$v 00:00:00" : "$v:00"; };
         $s = fn ($k, $max) => ($v = trim((string) ($b[$k] ?? ''))) === '' ? null : mb_substr($v, 0, $max);
         $tone = in_array($b['tone'] ?? null, ['purple', 'mint', 'ink'], true) ? $b['tone'] : null;
         // 시작·끝은 KST로 받아 UTC로 저장 (DB 세션 시간대 UTC)
-        $toUtc = fn (?string $v) => $v === null ? null : gmdate('Y-m-d H:i:s', strtotime("$v +09:00") ?: 0);
+        [$startsAt, $endsAt] = self::adPeriod($b['startsAt'] ?? null, $b['endsAt'] ?? null);
         $this->db->run('REPLACE INTO kg_ads (id, slot, label, title, body, href, cta, tone, active, starts_at, ends_at, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $toUtc($dt($b['startsAt'] ?? null)), $toUtc($dt($b['endsAt'] ?? null)), (int) ($b['sort'] ?? 0)]);
+            [$id, $slot, $s('label', 12), $title, $s('body', 160), $href ?: null, $s('cta', 16), $tone, empty($b['active']) ? 0 : 1, $startsAt, $endsAt, (int) ($b['sort'] ?? 0)]);
         $this->audit('ad.save', true, ['id' => $id, 'slot' => $slot, 'title' => $title]);
         return ['ok' => true, 'id' => $id];
     }

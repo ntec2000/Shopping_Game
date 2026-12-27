@@ -1,0 +1,869 @@
+diff --git a/apps/api-php/src/App.php b/apps/api-php/src/App.php
+index 2376518d..a8c6e4f9 100644
+--- a/apps/api-php/src/App.php
++++ b/apps/api-php/src/App.php
+@@ -274,6 +274,7 @@ final class App
+                 $this->rateLimit($uid);
+                 if(preg_match('#^/v1/shop-orders/(check|[0-9]+/used)/?$#D',$req->path))
+                     $this->rateLimit('qr:'.substr(hash('sha256',$uid),0,33),10);
++                if (str_starts_with($req->path, '/v1/board/')) $this->rateLimit('bg:' . substr(hash('sha256', $uid), 0, 33), 12);
+                 if (str_starts_with(rtrim($req->path, '/'), '/v1/activity')) {
+                     $this->rateLimit('act:' . substr(hash('sha256', $uid), 0, 32), 20);
+                 }
+@@ -300,7 +301,7 @@ final class App
+                 if (preg_match('#^/v1/mall/review/payments/([a-f0-9]{32})/refund-resolve$#D', $req->path, $pm) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $req->header('idempotency-key') ?? '')
+                     && !$this->db->one('SELECT 1 x FROM kg_idempotency WHERE user_id = ? AND idem_key = ?', [$uid, $req->header('idempotency-key')]))
+                     $this->payments()->resolveRefund($uid, $pm[1], (array) (json_decode($req->rawBody, true) ?: [])); // 거래 밖에서 잠금·조회·저장을 끝내고, 주소는 그 결과만 돌려준다
+-                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
++                if (rtrim($req->path, '/') === '/v1/points/app' || preg_match("#^/v1/(pay/|live-auctions(?:/|$)|ads/|mall/(ads/|jobs|review/(payments/|campaigns|ad-slots/|ad-agency/)))#", $req->path) || $shopRoute || in_array(rtrim($req->path, '/'), ['/v1/mall/orders', '/v1/mall/gifts', '/v1/mall/gifts/receiving', '/v1/mall/review/gift-visibility', '/v1/mall/review/returns', '/v1/mall/bulk/items', '/v1/mall/bulk/shipments', '/v1/activity', '/v1/board/start', '/v1/board/finish', '/v1/activity/event', '/v1/activity/talk', '/v1/activity/ad-shown', '/v1/activity/ad-start', '/v1/activity/ad-done', '/v1/reports', '/v1/envelopes', '/v1/gifts', '/v1/orders'], true) || $envelopeId !== null || str_starts_with($req->path, '/v1/goals/')
+                     || preg_match('#^/v1/(mall/)?(orders|gifts)/[a-f0-9]{32}/\w+/?$#D', $req->path)
+                     || preg_match('#^/v1/mall/items/\w+/(?:review|pages)/?$#D', $req->path)
+                     || preg_match('#^/v1/posts(?:/[a-f0-9]{32}/remove)?/?$#D',$req->path)
+@@ -356,7 +357,7 @@ final class App
+     }
+ 
+     /** 경로 앞부분 → 기능 이름 */
+-    private const FEATURE_PATHS = ['/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
++    private const FEATURE_PATHS = ['/v1/board/'=>'boardplay','/v1/mall/gifts'=>'giftshop','/v1/emoticons'=>'emoticon','/v1/referral/cash'=>'referralcash','/v1/mall/review/referrals/cash'=>'referralcash','/v1/mall/ads/reach'=>'adtarget','/v1/mall/shops/'=>'shoptalk','/v1/stats'=>'stats','/v1/referral'=>'referral2','/v1/mall/review/referrals'=>'referral2','/v1/lineads'=>'lineads','/v1/mall/review/lineads'=>'lineads','/v1/shop-docs'=>'shopdocs','/v1/mall/review/shop-docs'=>'shopdocs','/v1/me/home'=>'mehome','/v1/shop-slots'=>'slots','/v1/shop-deals'=>'shopdeals','/v1/shop-orders' => 'shoporders', '/v1/talk-shops' => 'shoporders', '/v1/mall' => 'shopmall', '/v1/activity' => 'activity', '/v1/goals' => 'goals', '/v1/prize/' => 'prizes', '/v1/bid' => 'bid', '/v1/live' => 'live', '/v1/profile' => 'profile', '/v1/gifts' => 'gift', '/v1/rounds' => 'auction', '/v1/auctions' => 'auction', '/v1/minigames' => 'mini',
+         '/v1/quiz/bank' => 'quiz', '/v1/videos' => 'video', '/v1/fun' => 'fun', '/v1/farm' => 'fun', '/v1/raffle' => 'fun', '/v1/rewards/attendance' => 'attendance',
+         '/v1/rewards/timer' => 'timer', '/v1/rewards/exchanges' => 'exchange', '/v1/badges' => 'badges',
+         '/v1/missions' => 'missions', '/v1/ranking' => 'ranking', '/v1/invite' => 'invite', '/v1/welcome' => 'welcome', '/v1/stamps' => 'stamps', '/v1/health' => 'health', '/v1/lotto' => 'fun',
+@@ -373,6 +374,13 @@ final class App
+     }
+ 
+ 
++    /** 전략 보드는 서버가 기보를 확인할 때(boardplay)만 적립한다. 바로 달라고 하는 요청은 받지 않는다 */
++    private function notBoard(array $body): array
++    {
++        if ($this->cfg->get('features.boardplay') && in_array($body['game'] ?? null, BoardRules::GAMES, true)) throw ApiError::badRequest('BOARD_ONLY', '이 게임은 한 판을 끝내면 저절로 적립돼요');
++        return $body;
++    }
++
+     private function guardFeature(string $path): void
+     {
+         if ($path === '/v1/auction2' || str_starts_with($path, '/v1/auction2/')) $this->auction2->enabled();
+@@ -559,7 +567,8 @@ final class App
+             ['GET','#^/v1/posts/([a-f0-9]{32})$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->read($id)],
+             ['POST','#^/v1/posts/([a-f0-9]{32})/remove$#D',fn($u,$k,$id)=>(new Services\RichContent($this->db))->remove($u,$id)],
+             ['GET', '#^/v1/activity$#D', fn ($u) => $this->activity->listing($u)],
+-            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $body())],
++            ['POST', '#^/v1/activity$#D', fn ($u) => $this->activity->claim($u, $this->notBoard($body()))],
++            ['POST', '#^/v1/board/(start|finish)$#D', fn ($u, $k, $a) => (new Services\BoardPlays($this->db, $this->cfg, $this->activity))->$a($u, $body())],
+             ['POST', '#^/v1/activity/talk$#D', fn ($u) => $this->activity->talk($u, $body())],
+             ['GET', '#^/v1/activity/events$#D', fn ($u) => $this->activity->events($u)],
+             ['POST', '#^/v1/activity/event$#D', fn ($u) => $this->activity->event($u, $body())],
+diff --git a/apps/api-php/src/BoardRules.php b/apps/api-php/src/BoardRules.php
+new file mode 100644
+index 00000000..ecf2165a
+--- /dev/null
++++ b/apps/api-php/src/BoardRules.php
+@@ -0,0 +1,341 @@
++<?php
++declare(strict_types=1);
++
++namespace Kkb;
++
++/**
++ * 전략 보드게임 다섯 가지의 규칙. 화면(apps/game-web/src/games/strat/*.ts)과 같은 규칙이며, 휴대폰이 보낸 기보를 처음부터 다시 두어 확인한다.
++ * 한쪽을 고치면 다른 쪽도 고치고 tests/board-plays.json을 새로 만든다. 두 쪽 시험이 같은 기보로 결과를 맞춰 본다.
++ * 화면에만 필요한 값(보인 곳, 발자국)은 여기서 계산하지 않는다.
++ */
++final class BoardRules
++{
++    public const GAMES = ['bgland', 'bgmarket', 'bgwar', 'bgshadow', 'bgisle'];
++    /** 가장 긴 판보다 넉넉한 수. 넘으면 받지 않는다 */
++    public const MAX_MOVES = 800;
++
++    /** @return array{win:int,score:array{int,int}}|null 끝까지 규칙대로 둔 판의 결과. 틀린 수가 있거나 끝나지 않았으면 null */
++    public static function replay(string $game, int $seed, mixed $moves): ?array
++    {
++        if (!in_array($game, self::GAMES, true) || !is_array($moves) || !array_is_list($moves) || !$moves || count($moves) > self::MAX_MOVES) return null;
++        $name = substr($game, 2);
++        $s = self::{$name . 'Setup'}($seed);
++        foreach ($moves as $m) {
++            if ($s['win'] !== -1 || !is_array($m) || !in_array($m, self::{$name . 'Moves'}($s), true)) return null;
++            $s = self::{$name . 'Apply'}($s, $m);
++        }
++        return $s['win'] === -1 ? null : ['win' => $s['win'], 'score' => self::{$name . 'Score'}($s)];
++    }
++
++    /** 씨앗 난수(MINSTD). 화면의 dice()와 같은 수가 나온다 */
++    private static function dice(int $seed): \Closure
++    {
++        $s = $seed % 2147483647 ?: 1;
++        return function (int $n) use (&$s): int { $s = $s * 48271 % 2147483647; return $s % $n; };
++    }
++    private static function mix(array $a, \Closure $next): array
++    {
++        for ($i = count($a) - 1; $i > 0; $i--) { $j = $next($i + 1); [$a[$i], $a[$j]] = [$a[$j], $a[$i]]; }
++        return $a;
++    }
++    /** 점수가 높은 쪽. 같으면 2(비김) */
++    private static function lead(int $a, int $b): int { return $a === $b ? 2 : ($a > $b ? 0 : 1); }
++
++    /** 육각 판: 줄마다 칸 수. @return array{n:int,nb:list<list<int>>,dist:list<list<int>>} */
++    private static function hex(string $key, array $rows): array
++    {
++        static $made = [];
++        if (isset($made[$key])) return $made[$key];
++        $x = $y = [];
++        foreach ($rows as $r => $w) for ($c = 0; $c < $w; $c++) { $x[] = 2 * $c - $w + 1; $y[] = $r; }
++        $dist = $nb = [];
++        foreach ($x as $a => $ax) {
++            $nb[$a] = [];
++            foreach ($x as $b => $bx) {
++                $dy = abs($y[$a] - $y[$b]);
++                $dist[$a][$b] = $dy + max(0, intdiv(abs($ax - $bx) - $dy, 2));
++                if ($dist[$a][$b] === 1) $nb[$a][] = $b;
++            }
++        }
++        return $made[$key] = ['n' => count($x), 'nb' => $nb, 'dist' => $dist];
++    }
++
++    // ── 영토 넓히기 ──
++    private static function landHex(): array { return self::hex('land', [4, 5, 6, 7, 6, 5, 4]); }
++    private static function landSetup(int $seed): array
++    {
++        $n = self::landHex()['n'];
++        $order = self::mix(range(0, $n - 1), self::dice($seed));
++        $own = array_fill(0, $n, -1);
++        foreach (array_slice($order, 0, 5) as $i) $own[$i] = -2;
++        return ['turn' => 0, 'win' => -1, 'own' => $own, 'val' => array_fill(0, $n, 0), 'castle' => array_slice($order, 5, 5), 'hand' => [array_fill(0, 8, 2), array_fill(0, 8, 2)]];
++    }
++    private static function landMoves(array $s): array
++    {
++        $out = [];
++        foreach ($s['own'] as $i => $o) if ($o === -1) foreach ($s['hand'][$s['turn']] as $k => $n) if ($n) $out[] = [$i, $k + 1];
++        return $out;
++    }
++    private static function landApply(array $s, array $m): array
++    {
++        [$cell, $v] = $m; $p = $s['turn'];
++        $s['own'][$cell] = $p; $s['val'][$cell] = $v; $s['hand'][$p][$v - 1]--;
++        foreach (self::landHex()['nb'][$cell] as $n) {
++            if ($s['own'][$n] === 1 - $p && $s['val'][$n] < $v) $s['own'][$n] = $p;
++            elseif ($s['own'][$n] === $p) $s['val'][$n] = min(9, $s['val'][$n] + 1);
++        }
++        $s['turn'] = 1 - $p;
++        if (!in_array(-1, $s['own'], true)) $s['win'] = self::lead(...self::landScore($s));
++        return $s;
++    }
++    private static function landScore(array $s): array
++    {
++        $pt = [4, 0]; // 먼저 두는 쪽은 4점을 얹고 시작한다
++        foreach ($s['own'] as $i => $o) if ($o >= 0) $pt[$o] += in_array($i, $s['castle'], true) ? 3 : 1;
++        return $pt;
++    }
++
++    // ── 시장 골목 ──
++    private const SHOP_COST = [2, 2, 3, 3, 4], SHOP_EXTRA = [0, 0, 1, 2], ROUNDS = 14;
++    private static function marketSetup(int $seed): array
++    {
++        $bag = self::mix(array_map(fn (int $i) => $i % 5, range(0, 39)), self::dice($seed));
++        return ['turn' => 0, 'win' => -1, 'round' => 1, 'offer' => array_splice($bag, 0, 4), 'bag' => $bag, 'coin' => [3, 3], 'alley' => [array_fill(0, 9, -1), array_fill(0, 9, -1)]];
++    }
++    private static function price(array $s, int $slot): int { return self::SHOP_COST[$s['offer'][$slot]] + self::SHOP_EXTRA[$slot]; }
++    private static function marketMoves(array $s): array
++    {
++        $out = [[0]]; $p = $s['turn'];
++        foreach ($s['offer'] as $i => $k) if ($k >= 0 && self::price($s, $i) <= $s['coin'][$p]) foreach ($s['alley'][$p] as $c => $v) if ($v < 0) $out[] = [1, $i, $c];
++        return $out;
++    }
++    private static function marketApply(array $s, array $m): array
++    {
++        $p = $s['turn'];
++        if ($m[0] === 0) $s['coin'][$p] += 2 + count(array_keys($s['alley'][$p], 0, true));
++        else {
++            $s['coin'][$p] -= self::price($s, $m[1]); $s['alley'][$p][$m[2]] = $s['offer'][$m[1]];
++            array_splice($s['offer'], $m[1], 1); $s['offer'][] = $s['bag'] ? array_shift($s['bag']) : -1;
++        }
++        $s['turn'] = 1 - $p;
++        if ($p === 1) {
++            if ($s['round'] >= self::ROUNDS || !in_array(-1, $s['alley'][0], true) || !in_array(-1, $s['alley'][1], true)) $s['win'] = self::lead(...self::marketScore($s));
++            else $s['round']++;
++        }
++        return $s;
++    }
++    private static function shopPoint(array $a, int $c): int
++    {
++        $by = [];
++        foreach ([$c % 3 ? $c - 1 : -1, $c % 3 < 2 ? $c + 1 : -1, $c - 3, $c + 3] as $n) if ($n >= 0 && $n < 9 && $a[$n] >= 0) $by[] = $a[$n];
++        return match ($a[$c]) {
++            0 => 1,
++            1 => count(array_unique(array_filter($by, fn (int $v) => $v !== 1))),
++            2 => 2 * count(array_keys($by, 2, true)),
++            3 => in_array(3, $by, true) ? 1 : 4,
++            4 => count(array_unique(array_filter($a, fn (int $v) => $v >= 0))),
++            default => 0,
++        };
++    }
++    private static function marketScore(array $s): array
++    {
++        return array_map(function (int $p) use ($s): int {
++            $sum = intdiv($s['coin'][$p], 3);
++            for ($c = 0; $c < 9; $c++) $sum += self::shopPoint($s['alley'][$p], $c);
++            return $sum;
++        }, [0, 1]);
++    }
++
++    // ── 고지 점령 ── 부대 종류 0 보병, 1 기병, 2 포병. 지도는 위 절반만 적고 아래는 반 바퀴 돌린 모양
++    private const WAR_HALF = ['........f..f...h.f..f.w..h*.f', '.........ff...h...h...wf..*w.', '.......f....f..fh....h..w.*..', '........h..h....w...ff..f.*f.'];
++    private const UNIT_HP = [5, 4, 3], UNIT_MOVE = [2, 4, 2], GOAL = 8, TURNS = 40;
++    private static function warHex(): array { return self::hex('war', [7, 6, 7, 6, 7, 6, 7, 6, 7]); }
++    private static function warMap(int $i): string { return self::WAR_HALF[$i] . '*' . strrev(self::WAR_HALF[$i]); }
++    private static function warSetup(int $seed): array
++    {
++        $top = [[1, 0], [0, 1], [2, 2], [0, 3], [0, 5]]; $last = self::warHex()['n'] - 1;
++        $mk = fn (bool $far) => array_map(fn (array $t) => ['k' => $t[0], 'hp' => self::UNIT_HP[$t[0]], 'at' => $far ? $last - $t[1] : $t[1]], $top);
++        return ['turn' => 0, 'win' => -1, 'map' => self::warMap(self::dice($seed)(count(self::WAR_HALF))), 'tn' => 1, 'left' => 1, 'used' => [], 'u' => [...$mk(true), ...$mk(false)], 'vp' => [0, 0]];
++    }
++    private static function side(int $unit): int { return $unit < 5 ? 0 : 1; }
++    private static function cover(string $c): bool { return $c === 'f' || $c === 'h'; }
++    /** 갈 수 있는 칸. 숲·언덕은 두 걸음, 적 옆에 닿으면 멈춘다 */
++    private static function reach(array $s, int $i): array
++    {
++        $nb = self::warHex()['nb']; $at = $s['u'][$i]['at'];
++        $left = [$at => self::UNIT_MOVE[$s['u'][$i]['k']]]; $foe = $full = [];
++        foreach ($s['u'] as $j => $u) if ($u['hp'] > 0) { $full[$u['at']] = true; if (self::side($j) !== self::side($i)) foreach ($nb[$u['at']] as $n) $foe[$n] = true; }
++        for ($q = [$at]; $q;) {
++            $c = array_shift($q);
++            if ($c !== $at && isset($foe[$c])) continue;
++            foreach ($nb[$c] as $n) {
++                if ($s['map'][$n] === 'w' || isset($full[$n])) continue;
++                $v = $left[$c] - (self::cover($s['map'][$n]) ? 2 : 1);
++                if ($v >= 0 && $v > ($left[$n] ?? -1)) { $left[$n] = $v; $q[] = $n; }
++            }
++        }
++        unset($left[$at]);
++        return array_keys($left);
++    }
++    private static function warMoves(array $s): array
++    {
++        $out = [[-1]]; $dist = self::warHex()['dist'];
++        foreach ($s['u'] as $i => $u) {
++            if ($u['hp'] <= 0 || self::side($i) !== $s['turn'] || in_array($i, $s['used'], true)) continue;
++            foreach ([$u['at'], ...self::reach($s, $i)] as $c) {
++                if ($c !== $u['at']) $out[] = [$i, $c, -1];
++                foreach ($s['u'] as $j => $t) {
++                    if ($t['hp'] <= 0 || self::side($j) === self::side($i)) continue;
++                    if ($u['k'] === 2 ? $c === $u['at'] && $dist[$c][$t['at']] <= 3 : $dist[$c][$t['at']] === 1) $out[] = [$i, $c, $j];
++                }
++            }
++        }
++        return $out;
++    }
++    private static function hit(array $s, int $i, int $j): int
++    {
++        $at = $s['u'][$j]['at']; $cover = self::cover($s['map'][$at]); $help = 0;
++        foreach ($s['u'] as $x => $u) if ($x !== $i && $u['hp'] > 0 && self::side($x) === self::side($i) && self::warHex()['dist'][$u['at']][$at] === 1) $help = 1;
++        return max(1, 2 + $help + ($s['u'][$i]['k'] === 1 && !$cover ? 1 : 0) - ($cover ? 1 : 0));
++    }
++    private static function power(array $s, int $p): int { return array_sum(array_column(array_slice($s['u'], $p * 5, 5), 'hp')); }
++    private static function warApply(array $s, array $m): array
++    {
++        $p = $s['turn'];
++        if ($m[0] < 0) $s['left'] = 0;
++        else {
++            [$i, $c, $j] = $m;
++            $s['u'][$i]['at'] = $c; $s['used'][] = $i; $s['left']--;
++            if ($j >= 0) {
++                $s['u'][$j]['hp'] = max(0, $s['u'][$j]['hp'] - self::hit($s, $i, $j));
++                if ($s['u'][$j]['hp'] > 0 && $s['u'][$j]['k'] !== 2 && self::warHex()['dist'][$c][$s['u'][$j]['at']] === 1) $s['u'][$i]['hp']--;
++            }
++        }
++        $a = self::power($s, 0); $b = self::power($s, 1);
++        if (!$a || !$b) { $s['win'] = $a ? 0 : 1; return $s; }
++        if ($s['left']) foreach ($s['u'] as $i => $u) if ($u['hp'] > 0 && self::side($i) === $p && !in_array($i, $s['used'], true)) return $s;
++        foreach (array_slice($s['u'], $p * 5, 5) as $u) if ($u['hp'] > 0 && $s['map'][$u['at']] === '*') $s['vp'][$p]++;
++        if ($s['vp'][$p] >= self::GOAL) { $s['win'] = $p; return $s; }
++        if ($s['tn'] >= self::TURNS) { $s['win'] = $s['vp'][0] === $s['vp'][1] ? self::lead($a, $b) : self::lead(...$s['vp']); return $s; }
++        $s['tn']++; $s['turn'] = 1 - $p; $s['left'] = 2; $s['used'] = [];
++        return $s;
++    }
++    private static function warScore(array $s): array { return $s['vp']; }
++
++    // ── 그림자 추적 ── 0번 편은 탐정 둘, 1번 편은 그림자
++    private const WALK = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [2, 7], [4, 9], [5, 6], [6, 7], [8, 9], [1, 6], [3, 8], [5, 10], [7, 12], [8, 13], [10, 11], [11, 12], [13, 14], [9, 14], [6, 11],
++        [10, 15], [11, 16], [12, 17], [13, 18], [14, 19], [16, 17], [17, 18], [15, 20], [16, 21], [18, 23], [19, 24], [20, 21], [22, 23], [23, 24], [17, 22], [20, 25], [21, 26], [22, 27], [24, 29], [25, 26], [26, 27], [27, 28], [28, 29], [12, 13]];
++    private const BUS = [[0, 11], [11, 22], [22, 29], [4, 13], [13, 21], [21, 25], [2, 8], [8, 19], [15, 6], [6, 3], [17, 28], [5, 16], [16, 24]];
++    private const START = [2, 9, 10, 19, 22, 25], TEAM = [7, 28], NIGHTS = 8;
++    private static function shadowSetup(int $seed): array
++    {
++        return ['turn' => 1, 'win' => -1, 'night' => 1, 'team' => self::TEAM, 'who' => 0, 'ghost' => self::START[self::dice($seed)(count(self::START))], 'hush' => 3];
++    }
++    private static function shadowMoves(array $s): array
++    {
++        $at = $s['turn'] ? $s['ghost'] : $s['team'][$s['who']]; $out = $s['turn'] ? [] : [[$at, -1]];
++        foreach ([self::WALK, self::BUS] as $by => $roads) foreach ($roads as [$a, $b]) {
++            if ($a !== $at && $b !== $at) continue;
++            $n = $a === $at ? $b : $a;
++            if (in_array($n, $s['team'], true)) continue;
++            if (!$s['turn']) $out[] = [$n, $by];
++            else { $out[] = [$n, $by, 0]; if ($s['hush']) $out[] = [$n, $by, 1]; }
++        }
++        return $out;
++    }
++    private static function shadowApply(array $s, array $m): array
++    {
++        if ($s['turn']) { $s['ghost'] = $m[0]; $s['hush'] -= $m[2]; $s['turn'] = 0; $s['who'] = 0; return $s; }
++        $s['team'][$s['who']] = $m[0];
++        if ($m[0] === $s['ghost']) { $s['win'] = 0; return $s; }
++        if ($s['who'] < count(self::TEAM) - 1) { $s['who']++; return $s; }
++        if ($s['night'] >= self::NIGHTS) { $s['win'] = 1; return $s; }
++        $s['night']++; $s['turn'] = 1; $s['who'] = 0;
++        if (!self::shadowMoves($s)) $s['win'] = 0;
++        return $s;
++    }
++    private static function shadowScore(array $s): array { return [$s['win'] === 0 ? 1 : 0, $s['win'] === 1 ? 1 : 0]; }
++
++    // ── 섬 개척 ──
++    private const COST = [[1, 1, 1, 0], [0, 0, 2, 2]], NEED = 12, LIMIT = 60;
++    private static function isleHex(): array { return self::hex('isle', [3, 4, 5, 4, 3]); }
++    private static function isleSetup(int $seed): array
++    {
++        $d = self::dice($seed);
++        $land = self::mix([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, -1], $d);
++        $nums = self::mix(array_map(fn (int $i) => $i % 6 + 1, range(0, 17)), $d);
++        $num = array_map(function (int $v) use (&$nums): int { return $v < 0 ? 0 : array_shift($nums); }, $land);
++        return ['turn' => 0, 'win' => -1, 'rng' => $d(2147483646) + 1, 'land' => $land, 'num' => $num, 'own' => array_fill(0, 19, -1), 'lv' => array_fill(0, 19, 0), 'res' => [[1, 1, 1, 0], [1, 1, 1, 1]], 'step' => 0];
++    }
++    /** 옆 칸에 p의 것이 있나. p가 null이면 누구의 것이든 */
++    private static function beside(array $s, int $i, ?int $p): bool
++    {
++        foreach (self::isleHex()['nb'][$i] as $n) if ($p === null ? $s['own'][$n] >= 0 : $s['own'][$n] === $p) return true;
++        return false;
++    }
++    private static function can(array $have, array $cost): bool
++    {
++        foreach ($cost as $i => $v) if ($have[$i] < $v) return false;
++        return true;
++    }
++    private static function isleMoves(array $s): array
++    {
++        $p = $s['turn']; $r = $s['res'][$p]; $out = [];
++        if ($s['step'] < 4) {
++            foreach ($s['own'] as $i => $o) if ($o < 0 && $s['land'][$i] >= 0 && !self::beside($s, $i, null)) $out[] = [1, $i];
++            return $out;
++        }
++        $camp = self::can($r, self::COST[0]); $town = self::can($r, self::COST[1]);
++        foreach ($s['own'] as $i => $o) {
++            if ($camp && $o < 0 && self::beside($s, $i, $p)) $out[] = [1, $i];
++            if ($town && $o === $p && $s['lv'][$i] === 1) $out[] = [2, $i];
++        }
++        foreach ($r as $a => $v) if ($v >= 3) for ($b = 0; $b < 4; $b++) if ($b !== $a) $out[] = [3, $a, $b];
++        $out[] = [0];
++        return $out;
++    }
++    private static function isleNext(array $s): array
++    {
++        $s['turn'] = 1 - $s['turn']; $s['step']++;
++        $s['rng'] = $s['rng'] * 48271 % 2147483647; $roll = $s['rng'] % 6 + 1;
++        foreach ($s['own'] as $i => $o) if ($o >= 0 && $s['num'][$i] === $roll && $s['land'][$i] >= 0) $s['res'][$o][$s['land'][$i]] += $s['lv'][$i];
++        return $s;
++    }
++    private static function isleApply(array $s, array $m): array
++    {
++        $p = $s['turn'];
++        if ($s['step'] < 4) {
++            $s['own'][$m[1]] = $p; $s['lv'][$m[1]] = 1;
++            if ($s['step'] === 3) { $s['turn'] = 1; return self::isleNext($s); }
++            $s['turn'] = [1, 1, 0][$s['step']]; $s['step']++;
++            return $s;
++        }
++        if ($m[0] === 3) { $s['res'][$p][$m[1]] -= 3; $s['res'][$p][$m[2]]++; return $s; }
++        if ($m[0]) { foreach (self::COST[$m[0] - 1] as $i => $v) $s['res'][$p][$i] -= $v; $s['own'][$m[1]] = $p; $s['lv'][$m[1]]++; }
++        $pt = self::isleScore($s);
++        if ($pt[$p] >= self::NEED) { $s['win'] = $p; return $s; }
++        if ($m[0]) return $s;
++        if ($s['step'] >= self::LIMIT + 3) { $s['win'] = self::lead(...$pt); return $s; }
++        return self::isleNext($s);
++    }
++    /** 이어진 땅 가운데 가장 큰 무리 */
++    private static function band(array $s, int $p): int
++    {
++        $seen = []; $top = 0;
++        foreach ($s['own'] as $i => $o) {
++            if ($o !== $p || isset($seen[$i])) continue;
++            $n = 0; $seen[$i] = true;
++            for ($q = [$i]; $q;) { $c = array_pop($q); $n++; foreach (self::isleHex()['nb'][$c] as $x) if ($s['own'][$x] === $p && !isset($seen[$x])) { $seen[$x] = true; $q[] = $x; } }
++            $top = max($top, $n);
++        }
++        return $top;
++    }
++    private static function isleScore(array $s): array
++    {
++        $pt = [0, 0];
++        foreach ($s['own'] as $i => $o) if ($o >= 0) $pt[$o] += $s['lv'][$i];
++        $a = self::band($s, 0); $b = self::band($s, 1);
++        if ($a !== $b) $pt[$a > $b ? 0 : 1] += 2;
++        return $pt;
++    }
++}
+diff --git a/apps/api-php/src/Config.php b/apps/api-php/src/Config.php
+index fa22f111..afa1b2d5 100644
+--- a/apps/api-php/src/Config.php
++++ b/apps/api-php/src/Config.php
+@@ -77,7 +77,7 @@ final class Config
+             'bonus' => [1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 50, 6 => 70, 7 => 100, 8 => 100, 9 => 200, 10 => 200, 11 => 300, 12 => 300, 13 => 400, 14 => 500, 15 => 700, 16 => 800, 17 => 1000, 18 => 1500]],
+         'referral' => ['points' => 500, 'slots' => 2, 'secondDays' => 0, 'minDays' => 0, 'perDay' => 0],
+         'member' => ['winPermille' => 10], // 월정액 회원이 낙찰받았을 때 내는 비율(천분율, 100이면 회원이 아닌 사람과 같다)
+-        'features' => ['goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
++        'features' => ['boardplay'=>0,'goodsshop'=>0,'giftshop'=>0,'emoticon'=>0,'couponguard'=>0,'apppoints'=>0,'referralcash'=>0,'adtarget'=>0,'shoptalk'=>0,'stats'=>0,'regulars'=>0,'referral2'=>0,'lineads'=>0,'shopdocs'=>0,'welcome'=>0,'talkinvite'=>0,'returncheck'=>0,'todaypoints'=>0,'pay'=>0,'designadmin'=>0,'mehome'=>0,'shopreviews'=>0,'shopdashboard'=>0,'slots'=>0,'shopqr'=>0,'shopdeals'=>0,'membership'=>0,'liveauction'=>0,'adcpc'=>0,'chatads'=>0,'tableorder'=>0,'partnercoupon'=>0,'mallqueue'=>0,'mallstaff'=>0,'bulkprice'=>0,'adslots'=>0,'shoplayout'=>0,'placestock'=>0,'malljobs'=>0,'adagency'=>0,'actevents'=>0,'talkpoints'=>0,'adpoints'=>0,'todaygames'=>0,'activity'=>0, 'goals'=>0, 'bid'=>1, 'auction' => 1, 'live' => 1, 'mini' => 1, 'quiz' => 1, 'video' => 1, 'fun' => 1, 'attendance' => 1, 'timer' => 1, 'exchange' => 1, 'arcade' => 1, 'badges' => 1, 'news' => 0, 'events' => 0, 'missions' => 1, 'ranking' => 1, 'invite' => 1, 'stamps' => 1, 'health' => 1, 'inbox' => 1,
+             'popupAds' => 1, 'prizes' => 1, 'favorites' => 1, 'reviews' => 1, 'timesale' => 1, 'season' => 1, 'levels' => 1, 'map' => 0,
+             'perks' => 1, 'codes' => 1, 'poll' => 1, 'cashback' => 1, 'rankBonus' => 0, 'profile' => 1, 'gift' => 1, 'envelope' => false, 'mall' => 0, 'shoporders' => 0, 'shopmall' => 0, 'assistant' => 0, 'translate' => 0, 'aiSummary' => 0, 'auction2' => 0, 'stampQr' => 0],
+     ];
+diff --git a/apps/api-php/src/Services/Admin.php b/apps/api-php/src/Services/Admin.php
+index ab9038b2..ca33c7f5 100644
+--- a/apps/api-php/src/Services/Admin.php
++++ b/apps/api-php/src/Services/Admin.php
+@@ -40,7 +40,7 @@ final class Admin
+     ] + self::FEATURES;
+     /** 기능 켜기(1)·끄기(0) */
+     public const FEATURES = [
+-        'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
++        'features.boardplay'=>[0,1], 'features.goodsshop'=>[0,1], 'features.giftshop'=>[0,1], 'features.emoticon'=>[0,1], 'features.referralcash'=>[0,1], 'features.adtarget'=>[0,1], 'features.shoptalk'=>[0,1], 'features.stats'=>[0,1], 'features.regulars'=>[0,1], 'features.adcpc'=>[0,1], 'features.chatads'=>[0,1], 'features.lineads'=>[0,1], 'features.referral2'=>[0,1], 'features.tableorder'=>[0,1], 'features.partnercoupon'=>[0,1], 'features.mallqueue'=>[0,1], 'features.mallstaff'=>[0,1], 'features.bulkprice'=>[0,1], 'features.adslots'=>[0,1], 'features.shoplayout'=>[0,1], 'features.placestock'=>[0,1], 'features.malljobs'=>[0,1], 'features.adagency'=>[0,1], 'features.actevents'=>[0,1], 'eventDaily.like'=>[0,100], 'eventDaily.chonAsk'=>[0,100], 'eventDaily.visit'=>[0,100], 'eventDaily.comment'=>[0,100], 'eventDaily.share'=>[0,100], 'eventDaily.browse'=>[0,100], 'eventDaily.media'=>[0,100], 'eventDaily.post'=>[0,100], 'eventDaily.chon'=>[0,100], 'eventDaily.friend'=>[0,100], 'eventDaily.blog'=>[0,100], 'eventDaily.profile'=>[0,100], 'eventDaily.invite'=>[0,100], 'eventDaily.gotLike'=>[0,100], 'eventDaily.gotComment'=>[0,100], 'eventDaily.gotShare'=>[0,100], 'eventDaily.likes10'=>[0,100], 'eventDaily.likes50'=>[0,100], 'eventDaily.likes100'=>[0,100], 'eventDaily.play'=>[0,100], 'eventDaily.sing'=>[0,100], 'eventDaily.walk'=>[0,100], 'eventDaily.sleep'=>[0,100], 'features.talkpoints'=>[0,1], 'features.adpoints'=>[0,1], 'features.todaygames'=>[0,1], 'features.shopdeals'=>[0,1], 'features.slots'=>[0,1], 'features.shopqr'=>[0,1],
+         'features.shopdashboard'=>[0,1], 'features.shopreviews'=>[0,1], 'features.welcome'=>[0,1], 'features.talkinvite'=>[0,1],
+         'features.mehome'=>[0,1], 'features.designadmin'=>[0,1], 'features.shopdocs'=>[0,1],
+         'features.shoporders' => [0, 1], 'features.activity' => [0, 1], 'features.stampQr' => [0, 1], 'features.auction2' => [0, 1], 'features.goals' => [0, 1], 'features.mall' => [0, 1], 'features.shopmall' => [0, 1], 'features.assistant' => [0, 1], 'features.translate' => [0, 1], 'features.aiSummary' => [0, 1], 'features.envelope' => [0, 1], 'features.bid' => [0, 1], 'features.auction' => [0, 1], 'features.live' => [0, 1], 'features.mini' => [0, 1], 'features.quiz' => [0, 1], 'features.video' => [0, 1], 'features.fun' => [0, 1], 'features.attendance' => [0, 1], 'features.timer' => [0, 1], 'features.exchange' => [0, 1], 'features.arcade' => [0, 1], 'features.badges' => [0, 1], 'features.news' => [0, 1], 'features.events' => [0, 1], 'features.missions' => [0, 1], 'features.ranking' => [0, 1], 'features.invite' => [0, 1], 'features.stamps' => [0, 1], 'features.health' => [0, 1], 'features.inbox' => [0, 1],
+diff --git a/apps/api-php/src/Services/BoardPlays.php b/apps/api-php/src/Services/BoardPlays.php
+new file mode 100644
+index 00000000..2c2039cb
+--- /dev/null
++++ b/apps/api-php/src/Services/BoardPlays.php
+@@ -0,0 +1,45 @@
++<?php
++declare(strict_types=1);
++
++namespace Kkb\Services;
++
++use Kkb\{BoardRules, Config, Db};
++use Kkb\Http\ApiError;
++
++/**
++ * 전략 보드게임 한 판: 씨앗은 서버가 정하고, 끝나면 기보를 받아 처음부터 다시 두어 본다.
++ * 끝까지 규칙대로 둔 판만 활동 포인트(게임)로 넘긴다. 이기고 진 것, 점수, 난이도는 포인트와 상관없다.
++ * 컴퓨터의 수도 휴대폰이 정해 보내므로 이긴 기록을 순위나 보상에 쓰면 안 된다.
++ */
++final class BoardPlays
++{
++    public function __construct(private readonly Db $db, private readonly Config $cfg, private readonly Activity $activity) {}
++
++    public function start(string $uid, array $body): array
++    {
++        ContextCards::only($body, ['game']);
++        $game = $body['game'] ?? null;
++        if (!is_string($game) || !in_array($game, BoardRules::GAMES, true)) throw ApiError::badRequest('INVALID_REQUEST', '없는 게임이에요');
++        $id = bin2hex(random_bytes(16)); $seed = random_int(1, 2147483645);
++        $this->db->run('INSERT INTO kg_board_plays (user_id, game, id, seed, started_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))
++            ON DUPLICATE KEY UPDATE id = VALUES(id), seed = VALUES(seed), started_at = VALUES(started_at)', [$uid, $game, $id, $seed]);
++        return ['id' => $id, 'seed' => $seed];
++    }
++
++    /** 지갑 잠금과 멱등 처리는 App의 한 거래에서 한다 */
++    public function finish(string $uid, array $body): array
++    {
++        ContextCards::only($body, ['id', 'moves']);
++        $id = $body['id'] ?? null;
++        if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id)) throw ApiError::badRequest('INVALID_REQUEST', '판 번호를 확인하세요');
++        $row = $this->db->one('SELECT game, seed, started_at > UTC_TIMESTAMP(3) - INTERVAL 10 SECOND quick FROM kg_board_plays WHERE user_id = ? AND id = ? FOR UPDATE', [$uid, $id]);
++        if (!$row) throw ApiError::notFound('이미 끝났거나 새로 시작한 판이에요');
++        if (!BoardRules::replay($row['game'], (int) $row['seed'], $body['moves'] ?? null)) throw ApiError::badRequest('BOARD_INVALID', '끝까지 둔 판이 아니에요');
++        $this->db->run('DELETE FROM kg_board_plays WHERE user_id = ? AND id = ?', [$uid, $id]);
++        // 10초도 안 걸린 판은 사람이 둔 것으로 보지 않는다
++        if ((int) $row['quick'] || (int) $this->cfg->get('features.activity') !== 1) {
++            return ['credited' => 0, 'balance' => (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$uid])['balance'] ?? 0)];
++        }
++        return $this->activity->claim($uid, ['act' => 'game', 'game' => $row['game']]);
++    }
++}
+diff --git a/apps/api-php/src/Services/Link.php b/apps/api-php/src/Services/Link.php
+index b9ee2f75..48540166 100644
+--- a/apps/api-php/src/Services/Link.php
++++ b/apps/api-php/src/Services/Link.php
+@@ -105,6 +105,7 @@ final class Link
+         $this->db->run('DELETE FROM kg_link_codes WHERE user_id = ? AND used_at IS NULL', [$from]); // 합친 계정을 남은 코드로 다시 연결하지 못하게
+         $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
+         Goals::merge($this->db, $from, $target);
++        $this->db->run('DELETE FROM kg_board_plays WHERE user_id = ?', [$from]); // 두던 판은 옮기지 않는다
+         $this->db->run('UPDATE kg_store_orders SET user_id = ? WHERE user_id = ?', [$target, $from]);
+         $this->db->run('UPDATE kg_sing_songs SET user_id = ? WHERE user_id = ?', [$target, $from]);
+         $this->db->run('UPDATE kg_open_polls SET user_id = ? WHERE user_id = ?', [$target, $from]);
+diff --git a/apps/api-php/src/Services/Withdraw.php b/apps/api-php/src/Services/Withdraw.php
+index 3f2734a6..9c951550 100644
+--- a/apps/api-php/src/Services/Withdraw.php
++++ b/apps/api-php/src/Services/Withdraw.php
+@@ -16,7 +16,7 @@ final class Withdraw
+ {
+     /** 표 => 회원 번호 칸. 이 회원의 줄을 지운다 */
+     public const WIPE = [
+-        'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
++        'kg_board_plays'=>'user_id', 'kg_rich_posts'=>'user_id', 'kg_shop_docs'=>'owner_id',
+         'kg_member_notes'=>'user_id',
+         'kg_deal_joins'=>'uid',
+         'kg_people'=>'uid', 'kg_stat_prefs'=>'uid', 'kg_stat_rooms'=>'owner_id', 'kg_member_perks'=>'uid',
+@@ -163,7 +163,7 @@ final class Withdraw
+         $alias=Game::uuid();
+         Stats::forget($this->db,$u); // 가게·광고·톡 아이디가 지워지기 전에
+         AppSend::forget($this->db, $u, Game::uuid());
+-        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?)',['qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
++        $this->db->run('DELETE FROM kg_rate_limits WHERE user_id IN (?,?,?,?)',['bg:'.substr(hash('sha256',$u),0,33),'qr:'.substr(hash('sha256',$u),0,33),'mt:'.substr(hash('sha256',$u),0,33),'mc:'.substr(hash('sha256',$u),0,33)]);
+         foreach($this->db->all('SELECT deal FROM kg_deal_joins WHERE uid=? ORDER BY deal',[$u]) as $join){
+             $this->db->run('UPDATE kg_shop_deals d JOIN kg_deal_joins j ON j.deal=d.id SET d.joined=d.joined-1,d.reserved=d.reserved-j.qty WHERE j.uid=? AND d.id=? AND d.ends>?',[$u,$join['deal'],$this->db->nowMs()]);
+         }
+diff --git a/apps/api-php/src/Services/today-points-ids.json b/apps/api-php/src/Services/today-points-ids.json
+index 990854c4..f2eb8760 100644
+--- a/apps/api-php/src/Services/today-points-ids.json
++++ b/apps/api-php/src/Services/today-points-ids.json
+@@ -234,5 +234,25 @@
+ {
+ "id": "game:chess",
+ "name": "체스"
++},
++{
++"id": "game:bgland",
++"name": "영토 넓히기"
++},
++{
++"id": "game:bgmarket",
++"name": "시장 골목"
++},
++{
++"id": "game:bgwar",
++"name": "고지 점령"
++},
++{
++"id": "game:bgshadow",
++"name": "그림자 추적"
++},
++{
++"id": "game:bgisle",
++"name": "섬 개척"
+ }
+-]
+\ No newline at end of file
++]
+diff --git a/apps/api-php/tests/BoardPlaysTest.php b/apps/api-php/tests/BoardPlaysTest.php
+new file mode 100644
+index 00000000..5781d2a8
+--- /dev/null
++++ b/apps/api-php/tests/BoardPlaysTest.php
+@@ -0,0 +1,65 @@
++<?php
++declare(strict_types=1);
++// 전략 보드 한 판: 서버 씨앗으로 둔 판만, 한 번만, 이기고 짐과 상관없이 적립한다
++require __DIR__ . '/../src/autoload.php';
++
++use Kkb\{App, BoardRules, Config, Db};
++use Kkb\Auth\GuestCookieAuth;
++use Kkb\Coupons\KgCouponClient;
++use Kkb\Http\Request;
++
++$db = new Db((string) getenv('KG_DB_DSN'), (string) getenv('KG_DB_USER'), (string) getenv('KG_DB_PASS'));
++if (!preg_match('/^kg_test_[a-z0-9_]+$/D', (string) $db->one('SELECT DATABASE() db')['db'])) throw new RuntimeException('test DB only');
++$pass = 0; $fail = 0; $check = function (bool $ok, string $what) use (&$pass, &$fail) { if ($ok) $pass++; else { $fail++; echo "FAIL: $what\n"; } };
++$origin = 'https://board-test.invalid'; $auth = new GuestCookieAuth($db, str_repeat('x', 32), $origin);
++$mk = function (array $features) use ($db, $auth): App {
++    $cfg = (new ReflectionClass(Config::class))->newInstanceWithoutConstructor();
++    (new ReflectionProperty(Config::class, 'values'))->setValue($cfg, array_replace_recursive(Config::DEFAULTS, ['features' => $features]));
++    return new App($db, $auth, new KgCouponClient($db, 3), false, $cfg);
++};
++$on = $mk(['boardplay' => 1, 'activity' => 1]);
++$people = array_map(function () use ($auth, $db, $origin) {
++    [$u, $c] = $auth->issue(new Request('POST', '/v1/auth/guest', ['origin' => $origin], ''));
++    $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', ['@board-' . str_replace('-', '', $u) . ':test.invalid', $u]);
++    return [$u, explode(';', $c)[0]];
++}, range(1, 4));
++$post = fn (App $app, int $who, string $path, array $body, ?string $key = null) => $app->handle(new Request('POST', $path,
++    ['origin' => $origin, 'cookie' => $people[$who][1], 'idempotency-key' => $key ?? bin2hex(random_bytes(12))], json_encode((object) $body, JSON_THROW_ON_ERROR)));
++$start = fn (int $who, string $game) => $post($on, $who, '/v1/board/start', ['game' => $game])[1];
++$finish = fn (int $who, string $id, mixed $moves, ?string $key = null) => $post($on, $who, '/v1/board/finish', ['id' => $id, 'moves' => $moves], $key);
++$calm = fn () => $db->run("DELETE FROM kg_rate_limits WHERE user_id LIKE 'bg:%'");
++$age = fn (int $sec) => $db->run('UPDATE kg_board_plays SET started_at = UTC_TIMESTAMP(3) - INTERVAL ? SECOND', [$sec]);
++/** 규칙 클래스의 숨은 함수로 아무렇게나 끝까지 둔다 */
++$rule = fn (string $f, mixed ...$a) => (new ReflectionMethod(BoardRules::class, $f))->invoke(null, ...$a);
++$playout = function (string $game, int $seed) use ($rule): array {
++    $n = substr($game, 2); $s = $rule($n . 'Setup', $seed); $log = [];
++    while ($s['win'] === -1) { $l = $rule($n . 'Moves', $s); $log[] = $m = $l[array_rand($l)]; $s = $rule($n . 'Apply', $s, $m); }
++    return $log;
++};
++
++$check($post($mk([]), 0, '/v1/board/start', ['game' => 'bgland'])[1]['code'] === 'FEATURE_OFF', '처음에는 꺼져 있다');
++$check($on->handle(new Request('POST', '/v1/board/start', ['origin' => $origin], '{"game":"bgland"}'))[0] === 401, '로그인 필수');
++foreach (['chess', '', null, ['bgland']] as $bad) $check($post($on, 0, '/v1/board/start', ['game' => $bad])[0] === 422, '없는 게임');
++$check($post($on, 0, '/v1/activity', ['act' => 'game', 'game' => 'bgland'])[1]['code'] === 'BOARD_ONLY', '기보 없이 바로 적립하지 않는다');
++
++$a = $start(0, 'bgland'); $log = $playout('bgland', $a['seed']); $age(60);
++$check(preg_match('/^[a-f0-9]{32}$/D', $a['id']) === 1 && $a['seed'] > 0, '서버가 판 번호와 씨앗을 준다');
++$check($finish(1, $a['id'], $log)[0] === 404, '남의 판은 끝낼 수 없다');
++$check($finish(0, $a['id'], array_slice($log, 0, -1))[1]['code'] === 'BOARD_INVALID', '끝나지 않은 판');
++$check($finish(0, $a['id'], $playout('bgland', $a['seed'] ^ 1))[1]['code'] === 'BOARD_INVALID', '다른 씨앗으로 둔 판');
++foreach ([null, 'x', [], array_fill(0, 801, [0, 1])] as $bad) $check($finish(0, $a['id'], $bad)[0] === 422, '이상한 기보');
++$calm(); $key = bin2hex(random_bytes(12)); [$st, $r] = $finish(0, $a['id'], $log, $key);
++$check($st === 200 && $r === ['credited' => 30, 'balance' => 30], '끝까지 둔 판은 활동 포인트');
++$check($finish(0, $a['id'], $log, $key) === [200, $r] && $finish(0, $a['id'], $log)[0] === 404, '한 판은 한 번만');
++$check((int) $db->one('SELECT balance b FROM kg_reward_wallets WHERE user_id = ?', [$people[0][0]])['b'] === 30, '지갑도 한 번만');
++
++$old = $start(2, 'bgisle'); $new = $start(2, 'bgisle'); $age(60);
++$check($finish(2, $old['id'], $playout('bgisle', $old['seed']))[0] === 404 && (int) $db->one('SELECT COUNT(*) n FROM kg_board_plays WHERE user_id = ?', [$people[2][0]])['n'] === 1, '새로 시작하면 앞의 판은 없어진다');
++$b = $start(2, 'bgwar'); [$st, $r] = $finish(2, $b['id'], $playout('bgwar', $b['seed'])); $check($st === 200 && $r['credited'] === 0, '10초도 안 걸린 판은 0P');
++foreach (['bgmarket', 'bgshadow'] as $i => $g) { $c = $start(3, $g); $age(60); [$st, $r] = $finish(3, $c['id'], $playout($g, $c['seed'])); $check($st === 200 && $r['credited'] === ($i ? 0 : 30), "$g: 1분 안의 두 번째 판은 0P"); }
++$calm(); for ($i = 0; $i < 12; $i++) $start(3, 'bgland');
++$check($post($on, 3, '/v1/board/start', ['game' => 'bgland'])[0] === 429, '1분에 12번까지');
++$noact = $mk(['boardplay' => 1, 'activity' => 0]); $c = $start(1, 'bgland'); $age(60);
++$check($post($noact, 1, '/v1/board/finish', ['id' => $c['id'], 'moves' => $playout('bgland', $c['seed'])])[1]['credited'] === 0, '활동 포인트가 꺼져 있으면 0P');
++echo "BoardPlays: $pass passed, $fail failed\n";
++exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/BoardRulesTest.php b/apps/api-php/tests/BoardRulesTest.php
+new file mode 100644
+index 00000000..b9cb714b
+--- /dev/null
++++ b/apps/api-php/tests/BoardRulesTest.php
+@@ -0,0 +1,24 @@
++<?php
++declare(strict_types=1);
++// 화면에서 둔 기보를 서버 규칙으로 다시 두어 결과가 같은지 본다. DB가 필요 없다.
++require __DIR__ . '/../src/autoload.php';
++
++use Kkb\BoardRules;
++
++$pass = 0; $fail = 0;
++$check = function (bool $ok, string $name) use (&$pass, &$fail): void { if ($ok) $pass++; else { $fail++; echo "FAIL: $name\n"; } };
++$rows = json_decode((string) file_get_contents(__DIR__ . '/board-plays.json'), true, 16, JSON_THROW_ON_ERROR);
++$check(count($rows) >= 50 && array_values(array_unique(array_column($rows, 'game'))) === BoardRules::GAMES, '다섯 게임의 기보가 모두 있다');
++$t = microtime(true); $slow = 0.0;
++foreach ($rows as $i => $x) {
++    $at = microtime(true); $r = BoardRules::replay($x['game'], $x['seed'], $x['moves']); $slow = max($slow, microtime(true) - $at);
++    $check($r === ['win' => $x['win'], 'score' => $x['score']], "$i {$x['game']} 결과가 화면과 같다");
++    $check(BoardRules::replay($x['game'], $x['seed'], array_slice($x['moves'], 0, -1)) === null, "$i 끝나지 않은 판은 받지 않는다");
++    $check(BoardRules::replay($x['game'], $x['seed'], [...$x['moves'], end($x['moves'])]) === null, "$i 끝난 뒤의 수는 받지 않는다");
++}
++$x = $rows[0];
++foreach ([[], null, 'x', [[99, 1]], [['1', 1]], [[0.0, 1]], ['a' => $x['moves'][0]], array_fill(0, 801, [0])] as $k => $bad) $check(BoardRules::replay($x['game'], $x['seed'], $bad) === null, "이상한 기보 $k");
++$check(BoardRules::replay('chess', 1, $x['moves']) === null, '없는 게임');
++$check($slow < 0.5, '한 판 확인이 0.5초 안에 끝난다');
++printf("BoardRules: %d passed, %d failed (가장 오래 걸린 판 %.1fms)\n", $pass, $fail, $slow * 1000);
++exit($fail ? 1 : 0);
+diff --git a/apps/api-php/tests/TodayPointsTest.php b/apps/api-php/tests/TodayPointsTest.php
+index 38db886b..6cd7d544 100644
+--- a/apps/api-php/tests/TodayPointsTest.php
++++ b/apps/api-php/tests/TodayPointsTest.php
+@@ -33,14 +33,14 @@ $reject=function(callable $fn, int $status=422) use ($check): void {
+     catch (ApiError $e) { $check($e->status===$status,'잘못된 요청 상태'); }
+ };
+ $catalog=TodayPoints::catalog();
+-$check(count($catalog)===59 && count(array_unique(array_column($catalog,'id')))===59,'59개 고유 아이디');
++$check(count($catalog)===64 && count(array_unique(array_column($catalog,'id')))===64,'64개 고유 아이디');
+ $check($catalog===json_decode(file_get_contents(__DIR__.'/../../../docs/today-points-ids.json'),true),'약속된 이름·아이디 일치');
+ foreach (TodayPoints::CASINO as $id) $check(!in_array('game:'.$id,array_column($catalog,'id'),true),'카지노 목록 제외');
+ $check(TodayPoints::nextDay('2028-02-28')==='2028-02-29' && TodayPoints::nextDay('2026-12-31')==='2027-01-01','윤년·연도 경계');
+ $base=['on'=>true,'hotCount'=>3,'hotMin'=>2,'hotMax'=>3,'items'=>array_map(fn($r)=>['id'=>$r['id'],'min'=>20,'max'=>40],$catalog)];
+ $fake=(new ReflectionClass(Db::class))->newInstanceWithoutConstructor();
+ $svc=new TodayPoints($fake,todayConfig());
+-foreach ([['on'=>1],['hotCount'=>60],['hotCount'=>-1],['hotMin'=>0],['hotMax'=>1],['hotMax'=>1.5],['items'=>[]],['fixed'=>[]]] as $bad) $reject(fn()=>$svc->save(array_replace($base,$bad)));
++foreach ([['on'=>1],['hotCount'=>99],['hotCount'=>-1],['hotMin'=>0],['hotMax'=>1],['hotMax'=>1.5],['items'=>[]],['fixed'=>[]]] as $bad) $reject(fn()=>$svc->save(array_replace($base,$bad)));
+ foreach ([['min'=>41],['max'=>1001],['max'=>334],['min'=>-1],['min'=>'20'],['name'=>'변조'],['id'=>'game:slot'],['id'=>[]]] as $bad) {
+     $b=$base; $b['items'][0]=array_replace($b['items'][0],$bad); $reject(fn()=>$svc->save($b));
+ }
+@@ -80,7 +80,7 @@ try {
+     }
+     $check(count(array_unique($results))===1,'네 프로세스가 동일한 하루 값');
+     $today=$svc->today(); $rows=array_column($today['rows'],null,'id');
+-    $check(count($rows)===59 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===59,'59행 한 번만 확정');
++    $check(count($rows)===64 && (int)$db->one('SELECT COUNT(*) AS n FROM kg_today_points WHERE day=?',[$day])['n']===64,'64행 한 번만 확정');
+     $check($rows['talk']['points']===123 && $rows['game:race3d']['points']===321,'고정값 우선');
+     $check(count(array_filter($rows,fn($r)=>$r['hot']))===3,'고정 hot을 포함한 hotCount');
+     $check(!$rows['post']['hot'] && !$rows['comment']['hot'] && !$rows['news']['hot'],'전날 높은 항목 제외');
+@@ -128,7 +128,7 @@ try {
+     $check($adminReq('GET','/v1/admin/today-points',[],['cookie'=>$cookie])[0]===401,'일반 회원 관리 거부');
+     $check($adminReq('POST','/v1/admin/today-points',$base,['x-kg-admin'=>''])[0]===403,'관리 쓰기 헤더');
+     $check($adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>''])[0]===422,'관리 멱등키 필수');
+-    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===59,'관리자 전체 이름 목록');
++    $check(count($adminReq('GET','/v1/admin/today-points')[1]['items'])===64,'관리자 전체 이름 목록');
+     $k=bin2hex(random_bytes(12)); $saved=$adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k]);
+     $check($saved[0]===200 && $adminReq('POST','/v1/admin/today-points',$base,['idempotency-key'=>$k])===$saved,'설정 멱등 저장');
+     $off=array_replace($base,['on'=>false]);
+diff --git a/apps/api-php/tests/board-plays.json b/apps/api-php/tests/board-plays.json
+new file mode 100644
+index 00000000..8003efb1
+--- /dev/null
++++ b/apps/api-php/tests/board-plays.json
+@@ -0,0 +1,62 @@
++[
++{"game":"bgland","seed":3,"moves":[[0,1],[4,6],[21,1],[30,7],[34,2],[8,1],[17,4],[13,8],[10,4],[25,1],[3,8],[19,7],[20,6],[28,4],[18,6],[15,6],[32,2],[33,8],[23,3],[29,4],[7,7],[11,5],[24,8],[14,5],[27,3],[22,3],[1,7],[16,2],[12,5],[5,3],[9,5],[6,2]],"win":1,"score":[22,24]},
++{"game":"bgland","seed":104733,"moves":[[0,1],[8,3],[11,1],[29,6],[35,3],[17,2],[1,7],[28,8],[21,6],[20,2],[7,8],[6,5],[12,4],[25,7],[13,4],[2,4],[31,2],[36,7],[22,5],[34,1],[24,2],[30,4],[26,8],[15,6],[27,5],[32,3],[10,7],[19,5],[23,3],[16,8],[18,6],[5,1]],"win":1,"score":[22,24]},
++{"game":"bgland","seed":209465,"moves":[[0,1],[8,8],[31,1],[25,5],[34,4],[20,3],[19,3],[5,7],[29,8],[7,3],[9,8],[26,4],[28,7],[13,2],[30,7],[16,1],[22,2],[36,7],[3,4],[33,6],[32,5],[6,1],[15,6],[35,6],[12,5],[23,2],[4,6],[10,8],[11,3],[21,5],[2,2],[1,4]],"win":0,"score":[25,21]},
++{"game":"bgland","seed":314199,"moves":[[0,1],[14,5],[17,2],[23,4],[33,4],[28,4],[3,5],[21,7],[4,2],[36,3],[13,8],[10,1],[15,6],[9,5],[18,6],[2,7],[25,1],[35,6],[31,7],[30,2],[8,4],[26,6],[20,8],[24,3],[19,7],[29,8],[16,5],[12,1],[27,3],[6,8],[34,3],[7,2]],"win":0,"score":[27,19]},
++{"game":"bgland","seed":418935,"moves":[[0,1],[17,2],[1,2],[19,3],[32,5],[35,5],[21,8],[36,7],[10,5],[26,5],[15,7],[29,7],[33,2],[2,8],[34,3],[18,3],[11,1],[31,6],[20,8],[24,8],[9,7],[4,2],[14,6],[6,4],[22,3],[27,4],[23,6],[5,1],[16,4],[8,1],[30,4],[3,6]],"win":0,"score":[28,18]},
++{"game":"bgland","seed":523673,"moves":[[0,1],[18,7],[22,2],[12,2],[30,5],[4,6],[3,3],[15,6],[21,7],[17,5],[20,7],[11,5],[19,8],[34,2],[25,8],[2,1],[9,1],[36,4],[14,2],[31,3],[29,4],[26,1],[8,6],[35,4],[10,4],[28,7],[33,6],[1,8],[7,5],[27,3],[16,3],[6,8]],"win":1,"score":[22,24]},
++{"game":"bgland","seed":628413,"moves":[[23,8],[0,8],[9,8],[16,8],[8,6],[14,7],[3,7],[7,7],[13,7],[1,2],[2,6],[5,5],[6,4],[10,1],[4,2],[17,4],[24,5],[25,6],[19,3],[26,4],[20,5],[27,6],[32,1],[31,3],[36,4],[35,5],[22,3],[21,3],[15,1],[29,2],[28,2],[33,1]],"win":0,"score":[25,21]},
++{"game":"bgland","seed":733155,"moves":[[22,8],[4,8],[30,8],[26,8],[7,6],[13,7],[2,7],[3,7],[12,7],[19,5],[25,6],[18,6],[8,2],[14,5],[31,2],[32,6],[35,3],[36,4],[34,4],[10,4],[11,5],[27,1],[21,4],[28,1],[33,5],[23,2],[16,3],[17,3],[9,1],[15,2],[1,1],[0,3]],"win":0,"score":[24,22]},
++{"game":"bgland","seed":837899,"moves":[[5,8],[16,8],[4,8],[17,8],[8,7],[18,7],[0,7],[19,3],[20,4],[26,7],[27,6],[21,6],[25,5],[12,6],[7,4],[6,5],[2,6],[3,5],[1,3],[31,1],[32,2],[35,3],[30,5],[34,4],[29,1],[33,2],[28,3],[23,4],[9,2],[22,1],[10,1],[15,2]],"win":0,"score":[25,21]},
++{"game":"bgland","seed":942645,"moves":[[14,8],[18,8],[9,8],[2,8],[6,7],[24,2],[25,7],[17,6],[30,3],[34,6],[31,5],[23,7],[5,2],[32,7],[36,6],[11,4],[12,5],[33,2],[28,4],[22,5],[16,6],[3,1],[8,4],[13,5],[1,3],[0,4],[15,1],[20,1],[19,2],[26,3],[21,1],[27,3]],"win":0,"score":[24,22]},
++{"game":"bgland","seed":1047393,"moves":[[12,8],[35,8],[22,8],[2,7],[21,6],[14,8],[27,7],[20,7],[6,7],[1,6],[23,6],[7,2],[3,3],[13,3],[19,5],[26,6],[16,1],[17,3],[10,4],[11,5],[24,4],[18,5],[9,5],[15,4],[4,1],[25,1],[32,3],[36,4],[5,2],[0,1],[33,2],[34,2]],"win":1,"score":[20,26]},
++{"game":"bgland","seed":1152143,"moves":[[29,8],[34,8],[12,8],[14,7],[36,6],[35,7],[32,7],[31,8],[6,6],[8,1],[13,7],[7,6],[3,5],[2,6],[24,2],[30,3],[25,5],[17,4],[26,4],[27,5],[11,4],[10,5],[22,2],[16,4],[28,3],[20,1],[21,3],[9,3],[33,1],[4,2],[1,1],[5,2]],"win":1,"score":[20,26]},
++{"game":"bgmarket","seed":3,"moves":[[0],[1,0,1],[1,2,3],[0],[0],[1,0,3],[1,0,8],[0],[0],[1,1,5],[1,0,0],[0],[0],[1,2,4],[1,1,5],[0],[0],[1,1,8],[1,0,6],[0],[0],[1,1,6],[1,2,7],[0],[0],[1,3,7],[1,0,1],[0]],"win":1,"score":[16,17]},
++{"game":"bgmarket","seed":104733,"moves":[[0],[1,0,2],[1,0,6],[0],[1,2,7],[1,1,0],[0],[0],[1,0,8],[1,1,4],[0],[0],[1,0,2],[1,1,3],[0],[0],[1,1,3],[1,2,8],[0],[0],[1,1,0],[1,3,5],[0],[0],[1,0,5],[1,3,6],[0],[0]],"win":2,"score":[15,15]},
++{"game":"bgmarket","seed":209465,"moves":[[0],[1,0,3],[1,3,1],[0],[0],[0],[0],[1,0,6],[1,3,2],[0],[0],[1,1,8],[1,1,5],[0],[0],[0],[1,1,7],[1,2,7],[0],[0],[1,3,6],[0],[0],[1,3,5],[1,1,3],[0],[0],[0]],"win":0,"score":[13,10]},
++{"game":"bgmarket","seed":314199,"moves":[[0],[1,0,5],[1,1,1],[0],[0],[1,0,6],[1,0,0],[0],[0],[0],[0],[1,0,8],[1,0,8],[0],[0],[0],[1,0,7],[1,3,7],[0],[0],[1,0,2],[0],[0],[1,2,1],[0],[0],[1,2,5],[0]],"win":0,"score":[16,12]},
++{"game":"bgmarket","seed":418935,"moves":[[0],[1,1,1],[0],[0],[1,3,3],[1,2,7],[0],[0],[1,0,5],[1,1,3],[0],[0],[1,3,7],[0],[0],[1,2,0],[1,1,0],[0],[0],[1,2,5],[1,0,8],[0],[0],[1,0,8],[1,1,6],[1,1,6],[1,1,4],[0]],"win":0,"score":[14,8]},
++{"game":"bgmarket","seed":523673,"moves":[[0],[1,0,8],[1,2,3],[0],[0],[1,1,1],[0],[0],[1,1,0],[1,1,3],[0],[0],[1,1,4],[1,1,7],[0],[0],[1,1,1],[1,2,6],[0],[0],[0],[1,2,2],[1,1,2],[0],[0],[1,1,5],[0],[0]],"win":0,"score":[13,12]},
++{"game":"bgmarket","seed":628413,"moves":[[1,0,6],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[1,1,1],[1,3,0],[1,2,3],[1,0,8]],"win":0,"score":[13,10]},
++{"game":"bgmarket","seed":733155,"moves":[[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[1,3,8],[1,3,5],[1,3,5],[1,0,4],[1,1,4]],"win":2,"score":[12,12]},
++{"game":"bgmarket","seed":837899,"moves":[[1,0,0],[1,0,6],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[1,3,8],[1,1,1],[1,3,1],[1,0,4],[1,0,5]],"win":1,"score":[14,16]},
++{"game":"bgmarket","seed":942645,"moves":[[1,1,4],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[1,1,5],[0],[1,2,8],[1,0,7]],"win":0,"score":[14,8]},
++{"game":"bgmarket","seed":1047393,"moves":[[0],[0],[0],[0],[0],[0],[1,3,4],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0]],"win":0,"score":[12,10]},
++{"game":"bgmarket","seed":1152143,"moves":[[0],[0],[0],[0],[1,3,1],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[1,3,1],[1,3,5],[0],[1,1,0],[1,0,0]],"win":0,"score":[13,8]},
++{"game":"bgwar","seed":3,"moves":[[0,32,-1],[5,9,-1],[8,11,-1],[4,46,-1],[3,54,-1],[5,16,-1],[8,6,-1],[0,44,-1],[2,49,-1],[7,8,-1],[5,7,-1],[1,58,-1],[2,48,-1],[9,4,-1],[7,3,-1],[1,51,-1],[4,40,-1],[-1],[3,47,-1],[4,53,-1],[5,20,-1],[7,9,-1],[4,39,-1],[2,41,-1],[9,10,-1],[8,19,-1],[0,32,-1],[4,40,-1],[9,12,-1],[5,29,-1],[4,52,-1],[1,45,-1],[5,34,-1],[7,15,-1],[1,50,-1],[3,54,-1],[7,16,-1],[5,46,4],[2,33,-1],[0,29,-1],[7,17,-1],[6,2,-1],[1,49,-1],[3,53,-1],[7,5,-1],[9,4,-1],[0,11,9],[1,48,-1],[5,47,-1],[9,4,0],[1,41,5],[2,28,-1],[8,18,-1],[7,17,-1],[3,46,-1],[1,48,-1],[7,23,-1],[8,12,-1],[4,53,-1],[-1],[8,5,-1],[6,7,-1],[3,41,-1],[2,28,6],[7,24,-1],[6,1,-1],[1,49,-1],[2,29,-1]],"win":0,"score":[8,1]},
++{"game":"bgwar","seed":104733,"moves":[[0,32,-1],[5,14,-1],[6,15,-1],[3,48,-1],[4,54,-1],[5,39,-1],[6,1,-1],[3,49,-1],[0,58,-1],[5,53,4],[6,13,-1],[0,42,-1],[1,51,-1],[7,7,-1],[5,40,-1],[0,24,-1],[4,46,5],[-1],[0,43,-1],[4,54,-1],[7,0,-1],[9,4,-1],[3,55,-1],[0,41,-1],[8,10,-1],[9,12,-1],[0,47,-1],[4,46,-1],[9,4,-1],[6,21,-1],[4,39,5],[2,57,-1],[8,12,-1],[6,8,-1],[3,54,-1],[1,45,-1],[7,1,-1],[6,3,-1],[0,40,-1],[1,51,-1],[7,2,-1],[9,11,-1],[0,35,-1],[4,26,-1],[-1],[0,55,-1],[1,45,-1],[7,15,-1],[8,6,-1],[2,43,-1],[0,48,-1],[7,8,-1],[6,9,-1],[0,41,-1],[2,51,-1],[8,5,-1],[9,18,-1],[3,53,-1],[2,57,-1],[-1],[0,33,-1],[2,43,-1]],"win":0,"score":[8,0]},
++{"game":"bgwar","seed":209465,"moves":[[0,36,-1],[5,21,-1],[9,11,-1],[1,51,-1],[4,47,-1],[6,8,-1],[5,41,-1],[0,27,-1],[4,46,-1],[5,40,-1],[6,22,-1],[3,43,-1],[2,58,-1],[6,14,-1],[9,4,-1],[2,56,-1],[3,35,-1],[-1],[0,26,-1],[4,52,-1],[9,9,-1],[5,48,-1],[3,28,-1],[4,54,5],[7,1,-1],[9,10,-1],[2,50,-1],[3,21,6],[7,13,-1],[9,11,-1],[3,29,-1],[0,35,-1],[9,23,-1],[6,22,-1],[0,37,-1],[2,56,-1],[5,28,3],[8,15,-1],[2,57,-1],[0,31,-1],[9,17,-1],[5,36,-1],[4,46,-1],[0,44,-1],[6,23,-1],[5,40,4],[0,35,-1],[4,46,5],[8,29,-1],[7,0,-1],[0,39,-1],[2,58,-1],[9,18,-1],[8,30,-1],[0,33,-1],[-1],[7,2,-1],[6,29,-1],[2,56,-1],[-1],[9,6,-1],[7,7,-1],[0,20,-1],[1,43,-1],[7,1,-1],[6,35,-1],[0,33,-1],[2,50,-1],[6,48,-1],[7,3,-1],[1,45,-1],[0,41,-1],[8,35,0],[6,48,0],[2,36,-1],[1,51,-1],[7,9,-1],[6,43,2]],"win":0,"score":[5,3]},
++{"game":"bgwar","seed":314199,"moves":[[0,31,-1],[6,7,-1],[7,16,-1],[1,44,-1],[4,46,-1],[8,10,-1],[5,2,-1],[1,57,-1],[0,11,9],[9,12,0],[6,0,-1],[0,17,7],[2,49,-1],[5,11,0],[8,4,-1],[1,45,-1],[3,54,-1],[-1],[4,52,-1],[3,55,-1],[5,10,-1],[9,6,-1],[3,48,-1],[2,56,-1],[6,2,-1],[9,5,-1],[3,49,-1],[2,51,-1],[6,3,-1],[5,8,-1],[3,57,-1],[4,40,-1],[5,14,-1],[6,1,-1],[4,33,-1],[1,44,-1],[8,9,-1],[5,13,-1],[2,58,-1],[3,49,-1],[6,3,-1],[8,23,-1],[2,57,-1],[3,42,-1],[9,19,-1],[5,7,-1],[2,50,-1],[4,27,-1],[9,12,-1],[5,9,-1],[2,51,-1],[4,21,-1],[6,2,-1],[5,14,-1],[4,34,-1],[1,50,-1],[8,31,-1],[6,7,-1],[3,55,-1],[-1],[5,23,-1],[8,44,2],[4,33,-1],[1,57,-1],[8,50,-1],[5,24,-1],[3,53,-1],[4,34,-1],[8,44,2],[5,10,-1],[1,49,-1],[4,42,-1],[5,21,-1],[9,4,-1],[3,40,-1],[1,54,-1],[5,29,-1],[8,57,-1]],"win":1,"score":[0,1]},
++{"game":"bgwar","seed":418935,"moves":[[0,38,-1],[7,9,-1],[5,2,-1],[0,50,-1],[4,52,-1],[9,18,-1],[7,8,-1],[-1],[6,0,-1],[9,4,-1],[0,48,-1],[4,47,-1],[9,11,-1],[5,4,-1],[4,54,-1],[0,49,-1],[6,1,-1],[-1],[1,44,-1],[4,41,-1],[7,2,-1],[5,10,-1],[1,38,-1],[0,44,-1],[5,35,-1],[9,17,-1],[4,39,-1],[0,42,-1],[6,14,-1],[5,41,0],[2,50,-1],[0,23,9],[6,8,-1],[5,54,-1],[4,47,5],[3,56,-1],[7,10,-1],[9,11,-1],[4,54,-1],[0,37,-1],[6,1,-1],[7,8,-1],[-1],[7,9,-1],[8,17,-1],[4,41,-1],[0,43,-1],[9,25,-1],[6,7,-1],[4,48,-1],[0,49,-1],[9,31,1],[6,2,-1],[4,47,-1],[2,50,9],[8,4,-1],[6,8,-1],[0,30,-1],[3,55,-1],[8,18,-1],[7,16,-1],[4,33,-1],[0,49,-1],[8,5,-1],[6,13,-1],[0,56,-1],[3,53,-1],[8,11,-1],[6,26,-1],[0,47,-1],[2,57,-1],[7,10,-1],[8,25,-1],[0,50,-1],[3,41,-1],[7,4,-1],[6,14,-1]],"win":1,"score":[0,2]},
++{"game":"bgwar","seed":523673,"moves":[[0,38,-1],[8,4,-1],[7,10,-1],[0,36,-1],[4,47,-1],[5,13,-1],[6,3,-1],[0,39,-1],[4,33,-1],[6,2,-1],[7,9,-1],[1,44,-1],[2,57,-1],[9,10,-1],[6,8,-1],[0,36,-1],[1,51,-1],[9,23,-1],[5,28,-1],[3,54,-1],[2,58,-1],[7,10,-1],[6,0,-1],[4,39,-1],[0,47,-1],[8,9,-1],[-1],[0,35,5],[3,47,-1],[9,11,-1],[7,2,-1],[0,54,-1],[4,33,-1],[5,16,-1],[8,3,-1],[3,48,-1],[0,40,-1],[5,20,-1],[9,4,-1],[1,56,-1],[3,42,-1],[7,8,-1],[8,1,-1],[0,27,5],[4,47,-1],[9,2,-1],[7,10,-1],[0,16,-1],[3,30,-1],[9,3,-1],[7,18,-1],[0,10,9],[4,35,-1],[8,7,-1],[7,25,-1],[4,40,-1],[1,55,-1],[8,2,-1],[7,19,-1],[4,53,-1],[1,41,-1],[-1],[0,15,-1],[1,28,-1],[9,5,-1],[7,25,-1],[3,29,-1],[0,4,-1],[8,9,-1],[7,25,0],[1,20,-1],[4,48,-1],[8,4,-1],[6,1,-1],[3,31,7],[2,51,-1],[-1]],"win":0,"score":[2,0]},
++{"game":"bgwar","seed":628413,"moves":[[0,32,-1],[5,26,-1],[9,19,-1],[-1],[9,25,0],[7,15,-1],[0,32,9],[4,41,-1],[9,25,0],[6,8,-1],[4,33,5],[1,43,-1],[7,15,4],[9,32,-1],[4,33,5],[1,38,9],[7,15,4],[6,14,-1],[1,32,-1],[3,47,-1],[6,26,-1],[7,17,-1],[-1],[-1],[3,34,-1],[2,50,-1],[-1]],"win":1,"score":[6,8]},
++{"game":"bgwar","seed":733155,"moves":[[0,32,-1],[5,26,-1],[9,19,-1],[-1],[9,25,0],[6,15,-1],[0,32,9],[2,43,-1],[9,25,0],[6,16,-1],[2,43,9],[1,45,-1],[-1],[1,32,-1],[4,39,-1],[-1],[4,33,5],[2,41,-1],[5,26,4],[6,24,-1],[2,41,5],[4,26,-1],[6,29,-1],[7,0,-1],[-1]],"win":0,"score":[9,7]},
++{"game":"bgwar","seed":837899,"moves":[[0,36,-1],[5,21,-1],[9,18,-1],[0,24,9],[4,40,-1],[5,26,-1],[8,17,0],[0,24,9],[4,33,5],[8,17,0],[5,26,4],[4,27,5],[1,45,-1],[8,29,-1],[6,13,-1],[4,26,-1],[3,41,-1],[6,20,4],[7,1,-1],[3,35,8],[2,49,-1],[6,26,-1],[8,29,3],[2,49,8],[3,29,-1],[-1],[-1],[-1]],"win":1,"score":[3,8]},
++{"game":"bgwar","seed":942645,"moves":[[0,37,-1],[5,20,-1],[9,12,-1],[0,29,-1],[1,45,-1],[5,35,0],[6,13,-1],[0,29,5],[1,38,-1],[9,18,-1],[6,20,-1],[1,32,-1],[4,39,-1],[9,23,0],[6,26,-1],[4,33,6],[2,42,-1],[9,29,-1],[7,8,-1],[4,35,9],[2,42,9],[-1],[4,29,-1],[3,49,-1]],"win":0,"score":[8,4]},
++{"game":"bgwar","seed":1047393,"moves":[[0,44,-1],[7,14,-1],[9,18,-1],[0,29,-1],[1,44,-1],[7,26,-1],[9,32,-1],[0,27,7],[1,38,9],[5,20,0],[9,32,1],[0,26,5],[1,31,9],[8,17,-1],[6,14,-1],[1,29,-1],[2,44,-1],[8,23,1],[6,20,0],[2,44,8],[3,41,-1],[6,26,-1],[8,29,-1],[2,32,-1],[3,35,8],[-1],[3,28,8],[4,52,-1],[-1]],"win":1,"score":[6,8]},
++{"game":"bgwar","seed":1152143,"moves":[[2,44,-1],[5,14,-1],[9,18,-1],[2,32,-1],[3,41,-1],[9,25,2],[5,26,-1],[3,29,-1],[4,40,-1],[9,31,2],[7,8,-1],[0,38,9],[4,33,5],[9,32,0],[5,26,4],[0,38,9],[4,27,5],[7,8,3],[8,11,-1],[0,32,-1],[4,26,-1]],"win":0,"score":[8,4]},
++{"game":"bgshadow","seed":3,"moves":[[14,0,0],[2,0],[17,1],[19,0,1],[2,-1],[16,0],[24,0,1],[3,0],[17,0],[29,0,1],[2,0],[22,0],[28,0,0],[2,-1],[11,1],[29,0,0],[2,-1],[11,-1],[22,1,0],[2,-1],[12,0],[27,0,0],[2,-1],[17,0]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":104733,"moves":[[4,0,0],[2,0],[27,0],[13,1,0],[2,-1],[26,0],[8,0,0],[8,1]],"win":0,"score":[1,0]},
++{"game":"bgshadow","seed":209465,"moves":[[4,0,0],[6,0],[28,-1],[13,1,0],[6,-1],[17,1],[18,0,0],[5,0],[28,1],[13,0,1],[6,0],[17,1],[4,1,0],[11,0],[28,1],[9,0,1],[0,1],[28,-1],[4,0,1],[0,-1],[28,-1],[3,0,0],[11,1],[28,-1]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":314199,"moves":[[5,0,0],[6,0],[29,0],[10,0,1],[6,-1],[29,-1],[5,0,0],[3,1],[24,0],[16,1,1],[4,0],[23,0],[17,0,1],[3,0],[22,0],[12,0,0],[8,0],[22,-1],[17,0,0],[8,-1],[23,0],[22,0,0],[2,1],[24,0]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":418935,"moves":[[1,0,0],[6,0],[27,0],[0,0,1],[15,1],[27,-1],[5,0,1],[15,-1],[26,0],[10,0,1],[20,0],[26,-1],[15,0,0],[15,0]],"win":0,"score":[1,0]},
++{"game":"bgshadow","seed":523673,"moves":[[1,0,0],[12,0],[17,1],[2,0,0],[12,-1],[16,0],[1,0,0],[11,0],[5,1],[2,0,0],[16,0],[6,0],[3,0,1],[16,-1],[11,0],[2,0,0],[21,0],[11,-1],[3,0,0],[25,1],[22,1],[8,0,0],[26,0],[22,-1]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":628413,"moves":[[4,0,1],[12,0],[17,1],[9,0,0],[12,-1],[16,0],[4,0,0],[13,0],[21,0],[3,0,0],[8,0],[13,1],[6,1,1],[3,0],[4,1],[7,0,0],[2,0],[3,0],[12,0,0],[1,0],[6,1],[17,0,0],[0,0],[11,0]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":733155,"moves":[[20,0,1],[7,-1],[27,0],[25,0,1],[2,0],[22,0],[20,0,1],[1,0],[27,0],[15,0,0],[6,0],[26,0],[10,0,0],[11,0],[21,0],[5,0,0],[16,0],[21,-1],[0,0,0],[11,0],[16,0],[1,0,0],[22,1],[5,1]],"win":1,"score":[0,1]},
++{"game":"bgshadow","seed":837899,"moves":[[20,0,1],[12,0],[17,1],[15,0,0],[12,-1],[22,0],[20,0,0],[13,0],[11,1],[15,0,0],[21,1],[11,-1],[10,0,1],[20,0],[6,0],[5,0,1],[15,0],[5,0]],"win":0,"score":[1,0]},
++{"game":"bgshadow","seed":942645,"moves":[[3,0,1],[6,0],[17,1],[4,0,0],[3,1],[17,-1],[9,0,1],[8,0],[12,0],[4,0,0],[3,0],[13,0],[9,0,0],[8,0],[13,-1],[4,0,0],[3,0],[4,1]],"win":0,"score":[1,0]},
++{"game":"bgshadow","seed":1047393,"moves":[[23,0,1],[7,-1],[17,1],[24,0,0],[6,0],[22,0],[19,0,1],[3,1],[29,1],[14,0,1],[8,0],[24,0],[9,0,0],[13,0],[19,0],[4,0,0],[4,1]],"win":0,"score":[1,0]},
++{"game":"bgshadow","seed":1152143,"moves":[[23,0,1],[12,0],[29,0],[18,0,0],[13,0],[24,0],[17,0,0],[12,0],[16,1],[28,1,1],[17,0],[11,0],[27,0,0],[22,0],[16,0],[26,0,0],[27,0],[21,0],[25,0,0],[26,0],[25,1]],"win":0,"score":[1,0]},
++{"game":"bgisle","seed":3,"moves":[[1,0],[1,5],[1,15],[1,17],[0],[1,2],[0],[1,13],[0],[0],[1,1],[0],[0],[0],[0],[0],[0],[0],[3,2,3],[0],[3,2,1],[0],[0],[0],[0],[0],[2,2],[0],[0],[0],[0],[0],[1,12],[0],[3,1,2],[0],[2,1],[0],[3,2,3],[0],[3,0,3],[0],[0],[3,3,2],[1,14],[0],[3,2,0],[1,6],[0],[0],[0],[1,8],[3,3,2],[0],[0],[1,10],[0],[0],[0],[0],[3,3,1],[1,7]],"win":0,"score":[12,5]},
++{"game":"bgisle","seed":104733,"moves":[[1,0],[1,6],[1,9],[1,17],[0],[1,10],[0],[1,18],[0],[0],[2,0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[0],[3,1,2],[3,1,3],[0],[3,1,0],[3,3,2],[0],[3,3,1],[0],[0],[0],[3,0,1],[1,15],[0],[2,18],[0],[0],[0],[0],[0],[3,3,0],[0],[0],[3,1,0],[3,0,1],[0],[3,2,1],[3,1,3],[3,3,0],[0],[3,3,0],[0],[0],[0],[0],[0],[1,16],[0],[3,0,2],[3,1,2],[2,9],[0],[0],[0],[0],[0],[0],[0],[0],[0],[3,1,0],[0],[0],[0],[3,3,1],[0],[1,4],[0],[0],[0],[3,1,0],[0],[2,4],[0],[0],[0],[0],[3,1,3],[0],[3,1,2],[0]],"win":0,"score":[8,7]},
++{"game":"bgisle","seed":209465,"moves":[[1,0],[1,7],[1,16],[1,14],[0],[1,13],[0],[1,3],[0],[0],[0],[3,1,3],[0],[0],[0],[0],[0],[0],[0],[3,2,3],[0],[3,0,2],[0],[0],[3,1,2],[0],[3,3,0],[1,17],[3,1,3],[0],[2,16],[0],[0],[3,1,3],[0],[3,3,1],[0],[0],[0],[0],[3,0,3],[0],[0],[3,1,0],[2,14],[0],[3,0,1],[3,1,3],[0],[0],[3,0,2],[0],[1,18],[0],[1,8],[0],[1,9],[0],[3,1,3],[0],[3,2,1],[0],[3,3,0],[0],[3,3,1],[0],[0],[1,15],[0],[0],[3,2,0],[3,1,2],[0],[0],[1,11],[2,3]],"win":0,"score":[12,5]},
++{"game":"bgisle","seed":314199,"moves":[[1,0],[1,8],[1,10],[1,16],[0],[1,14],[0],[1,13],[0],[0],[3,1,2],[0],[3,2,1],[0],[0],[0],[0],[0],[0],[1,18],[0],[3,1,3],[0],[0],[3,1,3],[0],[3,2,3],[0],[0],[0],[0],[0],[0],[2,8],[0],[0],[0],[0],[0],[3,1,2],[2,13],[0],[0],[0],[0],[0],[3,2,1],[1,15],[0],[0],[0],[3,1,3],[0],[0],[0],[0],[0],[0],[3,1,3],[0],[3,0,2],[3,2,3],[0],[3,1,2],[0],[3,2,1],[0],[3,1,3],[0],[1,4],[0],[0],[0],[3,3,1],[3,1,2],[3,1,2],[3,2,1],[0],[3,2,3],[3,0,3],[0],[0],[3,2,0],[3,3,1],[0],[3,1,3],[0],[1,6],[0],[3,1,0],[0],[3,2,1],[0],[3,1,0],[0],[3,0,1],[3,0,3],[0],[3,1,3],[0],[1,9],[0]],"win":1,"score":[4,11]},
++{"game":"bgisle","seed":418935,"moves":[[1,0],[1,10],[1,2],[1,13],[1,17],[0],[1,11],[0],[0],[0],[0],[0],[0],[3,0,1],[0],[0],[0],[0],[2,11],[0],[0],[0],[0],[0],[0],[0],[0],[1,6],[0],[3,0,2],[3,3,0],[3,2,0],[0],[3,2,3],[0],[0],[3,3,1],[0],[0],[0],[3,0,1],[0],[0],[1,8],[3,3,1],[1,18],[0],[0],[0],[0],[0],[0],[3,0,1],[0],[3,2,1],[3,2,0],[1,5],[1,1],[0],[0],[0],[3,1,2],[1,12],[0],[1,15],[2,5],[0],[0],[0],[2,8],[0],[3,1,3],[0],[3,2,1],[0],[3,3,1],[0],[0],[0],[0],[3,2,0],[0],[3,0,3],[3,3,1],[3,1,0],[0],[1,4]],"win":1,"score":[7,12]},
++{"game":"bgisle","seed":523673,"moves":[[1,0],[1,11],[1,13],[1,5],[1,10],[0],[1,6],[0],[0],[0],[0],[0],[0],[0],[0],[3,0,1],[0],[0],[0],[0],[0],[3,1,3],[0],[0],[0],[0],[0],[3,0,1],[0],[0],[0],[3,1,2],[0],[0],[3,2,1],[0],[3,3,0],[0],[3,1,3],[0],[3,0,3],[0],[0],[0],[0],[0],[2,5],[0],[3,3,1],[3,1,3],[0],[3,1,0],[0],[3,0,2],[0],[0],[0],[1,14],[0],[0],[3,2,0],[0],[3,3,0],[0],[3,1,0],[0],[0],[0],[3,0,3],[0],[1,1],[0],[0],[1,2],[0],[0],[0],[0],[1,9],[0],[0],[0],[0],[1,17],[3,0,2],[1,3]],"win":0,"score":[12,3]},
++{"game":"bgisle","seed":628413,"moves":[[1,9],[1,17],[1,1],[1,7],[1,8],[0],[1,0],[0],[0],[0],[0],[0],[0],[1,4],[0],[0],[0],[0],[0],[0],[0],[0],[1,5],[0],[0],[3,3,2],[1,6],[0],[3,3,2],[1,13],[0],[0],[0],[1,3],[0],[3,0,2],[0],[0],[0],[0],[3,1,0],[1,16],[0],[1,14],[3,3,2],[3,0,1],[1,10],[0],[0],[0],[3,3,2],[1,12],[0],[3,3,2],[0],[0],[1,2]],"win":1,"score":[6,12]},
++{"game":"bgisle","seed":733155,"moves":[[1,8],[1,5],[1,18],[1,16],[1,7],[0],[1,15],[0],[0],[0],[3,3,0],[0],[0],[0],[0],[3,0,2],[0],[1,11],[0],[0],[0],[0],[0],[0],[0],[0],[3,3,0],[1,1],[0],[0],[0],[3,3,1],[1,12],[0],[1,6],[0],[0],[1,10],[0],[0],[1,14],[0],[3,3,2],[0],[0],[0],[1,0],[3,3,0],[0],[0],[3,0,3],[0],[0],[0],[3,3,1],[1,17],[0],[1,3]],"win":1,"score":[5,12]},
++{"game":"bgisle","seed":837899,"moves":[[1,15],[1,3],[1,2],[1,9],[1,10],[0],[1,0],[0],[0],[0],[0],[0],[0],[0],[3,3,2],[0],[3,0,2],[0],[0],[1,1],[0],[0],[3,3,2],[0],[0],[0],[0],[0],[2,10],[0],[3,0,1],[0],[0],[0],[0],[1,7],[0],[3,3,0],[1,8],[0],[0],[3,3,2],[0],[3,0,2],[0],[1,4],[0],[0],[0],[1,5],[0],[1,14],[0],[0],[3,3,0],[1,17],[0],[0],[0],[3,3,2],[1,12],[0],[3,3,0],[1,18],[0],[3,0,2],[1,16],[0],[1,6]],"win":0,"score":[12,8]},
++{"game":"bgisle","seed":942645,"moves":[[1,5],[1,12],[1,0],[1,17],[1,2],[0],[1,4],[0],[0],[0],[0],[3,3,1],[1,3],[0],[0],[0],[0],[1,9],[0],[0],[0],[0],[1,8],[0],[3,3,2],[1,18],[0],[0],[0],[0],[1,10],[1,15],[0],[0],[3,1,3],[0],[3,2,3],[0],[0],[3,3,1],[0],[1,1],[0],[0],[0],[3,2,0],[0],[1,14],[0],[1,7],[0],[1,13],[0],[2,3],[0],[3,3,2],[1,6]],"win":0,"score":[12,8]},
++{"game":"bgisle","seed":1047393,"moves":[[1,17],[1,1],[1,8],[1,10],[1,9],[0],[1,4],[0],[0],[0],[0],[0],[0],[0],[2,9],[0],[3,2,1],[1,0],[0],[0],[0],[0],[1,3],[0],[0],[0],[2,17],[0],[0],[0],[1,13],[0],[3,2,1],[1,15],[0],[0],[0],[2,3],[0],[0],[0],[3,0,2],[1,14],[0],[2,4],[0],[3,3,2],[0],[2,0],[0],[1,16],[0],[0],[0],[1,2]],"win":1,"score":[8,12]},
++{"game":"bgisle","seed":1152143,"moves":[[1,8],[1,15],[1,0],[1,5],[1,12],[0],[1,4],[0],[0],[0],[0],[0],[0],[0],[0],[0],[3,0,2],[3,1,3],[0],[3,0,1],[0],[0],[0],[0],[0],[0],[3,1,2],[0],[1,7],[0],[0],[3,3,2],[0],[0],[3,2,0],[0],[3,0,1],[1,3],[0],[0],[0],[0],[0],[0],[0],[0],[0],[3,2,1],[1,13],[0],[0],[0],[3,0,2],[0],[1,17],[0],[1,18],[0],[0],[0],[0],[1,14],[0],[3,3,1],[0],[3,0,1],[1,9],[0],[0],[0],[3,1,0],[3,0,2],[0],[1,11],[0],[2,12],[0],[3,0,2],[1,10],[0],[0],[1,1]],"win":1,"score":[7,12]}
++]
+diff --git a/apps/api-php/tests/run-api.sh b/apps/api-php/tests/run-api.sh
+index 59b25dd3..6e0fcf4a 100755
+--- a/apps/api-php/tests/run-api.sh
++++ b/apps/api-php/tests/run-api.sh
+@@ -86,6 +86,7 @@ mariadb -uroot "$DB" < ../../db/mariadb/0082_sing_songs.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0083_open_polls.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0084_leave_reasons.sql
+ mariadb -uroot "$DB" < ../../db/mariadb/0085_surveys.sql
++mariadb -uroot "$DB" < ../../db/mariadb/0088_board_plays.sql
+ php tests/TalkAccountGateTest.php
+ export KG_DB_DSN="mysql:host=localhost;dbname=$DB;charset=utf8mb4" KG_DB_USER=kg KG_DB_PASS=kgdev KG_ENV=dev KG_AUTH=dev KG_COUPONS=mock KG_UPLOAD_DIR=/tmp/kg-uploads KG_LINK_SECRET=test-link-secret-0123456789abcdef0123 KG_SECRET=test-secret-0123456789abcdef0123456789abcdef KG_ADMIN_USER=admin KG_ADMIN_TOTP=JBSWY3DPEHPK3PXPJBSWY3DP
+ export KG_ADMIN_PASS_HASH="$(php -r "echo password_hash('admin-pass-1234', PASSWORD_DEFAULT);")"
+@@ -96,6 +97,7 @@ sleep 1
+ php tests/PolicyTest.php
+ php tests/ClientIpTest.php
+ php tests/EngineTest.php
++php tests/BoardRulesTest.php
+ php tests/RequestPathTest.php
+ php tests/RequestBodyTest.php
+ php tests/RequestJsonObjectTest.php
+@@ -148,5 +150,6 @@ php tests/InsightTest.php
+ php tests/AdTargetTest.php
+ php tests/ReferralCashTest.php
+ php tests/BadgeMarksTest.php
++php tests/BoardPlaysTest.php
+ php tests/PayOnceTest.php
+ php tests/AppSendTest.php
+diff --git a/db/mariadb/0088_board_plays.sql b/db/mariadb/0088_board_plays.sql
+new file mode 100644
+index 00000000..4e721e44
+--- /dev/null
++++ b/db/mariadb/0088_board_plays.sql
+@@ -0,0 +1,10 @@
++-- 전략 보드게임: 서버가 정한 씨앗. 회원마다 게임 하나에 한 줄이고, 끝난 판을 확인하면 지운다. 기보는 저장하지 않는다. 여러 번 실행해도 같다.
++-- 되돌리기: DROP TABLE kg_board_plays;
++CREATE TABLE IF NOT EXISTS kg_board_plays (
++  user_id    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
++  game       VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
++  id         CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
++  seed       INT UNSIGNED NOT NULL,
++  started_at DATETIME(3) NOT NULL,
++  PRIMARY KEY (user_id, game)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/docs/openapi.yaml b/docs/openapi.yaml
+index 38ba4d8d..af016435 100644
+--- a/docs/openapi.yaml
++++ b/docs/openapi.yaml
+@@ -683,6 +683,37 @@ paths:
+         '403': { description: 관리자 쓰기 헤더 필요 }
+         '409': { description: 이미 확정한 날짜 또는 멱등키 충돌 }
+         '422': { description: 지난 날짜·잘못된 입력 }
++  /v1/board/start:
++    post:
++      summary: 전략 보드게임 한 판 시작
++      description: 기능 boardplay(기본 꺼짐). 서버가 씨앗을 정한다. 회원마다 게임 하나에 한 판이며 새로 시작하면 앞 판은 없어진다. 1분에 12번까지.
++      parameters:
++        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema: { type: object, additionalProperties: false, required: [game], properties: { game: { type: string, enum: [bgland, bgmarket, bgwar, bgshadow, bgisle] } } }
++      responses:
++        '200': { description: '판 번호와 씨앗 {id, seed}' }
++        '400': { description: 없는 게임 }
++        '401': { description: 로그인 필요 }
++        '403': { description: 기능이 꺼짐 }
++  /v1/board/finish:
++    post:
++      summary: 전략 보드게임 한 판 끝
++      description: 서버가 기보를 처음부터 다시 두어 끝까지 둔 판인지 확인한다. 맞으면 게임 활동 포인트 규칙대로 준다. 이기고 진 것으로 값이 바뀌지 않고, 10초 안에 끝난 판은 0이다.
++      parameters:
++        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' } }
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema: { type: object, additionalProperties: false, required: [id, moves], properties: { id: { type: string, pattern: '^[a-f0-9]{32}$' }, moves: { type: array, maxItems: 800, items: { type: array, items: { type: integer } } } } }
++      responses:
++        '200': { description: '{credited, balance}' }
++        '400': { description: 규칙에 맞지 않거나 끝나지 않은 판 }
++        '404': { description: 이미 끝났거나 남의 판 }
+   /v1/activity:
+     get:
+       summary: 오늘의 활동 포인트 상태
+diff --git a/docs/today-points-ids.json b/docs/today-points-ids.json
+index 990854c4..f2eb8760 100644
+--- a/docs/today-points-ids.json
++++ b/docs/today-points-ids.json
+@@ -234,5 +234,25 @@
+ {
+ "id": "game:chess",
+ "name": "체스"
++},
++{
++"id": "game:bgland",
++"name": "영토 넓히기"
++},
++{
++"id": "game:bgmarket",
++"name": "시장 골목"
++},
++{
++"id": "game:bgwar",
++"name": "고지 점령"
++},
++{
++"id": "game:bgshadow",
++"name": "그림자 추적"
++},
++{
++"id": "game:bgisle",
++"name": "섬 개척"
+ }
+-]
+\ No newline at end of file
++]

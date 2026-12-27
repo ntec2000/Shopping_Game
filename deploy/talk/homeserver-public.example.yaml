@@ -23,6 +23,8 @@ allow_guest_access: false
 federation_domain_whitelist: []
 allow_public_rooms_over_federation: false
 allow_public_rooms_without_auth: false
+room_list_publication_rules:   # 모임 찾기: 모임장이 켠 모임만 로그인한 회원에게 보인다. 새 Synapse는 이 줄이 없으면 모두 막는다
+  - action: allow
 
 # 4) 프로필·사용자 검색을 같은 방 사람으로 제한
 require_auth_for_profile_requests: true
@@ -41,6 +43,15 @@ rc_message:
   per_second: 1
   burst_count: 10
 
+# 접속 표시(온라인)는 앱이 쓰지 않는다. 켜 두면 큰 방에서 모두에게 알리느라 서버가 멈춘다 (1,500명 시험에서 확인)
+presence:
+  enabled: false
+
+# 비공개 시험: 새 계정은 초대를 확인할 때까지 멈춰 둔다. synapse-modules/kkb_gate.py를 PYTHONPATH에 둔 뒤 켠다
+# modules:
+#   - module: kkb_gate.Gate
+#     config: { exempt: ["kkb-system-"] }
+
 # 6) 비밀번호 규칙
 password_config:
   enabled: true
@@ -52,7 +63,12 @@ password_config:
 
 # 7) 첨부·링크 미리보기
 max_upload_size: 20M           # Apache LimitRequestBody와 맞춘다
-max_event_delay_duration: 24h  # 예약 메시지(MSC4140): 서버가 대신 보내 앱을 닫아도 간다. 비우면 예약 기능 꺼짐
+media_upload_limits:           # 한 사람이 올릴 수 있는 양 (Synapse 1.139 이상). 한 계정이 디스크를 다 채우지 못하게
+  - time_period: 1h
+    max_size: 200M
+  - time_period: 1w
+    max_size: 2G
+max_event_delay_duration: 366d # 예약 메시지(MSC4140): 1년 안의 날짜를 서버가 맡아 정한 시각에 보낸다(앱을 닫아도 간다). 비우면 예약 기능 꺼짐
 retention:                     # 방 자동 삭제(1일·1주·1달, m.room.retention). 기간 지난 메시지는 바로 숨기고 아래 주기로 지운다
   enabled: true
   allowed_lifetime_min: 1d
@@ -67,7 +83,7 @@ dynamic_thumbnails: false
 
 # 8) 오래된 기록 정리
 redaction_retention_period: 7d # 지운 메시지 원문을 7일 뒤 DB에서도 지움
-user_ips_max_age: 28d
+user_ips_max_age: 92d          # 접속 기록: 통신비밀보호법 시행령 제41조 제2항 제2호(3개월 이상)에 맞춤
 media_retention:
   remote_media_lifetime: 30d
 
@@ -86,8 +102,12 @@ login_via_existing_session:
   enabled: true
   require_ui_auth: true
   token_timeout: "2m"
+# 키를 받기 전에는 oidc_providers 묶음을 빼고 합친다. 받은 제공자만 하나씩 넣는다.
 # 소셜 로그인. client_id·client_secret은 각 개발자 센터에서 받아 이 파일에만 넣는다(저장소 X).
-# 돌아오는 주소(Redirect URI): https://<Synapse 공개 주소>/_synapse/client/oidc/callback
+# 돌아오는 주소(Redirect URI): https://kkakkabatalk.com/_synapse/client/oidc/callback (public_baseurl로 만들어진다)
+# 주의: enable_registration: false여도 간편 로그인은 새 계정을 만든다. 아무나 가입하지 못하게 하려면
+# 각 제공자에 enable_registration: false를 넣는다(이미 있는 계정만 로그인).
+public_baseurl: "https://kkakkabatalk.com/"
 oidc_providers:
   - idp_id: kakao
     idp_name: "카카오"
@@ -132,8 +152,12 @@ oidc_providers:
         display_name_template: "{{ user.response.nickname }}"
 # 화면이 돌아올 주소로 쓸 수 있는 곳만 허용 (다른 사이트로 토큰이 가지 않게)
 sso:
-  client_whitelist: ["https://kkakkabatalk.com/"]
+  client_whitelist: ["https://kkakkabatalk.com/"]   # 우리 앱이면 "Continue to your account" 확인 화면 없이 바로 들어간다
+# 로그인·가입 화면을 우리말로 바꾸고 프로그램 이름과 서버 이름을 숨긴다 (묶음의 synapse-templates 폴더)
+templates:
+  custom_template_directory: "<Synapse가 읽을 수 있는 synapse-templates 폴더 주소>"
 
+# 메일 계정을 정하기 전에는 email 묶음을 빼고 합친다.
 # 12) 이메일 가입·로그인·비밀번호 찾기 (메일 보내는 계정은 이 파일에만)
 email:
   smtp_host: "smtp.gmail.com"        # 예: 구글 워크스페이스·네이버 웍스 SMTP

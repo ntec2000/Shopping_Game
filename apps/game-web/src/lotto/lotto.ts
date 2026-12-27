@@ -7,11 +7,16 @@
 export const MAX = 45, PICK = 6;
 export type Rng = (n: number) => number; // 0 이상 n 미만 정수
 
+/** 난수를 한 번에 256개씩 받아 두고 하나씩 쓴다(모의 추첨 수백만 번도 빠르게) */
+const words = new Uint32Array(256);
+let at = words.length;
+const word = () => { if (at === words.length) { crypto.getRandomValues(words); at = 0; } return words[at++]!; };
+
 /** 0 ≤ x < n 균등 난수 (Uint32 거절 표본추출) */
 export const secureInt: Rng = (n) => {
   if (!Number.isInteger(n) || n < 1 || n > 2 ** 32) throw new RangeError('n');
-  const limit = 2 ** 32 - (2 ** 32 % n), buf = new Uint32Array(1);
-  for (;;) { crypto.getRandomValues(buf); if (buf[0]! < limit) return buf[0]! % n; }
+  const limit = 2 ** 32 - (2 ** 32 % n);
+  for (;;) { const x = word(); if (x < limit) return x % n; }
 };
 
 /** Fisher–Yates로 pool에서 k개를 뽑는다 (앞에서부터 부분 섞기) */
@@ -34,6 +39,26 @@ export function pickLine(fixed: readonly number[] = [], excluded: readonly numbe
   const pool = range().filter((n) => !ex.has(n) && !fx.includes(n));
   if (pool.length < PICK - fx.length) throw new RangeError('남은 번호가 부족해요');
   return [...fx, ...sample(pool, PICK - fx.length, rng)].sort((x, y) => x - y);
+}
+
+/**
+ * 여러 줄 만들기: 줄끼리 같은 번호가 limit개를 넘지 않게 고른다(고정 번호는 세지 않음).
+ * 고정·제외가 많아 맞출 수 없으면 가장 덜 겹치는 줄을 쓰고 ok를 false로 알린다.
+ */
+export function pickSet(count: number, make: () => number[], limit = PICK, fixed: readonly number[] = [], tries = 200): { lines: number[][]; ok: boolean } {
+  const lines: number[][] = [];
+  let ok = true;
+  const same = (a: readonly number[], b: readonly number[]) => a.filter((n) => !fixed.includes(n) && b.includes(n)).length;
+  while (lines.length < count) {
+    let best: number[] = [], least = Infinity;
+    for (let t = 0; t < tries && least > limit; t++) {
+      const l = make(), over = lines.reduce((m, x) => Math.max(m, same(l, x)), 0);
+      if (over < least) { best = l; least = over; }
+    }
+    if (least > limit) ok = false;
+    lines.push(best);
+  }
+  return { lines, ok };
 }
 
 /** 모의 추첨: 당첨 번호 6개 + 보너스 1개 */

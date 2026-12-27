@@ -1,13 +1,17 @@
 /**
- * 까까바 흥정 게임쇼핑 관리자 화면 (/reward/admin/).
+ * 까까바톡 게임쇼핑 관리자 화면 (/reward/admin/).
  * 서버 /v1/admin/* 만 쓴다. 로그인은 아이디·비밀번호·OTP, 세션은 HttpOnly 쿠키(2시간).
  * mock 없음: 서버가 꺼져 있거나 관리자 설정이 없으면 그 내용을 그대로 보여 준다.
  */
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import { h } from '../ui/dom.ts';
+import { answer, h } from '../ui/dom.ts';
 import { shrink, shrinkKeep } from '../ui/image.ts';
 import './admin.css';
-import { COMMUNITY_FEATURES, orders, reports, sanctions, talk, type Ctx } from './community.ts';
+import '../alive.css';
+import '../nav.css';
+import { crumbs } from '../ui/crumbs.ts';
+import { COMMUNITY_FEATURES, orders, reports, sanctions, sing, talk, type Ctx, ctxCards } from './community.ts';
+import { week } from './week.ts';
 
 // 관리자 화면과 API는 같은 호스트(kkakkaba.com/reward/admin → /api)여서 상대 주소를 쓴다
 const BASE = String(import.meta.env.VITE_ADMIN_API_BASE ?? '/api').replace(/\/$/, '');
@@ -17,7 +21,7 @@ class HttpErr extends Error { status: number; code: string; constructor(status: 
 
 async function req<T = J>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (method === 'POST') { headers['X-KG-Admin'] = '1'; headers['Content-Type'] = 'application/json'; }
+  if (method === 'POST') { headers['X-KG-Admin'] = '1'; headers['Idempotency-Key'] = crypto.randomUUID(); headers['Content-Type'] = 'application/json'; }
   let res: Response;
   try {
     res = await fetch(`${BASE}/v1/admin/${path}`, { method, headers, credentials: 'include', cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
@@ -33,7 +37,9 @@ async function req<T = J>(method: 'GET' | 'POST', path: string, body?: unknown):
 
 const root = document.getElementById('admin')!;
 const toastEl = h('div', { class: 'ad-toast', role: 'status' });
+let said = ''; // act가 읽는다: 알린 말이 있을 때만 단추에 체크나 흔들림
 function toast(msg: string, bad = false) {
+  said = bad ? 'fail' : 'done';
   toastEl.textContent = msg; toastEl.classList.toggle('is-bad', bad); toastEl.classList.add('is-on');
   clearTimeout((toast as any).t); (toast as any).t = setTimeout(() => toastEl.classList.remove('is-on'), 3200);
 }
@@ -47,9 +53,9 @@ const kst = (utc: string | null) => {
 function act(btn: HTMLButtonElement, fn: () => Promise<unknown>) {
   btn.addEventListener('click', async () => {
     if (btn.disabled) return;
-    btn.disabled = true;
-    try { await fn(); } catch (e) { if (!(e instanceof HttpErr && e.status === 401)) toast((e as Error).message, true); }
-    finally { btn.disabled = false; }
+    btn.disabled = true; btn.dataset.st = 'busy'; said = '';
+    try { await fn(); } catch (e) { said = 'fail'; if (!(e instanceof HttpErr && e.status === 401)) toast((e as Error).message, true); }
+    finally { btn.disabled = false; if (said) answer(btn, said); else delete btn.dataset.st; }
   });
 }
 function field(label: string, input: HTMLElement, hint?: string) {
@@ -79,7 +85,7 @@ function showLogin(msg = '') {
   for (const i of [user, pass, otp]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   root.replaceChildren(h('main', { class: 'ad-login' },
     h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-login__logo' }),
-    h('h1', {}, '흥정 게임쇼핑 관리자'),
+    h('h1', {}, '까까바톡 관리자'),
     h('p', { class: 'ad-sub' }, 'OTP는 인증 앱(Google Authenticator 등)에 등록한 6자리 숫자예요.'),
     field('아이디', user), field('비밀번호', pass), field('OTP', otp), err, go,
     h('p', { class: 'ad-note' }, '5번 틀리면 15분 동안 잠겨요. 모든 로그인과 변경은 기록에 남아요.')), toastEl);
@@ -88,12 +94,12 @@ function showLogin(msg = '') {
 
 // ───────── 화면 틀 ─────────
 const GROUPS: [string, [string, string, (box: HTMLElement) => Promise<void>][]][] = [
-  ['운영', [['dash', '대시보드', dash], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
+  ['운영', [['dash', '대시보드', dash], ['week', '최근 7일', (b) => week(ctx())(b)], ['points', '회원·포인트', points], ['audit', '변경 기록', audit]]],
   ['게임·콘텐츠', [['features', '기능 켜기·끄기', features], ['news', '한 줄 공지', news], ['events', '공연·행사', events], ['lotto', '로또 당첨 번호', lotto], ['live', '실시간 경매', live], ['auctions', '경매 상품 상세', auctions], ['quiz', '퀴즈 문제', quiz]]],
-  ['보상', [['policy', '보상·상한 정책', policy], ['coupons', '할인권·연결', coupons]]],
+  ['보상', [['policy', '보상·상한 정책', policy], ['today', '오늘의 포인트', todayPoints], ['coupons', '할인권·연결', coupons], ['appsends', '까까바로 보낸 포인트', appSends]]],
   ['적립 편의', [['v11', '코드·질문·문의·오류', v11]]],
-  ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
-  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['adpoints', '광고 포인트', adpoints]]],
+  ['톡·커뮤니티', [['reports', '신고 처리', (b) => reports(ctx())(b)], ['sanctions', '회원 제재', (b) => sanctions(ctx())(b)], ['talk', '톡 관리', (b) => talk(ctx())(b)], ['sing', '노래방 곡', (b) => sing(ctx())(b)], ['orders', '쇼핑몰 주문', (b) => orders(ctx())(b)]]],
+  ['매장·광고', [['v10', '매장 신청 처리', v10], ['stores', '매장·상품', stores], ['ads', '광고', ads], ['ctx', '맞춤 소식·광고', (b) => ctxCards(ctx())(b)], ['spots', '앱 안 설문', spots], ['videos', '광고 영상', videos], ['adpoints', '광고 포인트', adpoints]]],
 ];
 const TABS = GROUPS.flatMap(([, t]) => t);
 const ctx = (): Ctx => ({ req, toast, act, table, inp: inp as Ctx['inp'], field, kst, isStatus: (e, s) => e instanceof HttpErr && e.status === s });
@@ -108,20 +114,21 @@ async function showApp() {
     const t = TABS.find((x) => x[0] === id) ?? TABS[0];
     for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.id === t[0]));
     history.replaceState(null, '', `#${t[0]}`);
-    box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-empty' }, '불러오는 중…'));
+    const path = () => t[0] === 'dash' ? [] : [crumbs([['대시보드', () => open('dash')], [GROUPS.find(([, l]) => l.includes(t))![0]], [t[1]]])];
+    box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-empty' }, '불러오는 중…'));
     const body = h('div', {});
-    try { await t[2](body); box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), body); }
-    catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
+    try { await t[2](body); box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), body); }
+    catch (e) { if (!(e instanceof HttpErr && e.status === 401)) box.replaceChildren(...path(), h('h2', { class: 'ad-h2' }, t[1]), h('p', { class: 'ad-err' }, (e as Error).message)); }
   };
   for (const [g, tabs] of GROUPS) nav.append(h('p', { class: 'ad-nav__group' }, g), ...tabs.map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => open(id) }, label)));
   root.replaceChildren(h('header', { class: 'ad-top' },
-    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '흥정 게임쇼핑 관리자'),
+    h('img', { src: '../kkakkaba-symbol.svg', alt: '', class: 'ad-top__logo' }), h('strong', {}, '까까바톡 관리자'),
     h('span', { class: 'ad-top__me' }, me), out), h('div', { class: 'ad-body' }, nav, box), toastEl);
   open(location.hash.slice(1));
 }
 
 // ───────── 대시보드 ─────────
-const CAT: Record<string, string> = { attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '잭팟', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
+const CAT: Record<string, string> = { activity: '활동', attendance: '출석', timer: '타이머', video: '영상', mini: '미니게임', quiz: '퀴즈', auction: '경매', gift: '선물상자', roulette: '룰렛', fortune: '운세', jackpot: '상품 맞추기', perk: '단계 보상·질문·조각', code: '보너스 코드', cashback: '매장 사용 적립', etc: '기타' };
 async function dash(box: HTMLElement) {
   const d = await req('GET', 'dashboard');
   const stat = (n: string | number, l: string) => h('div', { class: 'ad-stat' }, h('b', {}, String(n)), h('span', {}, l));
@@ -200,17 +207,22 @@ async function policy(box: HTMLElement) {
 
 // ───────── 기능 켜기·끄기 ─────────
 const FEATURE_LABEL: Record<string, [string, string]> = {
+  activity: ['활동 포인트', '대화·글쓰기·업무·기록을 하면 활동마다 하루 한 번 (기본 꺼짐)'],
+  goals: ['목표 모으기', '오늘의 목표 4개·함께 모으기·상품 담기 (기본 꺼짐)'],
   auction: ['경매 게임', '가격 깎기 경매 (#/game)'], live: ['실시간 경매', '15분마다 열리는 경매'], mini: ['미니게임', '카드 뒤집기·격파·쉬운 게임'],
-  quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·잭팟', '재미 메뉴'],
+  quiz: ['상식 퀴즈', '분야별 문제 풀기'], video: ['영상 보상', '영상 보고 포인트'], fun: ['운세·룰렛·상품 맞추기', '재미 메뉴'],
   attendance: ['출석', '매일 출석 보상'], timer: ['타임 혜택', '시간마다 받는 보상'], exchange: ['할인권 교환', '포인트 → 할인권'],
+  pointmini: ['포인트 미니게임', '서버가 판을 확인하고 적립 (기본 꺼짐, 꺼져도 재미로 가능)'], surveyplus: ['앱 안 설문 카드', '고른 설문을 홈·쇼핑몰·게임에서 한 번 묻기 (기본 꺼짐)'], cardduel: ['카드 대전', '컴퓨터와 겨루는 카드 게임 (기본 꺼짐)'], boardplay: ['전략 보드 5종', '서버가 끝까지 둔 판만 적립 (기본 꺼짐)'],
+  mallrich: ['쇼핑 글 꾸미기', '후기·문의·답변·가게 알림을 꾸며 씀. 쇼핑 서버가 꾸민 글을 저장할 수 있을 때만 켜기 (기본 꺼짐)'],
+  photoblocks: ['전후 비교·사진 속 설명 블록', '상품 상세 편집기의 사진 블록 두 가지. 쇼핑 서버가 새 블록을 받을 때만 켜기 (기본 꺼짐)'], boardrank: ['커뮤니티 순위', '글·댓글 활동 순위와 배지 (기본 꺼짐)'], shopstamps: ['쇼핑 도장판', '끝난 주문을 세는 가게 도장 (기본 꺼짐)'],
   arcade: ['무료 게임', '포인트 없는 게임 15종'], badges: ['수집 배지', '배지 모으기'], news: ['한 줄 공지', '화면 위 흐르는 긴급 공지·소식 (기본 꺼짐)'],
   events: ['전국 공연·행사', 'KOPIS·관광공사 공공데이터 (기본 꺼짐)'],
-  missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 300P'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
-  invite: ['친구 초대', '까까바 회원 연결 후 서로 500P'], stamps: ['단골 스탬프', '하루 1개, 10개면 1,000P'],
-  health: ['건강 체크', '걷기·물·스트레칭·수면 (기록은 기기에만), 하루 100P'], inbox: ['알림함', '오늘 할 일 모아 보기'],
+  missions: ['오늘의 미션', '매일 바뀌는 3개, 다 하면 보너스 포인트'], ranking: ['주간 랭킹', 'TOP10 (이름은 가림, 상금 없음)'],
+  invite: ['친구 초대', '까까바 회원 연결 후 서로 포인트 받기'], stamps: ['단골 스탬프', '하루 1개, 다 모으면 포인트'],
+  health: ['건강 체크', '걷기·물·스트레칭·수면 (기록은 기기에만)'], inbox: ['알림함', '오늘 할 일 모아 보기'],
   popupAds: ['매장 팝업 광고', '1주 단위, 하루 1번 "광고" 표시'], prizes: ['매장 경품', '선착순·무료 응모 (게임 결과와 무관)'],
   favorites: ['찜', '단골 매장 찜과 소식'], reviews: ['칭찬 후기', '구매·경품 사용자만, 키워드'], timesale: ['타임세일', '홈 배너'], season: ['시즌 행사 배너', '관리자가 기간 지정'],
-  levels: ['레벨', '꾸미기만 (혜택 없음)'], map: ['지도 링크', '기본 꺼짐: 매장 지도 링크 보이기'],
+  levels: ['예전 단계 배지', '화면에서 빠졌어요. 내 정보는 활동 계급을 보여요'], map: ['지도 링크', '기본 꺼짐: 매장 지도 링크 보이기'],
   perks: ['포인트 더 받기', '조각 모으기·게임 단계 보상·누락 문의'], codes: ['보너스 코드', '관리자 발급, 1인 1회'], poll: ['오늘의 질문', '참여 10P, 결과는 비율만'],
   cashback: ['매장 사용 적립', '경품 쿠폰을 매장에서 쓰면 손님에게 50P'], rankBonus: ['랭킹 보너스 [확인 필요]', '기본 꺼짐: 지난주 1~3위 포인트. 켜기 전 게임산업법 경품 규정 확인'],
 };
@@ -482,13 +494,14 @@ async function auctions(box: HTMLElement) {
 // ───────── 광고 ─────────
 const SLOT: Record<string, string> = { top: '위 배너', bottom: '아래 배너', popup: '공지 팝업' };
 async function ads(box: HTMLElement) {
-  const r = await req('GET', 'ads');
+  const r = await req('GET', 'ads'), caps = r.caps === true; // 새 서버부터: 하루 횟수·전체 노출 제한과 배너마다 센 수(docs/API-AD-BANNERS.md)
   const f = {
     id: inp({ type: 'hidden' }), slot: h('select', { class: 'ad-input' }, ...Object.entries(SLOT).map(([v, t]) => h('option', { value: v }, t))),
     label: inp({ maxlength: 12, placeholder: '예: 광고, 이벤트' }), title: inp({ maxlength: 60 }), body: inp({ maxlength: 160 }),
     href: inp({ placeholder: '#/live 또는 https://...' }), cta: inp({ maxlength: 16, placeholder: '예: 보러 가기' }),
     tone: h('select', { class: 'ad-input' }, ...[['purple', '보라'], ['mint', '민트'], ['ink', '진한 남색']].map(([v, t]) => h('option', { value: v }, t))),
     startsAt: inp({ type: 'datetime-local' }), endsAt: inp({ type: 'datetime-local' }), sort: inp({ type: 'number', value: 0 }),
+    perDay: inp({ type: 'number', min: 1, max: 100, placeholder: '비우면 제한 없음' }), maxShow: inp({ type: 'number', min: 1, max: 100000000, placeholder: '비우면 제한 없음' }),
     active: h('input', { type: 'checkbox', checked: true }),
   };
   const toLocal = (utc: string | null) => { if (!utc) return ''; const d = new Date(utc.replace(' ', 'T') + 'Z'); return new Date(+d + 9 * 3600e3).toISOString().slice(0, 16); };
@@ -496,28 +509,144 @@ async function ads(box: HTMLElement) {
     f.id.value = a?.id ?? ''; f.slot.value = a?.slot ?? 'top'; f.label.value = a?.label ?? ''; f.title.value = a?.title ?? ''; f.body.value = a?.body ?? '';
     f.href.value = a?.href ?? ''; f.cta.value = a?.cta ?? ''; f.tone.value = a?.tone ?? 'purple'; f.startsAt.value = toLocal(a?.starts_at ?? null);
     f.endsAt.value = toLocal(a?.ends_at ?? null); f.sort.value = String(a?.sort_order ?? 0); f.active.checked = a ? Number(a.active) === 1 : true;
+    f.perDay.value = String(a?.per_day ?? ''); f.maxShow.value = String(a?.max_show ?? '');
     save.textContent = a ? '광고 고치기' : '광고 추가';
   };
   const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '광고 추가');
   const reset = h('button', { class: 'ad-btn ad-btn--ghost', type: 'button', onclick: () => fill(null) }, '새로 쓰기');
   act(save, async () => {
     await req('POST', 'ads', { id: f.id.value || undefined, slot: f.slot.value, label: f.label.value, title: f.title.value, body: f.body.value, href: f.href.value, cta: f.cta.value, tone: f.tone.value,
-      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked });
+      startsAt: f.startsAt.value || null, endsAt: f.endsAt.value || null, sort: Number(f.sort.value) || 0, active: f.active.checked,
+      ...(caps && { perDay: Number(f.perDay.value) || null, maxShow: Number(f.maxShow.value) || null }) });
     toast('저장했어요'); await reload(box, ads);
   });
+  const at = (utc: string | null) => utc ? Date.parse(`${utc.replace(' ', 'T')}Z`) : NaN, now = Date.now();
+  const phase = (a: J) => !Number(a.active) ? '꺼짐' : at(a.ends_at) <= now ? '끝남' : at(a.starts_at) > now ? '예정' : caps && Number(a.max_show) && Number(a.show_n) >= Number(a.max_show) ? '횟수 다 참' : '나가는 중';
   box.append(
     h('p', { class: 'ad-sub' }, '여기에 광고를 하나라도 넣으면 기본 광고(파일) 대신 이 목록이 나가요. 기간은 한국 시간이에요.'),
-    table(['자리', '제목', '링크', '기간', '노출', ''], (r.ads as J[]).map((a) => {
+    table(['자리', '제목', '링크', '기간', '상태', ...(caps ? ['본 수', '누른 수', '누른 비율'] : []), ''], (r.ads as J[]).map((a) => {
       const edit = h('button', { class: 'ad-btn ad-btn--small', type: 'button', onclick: () => { fill(a); f.title.focus(); } }, '고치기');
       const del = h('button', { class: 'ad-btn ad-btn--small ad-btn--danger', type: 'button' }, '삭제');
       act(del, async () => { if (!confirm(`"${a.title}" 광고를 지울까요?`)) return; await req('POST', `ads/${a.id}/delete`, {}); await reload(box, ads); });
-      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, Number(a.active) ? '켜짐' : '꺼짐', h('span', { class: 'ad-row' }, edit, del)];
+      return [SLOT[a.slot] ?? a.slot, a.title, a.href ?? '', `${kst(a.starts_at) || '처음부터'} ~ ${kst(a.ends_at) || '계속'}`, phase(a), ...(caps ? [`${Number(a.show_n ?? 0).toLocaleString()}${a.max_show ? ` / ${Number(a.max_show).toLocaleString()}` : ''}`, Number(a.click_n ?? 0).toLocaleString(), Number(a.show_n) >= 30 ? `${Math.round(Number(a.click_n ?? 0) / Number(a.show_n) * 1000) / 10}%` : '-'] : []), h('span', { class: 'ad-row' }, edit, del)];
     }), '등록한 광고가 없어요. 지금은 기본 광고가 나가고 있어요.'),
     h('h3', { class: 'ad-h3' }, '광고 쓰기'),
     h('div', { class: 'ad-grid' }, field('자리', f.slot), field('작은 표시', f.label), field('제목', f.title), field('내용', f.body), field('링크', f.href, '#/로 시작하는 앱 안 주소나 https:// 주소만'),
       field('버튼 글', f.cta), field('색', f.tone), field('시작', f.startsAt), field('끝', f.endsAt), field('순서', f.sort),
+      ...(caps ? [field('한 사람 하루 횟수', f.perDay, '같은 사람에게 하루에 보일 횟수'), field('전체 노출 수', f.maxShow, '이만큼 보이면 저절로 멈춰요. 하루에 한 사람을 한 번으로 세요')] : []),
       h('label', { class: 'ad-check' }, f.active, ' 노출')),
     h('div', { class: 'ad-actions' }, reset, save), f.id);
+}
+
+// ───────── 앱 안 설문 카드 ─────────
+const SPOT: Record<string, string> = { home: '홈', mall: '쇼핑몰', game: '게임' };
+async function spots(box: HTMLElement) {
+  const r = await req('GET', 'survey-spots'), id = inp({ placeholder: '설문 주소나 12자리 번호' }), days = inp({ type: 'number', min: 1, max: 30, value: 7 });
+  const spot = h('select', { class: 'ad-input' }, ...Object.entries(SPOT).map(([v, t]) => h('option', { value: v }, t))), save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '이 자리에 보이기');
+  act(save, async () => {
+    const surveyId = /[0-9a-f]{12}/.exec(id.value)?.[0]; if (!surveyId) return toast('설문 주소를 확인해 주세요');
+    const startsAt = Date.now(); await req('POST', 'survey-spots', { spot: spot.value, surveyId, startsAt, endsAt: startsAt + Math.min(30, Math.max(1, Number(days.value) || 7)) * 864e5 });
+    toast('저장했어요'); await reload(box, spots);
+  });
+  const day = (ms: number) => new Date(ms).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+  box.append(
+    h('p', { class: 'ad-sub' }, '톡에서 만든 앱 전체 설문을 골라 두면 아직 답하지 않은 회원에게 하루 한 번만 물어요. 기능 관리에서 설문 카드를 켜야 보여요.'),
+    table(['자리', '설문', '끝', '상태', '답한 수', ''], (r.items as J[]).map((s) => {
+      const off = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, '내리기');
+      act(off, async () => { await req('POST', 'survey-spots/remove', { spot: s.spot, surveyId: s.surveyId }); await reload(box, spots); });
+      return [SPOT[s.spot] ?? s.spot, s.title, day(s.endsAt), s.live ? '보이는 중' : '끝남', Number(s.total).toLocaleString(), off];
+    }), '고른 설문이 없어요.'),
+    h('div', { class: 'ad-grid' }, field('설문', id), field('자리', spot), field('며칠 동안', days)), h('div', { class: 'ad-actions' }, save));
+}
+
+// ───────── 광고 영상 ─────────
+/** 휴대폰의 영상을 나눠 올린다(docs/API-VIDEO-UPLOAD.md). 끊기면 서버가 받은 곳부터 이어 보낸다 */
+const CHUNK = 700 * 1024; // base64로 늘어도 1MiB 아래
+const b64 = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+async function uploadVideo(file: File, step: (done: number) => void): Promise<string> {
+  if (!/^video\/(mp4|webm)$/.test(file.type)) throw new Error('MP4나 WEBM 영상만 올릴 수 있어요');
+  if (file.size > 100 * 1024 * 1024) throw new Error('영상은 100MB까지예요');
+  let st = await req<{ id: string; offset: number; size: number }>('POST', 'video-uploads', { size: file.size });
+  for (let tries = 0; st.offset < file.size;) {
+    try { st = { ...st, ...await req<{ offset: number }>('POST', `video-uploads/${encodeURIComponent(st.id)}`, { offset: st.offset, data: await b64(file.slice(st.offset, st.offset + CHUNK)) }) }; tries = 0; step(st.offset / file.size); }
+    catch (e) { if (++tries > 3) throw e; st = await req('GET', `video-uploads/${encodeURIComponent(st.id)}`); } // 어긋나거나 끊기면 서버가 받은 곳을 다시 묻는다
+  }
+  return (await req<{ file: string }>('POST', `video-uploads/${encodeURIComponent(st.id)}/finish`, {})).file;
+}
+/** 오늘의 포인트(docs/API-TODAY-POINTS.md): 값은 서버가 날마다 뽑고, 여기서는 범위와 개수, 특정 날 값만 정한다 */
+async function todayPoints(box: HTMLElement) {
+  let r: J; try { r = await req('GET', 'today-points'); } catch (e) { if (e instanceof HttpErr && e.status === 404) { box.append(h('p', { class: 'ad-sub' }, '이 서버에는 아직 오늘의 포인트가 없어요. 서버를 올린 뒤에 다시 열어 주세요.')); return; } throw e; }
+  const items = r.items as { id: string; name: string; min: number; max: number }[]; // 목록과 이름은 서버 설정이 기준(관리자 화면이 앱 게임 코드를 싣지 않게)
+  const num = (v: unknown, min: number, max: number) => inp({ type: 'number', min, max, step: 1, value: Number(v) || min });
+  const f = { on: h('input', { type: 'checkbox', checked: r.on === true }), hotCount: num(r.hotCount, 0, 20), hotMin: num(r.hotMin, 1, 10), hotMax: num(r.hotMax, 1, 10) };
+  const rows = items.map((it) => ({ it, min: num(it.min, 0, 100000), max: num(it.max, 0, 100000) }));
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장');
+  act(save, async () => {
+    await req('POST', 'today-points', { on: f.on.checked, hotCount: +f.hotCount.value, hotMin: +f.hotMin.value, hotMax: +f.hotMax.value, items: rows.map((x) => ({ id: x.it.id, min: +x.min.value, max: +x.max.value })) });
+    toast('저장했어요. 내일 0시 값부터 바뀌어요'); await reload(box, todayPoints);
+  });
+  const fix = { day: inp({ type: 'date' }), id: h('select', { class: 'ad-input' }, ...items.map((it) => h('option', { value: it.id }, it.name))), points: num(100, 0, 100000), hot: h('input', { type: 'checkbox' }) };
+  const put = h('button', { class: 'ad-btn', type: 'button' }, '그날 값 정하기');
+  act(put, async () => { await req('POST', 'today-points/fix', { day: fix.day.value, rows: [{ id: fix.id.value, points: +fix.points.value, hot: fix.hot.checked }] }); toast('정했어요'); await reload(box, todayPoints); });
+  box.append(
+    h('p', { class: 'ad-sub' }, '한국 시각 0시마다 서버가 범위 안에서 값을 뽑아 모든 회원에게 같은 값을 줘요. 높은 포인트는 전날 높았던 것을 빼고 고르고, 이기고 지는 것과 상관없이 끝까지 한 판에만 줘요. 내일 값은 미리 보이지 않아요.'),
+    h('div', { class: 'ad-grid' }, h('label', { class: 'ad-check' }, f.on, ' 오늘의 포인트 켜기'), field('높은 포인트 개수', f.hotCount), field('높은 포인트 배수 (최소)', f.hotMin), field('높은 포인트 배수 (최대)', f.hotMax)),
+    table(['게임·활동', '최소 P', '최대 P'], rows.map((x) => [x.it.name, x.min, x.max])), h('div', { class: 'ad-actions' }, save),
+    h('h3', { class: 'ad-h3' }, '특정 날 직접 정하기'),
+    h('div', { class: 'ad-grid' }, field('날짜', fix.day), field('게임·활동', fix.id), field('포인트', fix.points), h('label', { class: 'ad-check' }, fix.hot, ' 높은 포인트로 표시')), h('div', { class: 'ad-actions' }, put),
+    table(['날짜', '게임·활동', '포인트', '높음'], (r.fixed as J[] ?? []).map((x) => [x.day, items.find((it) => it.id === x.id)?.name ?? x.id, `${x.points}P`, x.hot ? '예' : ''])));
+}
+async function videos(box: HTMLElement) {
+  const r = await req('GET', 'videos');
+  const files = r.files as string[];
+  const f = {
+    file: h('select', { class: 'ad-input' }, h('option', { value: '' }, files.length ? '파일 고르기' : '올린 파일이 없어요'), ...files.map((x) => h('option', { value: x }, x))),
+    title: inp({ maxlength: 100 }), store: inp({ maxlength: 60 }), endsAt: inp({ type: 'datetime-local' }),
+    ad: h('input', { type: 'checkbox', checked: true }), rights: h('input', { type: 'checkbox' }),
+  };
+  const view = h('video', { controls: true, muted: true, playsinline: true, preload: 'metadata', class: 'ad-video' });
+  view.hidden = true;
+  const known = (x: string) => (r.videos as J[]).find((v) => v.hls_url === `/video_clips/${x}`);
+  f.file.addEventListener('change', () => {
+    const x = f.file.value, v = known(x);
+    view.hidden = !x;
+    if (x) view.src = `/video_clips/${x}`; else view.removeAttribute('src');
+    f.title.value = v?.title ?? ''; f.store.value = v?.store_name ?? ''; f.ad.checked = v ? Number(v.ad) === 1 : true; f.rights.checked = false;
+    f.endsAt.value = v?.rights_expire_at ? new Date(+new Date(v.rights_expire_at.replace(' ', 'T') + 'Z') + 9 * 3600e3).toISOString().slice(0, 16) : '';
+  });
+  const save = h('button', { class: 'ad-btn ad-btn--main', type: 'button' }, '저장하고 공개');
+  function upBox() {
+    const pick = h('input', { type: 'file', accept: 'video/mp4,video/webm', class: 'ad-input', 'aria-label': '올릴 영상' }), bar = h('progress', { max: 1, value: 0, hidden: true }), go = h('button', { class: 'ad-btn', type: 'button' }, '영상 올리기');
+    act(go, async () => {
+      const file = pick.files?.[0]; if (!file) throw new Error('올릴 영상을 골라 주세요');
+      bar.hidden = false; let name: string;
+      try { name = await uploadVideo(file, (x) => { bar.value = x; }); }
+      catch (e) { if (e instanceof HttpErr && [404, 405, 503].includes(e.status)) throw new Error('업데이트 중이에요. 지금은 영상을 FTP로 올려 주세요'); throw e; } // 503: 서버에 영상 저장소·변환 프로그램이 아직 없음(VIDEO_IO)
+      toast('올렸어요. 아래에서 제목을 적고 저장해 주세요'); await reload(box, videos);
+      const sel = box.querySelector<HTMLSelectElement>('select.ad-input'); if (sel && [...sel.options].some((o) => o.value === name)) { sel.value = name; sel.dispatchEvent(new Event('change')); }
+    });
+    return h('div', { class: 'ad-grid' }, field('휴대폰 영상 바로 올리기 (MP4·WEBM, 100MB까지)', pick), bar, h('div', { class: 'ad-actions' }, go));
+  }
+  act(save, async () => {
+    if (f.file.value && !Number.isFinite(view.duration)) throw new Error('영상 길이를 아직 읽지 못했어요. 미리 보기가 나오는지 확인해 주세요');
+    await req('POST', 'videos', { file: f.file.value, title: f.title.value, store: f.store.value, durationMs: Math.round(view.duration * 1000), ad: f.ad.checked, rights: f.rights.checked, endsAt: f.endsAt.value || null });
+    toast('저장했어요'); await reload(box, videos);
+  });
+  box.append(
+    h('p', { class: 'ad-sub' }, '영상을 90% 넘게 본 사람에게 한 번만 포인트를 줘요. 포인트와 하루 편수는 "보상·상한 정책"에서 바꿔요.'),
+    table(['영상', '매장·광고주', '종류', '길이', '끝', '적립한 사람', '나간 포인트', '상태', ''], (r.videos as J[]).map((v) => {
+      const on = v.status === 'PUBLISHED';
+      const b = h('button', { class: 'ad-btn ad-btn--small', type: 'button' }, on ? '숨기기' : '공개');
+      act(b, async () => { await req('POST', `videos/${v.id}/toggle`, { on: !on }); await reload(box, videos); });
+      return [v.title, v.store_name, Number(v.ad) ? '광고' : '일반', `${Math.round(v.duration_ms / 1000)}초`, kst(v.rights_expire_at) || '계속', won(v.viewers), `${won(v.paid)}P`,
+        !v.hls_url ? '파일 없음 (손님에게 안 보임)' : on ? '공개' : '숨김', b];
+    }), '등록한 영상이 없어요.'),
+    h('h3', { class: 'ad-h3' }, '영상 등록·고치기'),
+    upBox(),
+    h('p', { class: 'ad-sub' }, '휴대폰에서 바로 올리거나, FTP로 서버의 video_clips 폴더에 mp4 파일을 올려 주세요. 파일 이름은 영문, 숫자, -, _만 돼요.'),
+    h('div', { class: 'ad-grid' }, field('파일', f.file), field('제목', f.title), field('매장·광고주', f.store), field('끝나는 때', f.endsAt, '비워 두면 계속 보여요'),
+      h('label', { class: 'ad-check' }, f.ad, ' 광고 영상 (화면에 "광고" 표시)'), h('label', { class: 'ad-check' }, f.rights, ' 이 영상을 써도 되는 권리를 확인했어요')),
+    view, h('div', { class: 'ad-actions' }, save));
 }
 
 // ───────── 매장 광고 포인트 (1P = 1원, 입금 확인형) ─────────
@@ -617,8 +746,23 @@ async function coupons(box: HTMLElement) {
     table(['연결 시각', '회원', '까까바 회원'], (r.links as J[]).map((l) => [kst(l.used_at), h('code', {}, String(l.user_id).slice(0, 8)), l.member_id ?? '-']), '연결한 회원이 없어요'));
 }
 
+// ───────── 까까바로 보낸 포인트 ─────────
+const SEND_ST: Record<string, string> = { pending: '받는 중', done: '할인권 발급', returned: '돌려줌' };
+async function appSends(box: HTMLElement) {
+  const r = await req('GET', 'app-sends'), at = (ms: number) => new Date(ms).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+  const back = (x: J) => {
+    if (x.status !== 'pending' || x.expiresAt + 86_400_000 > Date.now()) return null;
+    const why = inp({ placeholder: '까까바 담당과 확인한 내용', maxlength: 200, 'aria-label': '돌려주는 이유' }), b = h('button', { class: 'ad-btn', type: 'button' }, '돌려주기');
+    act(b, async () => { if (!why.value.trim()) { toast('까까바와 확인한 내용을 적어 주세요', true); return; } await req('POST', `app-sends/${x.id}/return`, { reason: why.value.trim() }); toast('돌려줬어요'); box.replaceChildren(); await appSends(box); });
+    return h('span', {}, why, b);
+  };
+  box.append(h('p', { class: 'ad-sub' }, `오늘 ${won(r.today)}P를 보냈어요. 하루 넘게 받는 중: ${r.stale}건. 둘 다 나감(돌려준 뒤 발급됨): ${r.both}건 — 까까바와 할인권 무효를 정리해 주세요. 돌려주기는 기한(7일)에서 하루 더 지난 것만, 까까바와 확인한 뒤에 해요.`),
+    table(['보낸 시각', '장수', '포인트', '상태', '까까바가 가져감', '기한', '회원(해시)', ''], (r.items as J[]).map((x) => [at(x.at), `${x.vouchers}장`, won(x.points) + 'P',
+      SEND_ST[x.status] + (x.cancelling ? ' (취소 부탁)' : '') + (x.both ? ' · 둘 다 나감' : ''), x.pulled ? '예' : '아니요', at(x.expiresAt), h('code', {}, x.member), back(x)]), '보낸 기록이 없어요'));
+}
+
 // ───────── 변경 기록 ─────────
-const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
+const ACTION: Record<string, string> = { login: '로그인', logout: '로그아웃', points: '포인트', policy: '정책', 'store.create': '매장 만들기', 'store.item': '상품 추가', 'appsend.return': '까까바 보내기 돌려줌', 'store.item.delete': '상품 삭제', 'store.status': '매장 상태', 'ad.save': '광고 저장', 'ad.delete': '광고 삭제', 'quiz.save': '퀴즈 추가', 'quiz.toggle': '퀴즈 켜기·끄기', 'quiz.import': '퀴즈 CSV', 'quiz.reports.clear': '퀴즈 신고 비우기' };
 async function audit(box: HTMLElement) {
   const r = await req('GET', 'audit');
   box.append(h('p', { class: 'ad-sub' }, '최근 200건. IP는 그대로 남기지 않고 줄인 값(해시)만 남겨요.'),

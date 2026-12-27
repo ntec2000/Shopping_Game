@@ -10,6 +10,10 @@ export function forwardContent(e: TEvent): Record<string, unknown> {
   if (e.type !== 'm.room.message' && e.type !== 'm.sticker') throw kitError('noForward', '전달할 수 없는 메시지예요');
   if (!canForward(e)) throw kitError('noForward', '전달이 막힌 메시지예요');
   const c = { ...e.content };
+  if ((c['m.relates_to'] as Record<string, unknown> | undefined)?.['m.in_reply_to']) { // 다른 앱이 답장에 넣는 원문 인용은 다른 방으로 보내지 않는다
+    if (typeof c.body === 'string') c.body = c.body.replace(/^(> .*\n)+\n/, '');
+    delete c.format; delete c.formatted_body;
+  }
   delete c['m.relates_to']; delete c['m.new_content']; delete c['m.mentions'];
   return c;
 }

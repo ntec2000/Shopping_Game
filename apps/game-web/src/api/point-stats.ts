@@ -37,3 +37,17 @@ export function pointStats(ledger: readonly LedgerEntry[], balance: number, now:
     avgEarned: Math.floor(total / days), best, lifetimeEarned: life,
     periodSpent: spentBy.coupon + spentBy.item + spentBy.other, spentBy };
 }
+
+const GROUP: [string, RegExp][] = [['talk', /^(talkmsg|invite|invited|referral|referred):/], ['game', /^(game|mini|live|bid|jackpot|roulette|quiz|lounge|farm|perk):/], ['video', /^(video|ad|ctxad):/], ['daily', /^(attendance|attendance-week|timer|mission3|goals|reserve|raffle|health|gift|fortune|welcome):/], ['post', /^evt:/]];
+/** 내 활동 포인트 (서버 Rewards::earned의 연습판) */
+export function earnedOf(ledger: readonly LedgerEntry[], now: number) {
+  const today = dayOf(now), from = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 6, 1)).toISOString().slice(0, 10);
+  const sum = new Map<string, number>(), mon = new Map<string, { plus: number; minus: number }>();
+  for (const e of ledger) {
+    const date = dayOf(Date.parse(e.at)), m = mon.get(date.slice(0, 7)) ?? { plus: 0, minus: 0 }; if (date < from) continue;
+    if (e.amount > 0) m.plus += e.amount; else m.minus += e.amount; mon.set(date.slice(0, 7), m);
+    if (e.amount <= 0 || /^(merge|pgift|appret|admin):/.test(e.id)) continue;
+    const k = `${date} ${GROUP.find(([, re]) => re.test(e.id))?.[0] ?? 'etc'}`; sum.set(k, (sum.get(k) ?? 0) + e.amount);
+  }
+  return { today, from, rows: [...sum].map(([k, points]) => ({ date: k.slice(0, 10), group: k.slice(11), points })), months: [...mon].sort((a, b) => a[0] < b[0] ? 1 : -1).map(([month, v]) => ({ month, ...v })) };
+}

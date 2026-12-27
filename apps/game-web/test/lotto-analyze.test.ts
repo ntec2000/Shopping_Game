@@ -34,7 +34,19 @@ test('haggle: closest target inside range wins', async () => {
   const id = 1000; const t0 = id * HG.periodMs;
   const s0 = simulate(id, t0 + HG.periodMs, []);
   const mid = s0.history[Math.floor(s0.history.length / 2)]![1];
-  const e = [{ nick: 'a', target: mid, wide: true, at: t0, me: true, out: false }];
+  const e = [{ nick: 'a', target: mid, wide: true, at: t0, me: true, out: false },
+    ...Array.from({ length: HG.minPlayers - 1 }, (_, i) => ({ nick: `b${i}`, target: 1, wide: false, at: t0, me: false, out: false }))];
+  assert.equal(e.length, 20);
   const s1 = simulate(id, t0 + HG.periodMs, e);
   assert.ok(s1.winner && s1.winner.me && Math.abs(s1.winner.price - mid) <= Math.floor(mid * 20 / 1000));
+});
+
+test('haggle: 모집 마감(dropAt)까지 20명이 안 모이면 취소', async () => {
+  const { hgCancelled, HG } = await import('../src/api/haggle-mock.ts');
+  const dropAt = 60_000, e = (n: number, at = 0) => Array.from({ length: n }, () => ({ nick: 'a', target: 1, wide: false, at, me: false, out: false }));
+  assert.equal(HG.minPlayers, 20);
+  assert.equal(hgCancelled(e(19), dropAt, dropAt - 1), false, '마감 전에는 모집 중');
+  assert.equal(hgCancelled(e(19), dropAt, dropAt), true);
+  assert.equal(hgCancelled(e(20), dropAt, dropAt), false);
+  assert.equal(hgCancelled([...e(19), ...e(1, dropAt)], dropAt, dropAt), true, '마감 뒤에 온 사람은 세지 않음');
 });

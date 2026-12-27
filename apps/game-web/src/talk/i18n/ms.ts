@@ -181,7 +181,6 @@ export const ms: Dict = {
   'ctx.ad': 'Iklan',
   'ctx.info': 'Berkaitan',
   'ctx.mute': 'Jangan tunjuk lagi',
-  'ctx.consent': 'Mesej hanya dibaca dalam telefon ini untuk menunjukkan kedai dan acara berkaitan. Tiada apa dihantar ke pelayan. Ada iklan.',
   'menu.calendar': 'Kalendar',
   'menu.local': 'Kejiranan Saya',
   'menu.market': 'Barang Terpakai & Percuma',

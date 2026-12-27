@@ -87,7 +87,7 @@ final class Engine
     public static function applyTolerance(array $round, int $permille): array
     {
         if ($round['status'] !== 'ACTIVE') throw new EngineError('ROUND_FINISHED', '이미 끝난 라운드입니다');
-        $round['tolerance'] = self::permilleOf($round['startPrice'], $permille);
+        $round['tolerance'] = self::permilleOf($round['bidPrice'], $permille);
         $round['status'] = self::judge($round['currentPrice'], $round['bidPrice'], $round['tolerance']);
         return $round;
     }

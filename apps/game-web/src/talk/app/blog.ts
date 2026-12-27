@@ -5,6 +5,7 @@
  *        WordPress/Ghost 예약 발행·회원 전용 글, Telegraph 링크 공개 글, 샤오훙수 후기에 매장·상품 연결, Pinterest 사진 보드
  * 돈을 받는 기능은 넣지 않는다: 유료 회원 등급·유료 글·후원은 없음(법적 제외 12-12). "회원 전용"은 가입한 회원에게만 보이는 것뿐.
  */
+import { noVideoLines } from './clip-link.ts';
 import { kitError } from '../kit/errors.ts';
 import { relOf, type TEvent } from '../kit/event.ts';
 import { bannedWord, maskPii } from './safety.ts';
@@ -62,7 +63,7 @@ export function article(rule: BoardRule, x: ArticleIn, myLevel: number, myPower:
   if (photos.some((u) => !MXC.test(u))) throw kitError('uploadOnly', '앱에 올린 사진만 넣을 수 있어요');
   if (rule.needPhoto.includes(x.kind) && !photos.length) throw kitError('required', '사진을 한 장 이상 넣어 주세요');
   if (photos.length && !canDo(myLevel, 'photo') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 사진을 올릴 수 있어요');
-  if (/https?:\/\//i.test(body) && !canDo(myLevel, 'link') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 링크를 넣을 수 있어요');
+  if (/https?:\/\//i.test(noVideoLines(body)) && !canDo(myLevel, 'link') && myPower < 50) throw kitError('ownerOnly', '등급이 올라가면 링크를 넣을 수 있어요');
   const bad = bannedWord(`${title} ${body}`);
   if (bad) throw kitError('invalid', '쓸 수 없는 말이 있어요');
   if (x.publishAt !== undefined && (x.publishAt < now + 5 * 60_000 || x.publishAt > now + 30 * DAY)) throw kitError('invalid', '예약은 5분 뒤부터 30일 안으로 정해 주세요');
@@ -159,6 +160,23 @@ export const quoteNote = (text: string, post: { roomId: string; eventId: string;
 };
 
 /* ── 퍼 오기 (Tumblr 리블로그): 원글 링크 + 한 줄. 원글이 지워지면 "원글이 지워졌어요". 비밀·회원 전용 글은 못 퍼 옴 ── */
+/** 리포스트 표시(공감 이벤트의 키). 반응 수에는 세지 않는다 */
+export const REPOST = 'repost';
+export interface RepostRef { roomId: string; eventId: string }
+/** 이 글이 리포스트면 원글의 자리 */
+export function repostOf(e: TEvent): RepostRef | undefined {
+  const r = (e.content[ARTICLE] as { repost?: { roomId?: unknown; eventId?: unknown } } | undefined)?.repost;
+  return typeof r?.roomId === 'string' && /^![^\s/#?]{1,400}$/.test(r.roomId) && typeof r.eventId === 'string' && /^\$[^\s/#?]{1,511}$/.test(r.eventId) ? { roomId: r.roomId, eventId: r.eventId } : undefined;
+}
+/** 원글의 자리와 내 한마디만 담는다. 원글 내용은 넣지 않는다(본문의 ↪ 줄은 옛 앱에서 보이는 안내) */
+export const repostPost = (note: string, ref: RepostRef, title: string) => { const b = clean(note, 500); return { msgtype: 'm.text', body: `${b ? `${b}\n\n` : ''}↪ ${clean(title, 60) || '리포스트'}`, [ARTICLE]: { kind: 'free', title: '', repost: { roomId: ref.roomId, eventId: ref.eventId, note: b } } }; };
+/** 리포스트에 붙인 내 한마디 */
+export const repostNote = (body: string) => body.replace(/(?:^|\n\n)↪ [^\n]*$/, '').trim();
+/** 옮겨 보여도 되는 글인지. 스토리의 membersOnly는 '까까바톡 회원에게'라는 뜻이라 회원끼리의 리포스트는 막지 않는다 */
+export function canShare(e: TEvent, story: boolean) {
+  const a = e.content[ARTICLE] as { membersOnly?: boolean; anonymous?: boolean } | undefined;
+  return !e.redacted && !a?.anonymous && (story || !a?.membersOnly) && e.content['com.kkakkabatalk.no_forward'] !== true;
+}
 export function canRepost(e: TEvent) {
   const a = e.content[ARTICLE] as { membersOnly?: boolean; anonymous?: boolean } | undefined;
   return !e.redacted && !a?.membersOnly && !a?.anonymous && e.content['com.kkakkabatalk.no_forward'] !== true;
@@ -189,7 +207,7 @@ export function followTag(list: readonly string[] | undefined, tag: string) {
 }
 export const taggedFeed = (events: readonly TEvent[], follow: readonly string[]) => {
   const f = new Set(follow);
-  return events.filter((e) => !e.redacted && ((e.content[ARTICLE] as { tags?: string[] } | undefined)?.tags ?? []).some((t) => f.has(t)))
+  return events.filter((e) => !e.redacted && [(e.content[ARTICLE] as { tags?: unknown } | undefined)?.tags].flat().some((t) => f.has(t as string)))
     .sort((a, b) => b.origin_server_ts - a.origin_server_ts);
 };
 

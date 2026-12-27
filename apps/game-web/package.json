@@ -6,18 +6,30 @@
   "description": "까까바 앱 WebView용 리워드·쇼핑 게임 화면 (mock API 기본)",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build -c vite.embed.config.ts",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test --test-reporter=dot test/*.test.ts"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/lorelei": "^9.4.3",
+    "@dicebear/notionists": "^9.4.3",
+    "@dicebear/open-peeps": "^9.4.3",
+    "@dicebear/pixel-art": "^9.4.3",
+    "@dicebear/thumbs": "^9.4.3",
+    "@matrix-org/matrix-sdk-crypto-wasm": "19.3.1",
     "@shopping-game/engine": "workspace:*",
+    "cannon-es": "0.20.0",
     "chess.js": "^1.4.0",
+    "echarts": "^6.1.0",
     "korean-lunar-calendar": "0.4.0",
+    "phaser": "4.3.0",
     "pretendard": "^1.3.9",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "vite": "^8.4.2"
   }
 }

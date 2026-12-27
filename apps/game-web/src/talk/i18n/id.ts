@@ -181,7 +181,6 @@ export const id: Dict = {
   'ctx.ad': 'Iklan',
   'ctx.info': 'Terkait',
   'ctx.mute': 'Jangan tampilkan lagi',
-  'ctx.consent': 'Pesan hanya dibaca di ponsel ini untuk menampilkan toko dan acara terkait. Tidak ada yang dikirim ke server. Ada iklan.',
   'menu.calendar': 'Kalender',
   'menu.local': 'Lingkunganku',
   'menu.market': 'Barang Bekas & Gratis',

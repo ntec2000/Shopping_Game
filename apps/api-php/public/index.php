@@ -11,12 +11,15 @@ declare(strict_types=1);
  *   KG_AD_BANK     매장 광고 포인트 입금 계좌 안내 문구 (선택)
  *   KG_MATRIX_URL  채팅 계정 로그인: 쇼핑 API 서버에서 닿는 Synapse 주소 (예: http://127.0.0.1:8008). 비우면 꺼짐
  *   KG_MATRIX_SERVER_NAME 채팅 서버 이름 (Matrix ID의 : 뒤, 예: kkakkabatalk.com)
+ *   KG_TALK_ADMIN_URL, KG_TALK_ADMIN_SECRET 관리자 화면의 톡 관리: 톡 서버 talk-admin.php 주소와 나눠 갖는 서명 키 (32자 이상). 비우면 꺼짐
+ *   KG_TALK_ADMINS 톡 앱 관리자 목록 파일 (talk-handles/admins.json). 쇼핑몰 입점 승인에 쓴다. 톡 서버와 같은 PC일 때만, 비우면 승인 꺼짐
  *   KG_LINK_SECRET 까까바 앱 회원 연결 서명 키 (까까바 서버와 공유, 32자 이상)
  *   KG_SECRET   쿠키 서명 키 (32자 이상 무작위), KG_ALLOWED_ORIGIN 예) https://kkakkaba.com
  *   KG_COUPONS  kg(기본, 게임 할인권 자체 원장. 현금성 할인권 교환은 막힘) | mock(개발: 가짜 코드 발급)
  *   KG_BASE_PATH 예) /api
  */
 // 코드 위치: 저장소 그대로면 ../src, 서버에서는 웹 루트 밖 /kg-api (예: /www/api/index.php → /kg-api)
+ini_set('display_errors', '0'); // XAMPP는 기본이 켜짐: PHP 경고가 응답에 섞이지 않게. 기록은 오류 로그에
 header('Content-Type: application/json; charset=utf-8');
 /** 시작 단계 실패도 빈 화면 대신 JSON으로 알린다 (원인 세부는 서버 오류 로그에만). */
 $boot = static function (string $code): never {
@@ -24,12 +27,14 @@ $boot = static function (string $code): never {
     echo json_encode(['code' => $code, 'message' => '서버 설정을 확인하세요'], JSON_UNESCAPED_UNICODE);
     exit;
 };
-$root = getenv('KG_ROOT') ?: (is_dir(__DIR__ . '/../src') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
-if (!@is_file($root . '/src/autoload.php')) { error_log("[kg-api] 코드 폴더를 찾지 못함: $root (open_basedir·경로 확인)"); $boot('CODE_NOT_FOUND'); }
+$root = getenv('KG_ROOT') ?: (is_file(__DIR__ . '/../src/App.php') && is_file(__DIR__ . '/../src/autoload.php') ? dirname(__DIR__) : dirname(__DIR__, 2) . '/kg-api');
+if (!@is_readable($root . '/src/autoload.php') || !@is_readable($root . '/src/App.php')) { error_log("[kg-api] 코드 폴더를 찾지 못함: $root (open_basedir·경로 확인)"); $boot('CODE_NOT_FOUND'); }
 require $root . '/src/autoload.php';
+if (!class_exists(\Kkb\App::class)) $boot('CODE_NOT_FOUND');
 // 환경변수를 못 쓰는 호스팅이면 웹 루트 밖 config.php에서 읽는다 (저장소에 넣지 말 것). putenv가 막힌 호스팅도 있어 배열로 보관.
 $KG = @is_file($root . '/config.php') ? (array) require $root . '/config.php' : [];
 $conf = static fn (string $k, string $d = ''): string => getenv($k) !== false && getenv($k) !== '' ? (string) getenv($k) : (string) ($KG[$k] ?? $d);
+\Kkb\Http\ClientIp::$trustedProxy = $conf('KG_TRUSTED_PROXY', ''); // 신뢰할 프록시 IP(쉼표 구분)의 마지막 X-Forwarded-For만 사용, 빈 값이면 무시
 
 use Kkb\App;
 use Kkb\Auth\DevHeaderAuth;
@@ -66,7 +71,13 @@ $auth = match ($conf('KG_AUTH', 'guest')) {
 $mockCoupons = $conf('KG_COUPONS', 'kg') === 'mock'; // mock: 현금성 할인권도 가짜 코드로 교환 (개발 전용)
 $cfg = Config::load($db);
 $app = new App($db, $auth, new KgCouponClient($db, (int) $cfg->get('game.welcomeCoupons')), $mockCoupons, $cfg);
+$app->gateway = Kkb\Pay\TestGateway::select($env,$conf('KG_PAY_PROVIDER'),$conf('KG_PAY_TEST')==='1',$conf('KG_PAY_TEST_SECRET'),$_SERVER);
+$app->requireTalkLogin = (string) $conf('KG_REQUIRE_TALK_LOGIN', '0') === '1';
 if ($app->matrix) { $app->matrix->url = trim((string) $conf('KG_MATRIX_URL', '')); $app->matrix->serverName = trim((string) $conf('KG_MATRIX_SERVER_NAME', '')); }
+if ($auth instanceof GuestCookieAuth && ($app->requireTalkLogin || $app->matrix?->url !== '')) {
+    $auth->talkGate = Kkb\Services\TalkAccountGate::local($conf('KG_TALK_CONFIG', dirname($root) . '/talk-api-config.php'));
+}
+$app->admin->talk = new Kkb\Services\TalkRelay(trim((string) $conf('KG_TALK_ADMIN_URL', '')), (string) $conf('KG_TALK_ADMIN_SECRET', ''));
 $app->link->secret = (string) $conf('KG_LINK_SECRET', ''); // 까까바 서버와 나눠 갖는 서명 키 (32자 이상)
 // 관리자: 아이디 + 비밀번호 해시(password_hash) + OTP 비밀(Base32). 하나라도 없으면 관리자 기능은 꺼진다
 $app->adPoints->bank = (string) $conf('KG_AD_BANK', '');       // 광고 포인트 입금 계좌 안내 (예: '○○은행 123-456 패스파인더랩스'), 비우면 "준비 중"
@@ -79,6 +90,7 @@ $app->admin->user = (string) $conf('KG_ADMIN_USER', '');
 $app->admin->passHash = (string) $conf('KG_ADMIN_PASS_HASH', '');
 $app->admin->totpSecret = (string) $conf('KG_ADMIN_TOTP', '');
 $app->admin->secret = (string) $conf('KG_SECRET', '');
+$app->videos->blockKey = $app->admin->secret;
 $app->raffle->secret = (string) $conf('KG_SECRET', '');
 $app->extras->secret = (string) $conf('KG_SECRET', '');
 $app->owner->secret = (string) $conf('KG_SECRET', '');
@@ -88,12 +100,15 @@ $app->ai->model = (string) $conf('KG_AI_MODEL', 'claude-haiku-5-5');
 $app->market->company = ['name' => (string) $conf('KG_COMPANY_NAME', '패스파인더랩스'), 'ceo' => (string) $conf('KG_COMPANY_CEO', ''), 'address' => (string) $conf('KG_COMPANY_ADDRESS', ''),
     'phone' => (string) $conf('KG_COMPANY_PHONE', ''), 'email' => (string) $conf('KG_COMPANY_EMAIL', ''), 'bizNo' => (string) $conf('KG_COMPANY_BIZNO', ''),
     'mailOrderNo' => (string) $conf('KG_COMPANY_MAILORDER', ''), 'terms' => (string) $conf('KG_TERMS_URL', ''), 'privacy' => (string) $conf('KG_PRIVACY_URL', ''), 'bank' => (string) $conf('KG_AD_BANK', '')];
-foreach (['KG_NAVER_ID','KG_NAVER_SECRET','KG_DATA_GO_KEY'] as $key) $app->liveFeed->keys[$key] = (string)$conf($key,'');
+foreach (['KG_NAVER_ID','KG_NAVER_SECRET','KG_DATA_GO_KEY','KG_CURRENTS_KEY'] as $key) $app->liveFeed->keys[$key] = (string)$conf($key,'');
 if ((string) $conf('KG_LOTTO_URL', '') !== '') $app->lotto->url = (string) $conf('KG_LOTTO_URL', ''); // 동행복권 공개 조회 주소가 바뀌면
 $app->admin->ips = array_values(array_filter(array_map('trim', explode(',', (string) $conf('KG_ADMIN_IPS', '')))));
 $app->admin->secureCookie = $env !== 'dev';
 $app->stores->uploadDir = $conf('KG_UPLOAD_DIR', dirname(__DIR__) . '/reward/uploads'); // 기본: /www/reward/uploads (화면에서 ./uploads/로 보임)
+$app->mall->adminsFile = (string) $conf('KG_TALK_ADMINS', ''); // 톡 앱의 관리자 목록 (같은 PC일 때만)
 $app->auctionMeta->uploadDir = $app->stores->uploadDir;
+$app->videos->dir = (string) $conf('KG_VIDEO_DIR', dirname($app->stores->uploadDir, 2) . '/video_clips'); // 기본: /www/video_clips
+$app->videos->needFile = $env === 'production';
 } catch (Throwable $e) {
     error_log('[kg-api] 시작 실패: ' . get_class($e) . ': ' . $e->getMessage());
     $boot('BOOT_FAILED');
@@ -116,4 +131,5 @@ if ($env === 'dev' && $conf('KG_AUTH', 'guest') === 'dev' && preg_match('/^\d{13
 $res = $app->handle($req);
 http_response_code($res[0]);
 foreach ($res[2] ?? [] as $k => $v) header("$k: $v");
+if ($res[0] === 304) exit;
 echo json_encode($res[1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head><!-- 고양이 구슬 대포 · 원작 https://github.com/webcodingcat/cat-a-pult-3 (10eb874) · MIT · Copyright (c) 2026 webcodingcat · 까까바톡에 맞게 묶음. 라이선스 전문: open-games/ogcatapult.txt --><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob: data:; base-uri 'none'; form-action 'none'"><script>window.__KKB={"assets":{},"look":false,"ko":{"Cat-a-pult":"고양이 대포","Score":"점수","Best":"최고","Next row":"다음 줄","Ready":"준비","Playing":"하는 중","Play":"시작","Help":"도움말","Paused":"멈춤","Resume":"계속하기","Controls":"하는 법","Close":"닫기","Game over":"끝났어요","New best!":"새 기록!","Play again":"다시 하기","Aim and shoot bubbles from the cannon.":"대포로 구슬을 겨눠 쏴요.","Bubbles bounce off the side walls.":"구슬은 벽에 튕겨요.","Three or more of a colour pop.":"같은 색 셋이 모이면 터져요.","Bubbles cut off from the top fall for a bonus.":"매달린 구슬이 떨어지면 점수를 더 받아요.","A new row arrives on a shrinking timer.":"새 줄이 점점 빨리 내려와요.","The round ends when bubbles reach the dashed line. Your best is kept on this device.":"점선에 닿으면 끝나요."},"koRe":[["^.*(Move to aim|Turn the cannon|Pause or resume|Play again after).*$",""],["^.*Drag to aim.*$","밀어서 겨누고, 손을 떼면 쏴요"]]};/* 공개 게임 한 판을 앱과 떨어진 칸(sandbox iframe)에서 돌리기 위한 보조 코드. 게임 코드보다 먼저 실행된다.
+   하는 일: 파일을 묶음 안에서 찾기, 기록 저장 대신하기, 화면 단추를 키보드로 바꾸기, 바깥 연결·새 창 막기, 글 우리말로 바꾸기 */
+(() => {
+  'use strict';
+  const C = window.__KKB, A = C.assets || {}, W = window, D = document;
+  const up = (m) => { try { W.parent.postMessage({ kkb: 1, ...m }, '*'); } catch { /* 부모가 없으면 혼자 돈다 */ } };
+  const def = (o, k, d) => { try { Object.defineProperty(o, k, { configurable: true, ...d }); } catch { /* 못 바꾸는 값은 둔다 */ } };
+
+  // ── 저장: 부모가 이름(window.name)으로 지난 기록을 넘겨 주고, 바뀌면 부모에게 보낸다
+  let first = {}; try { const s = JSON.parse(W.name || '{}'); if (s && typeof s.save === 'object' && s.save) first = s.save; } catch { /* 새로 시작 */ }
+  const store = (init, sync) => {
+    const m = new Map(Object.entries(init).map(([k, v]) => [k, String(v)])); let t = 0;
+    const ch = () => { if (sync && !t) t = setTimeout(() => { t = 0; up({ t: 'save', data: Object.fromEntries(m) }); }, 400); };
+    const api = { getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => { m.set(String(k), String(v)); ch(); }, removeItem: (k) => { m.delete(String(k)); ch(); }, clear: () => { m.clear(); ch(); }, key: (i) => [...m.keys()][i] ?? null };
+    return new Proxy(api, {
+      get: (o, k) => (k === 'length' ? m.size : k in o ? o[k] : typeof k === 'string' && m.has(k) ? m.get(k) : undefined),
+      set: (o, k, v) => { o.setItem(k, v); return true; }, deleteProperty: (o, k) => { o.removeItem(k); return true; },
+      has: (o, k) => k in o || m.has(k), ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (o, k) => (m.has(k) ? { value: m.get(k), enumerable: true, configurable: true, writable: true } : undefined),
+    });
+  };
+  const ls = store({ ...(C.save || {}), ...first }, true), ss = store({}, false);
+  def(W, 'localStorage', { get: () => ls }); def(W, 'sessionStorage', { get: () => ss });
+  def(D, 'cookie', { get: () => '', set: () => {} });
+  def(navigator, 'serviceWorker', { value: { register: () => new Promise(() => {}), ready: new Promise(() => {}), addEventListener() {}, getRegistrations: async () => [], controller: null } });
+  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) def(W, k, { value: undefined });
+  def(navigator, 'sendBeacon', { value: () => true }); def(navigator, 'share', { value: undefined });
+  def(navigator, 'clipboard', { value: { writeText: async () => {}, readText: async () => '' } });
+  W.open = () => null; W.alert = (s) => up({ t: 'say', text: String(s).slice(0, 200) }); W.confirm = () => true; W.prompt = (_, d) => d ?? '';
+  for (const k of ['pushState', 'replaceState']) { const f = history[k]; history[k] = function (...a) { try { f.apply(this, a); } catch { /* 떨어진 칸에서는 주소를 못 바꾼다 */ } }; }
+  Element.prototype.requestFullscreen = async () => {}; Element.prototype.webkitRequestFullscreen = undefined;
+  if (screen.orientation) def(screen.orientation, 'lock', { value: async () => {} });
+  def(navigator, 'language', { value: C.lang || 'ko-KR' }); def(navigator, 'languages', { value: [C.lang || 'ko-KR', 'en'] });
+  def(W, 'devicePixelRatio', { value: Math.min(W.devicePixelRatio || 1, C.dpr || 1.5) });
+  addEventListener('click', (e) => { const a = e.target instanceof Element && e.target.closest('a[href]'); if (a && !(a.getAttribute('href') || '').startsWith('#')) e.preventDefault(); }, true);
+  addEventListener('submit', (e) => e.preventDefault(), true);
+  addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ── 파일: 상대 주소를 묶음 안의 자료로 바꾼다
+  const base = new URL('.', D.baseURI).href, byName = {};
+  for (const k of Object.keys(A)) { const n = k.split('/').pop(); byName[n] = n in byName ? null : k; }
+  const find = (u) => {
+    if (u == null) return null; u = String(u); if (/^(data|blob|about|javascript):/.test(u)) return null;
+    let h; try { h = new URL(u, D.baseURI); } catch { return null; }
+    h.search = ''; h.hash = ''; let p = h.href.startsWith(base) ? h.href.slice(base.length) : h.pathname.replace(/^\//, '');
+    try { p = decodeURIComponent(p); } catch { /* 그대로 */ }
+    if (p in A) return p; const n = byName[p.split('/').pop()]; return n || null;
+  };
+  const map = (u) => { const k = find(u); return k ? A[k] : u; };
+  const bytes = (d) => { const i = d.indexOf(','), b = atob(d.slice(i + 1)), a = new Uint8Array(b.length); for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j); return new Blob([a], { type: d.slice(5, d.indexOf(';')) }); };
+  const blobs = {}, blobUrl = (k) => (blobs[k] ||= URL.createObjectURL(bytes(A[k])));
+  const of = W.fetch;
+  W.fetch = async (r, o) => { const u = r instanceof Request ? r.url : r, k = find(u); if (k) { const b = bytes(A[k]); return new Response(b, { status: 200, headers: { 'Content-Type': b.type, 'Content-Length': String(b.size) } }); } if (/^(data|blob):/.test(String(u))) return of(r, o); throw new TypeError('offline'); };
+  const xo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...a) { const k = find(u); return xo.call(this, m, k ? blobUrl(k) : u, ...(a.length ? a : [true])); };
+  const src = (P, f) => { const d = Object.getOwnPropertyDescriptor(P, 'src'); def(P, 'src', { get: d.get, set(v) { d.set.call(this, f(v)); } }); };
+  src(HTMLImageElement.prototype, map); src(HTMLMediaElement.prototype, (u) => { const k = find(u); return k ? blobUrl(k) : u; }); src(HTMLSourceElement.prototype, map);
+  const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { return sa.call(this, k, /^src$/i.test(k) && /^(IMG|AUDIO|VIDEO|SOURCE)$/.test(this.tagName) ? map(v) : v); };
+  addEventListener('error', (e) => { const t = e.target; if (t instanceof HTMLImageElement && !t.dataset.kkb) { const k = find(t.getAttribute('src')); if (k) { t.dataset.kkb = '1'; t.src = A[k]; } } }, true);
+  if (W.FontFace) { const F = W.FontFace; W.FontFace = class extends F { constructor(n, s, d) { super(n, typeof s === 'string' ? s.replace(/url\((['"]?)(.*?)\1\)/g, (_, q, u) => `url(${map(u)})`) : s, d); } }; }
+
+  if (W.Worker) { const K = W.Worker; W.Worker = class extends K { constructor(u, o) { const k = find(u); super(k ? blobUrl(k) : u, o); } }; }
+
+  // ── 소리: 화면을 벗어나면 멈추고, 앱의 소리 단추를 따른다
+  const acs = new Set(), media = new Set(); let mute = false;
+  for (const n of ['AudioContext', 'webkitAudioContext']) { const O = W[n]; if (O) W[n] = class extends O { constructor(...a) { super(...a); acs.add(this); } resume() { return mute || D.hidden ? Promise.resolve() : super.resume(); } }; }
+  const mp = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { media.add(this); this.muted = mute; const p = mp.call(this); p?.catch?.(() => {}); return p; };
+  const sound = () => { const off = mute || D.hidden; acs.forEach((c) => { if (c.state !== 'closed') void (off ? c.suspend() : c.resume()).catch?.(() => {}); }); media.forEach((m) => { m.muted = off; }); };
+  D.addEventListener('visibilitychange', sound);
+  addEventListener('pointerup', () => { if (!mute) acs.forEach((c) => { if (c.state === 'suspended') void c.resume().catch(() => {}); }); }, true);
+
+  // ── 글: 정해 둔 말만 우리말로
+  const T = C.ko || {}, keys = Object.keys(T), low = Object.fromEntries(keys.map((k) => [k.toLowerCase(), T[k]]));
+  const re = (C.koRe || []).map(([a, b]) => [new RegExp(a, 'g'), b]);
+  const tr = (s) => { const k = s.trim(); if (!k) return s; const t = Object.hasOwn(T, k) ? T[k] : Object.hasOwn(low, k.toLowerCase()) ? low[k.toLowerCase()] : null; if (t !== null) return s.replace(k, () => t); let r = s; for (const [a, b] of re) r = r.replace(a, b); return r; };
+  if (keys.length || re.length) {
+    for (const n of ['fillText', 'strokeText', 'measureText']) { const P = CanvasRenderingContext2D.prototype, f = P[n]; P[n] = function (s, ...a) { return f.call(this, tr(String(s)), ...a); }; }
+    const node = (n) => { if (n.nodeType === 3) { if (/^(SCRIPT|STYLE)$/.test(n.parentNode?.nodeName || '')) return; const v = tr(n.data); if (v !== n.data) n.data = v; } else if (n.nodeType === 1) { for (const a of ['placeholder', 'title', 'aria-label']) { const v = n.getAttribute(a); if (v) { const w = tr(v); if (w !== v) sa.call(n, a, w); } } n.childNodes.forEach(node); } };
+    new MutationObserver((l) => l.forEach((m) => (m.type === 'characterData' ? node(m.target) : m.addedNodes.forEach(node)))).observe(D, { childList: true, subtree: true, characterData: true });
+  }
+
+  // ── 단추: 손가락으로 누르면 게임이 아는 키보드 신호를 보낸다
+  const KC = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Space: 32, Enter: 13, Escape: 27, ShiftLeft: 16, ControlLeft: 17, Tab: 9, Backspace: 8 };
+  const KEY = { Space: ' ', ShiftLeft: 'Shift', ControlLeft: 'Control' };
+  const send = (type, code) => {
+    const key = KEY[code] || (/^Key/.test(code) ? code.slice(3).toLowerCase() : /^Digit/.test(code) ? code.slice(5) : code);
+    const kc = KC[code] || (/^Key/.test(code) ? code.charCodeAt(3) : /^Digit/.test(code) ? code.charCodeAt(5) : 0);
+    const e = new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, shiftKey: code === 'ShiftLeft' && type === 'keydown' }); def(e, 'keyCode', { value: kc }); def(e, 'which', { value: kc });
+    (D.activeElement && D.activeElement !== D.body ? D.activeElement : C.target ? D.querySelector(C.target) || D.body : D.body || D).dispatchEvent(e);
+  };
+  const held = new Map();
+  const press = (c) => { const n = held.get(c) || 0; held.set(c, n + 1); if (!n) send('keydown', c); };
+  const lift = (c) => { const n = held.get(c) || 0; if (n <= 1) { held.delete(c); if (n) send('keyup', c); } else held.set(c, n - 1); };
+  const lock = { el: null };
+  { // 떨어진 칸에서는 마우스 잠금이 막혀 있어 늘 흉내 낸다
+    def(D, 'pointerLockElement', { get: () => lock.el });
+    Element.prototype.requestPointerLock = function () { lock.el = this; queueMicrotask(() => D.dispatchEvent(new Event('pointerlockchange'))); return Promise.resolve(); };
+    D.exitPointerLock = () => { lock.el = null; queueMicrotask(() => D.dispatchEvent(new Event('pointerlockchange'))); };
+  }
+  let padHost = null;
+  const mouse = (type, x, y, dx, dy, b = 0) => { const el = lock.el || D.elementsFromPoint(x, y).find((n) => n !== padHost) || D.body, o = { clientX: x, clientY: y, movementX: dx, movementY: dy, button: b, buttons: type.endsWith('up') ? 0 : b === 2 ? 2 : 1, bubbles: true, cancelable: true }; el.dispatchEvent(new MouseEvent(type, o)); };
+  const P = C.pad;
+  if (P && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) addEventListener('DOMContentLoaded', () => {
+    const host = D.createElement('div'), root = host.attachShadow({ mode: 'closed' }); padHost = host;
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;touch-action:none';
+    const st = D.createElement('style'); st.textContent = '*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}div,button{pointer-events:auto;touch-action:none}.s{position:absolute;left:14px;bottom:18px;width:128px;height:128px;border-radius:50%;background:#0d0d0f55;border:2px solid #ffffff55}.k{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:#d8f34ecc;pointer-events:none}.b{position:absolute;right:12px;bottom:18px;display:grid;gap:10px;grid-template-columns:repeat(2,64px);direction:rtl;pointer-events:none}button{width:64px;height:64px;border-radius:50%;border:2px solid #ffffff66;background:#0d0d0f77;color:#fff;font:700 14px/1.15 Pretendard,system-ui,sans-serif;padding:2px;direction:ltr}button.on{background:#d8f34e;color:#0d0d0f}.l{position:absolute;right:0;top:0;width:58%;height:100%;z-index:-1}.d{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:12px}'; root.append(st);
+    const mk = (c, t = 'div') => { const e = D.createElement(t); e.className = c; root.append(e); return e; };
+    const hold = (el, down, end) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch { /* 시험용 신호 */ } down(e); }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, (e) => { e.stopPropagation(); end(e); }); for (const n of ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'pointermove']) el.addEventListener(n, (e) => e.stopPropagation()); el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); };
+    if (P.look) { const l = mk('l'); let q = null, t0 = 0, mv = 0; hold(l, (e) => { q = [e.clientX, e.clientY]; t0 = e.timeStamp; mv = 0; if (!lock.el) { mouse('mousedown', ...q, 0, 0); mouse('mouseup', ...q, 0, 0); mouse('click', ...q, 0, 0); } }, (e) => { if (mv < 8 && e.timeStamp - t0 < 260 && lock.el && P.tapFire) { mouse('mousedown', e.clientX, e.clientY, 0, 0); setTimeout(() => mouse('mouseup', e.clientX, e.clientY, 0, 0), 60); } q = null; }); l.addEventListener('pointermove', (e) => { if (!q) return; const s = P.look === true ? 1.6 : P.look, dx = (e.clientX - q[0]) * s, dy = (e.clientY - q[1]) * s; mv += Math.abs(dx) + Math.abs(dy); q = [e.clientX, e.clientY]; mouse('mousemove', ...q, dx, dy); }); }
+    if (P.stick) {
+      const K = P.stick === 'wasd' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD'] : P.stick === 'arrows' ? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] : P.stick;
+      const s = mk('s'), k = D.createElement('div'); k.className = 'k'; s.append(k); let on = [], act = false;
+      const set = (n) => { on.filter((x) => !n.includes(x)).forEach(lift); n.filter((x) => !on.includes(x)).forEach(press); on = n; };
+      const mv = (e) => { if (!act) return; const r = s.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y) || 1, m = Math.min(1, 44 / d); k.style.transform = `translate(${x * m}px,${y * m}px)`; const n = []; if (d > 14) { if (y < -d * 0.38) n.push(K[0]); if (y > d * 0.38) n.push(K[1]); if (x < -d * 0.38) n.push(K[2]); if (x > d * 0.38) n.push(K[3]); } set(n.filter(Boolean)); };
+      hold(s, (e) => { act = true; mv(e); }, () => { act = false; k.style.transform = ''; set([]); }); s.addEventListener('pointermove', mv);
+    }
+    const btns = (list, box) => (list || []).forEach(([t, c]) => { const b = D.createElement('button'); b.type = 'button'; b.textContent = t; box.append(b); const m = c === 'Mouse0' ? 0 : c === 'Mouse2' ? 2 : -1, x = () => [innerWidth / 2, innerHeight / 2]; hold(b, () => { b.classList.add('on'); if (m < 0) press(c); else mouse('mousedown', ...x(), 0, 0, m); }, () => { b.classList.remove('on'); if (m < 0) lift(c); else mouse('mouseup', ...x(), 0, 0, m); }); });
+    if (P.left) btns(P.left, mk('d')); if (P.btns) btns(P.btns, mk('b'));
+    D.documentElement.append(host);
+    if (P.hide) { const f = () => { const v = [...D.querySelectorAll(P.hide)].some((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true })); host.style.display = v ? 'none' : ''; if (v) [...held.keys()].forEach((c) => { held.delete(c); send('keyup', c); }); }; f(); setInterval(f, 250); } // 제목·끝 화면에서는 단추를 감춘다
+  });
+
+  addEventListener('message', (e) => { if (e.source !== W.parent || !e.data || e.data.kkb !== 1) return; if (e.data.t === 'mute') { mute = !!e.data.on; sound(); } });
+  addEventListener('load', () => { up({ t: 'ready' }); W.focus(); });
+  for (const n of ['log', 'debug', 'info']) if (!C.debug) console[n] = () => {};
+  D.currentScript?.remove();
+})();
+</script><style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;word-break:keep-all}button{word-break:keep-all}</style>
+    
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Cat-a-pult</title>
+    <style>html,body{-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#0b0b1a;height:100%;margin:0;overflow:hidden}main{height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box;color:#f2f2ff;justify-content:center;align-items:center;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex}#column{flex-direction:column;display:flex}#hud{font-variant-numeric:tabular-nums;flex:1;justify-content:space-between;align-items:center;gap:8px;min-height:0;padding:0 4px;display:flex}.hud-item{flex-direction:column;display:flex}.hud-label{color:#a0a0c8;font-size:13px}.icon-button{flex:none;width:44px;padding:0}#row-timer.danger{color:#ff1f8e}#stage{position:relative}canvas{touch-action:none;display:block}#next{aspect-ratio:1;pointer-events:none;background-image:radial-gradient(circle at 35% 30%,#ffffff8c,#fff0 55%);border-radius:50%;width:4.7619%;position:absolute;top:92.1875%;left:69.0476%;box-shadow:0 0 10px 2px,inset 0 0 0 1px #ffffff26}.overlay{text-align:center;background:#0b0b1ad9;flex-direction:column;justify-content:center;align-items:center;gap:12px;display:flex;position:absolute;inset:0}.overlay[hidden]{display:none}.overlay h1{margin:0;font-size:32px}.overlay ul{margin:0;padding:0 16px;font-size:14px;list-style:none}.overlay h2{margin:0;font-size:16px}.overlay p{margin:0}#new-best{color:#ff1f8e}button{color:#f2f2ff;min-height:44px;font:inherit;cursor:pointer;background:0 0;border:1px solid #00d9ff;border-radius:22px;padding:0 24px;box-shadow:0 0 8px #00d9ff80}button:hover,button:focus-visible{background:#00d9ff26}button:focus-visible{outline-offset:2px;outline:2px solid #00d9ff}</style>
+    <script type="module">var e=10,t=10.5,n={COLS:e,DEATH_ROW:13,START_ROWS:5,FIELD_WIDTH:t,FIELD_HEIGHT:16,ROW_HEIGHT:Math.sqrt(3)/2,WALL_LEFT:.5,WALL_RIGHT:10,CANNON_X:t/2,CANNON_Y:15,AIM_MIN:10*Math.PI/180,AIM_MAX:170*Math.PI/180,TURN_RATE:Math.PI/2,SHOT_SPEED:18,STEP:1/120,ROW_INTERVAL_START:20,ROW_INTERVAL_STEP:.5,ROW_INTERVAL_MIN:8,POINTS_POP:10,POINTS_EXTRA:10,POINTS_FALL:20};function r(e){let t=e+0x6d2b79f5>>>0,n=t;return n=Math.imul(n^n>>>15,n|1),n^=n+Math.imul(n^n>>>7,n|61),{value:((n^n>>>14)>>>0)/4294967296,rng:t}}function i(e){let t=r(e);return{color:Math.floor(t.value*5),rng:t.rng}}function a(e){let t=new Set;for(let n of e.rows)for(let e of n)e&&t.add(e.color);return[...t].sort((e,t)=>e-t)}function o(e){let t=i(e.rng),n=a(e);return{bubble:{color:n.length>0?n[t.color%n.length]:t.color,kind:`plain`},rng:t.rng}}function s(e){let t=a(e);if(t.length===0)return e;let n=e.current,r=e.next,i=e.rng;if(!t.includes(n.color)){let t=o({...e,rng:i});n=t.bubble,i=t.rng}if(!t.includes(r.color)){let t=o({...e,rng:i});r=t.bubble,i=t.rng}return n===e.current&&r===e.next?e:{...e,current:n,next:r,rng:i}}function c(e,t){return(t+e.parity)%2}function l(e,t,r){return{x:r+.5+c(e,t)*.5,y:.5+t*n.ROW_HEIGHT}}function u(e,t,r){let i=c(e,t)===1?0:-1;return[{row:t,col:r-1},{row:t,col:r+1},{row:t-1,col:r+i},{row:t-1,col:r+i+1},{row:t+1,col:r+i},{row:t+1,col:r+i+1}].filter(e=>e.row>=0&&e.col>=0&&e.col<n.COLS)}function d(e){return n.POINTS_POP*e+n.POINTS_EXTRA*Math.max(0,e-3)}function f(e){return n.POINTS_FALL*e}function p(e,t){return e.rows[t.row]?.[t.col]??null}function m(e,t,n){let r=new Set,i=[],a=[...t];for(let t=a.pop();t;t=a.pop()){let o=`${t.row},${t.col}`,s=p(e,t);!r.has(o)&&s&&n(s)&&(r.add(o),i.push(t),a.push(...u(e,t.row,t.col)))}return i}function h(e,t){return t.map(t=>({...t,bubble:p(e,t)}))}function g(e,t){let n=e.rows.map(e=>e.slice());for(let e of t){let t=n[e.row];t&&(t[e.col]=null)}return{...e,rows:n}}function _(e,t,n){let r=p(e,{row:t,col:n});if(!r)return{state:e,events:[]};let i=[],a=e,o=m(e,[{row:t,col:n}],e=>e.color===r.color);if(o.length>=3){let e=d(o.length);i.push({type:`popped`,cells:h(a,o),points:e}),a={...g(a,o),score:a.score+e};let t=(a.rows[0]??[]).flatMap((e,t)=>e?[{row:0,col:t}]:[]),n=new Set(m(a,t,()=>!0).map(e=>`${e.row},${e.col}`)),r=[];if(a.rows.forEach((e,t)=>{e.forEach((e,i)=>{e&&!n.has(`${t},${i}`)&&r.push({row:t,col:i})})}),r.length>0){let e=f(r.length);i.push({type:`fell`,cells:h(a,r),points:e}),a={...g(a,r),score:a.score+e}}}return{state:a,events:i}}function v(e){let t=e.rng,r=[];for(let e=0;e<n.COLS;e++){let e=i(t);t=e.rng,r.push({color:e.color,kind:`plain`})}let a=e.rowsAdded+1,o=Math.max(n.ROW_INTERVAL_MIN,n.ROW_INTERVAL_START-a*n.ROW_INTERVAL_STEP);return{state:{...e,rows:[r,...e.rows],parity:+(e.parity===0),rowsAdded:a,rowInterval:o,rowTimer:o,rng:t},events:[{type:`rowAdded`}]}}function y(e){return e.rows.some((e,t)=>t>=n.DEATH_ROW&&e.some(e=>e!==null))}function b(e,t){let r=e.x+e.vx*t,i=e.vx,a=!1;return r<n.WALL_LEFT?(r=2*n.WALL_LEFT-r,i=-i,a=!0):r>n.WALL_RIGHT&&(r=2*n.WALL_RIGHT-r,i=-i,a=!0),{shot:{...e,x:r,y:e.y+e.vy*t,vx:i},bounced:a}}function x(e,t){if(t.y<=.5)return!0;for(let n=0;n<e.rows.length;n++){let r=e.rows[n]??[];for(let i=0;i<r.length;i++){if(!r[i])continue;let a=l(e,n,i);if(Math.hypot(a.x-t.x,a.y-t.y)<1)return!0}}return!1}function S(e,t,r){let i=Math.max(0,Math.round((r-.5)/n.ROW_HEIGHT)),a={row:i,col:0},o=1/0;for(let s=Math.max(0,i-2);s<=i+2;s++)for(let i=0;i<n.COLS;i++){if(e.rows[s]?.[i])continue;let n=l(e,s,i),c=Math.hypot(n.x-t,n.y-r);c<o&&(o=c,a={row:s,col:i})}return a}function C(e){let t=e>>>0,r=[];for(let e=0;e<n.START_ROWS;e++){let e=[];for(let r=0;r<n.COLS;r++){let n=i(t);t=n.rng,e.push({color:n.color,kind:`plain`})}r.push(e)}let a={rows:r,parity:0,phase:`ready`,aim:Math.PI/2,current:{color:0,kind:`plain`},next:{color:0,kind:`plain`},shot:null,score:0,rowTimer:n.ROW_INTERVAL_START,rowInterval:n.ROW_INTERVAL_START,rowsAdded:0,rng:t},s=o(a),c=o({...a,rng:s.rng});return{...a,current:s.bubble,next:c.bubble,rng:c.rng}}function w(e,t){if(t.type===`aim`){let r=Math.min(n.AIM_MAX,Math.max(n.AIM_MIN,t.angle));return{state:{...e,aim:r},events:[]}}return e.phase===`ready`?{state:{...e,phase:`flying`,shot:{x:n.CANNON_X,y:n.CANNON_Y,vx:n.SHOT_SPEED*Math.cos(e.aim),vy:-n.SHOT_SPEED*Math.sin(e.aim),bubble:e.current}},events:[{type:`shot`}]}:{state:e,events:[]}}function T(e,t){let n=e;if(n.rowTimer<=0){let e=v(n);n=e.state,t.push(...e.events)}return n=s(n),y(n)&&(n={...n,phase:`over`,shot:null},t.push({type:`gameOver`,score:n.score})),{state:n,events:t}}function ee(e,t){if(e.phase===`over`)return{state:e,events:[]};let r={...e,rowTimer:e.rowTimer-t};if(r.phase!==`flying`||!r.shot)return T(r,[]);let i=[],a=b(r.shot,t),s=a.shot;if(a.bounced&&i.push({type:`bounce`,x:s.x,y:s.y}),!x(r,s))return{state:{...r,shot:s},events:i};let{row:c,col:l}=S(r,s.x,s.y),u=r.rows.map(e=>e.slice());for(;u.length<=c;)u.push(Array(n.COLS).fill(null));let d=u[c];d&&(d[l]=s.bubble),i.push({type:`landed`,row:c,col:l});let f=_({...r,rows:u},c,l);i.push(...f.events);let p=o(f.state);return T({...f.state,phase:`ready`,shot:null,current:r.next,next:p.bubble,rng:p.rng},i)}function E(e,t){let r=Math.atan2(n.CANNON_Y-t,e-n.CANNON_X);return r<0?e<n.CANNON_X?n.AIM_MAX:n.AIM_MIN:Math.min(n.AIM_MAX,Math.max(n.AIM_MIN,r))}var D=[{keys:`Mouse`,action:`Move to aim, click to shoot`},{keys:`Left / Right arrow`,action:`Turn the cannon`},{keys:`Space`,action:`Shoot`},{keys:`P or Escape`,action:`Pause or resume`},{keys:`H`,action:`Help`},{keys:`Enter`,action:`Play again after game over`},{keys:`Touch`,action:`Drag to aim, lift your finger to shoot`}];function te(e,t,n){let r=e=>{let r=t(e.clientX,e.clientY);n({type:`aim`,angle:E(r.x,r.y)})},i=!1,a=e=>r(e),o=t=>{t.pointerType===`touch`?r(t):i=!1;try{e.setPointerCapture(t.pointerId)}catch{}},s=e=>{e.pointerType===`touch`&&(i=!0,r(e),n({type:`fire`}))},c=e=>{i?i=!1:(r(e),n({type:`fire`}))},l=e=>e.preventDefault(),u=[],d=()=>{let e=u.at(-1);n({type:`turn`,dir:e===`ArrowLeft`?1:e===`ArrowRight`?-1:0})},f=e=>{if(e.repeat)return;let t=e.key;if(t===`ArrowLeft`||t===`ArrowRight`){e.preventDefault(),u.includes(t)||u.push(t),d();return}if(t===` `||t===`Enter`){if(e.target?.closest?.(`button`))return;e.preventDefault(),n({type:t===` `?`fire`:`restart`});return}let r=t.toLowerCase();r===`p`||t===`Escape`?(e.preventDefault(),n({type:`pause`})):r===`h`&&(e.preventDefault(),n({type:`help`}))},p=e=>{let t=u.indexOf(e.key);t<0||(u.splice(t,1),d())},m=()=>{u.length!==0&&(u.length=0,d())};return globalThis.document?.addEventListener(`keydown`,f),globalThis.addEventListener?.(`blur`,m),globalThis.document?.addEventListener(`keyup`,p),e.addEventListener(`pointermove`,a),e.addEventListener(`pointerdown`,o),e.addEventListener(`pointerup`,s),e.addEventListener(`click`,c),e.addEventListener(`contextmenu`,l),()=>{globalThis.document?.removeEventListener(`keydown`,f),globalThis.removeEventListener?.(`blur`,m),globalThis.document?.removeEventListener(`keyup`,p),e.removeEventListener(`pointermove`,a),e.removeEventListener(`pointerdown`,o),e.removeEventListener(`pointerup`,s),e.removeEventListener(`click`,c),e.removeEventListener(`contextmenu`,l)}}var O={background:`#0B0B1A`,danger:`#FF1F8E`,bubbles:[`#FF1F8E`,`#00D9FF`,`#4DFF3A`,`#FFA800`,`#7A3CFF`]},ne=.2,k=.15,A=.2,re=60,j=e=>Math.min(1,Math.max(0,e));function M(e,t,r,i){if(i)return t>=A?null:{scale:1,alpha:1-t/A,dy:0};if(e===`pop`){if(t>=.2)return null;let e=t/ne;return{scale:1+.5*e,alpha:1-e,dy:0}}let a=.5*re*t*t,o=r+a;return o>n.FIELD_HEIGHT+.5?null:{scale:1,alpha:1-j((o-n.DEATH_ROW)/(n.FIELD_HEIGHT-n.DEATH_ROW)),dy:a}}function N(e,t){let r=j(e/(t?A:k));return t?{slide:0,fade:r}:{slide:(1-r)*n.ROW_HEIGHT,fade:1}}function P(e,t){return e>=(t?A:k)}var F=`#F2F2FF`,I=`#00D9FF`,L=.75,R=.5,ie=.76;function z(e,t,n=!0,r=1){e.beginPath(),t(),n&&(e.fillStyle=O.background,e.fill()),e.strokeStyle=I,e.globalAlpha=.15,e.lineWidth=.2*r,e.stroke(),e.globalAlpha=.3,e.lineWidth=.1*r,e.stroke(),e.globalAlpha=1,e.strokeStyle=F,e.lineWidth=.05*r,e.stroke()}function B(e,t,n,r){e.save(),e.translate(t,n),e.scale(R,R),e.rotate(r),e.lineJoin=`round`;let i=1/R;z(e,()=>{for(let t of[-1,1])e.moveTo(t*1.05,-.1),e.lineTo(t*.95,-.85),e.lineTo(t*.5,-.35)},!0,i),z(e,()=>e.ellipse(0,0,1.1,.46,0,0,Math.PI*2),!0,i),e.fillStyle=I;for(let t of[-.45,.45])e.beginPath(),e.ellipse(t,-.04,.1,.14,0,0,Math.PI*2),e.fill();e.strokeStyle=F,e.lineWidth=.03/R,e.beginPath();for(let t of[-1,1])for(let n of[.1,.2])e.moveTo(t*.9,.1),e.lineTo(t*1.45,n+.05);e.stroke(),e.restore()}function V(e,t,r){let{CANNON_X:i,CANNON_Y:a}=n,o=Math.cos(t.aim),s=-Math.sin(t.aim),c=i-o*L,l=a-s*L,u=(t.aim-Math.PI/2)*-.35;e.save(),B(e,i,a+ie,u),e.lineCap=`round`,z(e,()=>{e.moveTo(c,l),e.lineTo(i,a)},!1);let d=-t.aim;z(e,()=>e.arc(i,a,.5,d+Math.PI/2,d+3*Math.PI/2),!1);for(let t of[-.6,.6])z(e,()=>e.ellipse(c-s*t,l+o*t,.12,.1,0,0,Math.PI*2));e.restore(),t.phase===`ready`&&(r(i,a,t.current.color),e.save(),e.strokeStyle=I,e.lineCap=`round`,e.lineWidth=.1,e.setLineDash([0,.3]),e.beginPath(),e.moveTo(i+o*.7,a+s*.7),e.lineTo(i+o*3.7,a+s*3.7),e.stroke(),e.restore())}var H=.2,U=.7;function W(){let e=1,t=[],n=t=>{let n=Math.max(1,Math.ceil(U*2*e)),r=new OffscreenCanvas(n,n),i=r.getContext(`2d`);if(!i)return r.transferToImageBitmap();let a=n/2,o=.5*e;i.fillStyle=t,i.shadowColor=t,i.shadowBlur=H*e,i.beginPath(),i.arc(a,a,o,0,Math.PI*2),i.fill(),i.shadowBlur=0;let s=i.createRadialGradient(a-o*.35,a-o*.4,0,a-o*.35,a-o*.4,o*.8);return s.addColorStop(0,`rgba(255,255,255,0.6)`),s.addColorStop(1,`rgba(255,255,255,0)`),i.fillStyle=s,i.beginPath(),i.arc(a,a,o,0,Math.PI*2),i.fill(),r.transferToImageBitmap()};return{rebuild(r){e=r,t=O.bubbles.map(n)},draw(e,n,r,i,a=1,o=1){let s=t[n];if(!s)return;let c=U*2*a/s.width,l=s.width*c;o!==1&&(e.globalAlpha=o),e.drawImage(s,r-l/2,i-l/2,l,l),o!==1&&(e.globalAlpha=1)}}}function G(e){let t=e.getContext(`2d`);if(!t)throw Error(`2D canvas is not available`);let r=1,i=W(),a=(e,n,r)=>i.draw(t,r.color,e,n),o=new OffscreenCanvas(1,1),s=o.getContext(`2d`),c=new OffscreenCanvas(1,1),u=c.getContext(`2d`),d=new OffscreenCanvas(1,1),f=d.getContext(`2d`),p=null,m=-1,h=(e,t)=>{e.clearRect(0,0,n.FIELD_WIDTH,n.FIELD_HEIGHT),t.rows.forEach((n,r)=>{n.forEach((n,a)=>{if(!n)return;let o=l(t,r,a);i.draw(e,n.color,o.x,o.y)})})},g=e=>{e.save(),e.strokeStyle=`#A0A0C8`;for(let[t,r]of[[.3,.08],[.15,.12],[.05,.5]])e.globalAlpha=r,e.lineWidth=t,e.strokeRect(0,0,n.FIELD_WIDTH,n.FIELD_HEIGHT);e.restore(),e.save(),e.strokeStyle=O.danger,e.lineWidth=.06,e.setLineDash([.3,.2]),e.beginPath();let t=n.DEATH_ROW*n.ROW_HEIGHT;e.moveTo(0,t),e.lineTo(n.FIELD_WIDTH,t),e.stroke(),e.restore()},_=[],v,y=0,b=typeof matchMedia==`function`?matchMedia(`(prefers-reduced-motion: reduce)`):null,x=b?.matches??!1;return b?.addEventListener?.(`change`,e=>{x=e.matches}),{reset(){_=[],v=void 0},resize(t,a,s){e.width=Math.round(t*s),e.height=Math.round(t*s*n.FIELD_HEIGHT/n.FIELD_WIDTH),r=e.width/n.FIELD_WIDTH,i.rebuild(r),o.width=e.width,o.height=e.height,c.width=e.width,c.height=e.height,d.width=e.width,d.height=e.height,p=null},notify(e){for(let t of e)if(t.type===`rowAdded`){y=+(y===0);for(let e of _)e.y+=n.ROW_HEIGHT;v=null}else if(t.type===`popped`||t.type===`fell`){let e=t.type===`popped`?`pop`:`fall`;for(let n of t.cells){let t=l({parity:y},n.row,n.col);_.push({kind:e,x:t.x,y:t.y,color:n.bubble.color,start:null})}}},draw(l,b){y=l.parity;for(let e of _)e.start??=b;v===null&&(v=b);let S=0,C=1;if(v!==void 0){let e=b-v;P(e,x)?v=void 0:{slide:S,fade:C}=N(e,x)}s&&(p!==l.rows||m!==l.parity)&&(s.setTransform(r,0,0,r,0,0),h(s,l),u&&(u.setTransform(r,0,0,r,0,0),g(u)),f&&(f.fillStyle=O.background,f.fillRect(0,0,d.width,d.height),f.drawImage(o,0,0),f.drawImage(c,0,0)),p=l.rows,m=l.parity),t.setTransform(1,0,0,1,0,0),S===0&&C===1&&f?t.drawImage(d,0,0):(t.fillStyle=O.background,t.fillRect(0,0,e.width,e.height),t.drawImage(o,0,-S*r),t.drawImage(c,0,0)),C<1&&(t.globalAlpha=1-C,t.fillStyle=O.background,t.fillRect(0,0,e.width,n.ROW_HEIGHT*r),t.globalAlpha=1),t.setTransform(r,0,0,r,0,-S*r),_=_.filter(e=>{let n=b-(e.start??b),r=M(e.kind,n,e.y,x);return r?(i.draw(t,e.color,e.x,e.y+r.dy,r.scale,r.alpha),!0):!1}),t.setTransform(r,0,0,r,0,0),l.shot&&a(l.shot.x,l.shot.y,l.shot.bubble),V(t,l,(e,n,r)=>i.draw(t,r,e,n))}}}var K=`cat-a-pult:best`;function q(){try{return globalThis.localStorage??void 0}catch{return}}function J(e){if(e===null)return 0;try{let t=JSON.parse(e);if(typeof t!=`object`||!t)return 0;let{v:n,best:r}=t;return n!==1||typeof r!=`number`||!Number.isInteger(r)?0:Math.max(r,0)}catch{return 0}}function ae(e){let t=e??q(),n=0;function r(){let e=0;try{e=J(t?t.getItem(K):null)}catch{e=0}return Math.max(e,n)}return{load:r,save(e){if(!(!Number.isInteger(e)||e<=r())){n=e;try{t?.setItem(K,JSON.stringify({v:1,best:e}))}catch{}}}}}var oe=[`Aim and shoot bubbles from the cannon.`,`Bubbles bounce off the side walls.`,`Three or more of a colour pop.`,`Bubbles cut off from the top fall for a bonus.`,`A new row arrives on a shrinking timer.`,`The round ends when bubbles reach the dashed line. Your best is kept on this device.`];function se(e){let t=document.getElementById(`help-overlay`),n=document.getElementById(`help-rules`),r=document.getElementById(`help-controls`),i=document.getElementById(`help-close`);if(!t||!n||!r||!i)throw Error(`missing help`);for(let e of oe){let t=document.createElement(`li`);t.textContent=e,n.append(t)}for(let e of D){let t=document.createElement(`li`);t.textContent=`${e.keys}: ${e.action}`,r.append(t)}return i.addEventListener(`click`,e),{show(){t.hidden=!1,i.focus()},hide(){t.hidden=!0}}}var ce=[`pink`,`cyan`,`green`,`amber`,`violet`],le=3;function Y(e,t){e.textContent!==t&&(e.textContent=t)}function ue(e){let t=e=>{let t=document.getElementById(e);if(!t)throw Error(`missing #${e}`);return t},n=t(`score`),r=t(`best`),i=t(`row-timer`),a=t(`next`),o=t(`status`),s=t(`start-best`);return Y(r,String(e)),Y(s,String(e)),Y(o,`Ready`),{setStatus(e){Y(o,e)},setBest(e){Y(r,String(e)),Y(s,String(e))},update(e){Y(n,String(e.score));let t=Math.max(0,Math.ceil(e.rowTimer));Y(i,String(t)),i.classList.toggle(`danger`,t<=le);let r=e.next.color;a.setAttribute(`aria-label`,ce[r]),a.style.backgroundColor=O.bubbles[r],a.style.color=O.bubbles[r]}}}function de(e){let t=0,n=0;return e.rows.forEach((e,r)=>{let i=e.filter(e=>e!==null).length;t+=i,i>0&&(n=r+1)}),t===0?`Field: 0 bubbles`:`Field: ${t} bubbles, lowest row ${n}`}var fe=480,X=9/16;function pe(e,t){let n=Math.max(0,Math.min(fe,e,t*X));return{width:n,height:n/X}}function me(e){let t=e=>{let t=document.getElementById(e);if(!t)throw Error(`missing #${e}`);return t},n=t(`overlay`),r=t(`over-score`),i=t(`over-best`),a=t(`new-best`);return t(`play-again`).addEventListener(`click`,e),{show(e,o,s){r.textContent=String(e),i.textContent=String(o),a.hidden=!s,n.hidden=!1,t(`play-again`).focus()},hide(){n.hidden=!0}}}function Z(e){let t=document.getElementById(e);if(!t)throw Error(`missing #${e}`);return{show(){t.hidden=!1,t.querySelector(`button`)?.focus()},hide(){t.hidden=!0}}}var he={view:`start`,back:`start`};function ge(e,t){let{view:n,back:r}=e;switch(t){case`play`:return n===`start`?{view:`round`,back:r}:e;case`pause`:return n===`round`?{view:`paused`,back:r}:n===`paused`?{view:`round`,back:r}:n===`help`?{view:r,back:r}:e;case`resume`:return n===`paused`?{view:`round`,back:r}:e;case`help`:return n===`round`?{view:`help`,back:`paused`}:n===`start`||n===`paused`||n===`over`?{view:`help`,back:n}:e;case`close`:return n===`help`?{view:r,back:r}:e;case`hidden`:return n===`round`?{view:`paused`,back:r}:e;case`gameOver`:return n===`round`?{view:`over`,back:r}:e;case`restart`:return n===`over`?{view:`round`,back:r}:e}}function _e(e){switch(e.view===`help`?e.back:e.view){case`start`:return`Ready`;case`round`:return`Playing`;case`paused`:return`Paused`;case`over`:return`Game over`}}var Q=.25;function ve(){let e=new URLSearchParams(location.search).get(`seed`);return e!==null&&/^-?\d+$/.test(e)?Number(e):Date.now()}function ye(e){let t=G(e),r=C(ve());e.setAttribute(`role`,`img`);let i=ae(),a=i.load(),o=ue(a),s=()=>{let t=de(r);e.getAttribute(`aria-label`)!==t&&e.setAttribute(`aria-label`,t)},c=document.getElementById(`column`),l=document.getElementById(`app`),u=()=>{if(!c||!l)return;let r=getComputedStyle(l),i=pe(l.clientWidth-Number.parseFloat(r.paddingLeft)-Number.parseFloat(r.paddingRight),l.clientHeight-Number.parseFloat(r.paddingTop)-Number.parseFloat(r.paddingBottom));c.style.width=`${i.width}px`,c.style.height=`${i.height}px`;let a=i.width*n.FIELD_HEIGHT/n.FIELD_WIDTH;e.style.width=`${i.width}px`,e.style.height=`${a}px`,t.resize(i.width,a,window.devicePixelRatio||1)};u(),l&&new ResizeObserver(u).observe(l);let d=he,f=0,p=Z(`start-overlay`),m=Z(`pause-overlay`),h=se(()=>v(`close`)),g=me(()=>v(`restart`)),_=null,v=e=>{if(d=ge(d,e),o.setStatus(_e(d)),d.view===_)return;let n=_;_=d.view,n===`over`&&d.view===`round`&&(r=C(r.rng),t.reset?.()),p.hide(),m.hide(),g.hide(),h.hide(),d.view===`help`?h.show():d.view===`start`?p.show():d.view===`paused`?m.show():d.view===`over`?g.show(r.score,a,y):d.view===`round`&&document.activeElement?.blur()},y=!1;v(`close`);let b=e=>{t.notify(e);for(let t of e)t.type===`gameOver`&&(y=t.score>a,i.save(t.score),a=Math.max(a,t.score),o.setBest(a),v(`gameOver`))},x=e=>{if(e.type===`pause`)return v(`pause`);if(e.type===`help`)return v(`help`);if(e.type===`restart`)return v(`restart`);if(e.type===`turn`){f=e.dir;return}if(d.view!==`round`||e.type!==`aim`&&e.type!==`fire`)return;let t=w(r,e);r=t.state,b(t.events),s()};document.getElementById(`play`)?.addEventListener(`click`,()=>v(`play`)),document.getElementById(`resume`)?.addEventListener(`click`,()=>v(`resume`)),document.getElementById(`pause-button`)?.addEventListener(`click`,()=>v(`pause`));for(let e of[`start-help`,`pause-help`,`help-button`])document.getElementById(e)?.addEventListener(`click`,()=>v(`help`));document.addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&v(`hidden`)}),window.addEventListener(`pagehide`,()=>v(`hidden`));let S=null,T=0,E=!1,D=i=>{d.view!==`round`&&(S=null,T=0);let a=S===null?0:Math.min((i-S)/1e3,Q);for(S=i,T+=a;T>=n.STEP&&d.view===`round`;){if(f!==0){let e=r.aim+f*n.TURN_RATE*n.STEP;r=w(r,{type:`aim`,angle:e}).state}let e=ee(r,n.STEP);r=e.state,b(e.events),T-=n.STEP}s(),o.update(r),t.draw(r,i/1e3),E||(E=!0,te(e,(t,r)=>{let i=e.getBoundingClientRect();return{x:(t-i.left)/i.width*n.FIELD_WIDTH,y:(r-i.top)/i.height*n.FIELD_HEIGHT}},x)),requestAnimationFrame(D)};requestAnimationFrame(D)}var $=document.querySelector(`#field`);$&&ye($);
+</script>
+  </head>
+  <body>
+    <main id="app">
+      <div id="column">
+        <div id="hud">
+          <div class="hud-item">
+            <span class="hud-label">Score</span
+            ><span id="score" data-testid="score">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Best</span
+            ><span id="best" data-testid="best">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">Next row</span
+            ><span id="row-timer" data-testid="row-timer">0</span>
+          </div>
+          <span id="status" data-testid="status" role="status" aria-live="polite"
+            >Ready</span
+          >
+          <button
+            id="pause-button"
+            class="icon-button"
+            type="button"
+            aria-label="Pause"
+          >
+            ||
+          </button>
+          <button id="help-button" class="icon-button" type="button" aria-label="Help">
+            ?
+          </button>
+        </div>
+        <div id="stage">
+          <canvas id="field"></canvas>
+          <div id="next" data-testid="next"></div>
+          <div id="start-overlay" class="overlay">
+            <h1>Cat-a-pult</h1>
+            <p>Best <span id="start-best">0</span></p>
+            <button id="play" type="button">Play</button>
+            <button id="start-help" type="button">Help</button>
+          </div>
+          <div id="pause-overlay" class="overlay" hidden>
+            <h1>Paused</h1>
+            <button id="resume" type="button">Resume</button>
+            <button id="pause-help" type="button">Help</button>
+          </div>
+          <div id="help-overlay" class="overlay" hidden>
+            <h1>Help</h1>
+            <ul id="help-rules"></ul>
+            <h2>Controls</h2>
+            <ul id="help-controls"></ul>
+            <button id="help-close" type="button">Close</button>
+          </div>
+          <div id="overlay" class="overlay" hidden>
+            <h1>Game over</h1>
+            <p>Score <span id="over-score">0</span></p>
+            <p>Best <span id="over-best">0</span></p>
+            <p id="new-best" hidden>New best!</p>
+            <button id="play-again" type="button">Play again</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

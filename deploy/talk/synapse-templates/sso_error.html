@@ -1,0 +1,14 @@
+{% extends "_base.html" %}
+{% block title %}로그인하지 못했어요{% endblock %}
+{% block header %}<style>{% include "sso.css" without context %}</style>{% endblock %}
+{% block body %}
+<div class="error_page">
+<header><h1>로그인하지 못했어요</h1></header>
+<main>
+{% if error == "unauthorised" %}<p>이 계정은 까까바톡에 들어올 수 없어요.</p>
+{% elif error == "provider_unavailable" %}<p>간편 로그인 서비스가 잠시 응답하지 않아요. 조금 뒤에 다시 해 주세요.</p>
+{% else %}<p>로그인 시간이 지났거나 취소됐어요. 앱에서 다시 로그인해 주세요.</p><p><small>오류 이름: {{ error }}</small></p>{% endif %}
+<a href="/" class="primary-button">까까바톡으로 돌아가기</a>
+</main>
+</div>
+{% endblock %}

@@ -79,13 +79,28 @@ final class Link
     {
         if ($from === $target) return 0;
         $merged = 0;
+        $this->db->one('SELECT 1 FROM kg_accounts WHERE user_id = ? FOR UPDATE', [$from]);
         $this->ledger->lockWallet($from); $this->ledger->lockWallet($target);
         $bal = (int) ($this->db->one('SELECT balance FROM kg_reward_wallets WHERE user_id = ?', [$from])['balance'] ?? 0);
         if ($bal > 0) {
-            $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from");
-            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from");
+            $n = bin2hex(random_bytes(6)); // 같은 계정을 나중에 또 합쳐도 앞의 기록과 겹쳐 포인트가 사라지지 않게
+            $this->ledger->credit($from, -$bal, $outLabel, "merge:out:$from:$n");
+            $merged = $this->ledger->credit($target, $bal, '다른 기기 포인트 합침', "merge:$from:$n");
+        } else {
+            $this->ledger->credit($target, 0, '다른 기기 합침', "merge:$from"); // 탈퇴할 때 옛 기기 기록까지 찾아 지우는 표시
         }
+        $this->db->run('UPDATE IGNORE kg_hwatu SET user_id = ? WHERE user_id = ?', [$target, $from]); $this->db->run('DELETE FROM kg_hwatu WHERE user_id = ?', [$from]); // 화투 전적: 옮길 계정에 이미 있으면 그쪽을 남긴다
+        $this->db->run('DELETE FROM kg_link_codes WHERE user_id = ? AND used_at IS NULL', [$from]); // 합친 계정을 남은 코드로 다시 연결하지 못하게
         $this->db->run('UPDATE kg_coupon_exchange_orders SET user_id = ? WHERE user_id = ? AND coupon_code IS NOT NULL', [$target, $from]);
+        Goals::merge($this->db, $from, $target);
+        $this->db->run('UPDATE kg_store_orders SET user_id = ? WHERE user_id = ?', [$target, $from]);
+        // 입찰 횟수·일일 보상을 옮겨 합치기로 제한이 초기화되지 않게 한다.
+        $this->db->all('SELECT r.id FROM kg_auction2_rounds r JOIN kg_auction2_bids b ON b.round_id=r.id WHERE b.member_id IN (?,?) ORDER BY r.id FOR UPDATE', [$from, $target]);
+        $this->db->run('UPDATE kg_auction2_bids SET member_id=? WHERE member_id=?', [$target, $from]);
+        $this->db->run('UPDATE kg_auction2_rounds SET winner_member_id=? WHERE winner_member_id=?', [$target, $from]);
+        // 같은 날짜는 대상 계정의 기록을 남긴다. 회차 유일 키 때문에 INSERT 후 삭제 대신 이동한다.
+        $this->db->run('DELETE a FROM kg_auction2_awards a JOIN kg_auction2_awards t ON t.kst_date=a.kst_date AND t.user_id=? WHERE a.user_id=?', [$target, $from]);
+        $this->db->run('UPDATE kg_auction2_awards SET user_id=? WHERE user_id=?', [$target, $from]);
         $this->db->run('UPDATE kg_accounts SET token_version = token_version + 1 WHERE user_id = ?', [$from]); // 옛 기기 쿠키는 무효
         return $merged;
     }

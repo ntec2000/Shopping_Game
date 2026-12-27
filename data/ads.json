@@ -1,6 +1,8 @@
 {
   "notice": "기본 광고·공지입니다. 관리자 페이지에서 바꿀 수 있어요.",
   "ads": [
+    { "id": "top-lotto", "slot": "top", "label": "이번 주", "title": "로또 행운 번호 뽑고 추첨기 돌려 보기", "body": "지난 당첨 통계로 만든 재미 번호예요", "href": "#/lotto", "cta": "번호 뽑기", "tone": "ink" },
+    { "id": "top-owner", "slot": "top", "label": "광고 안내", "title": "우리 가게도 여기에 광고하기", "body": "동네 손님에게 매장 할인을 알려 보세요", "href": "#/ad-info", "cta": "광고 안내", "tone": "mint" },
     { "id": "top-app", "slot": "top", "label": "까까바", "title": "까까바 앱에서 동네 할인 모아 보기", "body": "포인트로 바꾼 할인권은 까까바 앱에서 써요", "href": "#/exchange", "cta": "할인권 보기", "tone": "purple" },
     { "id": "bottom-live", "slot": "bottom", "label": "광고", "title": "15분마다 열리는 실시간 경매", "body": "미리 신청하면 시작할 때 알려 드려요", "href": "#/live", "cta": "경매 보기", "tone": "mint" },
     { "id": "pop-cap", "slot": "popup", "label": "공지", "title": "하루 50,000P까지 모을 수 있어요", "body": "1,000P마다 까까바 1,000원 할인권으로 바꿀 수 있어요 (5만P면 50장). 출석 포인트는 따로예요.", "href": "#/me", "cta": "오늘 모은 포인트" },

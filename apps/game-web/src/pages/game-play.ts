@@ -1,24 +1,31 @@
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
+import { adFeed } from '../ui/ads.ts';
 import { api, ApiFailure, type Auction, type GameConfig, type ItemKind, type RoundView } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
-import { fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy } from '../ui/dom.ts';
+import { acts, fmtClock, fmtWon, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { auctionDetail } from '../ui/auction-detail.ts';
 import { auctionArt, everySecond, exTag, loading, participantsLine, retryView, showError } from './common.ts';
 
-const ITEM_LABEL: Record<ItemKind, [string, string]> = {
+type Boost = ItemKind | 'restart';
+const ITEM_LABEL: Record<Boost, [string, string]> = {
   timeCut: ['시간 단축', '대기 5초'],
-  extend: ['범위 확장', '±0.2% 낙찰'],
+  extend: ['범위 확장', '입찰가 ±0.2% 낙찰'],
   auto: ['자동 요청', '대기마다 자동'],
+  restart: ['다시 시작', '새 회차로'],
   cap: ['할인 상한', '한 번에 최대 5%'],
   shield: ['가격 보호', '아웃 1번 막기'],
 };
+/** 포인트로 쓰는 아이템과 금액. cap·shield는 그대로 할인권 */
+const POINT_COST: Partial<Record<Boost, number>> = { timeCut: 200, extend: 1000, auto: 1000, restart: 1000 };
 
 export function gamePlayPage(auctionId: string): Page {
   const el = h('div', {});
   let auction: Auction | undefined, cfg: GameConfig, round: RoundView | null = null;
   let lastSeq = 0;
   const tickers: (() => void)[] = [];
+  let ad: HTMLElement | null = null, adAt = -1; // 기다리는 동안 보이는 광고. 요청할 때마다 다음 광고로 넘긴다
+  const waitAd = (n: number) => { if (n !== adAt || !ad) { adAt = n; ad = adFeed(n); } return ad; };
 
   async function load() {
     el.replaceChildren(loading(3));
@@ -59,10 +66,10 @@ export function gamePlayPage(auctionId: string): Page {
     const go = h('button', { class: 'btn btn--block', type: 'button' }, '이 가격으로 시작');
     go.addEventListener('click', () => withBusy(go, async () => {
       const raw = input.value.replace(/[^\d]/g, '');
-      if (!raw) { err.textContent = '입찰가를 입력하세요'; input.focus(); return; }
+      if (!raw) { err.textContent = tr('입찰가를 입력하세요'); input.focus(); return; }
       const B = BigInt(raw);
       const min = (P * BigInt(cfg.minBidPermille)) / 1000n;
-      if (B < min || B >= P) { err.textContent = `${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`; input.focus(); return; }
+      if (B < min || B >= P) { err.textContent = tr(`${fmtWon(min)}부터 ${fmtWon(P - 1n)} 사이로 입력하세요`); input.focus(); return; }
       try { round = await api.createRound(a.id, raw); lastSeq = 0; haptic('light', false); play('whoosh'); render(); }
       catch (e) { if (e instanceof ApiFailure) err.textContent = e.message; else showError(e); }
     }));
@@ -71,7 +78,7 @@ export function gamePlayPage(auctionId: string): Page {
         h('label', { for: 'bid' }, '얼마에 사고 싶나요?'),
         input,
         h('div', { class: 'chips', role: 'group', 'aria-label': '시작가 대비 빠른 선택' }, ...presets),
-        h('p', { class: 'hint', id: 'bid-hint' }, `입찰가는 시작가의 ${cfg.minBidPermille / 10}% 이상이에요. 예상 낙찰 확률은 입찰가와 상관없이 아이템 없이 약 2%, 범위 확장 약 10%, 범위 확장·가격 보호·할인 상한을 모두 쓰면 약 30%예요.`),
+        h('p', { class: 'hint', id: 'bid-hint' }, `입찰가는 시작가의 ${cfg.minBidPermille / 10}% 이상이에요. 입찰가 ±0.2% 안이면 맞힌 것으로 보고, 원 미만은 버려요.`),
         err, go));
   }
 
@@ -112,6 +119,7 @@ export function gamePlayPage(auctionId: string): Page {
     return box;
   }
 
+
   function playView(a: Auction, r: RoundView) {
     const last = r.events.at(-1);
     const fresh = r.requestCount > lastSeq;
@@ -131,8 +139,8 @@ export function gamePlayPage(auctionId: string): Page {
       const paint = () => {
         const left = Date.parse(r.nextRequestAt) - Date.now();
         const total = r.cooldownSec * 1000;
-        if (left > 0) { btn.disabled = true; btn.textContent = `다음 요청까지 ${fmtClock(left)}`; fill.style.width = `${(1 - left / total) * 100}%`; }
-        else { btn.disabled = false; btn.textContent = r.items.auto ? '자동으로 깎는 중 · 직접 요청' : '할인 요청'; fill.style.width = '0'; }
+        if (left > 0) { btn.disabled = true; btn.textContent = tr(`다음 요청까지 ${fmtClock(left)}`); fill.style.width = `${(1 - left / total) * 100}%`; }
+        else { btn.disabled = false; btn.textContent = tr(r.items.auto ? '자동으로 깎는 중 · 직접 요청' : '할인 요청'); fill.style.width = '0'; }
         btn.append(fill);
       };
       paint(); tickers.push(paint);
@@ -140,18 +148,27 @@ export function gamePlayPage(auctionId: string): Page {
         try { round = await api.discount(r.id); haptic('light', false); play('bid'); render(); }
         catch (e) { if (e instanceof ApiFailure && e.code === 'COOLDOWN') { toast('조금만 기다려 주세요'); round = await api.getRound(r.id); render(); } else showError(e); }
       }));
-      const items = (Object.keys(ITEM_LABEL) as ItemKind[]).map((k) => {
-        const used = r.items[k];
+      const items = (Object.keys(ITEM_LABEL) as Boost[]).map((k) => {
+        const used = k !== 'restart' && !!r.items[k], pts = POINT_COST[k];
         const state = k === 'shield' && used ? (r.shieldArmed ? '준비됨' : '사용함') : '사용 중';
-        const b = h('button', { class: 'item', type: 'button', 'aria-pressed': String(used), disabled: used },
-          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? state : `${ITEM_LABEL[k][1]} · 할인권 ${cfg.itemCost[k]}장`));
+        const cost = pts !== undefined ? `${pts.toLocaleString('ko-KR')}P` : `할인권 ${cfg.itemCost[k as ItemKind]}장`;
+        // 서버가 같은 포인트 값을 알려 주지 않으면 구 서버라 할인권이 빠질 수 있어 막는다
+        const stale = pts !== undefined && cfg.pointCost?.[k] !== pts;
+        const b = h('button', { class: 'item', type: 'button', 'aria-pressed': String(used), disabled: used || stale },
+          h('b', {}, ITEM_LABEL[k][0]), h('small', {}, used ? state : stale ? '업데이트 중' : `${ITEM_LABEL[k][1]} · ${cost}`));
         b.addEventListener('click', () => withBusy(b, async () => {
-          try { round = await api.boost(r.id, k); haptic('success'); toast(`${ITEM_LABEL[k][0]} 아이템을 썼어요`); render(); void refreshPoints(); }
+          if (stale) return;
+          if (pts !== undefined && !confirm(`${ITEM_LABEL[k][0]}에 ${cost}를 써요. 계속할까요?`)) return;
+          try {
+            round = await api.boost(r.id, k, pts); // restart면 새 회차가 온다
+            if (k === 'restart') lastSeq = 0;
+            haptic('success'); toast(`${ITEM_LABEL[k][0]} 아이템을 썼어요`); render(); void refreshPoints();
+          }
           catch (e) { showError(e); }
         }));
         return b;
       });
-      bottom = h('div', { class: 'cut' }, btn, h('div', { class: 'items', role: 'group', 'aria-label': '아이템 (할인권 사용)' }, ...items));
+      bottom = h('div', { class: 'cut' }, btn, waitAd(r.requestCount), h('div', { class: 'items', role: 'group', 'aria-label': '아이템 (포인트·할인권 사용)' }, ...items));
     } else {
       const won = r.status === 'WON';
       if (fresh) { haptic(won ? 'success' : 'error', false); play(won ? 'win' : 'lose'); }
@@ -159,8 +176,8 @@ export function gamePlayPage(auctionId: string): Page {
         h('span', { class: `badge badge--${won ? 'won' : 'busted'}` }, won ? '낙찰' : '아웃'),
         h('h2', {}, won ? '입찰가를 맞췄어요' : '입찰가 아래로 내려갔어요'),
         h('p', { class: 'num' }, won ? `${fmtWon(r.purchasePrice ?? '0')}에 구매할 수 있어요 (정가의 ${a.purchaseRatePermille / 10}%)` : '다른 입찰가로 다시 도전해 보세요.'),
-        won ? h('button', { class: 'btn btn--block btn--mint', type: 'button', onclick: () => toast('구매 연결은 까까바 앱 연동 후 열립니다') }, '구매하러 가기') : null,
-        h('button', { class: `btn btn--block${won ? ' btn--ghost' : ''}`, type: 'button', style: undefined, onclick: () => { round = null; render(); } }, '다시 도전'));
+        acts(won ? h('button', { class: 'btn btn--block btn--mint', type: 'button', onclick: () => toast('구매 연결은 까까바 앱 연동 후 열립니다') }, '구매하러 가기') : null,
+        h('button', { class: `btn btn--block${won ? ' btn--ghost' : ''}`, type: 'button', style: undefined, onclick: () => { round = null; render(); } }, '다시 도전')));
       (bottom.lastElementChild as HTMLElement | null)?.style.setProperty('margin-top', '8px');
       if (won) void refreshPoints();
     }

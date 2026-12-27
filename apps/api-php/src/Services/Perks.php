@@ -217,10 +217,16 @@ final class Perks
     }
     public function stopCode(string $code): array { $this->db->run("UPDATE kg_bonus_codes SET status = 'OFF' WHERE code = ?", [$code]); return ['ok' => true]; }
 
+    private static function pollOptions(mixed $values): array
+    {
+        $options = array_map(fn ($o) => self::text($o, 30, '보기', false), is_array($values) ? $values : []);
+        return array_values(array_filter($options, fn ($option) => $option !== ''));
+    }
+
     public function createPoll(array $b): array
     {
         $q = self::text($b['question'] ?? null, 80, '질문');
-        $opts = array_values(array_filter(array_map(fn ($o) => self::text($o, 30, '보기', false), is_array($b['options'] ?? null) ? $b['options'] : [])));
+        $opts = self::pollOptions($b['options'] ?? null);
         if (count($opts) < 2 || count($opts) > 5) throw ApiError::badRequest('BAD_OPTIONS', '보기는 2~5개예요');
         $days = is_int($b['days'] ?? null) ? max(1, min(30, $b['days'])) : 7;
         $d = $this->day();

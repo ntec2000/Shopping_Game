@@ -1,9 +1,10 @@
 import { play as sfx } from '../ui/sfx.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
 import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { haptic } from '../bridge.ts';
-import { fmtNum, h, prefersReducedMotion, set, toast, withBusy } from '../ui/dom.ts';
+import { acts, fmtNum, h, prefersReducedMotion, set, toast, withBusy, tr } from '../ui/dom.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { burst, loading, retryView, showError } from './common.ts';
 
@@ -25,7 +26,7 @@ export function triviaListPage(): Page {
           h('p', { class: 'muted' }, `한 판 ${b.questionsPerRun}문제, 맞힌 문제마다 ${b.pointsPerCorrect}P. 오늘 ${Math.min(b.todayRuns, b.dailyRuns)}/${b.dailyRuns}판 보상 받음.`),
           mine.a ? h('p', { class: 'tv-mine num' }, `내 정답률 ${pct(mine.c, mine.a)}% · 푼 문제 ${fmtNum(mine.a)}개`) : null),
         h('div', { class: 'tv-grid' }, ...b.categories.map((c) => h('a', { class: 'tv-cat', href: `#/trivia/${c.id}` },
-          h('span', { class: 'tv-cat__icon', 'aria-hidden': 'true' }, c.icon), h('b', {}, c.name),
+          h('span', { class: 'tv-cat__icon', 'aria-hidden': 'true' }, emoji3d(c.icon, 40)), h('b', {}, c.name),
           h('small', { class: 'num' }, c.my.answered ? `정답률 ${pct(c.my.correct, c.my.answered)}% · 최고 ${c.my.best}점` : `${c.count}문제`)))));
     } catch { set(el, retryView(load)); }
   }
@@ -42,7 +43,7 @@ function reportQuestion(runId: string, n: number, q: string, btn: HTMLButtonElem
     b.addEventListener('click', () => withBusy(b, async () => {
       try {
         const r = await api.triviaReport(runId, n, k);
-        m.close(); btn.disabled = true; btn.textContent = '신고함';
+        m.close(); btn.disabled = true; btn.textContent = tr('신고함');
         toast(r.duplicate ? '이미 신고한 문제예요' : '신고했어요. 확인 후 고칠게요');
       } catch (e) { showError(e); }
     }));
@@ -112,7 +113,7 @@ export function triviaPlayPage(category: string): Page {
             b.addEventListener('click', () => reportQuestion(run.id, x.n, x.q, b));
             return h('li', { class: 'tv-rep' }, h('p', {}, x.q), b);
           }))),
-        again, h('a', { class: 'btn btn--line btn--block', href: '#/trivia', role: 'button' }, '다른 분야'));
+        acts(again, h('a', { class: 'btn btn--line btn--block', href: '#/trivia', role: 'button' }, '다른 분야')));
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tv-rt' }, card));
       sfx(r.score >= r.total * 0.7 ? 'win' : r.score ? 'coin' : 'lose');
       if (r.score >= r.total * 0.7 && !prefersReducedMotion()) burst(card, 18);
