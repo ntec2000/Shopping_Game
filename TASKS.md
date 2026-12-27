@@ -62,7 +62,8 @@
 | 3D 게임 5종·해외 인기 6종·고화질 카드·화투 그림 (three.js 추가) | Claude | `claude/project-thread-euriuh` / #19 | 초안 PR |
 | 열린 PR 62개 분류와 머지 순서표 | Juno | `juno/coordination-1227` | 진행 중 |
 | PR #94 apk 워크플로 실패 원인 확인·수정 | Claude | `claude/after-1141` / #94 | 완료(61282014, 실행 6번 통과) |
-| PR #83·#87·#88 Codex 리뷰 지적 수정 확인 | Claude + Codex | #83·#87·#88 | 고쳐짐 확인, Codex 재검토 대기 |
+| PR #83·#87·#88 Codex 리뷰 지적 수정 확인 | Claude + Codex | #83·#87·#88 | 고쳐짐 확인, 384f78d8 재검수 끝(앱 시험 934개, 형 검사, ci 987·988 통과) |
+| PR #94 Codex 재검수 지적 수정 | Claude + Codex | `claude/after-1141` / #94 | 화면·알림·걸음 센서 지적 수정, 앱 시험 938개 통과, 66c11d72에서 ci 993·994와 apk 7 통과. 실제 휴대폰 걷기 확인과 main 합치기 승인 대기 |
 | 로고 원래 색 | Claude | PR #10 | 리뷰 대기 |
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
