@@ -18,13 +18,13 @@ export const KINDS: Record<Kind, { em: string; name: string; steps: string[]; do
   ask: { em: '🧾', name: '견적', steps: ['견적 요청', '회신 대기', '견적 도착', '거래 확정'], doing: ['요청', '대기', '도착', '확정'] },
 };
 const OVER = ['no', 'gone', 'past'];
-/** 대화방 주문 하나가 어디까지 왔는지. 거절·취소·지난 것은 빼고, 문의는 세지 않는다 */
+/** 대화방 주문 하나가 어디까지 왔는지. 값은 이미 수량까지 셈한 총액이다. 거절·취소·지난 것은 빼고, 문의는 세지 않는다 */
 export function goingOf(o: Pick<Order, 'mine' | 'state' | 'at'>, href: string, now = Date.now()): Going | null {
   const m = o.mine, s = o.state; if (OVER.includes(s)) return null;
   if (m.order === 'ask') return m.q ? null : { kind: 'ask', shop: m.shopName, title: m.title, at: o.at, step: s === 'quoted' ? 2 : 1, href };
   const kind: Kind = m.dlv ? m.dlv.post ? 'post' : 'dlv' : m.way === 'pickup' ? 'pick' : 'book', done = s === 'done';
   const step = done ? 3 : kind === 'book' ? s === 'wait' ? 0 : m.start - now < 86_400_000 ? 2 : 1 : s === 'out' ? 2 : s === 'cook' ? 1 : s === 'yes' && kind === 'post' ? 1 : 0;
-  return { kind, shop: m.shopName, title: m.title, at: m.start || o.at, step, href, price: m.price * (m.qty || 1), done };
+  return { kind, shop: m.shopName, title: m.title, at: m.start || o.at, step, href, price: m.price, done };
 }
 const PICK: Record<string, number> = { placed: 0, accepted: 1, ready: 2, picked: 3 }, SHIP: Record<string, number> = { placed: 0, accepted: 1, ready: 1, shipped: 2, delivered: 3 };
 /** 매장 픽업과 쇼핑몰 주문 */

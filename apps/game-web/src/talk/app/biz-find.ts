@@ -11,6 +11,14 @@ export function findBiz(B: Tree, text: string, max = 12): { code: string; name: 
   }));
   return out.sort((a, b) => a.at - b.at).slice(0, max).map(({ code, name, path }) => ({ code, name, path }));
 }
+const words = (s: string) => s.toLowerCase().split(/[·()]/).map((w) => w.replace(/\s/g, '')).filter(Boolean);
+/** 세부 업종 이름(menu/biz-subs.ts)에 드는 가게인지. 등록한 상세 업종으로 먼저 보고, 다르면 가게가 직접 적은 이름·소개·상품에서 찾는다. 한 글자(찜, 회)는 낱말 끝만 본다 */
+export function inSub(B: Tree, sub: string, s: { name: string; biz?: string; about: string; goods: { name: string }[] }): boolean {
+  const want = words(sub), hit = (list: string[]) => list.some((t) => want.some((w) => t.endsWith(w) || (w.length > 1 && t.includes(w))));
+  const [k = '', m = '', n] = (s.biz ?? '').split('.'), mid = B[k]?.[1][Number(m)];
+  if (s.biz && mid && (hit(words(mid[0])) || (n !== undefined && hit(words(mid[1][Number(n)] ?? ''))))) return true;
+  const own = [s.name, s.about, ...s.goods.map((g) => g.name)]; return hit([...own.flatMap((t) => t.toLowerCase().split(/[\s·,.()/]+/)), ...own.map((t) => t.toLowerCase().replace(/\s/g, ''))].filter(Boolean));
+}
 /** 가게 종류는 화면 모양(메뉴·견적·예약)을 정하므로 업종에서 가장 가까운 것으로 정한다 */
 export function catOf(code: string, B: Tree): Cat {
   const [k = '', m = ''] = code.split('.'), mid = B[k]?.[1][Number(m)]?.[0] ?? '';

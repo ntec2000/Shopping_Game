@@ -19,9 +19,9 @@ export async function seenShops(text = ''): Promise<View[]> {
   const mine = s.joined(c).filter((v) => !v.shop.closed), { list } = await s.findShops(c, text, '');
   return [...mine, ...list.filter((v) => !mine.some((m) => m.id === v.id))];
 }
-export const shopsLink = (b: BizCat, sub = '') => `#/shops?cat=${b.cat}&biz=${b.id}${sub ? `&q=${encodeURIComponent(sub)}` : ''}`;
+export const shopsLink = (b: BizCat, sub = '') => `#/shops?cat=${b.cat}&biz=${b.id}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`;
 
-/** 세부 업종 창. 고르면 그 말로 가게를 찾는다. 전통시장은 시·도, 동물병원은 전국 목록으로 간다 */
+/** 세부 업종 창. 고르면 그 업종의 가게만 모은다. 전통시장은 시·도, 동물병원은 전국 목록으로 간다 */
 export async function openBiz(id: string) {
   const b = bizCat(id); if (!b) return;
   const box = h('div', { class: 'ly-pick' }), all = (href: string, t: string) => h('a', { class: 'is-all', href }, t);
@@ -29,7 +29,7 @@ export async function openBiz(id: string) {
   set(box, h('p', { role: 'status' }, '불러오는 중'));
   const { SUBS } = await import('../menu/biz-subs.ts');
   set(box, all(shopsLink(b), '까까바톡 가게 전체'), id === 'vet' || id === 'market' ? all(`#/places?k=${id}`, id === 'vet' ? '전국 동물병원 찾기' : '전국 전통시장 찾기') : null,
-    ...(SUBS[id] ?? []).map((s) => h('a', { href: id === 'market' ? `#/places?k=market&p=${encodeURIComponent(s)}` : shopsLink(b, s.split('·')[0]) }, raw(s))));
+    ...(SUBS[id] ?? []).map((s) => h('a', { href: id === 'market' ? `#/places?k=market&p=${encodeURIComponent(s)}` : shopsLink(b, s) }, raw(s))));
 }
 /** 공공 자료에 든 곳의 수 */
 const SIZE: Record<string, number> = { market: 1403, vet: 5515 };

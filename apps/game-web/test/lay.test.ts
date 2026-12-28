@@ -12,6 +12,7 @@ const blank: object = new Proxy(function () {}, { get: (_, k) => (k === Symbol.t
 for (const k of ['document', 'window', 'location', 'addEventListener', 'matchMedia', 'HTMLElement', 'Element']) if (!(k in globalThis)) Object.defineProperty(globalThis, k, { configurable: true, writable: true, value: blank }); // 화면은 그리지 않고 셈만 본다
 const { BIZ_CATS, inBiz } = await import('../src/menu/biz-cats.ts'), { WAYS } = await import('../src/pages/perks-talk.ts'), { inTown } = await import('../src/ui/deal-tile.ts');
 const { goingOf, pickupOf } = await import('../src/ui/order-block.ts'), { findSpots, shortSido } = await import('../src/ui/region-sheet.ts');
+const { inSub } = await import('../src/talk/app/biz-find.ts'), { BIZ } = await import('../src/talk/app/biz.ts');
 
 type Mine = Parameters<typeof goingOf>[0];
 const NOW = Date.UTC(2026, 11, 28), order = (mine: object, state: string) => goingOf({ mine: { order: 'book', shopName: '가게', title: '상품', price: 1000, qty: 2, start: NOW + 3 * 86_400_000, ...mine }, state, at: NOW } as unknown as Mine, '#/x', NOW);
@@ -19,7 +20,7 @@ const NOW = Date.UTC(2026, 11, 28), order = (mine: object, state: string) => goi
 test('주문이 어디까지 왔는지: 종류와 단계', () => {
   assert.deepEqual([order({}, 'wait')?.kind, order({}, 'wait')?.step, order({}, 'yes')?.step, order({ start: NOW + 3600_000 }, 'yes')?.step, order({}, 'done')?.step], ['book', 0, 1, 2, 3]);
   assert.deepEqual([order({ dlv: {} }, 'cook')?.kind, order({ dlv: {} }, 'cook')?.step, order({ dlv: {} }, 'out')?.step], ['dlv', 1, 2]);
-  assert.equal(order({ dlv: { post: true } }, 'yes')?.kind, 'post'); assert.equal(order({ way: 'pickup' }, 'yes')?.kind, 'pick'); assert.equal(order({}, 'yes')?.price, 2000);
+  assert.equal(order({ dlv: { post: true } }, 'yes')?.kind, 'post'); assert.equal(order({ way: 'pickup' }, 'yes')?.kind, 'pick'); assert.equal(order({}, 'yes')?.price, 1000); // 저장된 값이 이미 총액
   for (const s of ['no', 'gone', 'past']) assert.equal(order({}, s), null);
   assert.equal(order({ order: 'ask', q: true }, 'wait'), null); assert.equal(order({ order: 'ask' }, 'quoted')?.step, 2);
 });
@@ -46,6 +47,15 @@ test('업종: 이름과 주소가 겹치지 않고, 상세 업종이 있으면 �
   assert.equal(inBiz(cafe!, { cat: 'food', biz: 'K02.01' }), true); assert.equal(inBiz(food!, { cat: 'food', biz: 'K02.01' }), false); assert.equal(inBiz(food!, { cat: 'food' }), true);
 });
 
+test('세부 업종: 등록한 업종 코드로 찾고, 다른 업종은 빠진다', () => {
+  const s = (biz: string, name = '달빛식당', about = '정성껏 차려요', goods: { name: string }[] = []) => ({ biz, name, about, goods });
+  assert.equal(inSub(BIZ, '한식', s('K01.0.0')), true); assert.equal(inSub(BIZ, '한식', s('K01.0')), true); assert.equal(inSub(BIZ, '한식', s('K01.2.0')), false);
+  assert.equal(inSub(BIZ, '한정식', s('K01.0.1')), true); assert.equal(inSub(BIZ, '한정식', s('K01.0.5')), false);
+  assert.equal(inSub(BIZ, '탕', s('K01.0.2')), true); assert.equal(inSub(BIZ, '탕', s('K01.2.1')), false); // 탕수육은 탕이 아니다
+  assert.equal(inSub(BIZ, '치킨', s('', '달빛', '옛날 치킨 전문')), true); assert.equal(inSub(BIZ, '닭꼬치', s('', '달빛', '', [{ name: '숯불 닭꼬치' }])), true); assert.equal(inSub(BIZ, '한식', s('')), false);
+});
+
 test('적립 방법: 주소는 앱 안, 화면이 포인트 값을 적지 않는다', () => {
+  const to = (n: string) => WAYS.flatMap((g) => g[2]).find((w) => w[1] === n)?.[4]; assert.deepEqual([to('상식 퀴즈 한 문제'), to('텃밭 수확')], ['#/trivia', '#/farm']);
   for (const [, , list] of WAYS) for (const w of list) { assert.match(w[4], /^#\//); assert.doesNotMatch(w[1] + w[2], /\d+\s*P\b/); }
 });
