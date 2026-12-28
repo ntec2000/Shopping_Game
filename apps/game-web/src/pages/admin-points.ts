@@ -35,13 +35,25 @@ const ROWS: [Key, string, string][] = [
 ];
 
 const rankKey = (k: string) => { const m = /^rank\.(at|bonus)\.(\d+)$/.exec(k); return m ? `${tr(RANKS[Number(m[2])]?.[0] ?? k)} ${tr(m[1] === 'at' ? '진급 기준' : '축하 포인트')}` : null; };
-/** 계급별 진급 기준과 축하 포인트 표 */
-function rankFields(v: View, owner: boolean) {
-  const keys = v.keys as Record<string, { min: number; max: number }>, vals = v.values as Record<string, number | null>, cells: { k: string; num: HTMLInputElement }[] = [];
-  if (!keys['rank.at.1']) return null;
-  const cell = (k: string) => { const num = h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: keys[k]!.min, max: keys[k]!.max, step: 1, value: String(vals[k] ?? 0), disabled: !owner, 'aria-label': rankKey(k)! }) as HTMLInputElement; cells.push({ k, num }); return h('td', {}, num); };
-  return { cells, row: h('div', { class: 'field' }, h('b', {}, '계급별 진급 기준과 축하 포인트'), h('small', { class: 'muted' }, '활동으로 모은 포인트가 진급 기준에 닿으면 올라가고, 축하 포인트는 계급마다 한 번 줘요. 진급 기준은 아래로 갈수록 커야 해요.'),
-    h('table', { class: 'ap-rank' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '계급'), h('th', { scope: 'col' }, '진급 기준'), h('th', { scope: 'col' }, '축하 포인트'))), h('tbody', {}, ...RANKS.map(([n], i) => i ? h('tr', {}, h('th', { scope: 'row' }, insignia(i, true), h('span', {}, n)), cell(`rank.at.${i}`), cell(`rank.bonus.${i}`)) : null)))) };
+/** 계급별 진급 기준과 축하 포인트 표. '모든 설정' 화면에 둔다 */
+export function rankSheet(owner: boolean): HTMLElement {
+  const box = h('section', { class: 'sheet', hidden: true });
+  const load = () => void api.raw<View>('GET', '/v1/mall/review/points-policy').then((v) => {
+    const keys = v.keys as Record<string, { min: number; max: number }>, vals = v.values as Record<string, number | null>, cells: { k: string; num: HTMLInputElement }[] = [];
+    if (!keys['rank.at.1']) return;
+    const cell = (k: string) => { const num = h('input', { class: 'inp num', type: 'number', inputmode: 'numeric', min: keys[k]!.min, max: keys[k]!.max, step: 1, value: String(vals[k] ?? 0), disabled: !owner, 'aria-label': rankKey(k)! }) as HTMLInputElement; cells.push({ k, num }); return h('td', {}, num); };
+    box.replaceChildren(h('h2', {}, '계급 진급 기준'), h('p', { class: 'muted' }, '활동으로 모은 포인트가 진급 기준에 닿으면 올라가고, 축하 포인트는 계급마다 한 번 줘요. 진급 기준은 아래로 갈수록 커야 해요.'),
+      h('p', { class: 'muted' }, '칸마다 직접 고칠 수 있어요. 진급 축하 포인트는 계급에 세지 않아요.'),
+      h('table', { class: 'ap-rank' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '계급'), h('th', { scope: 'col' }, '진급 기준'), h('th', { scope: 'col' }, '축하 포인트'))), h('tbody', {}, ...RANKS.map(([n], i) => i ? h('tr', {}, h('th', { scope: 'row' }, insignia(i, true), h('span', {}, n)), cell(`rank.at.${i}`), cell(`rank.bonus.${i}`)) : null))),
+      ...(owner ? [h('button', { type: 'button', class: 'btn btn--ghost btn--block', onclick: () => { for (const x of cells) { const [, kind, i] = x.k.split('.'); x.num.value = String(RANKS[Number(i)]![kind === 'at' ? 1 : 2]); } toast(tr('기본값을 채웠어요. 저장을 눌러야 적용돼요.')); } }, '진급 기준과 축하 포인트를 기본값으로 채우기'),
+        actBtn('계급 표 저장', 'btn--block', async () => {
+          const values: Record<string, number> = {};
+          for (const x of cells) { const n = Number(x.num.value); if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', rankKey(x.k)!)); values[x.k] = n; }
+          await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
+        })] : []));
+    box.hidden = false;
+  }, () => {});
+  load(); return box;
 }
 const say = (v: number | null) => v === null ? tr('한도 없음') : v.toLocaleString('ko-KR');
 /** 누가 언제 무엇을 얼마로 바꿨는지. 서버가 남긴 기록이고 지울 수 없다 */
@@ -60,7 +72,6 @@ export function pointsSheet(owner: boolean): HTMLElement {
       none?.addEventListener('change', () => { num.disabled = none.checked; });
       return { k, name, num, none, row: h('div', { class: 'field' }, h('b', {}, name), h('small', { class: 'muted' }, help), h('div', { class: 'inv-two' }, num, none ? h('label', {}, none, ' 한도 없음') : null)) };
     });
-    const ranks = rankFields(v, owner);
     const save = owner ? actBtn('저장', 'btn--block', async () => {
       const values: Record<string, number | null> = {};
       for (const x of inputs) {
@@ -69,10 +80,9 @@ export function pointsSheet(owner: boolean): HTMLElement {
         if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', tr(x.name)));
         values[x.k] = n;
       }
-      for (const x of ranks?.cells ?? []) { const n = Number(x.num.value); if (!x.num.value.trim() || !Number.isInteger(n)) throw new Error(tr('{0}에 숫자를 적어 주세요.').replace('{0}', rankKey(x.k)!)); values[x.k] = n; }
       await api.raw('POST', '/v1/mall/review/points-policy', { values }); toast(tr('저장했어요. 바꾼 기록이 남아요.')); load();
     }) : h('p', { class: 'muted' }, '포인트 설정은 총관리자만 바꿀 수 있어요.');
-    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), ...(ranks ? [ranks.row] : []), save, ...(v.log ? [history(v.log)] : []));
+    box.replaceChildren(h('h2', {}, '포인트 설정'), ...inputs.map((x) => x.row), save, ...(v.log ? [history(v.log)] : []));
   }, () => { box.replaceChildren(h('h2', {}, '포인트 설정'), h('p', { class: 'muted' }, '쇼핑 서버에 아직 포인트 설정이 없어요. 서버를 올린 뒤에 보여요.')); });
   load(); return box;
 }

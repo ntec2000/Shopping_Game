@@ -6,6 +6,7 @@ import { actBtn } from '../talk/session.ts';
 import { fold, foldFind } from '../ui/fold.ts';
 import { sure } from '../ui/sure.ts';
 import { deskInfo } from '../talk/desk.ts';
+import { rankSheet } from './admin-points.ts';
 import { CO, SIGN, type Company, type SignKey, type Want } from '../company.ts';
 
 const note = (t: string) => h('p', { class: 'muted' }, t);
@@ -73,10 +74,10 @@ export function valueSheets(ticket: () => Promise<string>, owner: boolean): HTML
     const groups = v.groups.map((g) => { const list = g.items.map((x) => ({ el: row(x), t: `${g.name} ${x.name}`.toLowerCase() })); return { list, el: fold(h('b', {}, raw(g.name)), raw(tr('{0}개').replace('{0}', num(g.items.length))), list.map((x) => x.el), { id: `as:${g.name}` }) }; });
     const none = h('p', { class: 'muted', hidden: true, role: 'status' }, '맞는 설정이 없어요.'), find = h('input', { class: 'inp', type: 'search', placeholder: '설정 이름으로 찾기', 'aria-label': '설정 찾기', autocomplete: 'off' });
     find.oninput = () => { const q = find.value.trim().toLowerCase(); let any = false; for (const g of groups) { for (const x of g.list) x.el.hidden = !!q && !x.t.includes(q); const hit = g.list.some((x) => !x.el.hidden); any ||= hit; foldFind(g.el, !!q, hit); } none.hidden = any; };
-    set(box, h('section', { class: 'sheet' }, h('h2', {}, '모든 설정'), note(owner ? '바꾼 뒤 저장을 눌러야 적용돼요. 광고 영상, 계급, 하루 전체 한도 같은 값은 공지 · 정책 설정의 포인트 설정에 있어요.' : '설정은 총관리자만 바꿀 수 있어요.'), find, none, h('div', { class: 'as-list' }, ...groups.map((g) => g.el))),
+    set(box, h('section', { class: 'sheet' }, h('h2', {}, '모든 설정'), note(owner ? '바꾼 뒤 저장을 눌러야 적용돼요. 광고 영상, 하루 전체 한도 같은 값은 공지 · 정책 설정의 포인트 설정에 있어요.' : '설정은 총관리자만 바꿀 수 있어요.'), find, none, h('div', { class: 'as-list' }, ...groups.map((g) => g.el))),
       h('section', { class: 'sheet' }, fold(h('b', {}, '바꾼 기록'), null, v.log.length ? v.log.map((x) => h('div', { class: 'as-log' }, h('b', {}, raw(x.by)), h('small', { class: 'muted num' }, raw(new Date(x.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))), ...x.diff.map((d) => h('div', { class: 'num' }, raw(`${d.name}: ${d.from === null ? '-' : num(d.from)} → ${num(d.to)}`))))) : [note('아직 바꾼 기록이 없어요.')], { id: 'as:log' }),
         fold(h('b', {}, '바꿀 수 없는 값'), null, v.locked.map((x) => h('div', { class: 'as-log' }, h('b', {}, raw(x.name)), h('small', { class: 'muted' }, raw(x.why)))), { id: 'as:locked' })), bar);
   };
   void load().catch((e: Error) => set(box, h('section', { class: 'sheet' }, h('h2', {}, '모든 설정'), note('쇼핑 서버에 아직 이 설정이 없어요. 서버를 올린 뒤에 보여요.'), h('p', { class: 'muted' }, e.message))));
-  return box;
+  return h('div', { class: 'as' }, rankSheet(owner), box);
 }
