@@ -620,8 +620,8 @@ html.kd .newsline[data-wait] { display: block !important; height: 36px; visibili
 .kkapp img { flex: none; width: 36px; height: 36px; object-fit: contain; } .kkapp span { flex: 1; min-width: 0; display: grid; gap: 2px; } .kkapp b { font-size: .9375rem; font-weight: 600; } .kkapp small { color: var(--ink-3); font-size: .8125rem; line-height: 1.4; } .kkapp i { color: var(--ink-3); font-style: normal; font-size: 1.0625rem; }
 /* 알림 띠(새 버전, 앱처럼 쓰기)는 머리줄의 뒤로 단추와 뉴스 줄을 가리지 않게 휴대폰에서는 아래 메뉴 위에 둔다 */
 @media (max-width: 1023px) { html.kd .offline.newver { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); } }
-/* 대화방의 글 칸과 화면을 가득 채운 창은 가리지 않는다. 나가면 다시 보인다 */
-html.kd body:has(:is(textarea, .talk-send, .wr, .vu, .av, .sv, .pen)) > .offline.newver { display: none; }
+/* 대화방의 글 칸과 화면을 가득 채운 창, 주문하기·담기·저장·글쓰기 막대는 가리지 않는다. 나가면 다시 보인다 */
+html.kd body:has(:is(textarea, .talk-send, .wr, .vu, .av, .sv, .pen, .sh-cart:not([hidden]), .ml-act, .as-bar, .fm-write)) > .offline.newver { display: none; }
 html.kd .newsline { --kg-news-sub: var(--ink-3); }
 body:has(> .offline.newver:not([hidden])) .toast { translate: 0 -72px; }
 /* 12-25 화면 106개를 훑고 고친 것 */

@@ -22,6 +22,7 @@ import type { BIZ as BizTree } from '../talk/app/biz.ts';
 import { checkQr, dealAct, hiddenGifts, putDeal, unrate } from '../talk/shop-server.ts';
 import { ended, live as onLive, liveDeal, slotNote } from '../talk/shop-live.ts';
 import { stopAsks, take, again, allOrders, catchUp, forInput, joinedIn, numOf, orderBox, orderOf, putOrder, realReviews, sayOrder, whenText, wish, type Order } from '../talk/shop-order.ts';
+import { readyRoom } from '../talk/meet-data.ts';
 import { action, confirmAction, dialog, field, isAdult, link, myAge, ownerOf, photos, record, roomId, str, uploadPhotos } from './club.ts';
 import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
@@ -180,8 +181,7 @@ export function checkCode(c: MatrixClient) {
 /** 주문을 적고 카드를 보낸다. 글을 못 보내면 적은 것도 되돌린다 */
 /** 매장 톡: 가게마다 따로 여는 문의 방(사장님 개인 1:1 방이 아니라). 예약·견적·문의 카드도 여기에 붙는다 */
 export async function shopRoom(c: MatrixClient, v: Pick<View, 'id' | 'name' | 'face' | 'owner'> & { ticket?: string }) {
-  const id = await c.openShopChat(v);
-  for (let i = 0; i < 80; i++) { const r = c.rooms.get(id); if (r && r.members[c.session.userId]?.membership === 'join') return r; await new Promise((ok) => setTimeout(ok, 100)); }
+  const r = await readyRoom(c, await c.openShopChat(v)); if (r) return r;
   throw new KitError('wait', '가게와의 대화방이 준비된 뒤 다시 시도해 주세요.');
 }
 async function place(c: MatrixClient, v: View, b: Book | Ask, text: string, to: 'order' | 'ask') {
