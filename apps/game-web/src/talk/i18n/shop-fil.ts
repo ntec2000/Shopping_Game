@@ -15939,8 +15939,11 @@ export const shopFil: Record<string, string> = {
   "닉네임이 아닌 실제 이름을 적어 주세요. 친구가 바로 알아봐요. 다른 사람의 이름은 쓰지 마세요.": "Ilagay ang tunay mong pangalan, hindi palayaw, para makilala ka. Huwag gumamit ng pangalan ng iba.",
   "적은 닉네임이 다른 회원에게 보여요. 내 정보에 적은 실제 이름은 보이지 않아요.": "Ang palayaw ang makikita ng iba. Hindi ipapakita ang tunay na pangalan sa My info.",
   "휴대폰 알림": "Notification sa telepono",
-  "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Inaabisuhan ka sa bagong mensahe at tawag habang nasa background ang app. Titigil ito kapag tuluyang isinara ang app.",
   "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "I-off ito sa notifications ng KkakkabaTalk sa settings ng telepono.",
   '대화를 골라 주세요': 'Pumili ng chat',
   '왼쪽 목록에서 대화방을 누르면 여기에 열려요.': 'Pindutin ang chat sa listahan sa kaliwa at dito ito magbubukas.',
+  "알림이 꺼져 있어요. 휴대폰 설정의 까까바톡 알림에서 켤 수 있어요.": "Naka-off ang mga notification. Puwede mo itong i-on sa settings ng telepono para sa KKAKKABA Talk.",
+  "브라우저에서 구글로 로그인하면 앱으로 돌아와요.": "Mag-sign in gamit ang Google sa browser at babalik ka sa app.",
+  "지금은 앱을 닫았을 때 알림을 켤 수 없어요. 앱이 켜져 있으면 알려 드려요.": "Hindi ma-on ngayon ang notification kapag sarado ang app. Aabisuhan ka pa rin habang tumatakbo ang app.",
+  "구글 로그인은 이 앱에서 아직 열 수 없어요. 카카오나 네이버, 아이디로 로그인해 주세요.": "Hindi pa mabuksan ang Google sign-in sa app na ito. Mag-sign in gamit ang Kakao, Naver o ID.",
 };

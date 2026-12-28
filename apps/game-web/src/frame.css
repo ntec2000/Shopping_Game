@@ -92,6 +92,7 @@
 .k-card { padding: 2px 16px 0; } .k-card .k-h { margin: 16px 0 6px; font-size: 1.0625rem; }
 .k-gamehero { display: block; margin-bottom: 12px; overflow: hidden; border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
 .k-gamehero__art { display: grid; place-items: center; height: 190px; background: var(--deep); color: #fff; } .k-gamehero .k-game { padding: 14px 16px; }
+@media (min-width: 1024px) { .k-gamehero { display: grid; grid-template-columns: 400px minmax(0, 1fr); align-items: center; } .k-gamehero .k-gamehero__art, .k-gamehero .k-gamehero__art > .og-thumb { height: 225px; } .k-gamehero .k-game { padding: 24px; } } /* PC: 옆으로 길게 늘어난 그림이 뭉개지지 않게 그림과 글을 나란히 */
 .k-game { display: flex; align-items: center; gap: 12px; min-height: 68px; color: var(--ink); text-decoration: none; } .k-game .gx-tile__art { flex: none; width: 48px; height: 48px; border-radius: 12px; }
 .k-game__t { flex: 1; min-width: 0; display: grid; gap: 2px; } .k-game__t small { overflow: hidden; color: var(--ink-3); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .k-play { flex: none; padding: 8px 14px; border-radius: 16px; background: var(--surface-2); font-size: .8125rem; font-weight: 600; }

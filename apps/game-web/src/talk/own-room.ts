@@ -2,6 +2,7 @@
 import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { shrinkKeep } from '../ui/image.ts';
 import { openModal } from '../ui/modal.ts';
+import { askApp, inApp } from '../ui/app-shell.ts';
 import { isLocked, letIn, lockRoom, QUIET, quietNow, readQuiet, readSplit, share, SPLIT, SPLIT_OK, splitPaid } from './own-data.ts';
 import type { MatrixClient, Msg, Room } from './matrix.ts';
 import { openPinSetup, readVault, unlock } from './pin.ts';
@@ -55,5 +56,5 @@ export function openQuiet(c: MatrixClient) {
   const m = openModal(h('div', { class: 'sheet talk-ask' }, h('h2', {}, '방해 금지 시간'), h('label', { class: 'talk-check' }, on, h('span', {}, '정한 시간에는 소리와 알림을 끄기')), h('label', { class: 'field' }, '시작', from), h('label', { class: 'field' }, '끝', to), h('p', { class: 'muted' }, '메시지는 그대로 와요. 전화는 울려요.'),
     actBtn('저장', 'btn--block', async () => { if (!from.value || !to.value) throw new Error('시간을 골라 주세요.'); const v = { on: on.checked, from: min(from.value), to: min(to.value) }; await c.setAccount(QUIET, v); await tellWorker(v); m.close(); toast(quietNow(v) ? '지금부터 알림을 쉬어요.' : '저장했어요.'); })), { label: '방해 금지 시간' });
 }
-const tellWorker = async (v: object) => { try { await (await caches.open('kkb-set')).put('./quiet', new Response(JSON.stringify(v))); } catch { /* 저장소를 쓸 수 없는 환경: 앱이 열려 있을 때만 */ } };
+const tellWorker = async (v: object) => { if (inApp()) void askApp({ do: 'quiet', ...v }); try { await (await caches.open('kkb-set')).put('./quiet', new Response(JSON.stringify(v))); } catch { /* 저장소를 쓸 수 없는 환경: 앱이 열려 있을 때만 */ } };
 

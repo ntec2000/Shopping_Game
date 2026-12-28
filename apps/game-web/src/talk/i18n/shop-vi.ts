@@ -15939,8 +15939,11 @@ export const shopVi: Record<string, string> = {
   "닉네임이 아닌 실제 이름을 적어 주세요. 친구가 바로 알아봐요. 다른 사람의 이름은 쓰지 마세요.": "Hãy nhập tên thật, không phải biệt danh, để bạn bè nhận ra. Không dùng tên người khác.",
   "적은 닉네임이 다른 회원에게 보여요. 내 정보에 적은 실제 이름은 보이지 않아요.": "Người khác thấy biệt danh. Tên thật trong Thông tin của tôi không hiển thị.",
   "휴대폰 알림": "Thông báo điện thoại",
-  "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Báo tin nhắn và cuộc gọi khi ứng dụng chạy nền. Đóng hẳn ứng dụng thì không nhận được.",
   "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "Hãy tắt trong phần thông báo KkakkabaTalk ở cài đặt điện thoại.",
   '대화를 골라 주세요': 'Hãy chọn cuộc trò chuyện',
   '왼쪽 목록에서 대화방을 누르면 여기에 열려요.': 'Nhấn vào cuộc trò chuyện ở danh sách bên trái để mở tại đây.',
+  "알림이 꺼져 있어요. 휴대폰 설정의 까까바톡 알림에서 켤 수 있어요.": "Thông báo đang tắt. Bạn có thể bật trong cài đặt thông báo KKAKKABA Talk của điện thoại.",
+  "브라우저에서 구글로 로그인하면 앱으로 돌아와요.": "Đăng nhập Google trong trình duyệt rồi bạn sẽ quay lại ứng dụng.",
+  "지금은 앱을 닫았을 때 알림을 켤 수 없어요. 앱이 켜져 있으면 알려 드려요.": "Hiện chưa bật được thông báo khi đóng ứng dụng. Khi ứng dụng đang chạy, bạn vẫn nhận được thông báo.",
+  "구글 로그인은 이 앱에서 아직 열 수 없어요. 카카오나 네이버, 아이디로 로그인해 주세요.": "Ứng dụng này chưa mở được đăng nhập Google. Hãy đăng nhập bằng Kakao, Naver hoặc ID.",
 };
