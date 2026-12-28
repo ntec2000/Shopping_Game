@@ -15941,4 +15941,6 @@ export const shopFil: Record<string, string> = {
   "휴대폰 알림": "Notification sa telepono",
   "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Inaabisuhan ka sa bagong mensahe at tawag habang nasa background ang app. Titigil ito kapag tuluyang isinara ang app.",
   "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "I-off ito sa notifications ng KkakkabaTalk sa settings ng telepono.",
+  '대화를 골라 주세요': 'Pumili ng chat',
+  '왼쪽 목록에서 대화방을 누르면 여기에 열려요.': 'Pindutin ang chat sa listahan sa kaliwa at dito ito magbubukas.',
 };

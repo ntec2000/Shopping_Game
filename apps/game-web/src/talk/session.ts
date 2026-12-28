@@ -237,7 +237,7 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
   const off = h('p', { class: 'talk-off', role: 'status' }, '연결이 끊겨 다시 연결하고 있어요');
   let form: HTMLElement | null = null;
   // 같은 요소면 다시 붙이지 않는다: 새 소식이 와도 입력 포커스와 스크롤이 그대로 남게
-  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) { const at = next.map((n) => n.scrollTop); el.replaceChildren(...next); next.forEach((n, i) => { if (at[i]) n.scrollTop = at[i]!; }); } }; // 다시 붙이면 스크롤이 맨 위로 가므로 되돌린다
+  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) { const at = next.map((n) => n.scrollTop), on = document.activeElement as HTMLElement | null; el.replaceChildren(...next); next.forEach((n, i) => { if (at[i]) n.scrollTop = at[i]!; }); if (on && on !== document.activeElement && el.contains(on)) on.focus({ preventScroll: true }); } }; // 다시 붙이면 스크롤이 맨 위로 가고 입력 칸의 초점이 풀리므로 되돌린다
   const render = () => {
     if (!client) { if (!form) set(el, form = loginForm()); return; } // 입력 중인 글자가 지워지지 않게 한 번만
     form = null;

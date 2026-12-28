@@ -15941,4 +15941,6 @@ export const shopVi: Record<string, string> = {
   "휴대폰 알림": "Thông báo điện thoại",
   "앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.": "Báo tin nhắn và cuộc gọi khi ứng dụng chạy nền. Đóng hẳn ứng dụng thì không nhận được.",
   "휴대폰 설정의 까까바톡 알림에서 꺼 주세요.": "Hãy tắt trong phần thông báo KkakkabaTalk ở cài đặt điện thoại.",
+  '대화를 골라 주세요': 'Hãy chọn cuộc trò chuyện',
+  '왼쪽 목록에서 대화방을 누르면 여기에 열려요.': 'Nhấn vào cuộc trò chuyện ở danh sách bên trái để mở tại đây.',
 };

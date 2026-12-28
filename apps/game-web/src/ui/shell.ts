@@ -17,7 +17,8 @@ import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean;
-  /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[] }
+  /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[];
+  /** 주소가 바뀌어도 화면이 스스로 바꿨으면 true (PC의 톡 두 칸) */ swap?: (hash: string) => boolean }
 
 const pointSay = h('span', { class: 'sr-only' }, '내 포인트 내역 보기'); // 읽어 주는 기기에 숫자와 함께 들리게
 export const pointPill = h('a', { class: 'pill num', href: '#/history', hidden: true }); // 포인트를 받아 오기 전에는 빈 알약(-)을 보이지 않는다

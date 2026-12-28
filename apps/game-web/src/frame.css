@@ -99,6 +99,7 @@
 .k-all { width: 100%; min-height: 50px; margin-top: 6px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink-2); font: inherit; font-size: .9375rem; cursor: pointer; }
 
 @media (min-width: 1024px) {
+  .k .tabbar .tab__n { position: static; margin-inline-start: auto; }
   .tabhead { grid-column: 2; max-width: 880px; width: 100%; padding-inline: 0; }
   .k .tabbar { background: none; border: 0; } .k .tabbar a { color: var(--ink-3); } .k .tabbar a[aria-current=page] { color: var(--ink); }
   .k-shop .adswipe, .k-band, .k-wallet, .k-picks { margin-inline: 0; } .k-picks { padding-inline: 0; }
