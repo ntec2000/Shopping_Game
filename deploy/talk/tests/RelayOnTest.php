@@ -33,6 +33,7 @@ foreach ($shapes as $n => $body) {
     array_map('unlink', $b); [$s] = $run("$id\n$key\n"); $check($s === 0 && substr_count((string) file_get_contents("$d/conf.php"), $key) === 1, "$n: 다시 실행해도 한 줄, 물어보는 칸");
     array_map('unlink', $bak()); [$s] = $run('', ['off']); $check($s === 0 && $conf() == $was, "$n: 끄기");
 }
+$set($shapes['손으로 쓴 모양']); file_put_contents("$d/통화키.txt", "$id\n$key\n"); [$s] = $run(); $check($s === 0 && $conf()['turnKeyId'] === $id && !is_file("$d/통화키.txt"), '바로 위 폴더의 통화키.txt');
 $same = fn (string $body) => file_get_contents("$d/conf.php") === $body && file_get_contents("$d/web/LocalHttp.php") === $oldLib;
 $body = $shapes['손으로 쓴 모양'];
 foreach (['틀린 열쇠' => "$id\n" . str_repeat('x', 40) . "\n", '모양이 아님' => "abc\n$key\n", '빈 칸' => "\n\n"] as $n => $in) { $set($body); [$s, $o] = $run($in); $check($s === 1 && $same($body) && $bak() === [], "$n: 바꾸지 않음 $o"); }

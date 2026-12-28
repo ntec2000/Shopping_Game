@@ -4,14 +4,14 @@ declare(strict_types=1);
  * 톡 서버 PC에서 관리자 권한으로 한 번 실행: 통화 중계(Cloudflare TURN)를 켠다. 보통은 call-relay-on.cmd를 두 번 누른다.
  *   C:\xampp\php\php.exe call-relay-on.php        켜기 (다시 실행하면 열쇠를 바꾼다)
  *   C:\xampp\php\php.exe call-relay-on.php off    끄기
- * 열쇠는 옆의 통화키.txt(1줄 Key ID, 2줄 API 토큰)나 물어보는 칸에서 받는다. 화면과 기록에 남기지 않는다.
+ * 열쇠는 옆이나 바로 위 폴더의 통화키.txt(1줄 Key ID, 2줄 API 토큰)나 물어보는 칸에서 받는다. 화면과 기록에 남기지 않는다.
  * 열쇠가 실제로 되는지 먼저 확인하고, 바꾸기 전에 복사해 두고, 켠 뒤 확인에 실패하면 되돌린다. Apache는 다시 켜지 않는다.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 function stop(string $m): never { echo "\n[멈춤] $m\n"; exit(1); }
 $file = getenv('TALK_API_CONFIG') ?: 'C:/xampp/talk-api-config.php';
 $api = getenv('TALK_API_DIR') ?: 'C:/xampp/htdocs/kkakkabatalk.com/talk-api';
-$keyFile = __DIR__ . '/통화키.txt'; $off = ($argv[1] ?? '') === 'off'; $win = PHP_OS_FAMILY === 'Windows';
+$keyFile = is_file(__DIR__ . '/통화키.txt') ? __DIR__ . '/통화키.txt' : dirname(__DIR__) . '/통화키.txt'; $off = ($argv[1] ?? '') === 'off'; $win = PHP_OS_FAMILY === 'Windows';
 $lib = "$api/LocalHttp.php";
 foreach ([$file, $lib, "$api/Turn.php", "$api/call-relay.php"] as $f) if (!is_readable($f)) stop("파일을 읽지 못했습니다: $f\n관리자 권한으로 실행했는지 확인해 주세요. 바꾼 것은 없습니다.");
 $load = static fn (string $f): mixed => (static fn () => require $f)();
