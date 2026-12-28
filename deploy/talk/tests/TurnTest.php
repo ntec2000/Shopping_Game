@@ -25,6 +25,14 @@ $check($s === 200 && $r['ttl'] === 3600, '1시간 열쇠');
 $check($sent[0][1] === 'https://rtc.live.cloudflare.com/v1/turn/keys/' . str_repeat('a1', 16) . '/credentials/generate-ice-servers' && $sent[0][2] === 'cf-api-token-0123456789' && $sent[0][3] === ['ttl' => 3600], '중계 회사에만 API 토큰');
 $check($r['iceServers'][1]['urls'] === ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], '53번 문과 이상한 주소는 뺌');
 $check(!str_contains(json_encode($r), 'cf-api-token'), '화면에 API 토큰을 보내지 않음');
+// 이 PC의 중계 프로그램을 쓸 때
+$own = ['turnSecret' => str_repeat('s3', 20), 'turnUris' => ['turn:talk.test:3478?transport=udp', 'turn:talk.test:3478?transport=tcp']]; $n = count($sent);
+[$s, $r] = $run([], 'POST', $own); $ice = $r['iceServers'][0] ?? [];
+$check($s === 200 && $ice['urls'] === $own['turnUris'] && count($sent) === $n, '서버 PC 중계: 중계 회사에는 묻지 않음');
+$check(preg_match('/^(\d+):[0-9a-f]{16}$/', $ice['username'], $m) === 1 && abs((int) $m[1] - time() - 3600) < 5, '1시간짜리이고 회원 아이디가 드러나지 않음');
+$check($ice['credential'] === base64_encode(hash_hmac('sha1', $ice['username'], $own['turnSecret'], true)) && !str_contains(json_encode($r), $own['turnSecret']), '비밀값은 보내지 않음');
+$check($run([], 'POST', ['turnSecret' => 'short'] + $own)[0] === 503, '짧은 비밀값은 꺼짐');
+$check($run(['authorization' => 'Bearer wrong-token-123'], 'POST', $own)[0] === 401, '서버 PC 중계도 로그인한 사람만');
 for ($i = 0; $i < 12; $i++) $last = $run()[0];
 $check($last === 429, '1분에 10번까지');
 array_map('unlink', glob("$rate/*") ?: []); @rmdir($rate);
