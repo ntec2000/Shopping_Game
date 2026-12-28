@@ -1,5 +1,5 @@
 /** 지역 고르기 창: 찾기, 추천 동네, 시·도 → 시·군·구 → 읍·면·동. 자료: 행정안전부 주민등록 인구통계(2026-11-30 기준) 행정동 이름 */
-import { h, raw, set, toast, tr, updating } from './dom.ts';
+import { h, raw, set, toast, tr } from './dom.ts';
 import { setTown, town, townIn } from './deal-tile.ts';
 import { openModal } from './modal.ts';
 
@@ -19,6 +19,8 @@ export function findSpots(R: Regions, q: string, max = 60): Spot[] {
     for (const d of dongs) if (d.includes(last) && words.every((w) => `${p} ${g} ${d}`.includes(w))) out.push({ name: d, wide: `${wide} ${g}` }); }
   return out.sort((a, b) => Number(b.name.startsWith(last)) - Number(a.name.startsWith(last))).slice(0, max);
 }
+/** 기다리는 동안 단추를 잠그고, 안 되면 까닭을 알린다 */
+export const tap = (fn: () => Promise<unknown>) => async (e: Event) => { const b = e.currentTarget as HTMLButtonElement; if (b.getAttribute('aria-busy') === 'true') return; b.setAttribute('aria-busy', 'true'); try { await fn(); } catch (x) { toast(x instanceof Error ? x.message : '잠시 뒤 다시 눌러 주세요.', 'err'); } finally { b.removeAttribute('aria-busy'); } };
 const LAST = 'kkb-town-last';
 const recent = (): Spot[] => { try { const l: unknown = JSON.parse(localStorage.getItem(LAST) ?? '[]'); return Array.isArray(l) ? l.filter((x): x is Spot => typeof x?.name === 'string' && typeof x?.wide === 'string').slice(0, 6) : []; } catch { return []; } };
 
@@ -42,7 +44,7 @@ export function openRegion(done: () => void) {
       g ? h('h3', {}, '읍·면·동') : null, g ? h('ul', { class: 'ly-spots' }, row({ name: g[1], wide }), ...g[2].map((d) => row({ name: d, wide: `${wide} ${g[1]}` }))) : null);
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); draw(); q.blur(); }); q.addEventListener('input', draw);
-  const m = openModal(h('div', { class: 'ly-sheet' }, h('h2', {}, '지역 고르기'), h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn', 'aria-pressed': 'true' }, '📍 ', '선택한 지역'), h('button', { type: 'button', class: 'btn btn--line', onclick: updating }, '🎯 ', '내 현재 위치')), form, out, h('p', { class: 'muted small' }, '고른 지역은 이 기기에만 저장해요. 지역 이름은 행정안전부 자료(2026년 11월)예요.')), { label: '지역 고르기' });
+  const m = openModal(h('div', { class: 'ly-sheet' }, h('h2', {}, '지역 고르기'), h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn', 'aria-pressed': 'true' }, '📍 ', '선택한 지역'), h('button', { type: 'button', class: 'btn btn--line', onclick: tap(async () => { const { hereNow } = await import('./here.ts'); const { spot } = await hereNow(); pick({ name: spot.name, wide: spot.wide }); }) }, '🎯 ', '내 현재 위치')), form, out, h('p', { class: 'muted small' }, '고른 지역은 이 기기에만 저장해요. 현재 위치는 누를 때만 이 기기에서 확인하고 어디에도 보내지 않아요. 지역 이름은 행정안전부 자료(2026년 11월)예요.')), { label: '지역 고르기' });
   set(out, h('p', { role: 'status' }, '지역 목록을 불러오고 있어요.'));
   regions().then((r) => { R = r; draw(); }, () => set(out, h('p', { role: 'alert' }, '지역 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.')));
 }

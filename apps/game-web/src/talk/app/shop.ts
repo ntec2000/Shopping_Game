@@ -185,7 +185,7 @@ export type State = 'asked' | 'told' | 'quoted' | 'cook' | 'wait' | 'yes' | 'no'
 
 /** 견적 요청은 48시간 동안 받고 저절로 마감한다 */
 export const ASK_OPEN = 2 * DAY, ASK_MAX = 10;
-const BUDGET = ['예산', ['5만원 이하', '5~10만원', '10~30만원', '30만원 넘음', '상담하고 정할게요']] as const, HOUR = ['원하는 시간', ['오전', '오후', '저녁', '아무 때나']] as const;
+export const BUDGET = ['예산', ['5만원 이하', '5~10만원', '10~30만원', '30만원 넘음', '상담하고 정할게요']] as const, HOUR = ['원하는 시간', ['오전', '오후', '저녁', '아무 때나']] as const;
 /** 업종마다 눌러서 고르는 질문. 고른 것은 설명 앞에 붙여 보낸다 */
 export const ASK_MORE: Partial<Record<Cat, readonly (readonly [string, readonly string[]])[]>> = {
   move: [['집 크기', ['10평 이하', '10~20평', '20~30평', '30평 넘음']], ['엘리베이터', ['있어요', '없어요']], HOUR, BUDGET],
