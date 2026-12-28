@@ -1,4 +1,5 @@
 /** 여행 계획: 렌터카, 숙소, 맛집의 날짜와 예상 금액을 정리해 친구와 나누고, 가게 톡으로 견적을 받는다 */
+import { lead } from './tops-talk.ts';
 import '../club.css';
 import '../ai.css';
 import '../shops.css';
@@ -60,7 +61,7 @@ export function travelPage() {
       action('고치기', async () => form(c, t.kind, t), 'btn--ghost btn--sm'), action('지우기', async () => { await save(c, all(c).filter((x) => x.id !== t.id)); undo('계획을 지웠어요.', () => save(c, [...all(c), t])); }, 'btn--ghost btn--sm')));
   return talkPage('여행 계획', (c) => {
     const list = all(c), s = JSON.stringify(list); if (s !== sig || !box.firstChild) { sig = s; const total = list.filter((t) => t.start > Date.now()).reduce((a, t) => a + costOf(t), 0);
-      set(box, h('div', { class: 'sh-top sh-top--3' }, ...(Object.keys(TRIP) as TripKind[]).map((k) => action(TRIP[k], async () => form(c, k)))), featureOn('aichat') ? action('AI에게 일정 부탁하기', async () => plan(c), 'btn--primary') : null, total ? h('p', {}, h('span', {}, '앞으로의 예상 금액'), ' ', h('b', {}, fmtWon(total))) : null,
+      set(box, lead('여행 계획 · 렌터카·숙소·맛집을 한 번에 정리해요.'), h('div', { class: 'sh-top sh-top--3' }, ...(Object.keys(TRIP) as TripKind[]).map((k) => action(TRIP[k], async () => form(c, k)))), featureOn('aichat') ? action('AI에게 일정 부탁하기', async () => plan(c), 'btn--primary') : null, total ? h('p', {}, h('span', {}, '앞으로의 예상 금액'), ' ', h('b', {}, fmtWon(total))) : null,
         list.length ? h('ul', { class: 'sh-deals' }, ...list.map((t) => card(c, t))) : h('p', { class: 'empty' }, '아직 계획이 없어요. 렌터카, 숙소, 맛집 가운데 하나를 눌러 시작해 보세요.'), routeOn('#/bookings') ? link('견적·예약 보기', '#/bookings') : null); }
     return [box];
   });

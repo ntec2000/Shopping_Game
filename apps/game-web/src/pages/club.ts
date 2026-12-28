@@ -12,7 +12,7 @@ import type { TEvent } from '../talk/kit/event.ts';
 import { JOIN_ANSWER, ONBOARD, onboardSetup, joinAnswer, activityScore, autoMod, CHANNEL, channelMeta } from '../talk/app/community2.ts';
 import { ageFits, CLUB, isFull, readClub } from '../talk/app/club3.ts';
 import { clubHome } from './club-home.ts';
-import { isSquare, newest } from './forum.ts';
+import { clubFeed, isSquare } from './forum.ts';
 import { lucide, type LucideName } from '../ui/lucide.ts';
 import { ageBand, ageOn, allowed, bannedWord, maskPii, spamCheck, WAGER } from '../talk/app/safety.ts';
 import { PROFILE2 } from '../talk/kit/profile2.ts';
@@ -191,9 +191,7 @@ export function clubPage(id?: string, attend?: string) {
     if (!id) {
       const mine = [...c.rooms.values()].filter((r) => isSpace(r) && !r.encrypted), joined = (r: Room) => Object.values(r.members).filter((m) => m.membership === 'join').length;
       const sq = mine.find((r) => !r.invite && isSquare(r.id)), openSq = async () => { await (await import('./square.ts')).openSquare(c); };
-      const boards = sq ? statesOf(sq, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board') : [], posts = boards.length ? newest(c, boards, 6) : null;
-      root.append(h('section', { class: 'sheet cx' }, h('div', { class: 'd-h' }, h('h2', {}, '공개 게시판'), sq ? h('a', { href: href('club', sq.id) }, '모두 보기') : null),
-        posts?.childElementCount ? posts : h('p', { class: 'bd-empty' }, '회원 누구나 읽고 쓰는 게시판이에요.'), sq && posts?.childElementCount ? null : action('공개 게시판 열기', openSq, 'btn--block')));
+      root.append(clubFeed(c, mine.filter((r) => !r.invite), openSq), h('p', {}, sq ? h('a', { class: 'btn btn--ghost btn--block', href: href('club', sq.id) }, '공개 게시판 모두 보기') : action('공개 게시판 열기', openSq, 'btn--ghost btn--block')));
       const rest = mine.filter((r) => r !== sq);
       root.append(h('div', { class: 'd-h' }, h('h2', {}, '내 모임'), h('small', {}, rest.length ? tr('{0}곳').replace('{0}', String(rest.length)) : null)), rest.length ? h('ul', { class: 'talk-list cx-links' }, ...rest.map((r) => {
         const name = str(r.title, 50) || '커뮤니티', top = [avatar(name, undefined, r.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(name)), h('small', {}, r.invite ? '초대를 받았어요' : `회원 ${joined(r)}명`))];

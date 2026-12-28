@@ -2,6 +2,7 @@
  * 프로필 (#/profile 내 것, #/u?nick=이름 남의 것): 등급(모은 포인트 기준), 한 줄 소개, 대표 그림, 배경, 꾸미기.
  * 꾸미기는 포인트로 사고(차감), 6개까지 붙인다. 포인트 선물도 여기서 보낸다(한도 있음).
  */
+import { profileTop } from './tops-talk.ts';
 import { api } from '../api/index.ts';
 import type { DecorItem, GiftEntry, GiftResult, Grade, MyProfile, Profile } from '../api/social-mock.ts';
 import { fmtNum, fmtPoint, h, toast, locale } from '../ui/dom.ts';
@@ -31,6 +32,7 @@ export function gradeTag(g: Grade) {
 
 export function profilePage(): Page {
   const el = h('div', { class: 'profile' }, loading(3));
+  const top = TALK ? h('div', {}) : null, all = top ? h('div', { class: 'ly-stack' }, top, el) : el; if (top) void profileTop().then((x) => { if (x) top.append(x); }, () => {});
   let me: MyProfile | null = null, gifts: GiftEntry[] = [];
 
   async function load() {
@@ -114,7 +116,7 @@ export function profilePage(): Page {
   }
 
   void load();
-  return { el, title: '내 프로필' };
+  return { el: all, title: '내 프로필' };
 }
 
 /** 남의 프로필 (#/u?nick=) */

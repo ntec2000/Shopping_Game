@@ -50,7 +50,7 @@ function lazy(title: string, load: () => Promise<Page>): Page {
     if (t && p.title && p.title !== title) t.textContent = tr(p.title);
   }).catch(() => el.replaceChildren(retryView(() => { el.replaceChildren(loading(2)); void run(); })));
   void run();
-  return { el, get title() { return inner?.title ?? title; }, get tools() { return inner?.tools; }, get lead() { return inner?.lead; }, dispose: () => { gone = true; inner?.dispose?.(); } }; // 화면이 먼저 불려도 위쪽 줄이 화면의 단추(친구 추가 등)를 쓰게
+  return { el, get title() { return inner?.title ?? title; }, get tools() { return inner?.tools; }, get lead() { return inner?.lead; }, swap: (x) => !!inner?.swap?.(x), dispose: () => { gone = true; inner?.dispose?.(); } }; // 화면이 먼저 불려도 위쪽 줄이 화면의 단추(친구 추가 등)를 쓰게
 }
 const P = {
   gamePlay: (id: string) => lazy('경매 게임', () => import('./pages/game-play.ts').then((m) => m.gamePlayPage(id))),
@@ -58,6 +58,7 @@ const P = {
 };
 const root = document.getElementById('app')!;
 let current: Page | null = null;
+const wide = matchMedia('(min-width: 1024px)'); // PC에서는 톡 목록과 대화방을 나란히
 
 function resolve(hash: string): [string, Page] {
   const [route, query = ''] = (hash || '#/').split('?');
@@ -117,6 +118,7 @@ function resolve(hash: string): [string, Page] {
     const wk = /^#\/work(?:\/([\w%.~!'()*-]+)(?:\/in\/([A-HJ-NP-Z2-9]{8}))?)?$/.exec(route!);
     if (wk) { let id = ''; try { id = decodeURIComponent(wk[1] ?? ''); } catch { return [route!, offPage()]; } return [route!, lazy('업무', () => import('./pages/work.ts').then((x) => x.workPage(id || undefined, wk[2] || query === 'do=clock' ? 'clock' : '', wk[2])))]; }
     const rm = /^#\/talk\/r\/([\w%.~!'()*-]+)$/.exec(route!);
+    if (wide.matches && (rm || route === '#/talk')) return ['#/talk', lazy('채팅', () => import('./talk/duo.ts').then((x) => x.duoPage(x.duoRoom(route!) ?? '')))];
     if (rm) return [route!, { ...lazy('채팅', () => import('./pages/talk-room.ts').then((x) => x.roomPage(decodeURIComponent(rm[1]!)))), immersive: true }];
     if (route === '#/talk') return [route, lazy('채팅', () => import('./pages/talk.ts').then((x) => x.talkListPage()))];
     if (route === '#/pc-login') { const code = (new URLSearchParams(query).get('c') ?? '').slice(0, 200); return [route, lazy('PC 로그인', () => import('./talk/pc-login.ts').then((x) => x.pcLoginPage(code)))]; }
@@ -152,6 +154,10 @@ function resolve(hash: string): [string, Page] {
     case '#/mall/cart': return [route, lazy('장바구니', () => import('./pages/mall.ts').then((x) => x.mallCartPage()))];
     case '#/mall/my': return [route, lazy('내 가게', () => import('./pages/mall-seller.ts').then((x) => x.mallSellerPage()))];
     case '#/mall/staff': return [route, lazy('직원으로 일하는 가게', () => import('./mall/staff-ui.ts').then((x) => x.staffPage()))];
+    case '#/categories': return [route, lazy('업종 전체', () => import('./pages/places.ts').then((x) => x.categoriesPage()))];
+    case '#/places': return [`${route}?${query}`, lazy('장소 찾기', () => import('./pages/places.ts').then((x) => x.placesPage()))];
+    case '#/widgets': return [route, lazy('내 위젯', () => import('./pages/lists.ts').then((x) => x.widgetsPage()))];
+    case '#/games': return [route, lazy('게임 전체', () => import('./pages/lists.ts').then((x) => x.gamesPage()))];
     case '#/menu': return [route, lazy('전체 메뉴', () => import('./pages/menu.ts').then((x) => x.menuPage()))];
     case '#/theme': return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
@@ -208,7 +214,7 @@ function resolve(hash: string): [string, Page] {
     case '#/badges': return [route, lazy('배지', () => import('./pages/badges.ts').then((x) => x.badgesPage()))];
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
-    case '#/videos': { const q = new URLSearchParams(query); return [route, { ...lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage(q.get('v') ?? '', q.get('k') === 'ad'))), immersive: true }]; }
+    case '#/videos': { const q = new URLSearchParams(query); if (TALK && !q.get('v') && !q.get('k')) return [route, lazy('영상', () => import('./pages/tops-talk.ts').then(async (x) => ({ title: '영상', el: await x.videoList() })))]; return [`${route}?${query ?? ''}`, { ...lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage(q.get('v') ?? '', q.get('k') === 'ad'))), immersive: true }]; }
     case '#/video-ads': return [route, lazy('영상 광고 보기', () => import('./pages/video-ads.ts').then((x) => x.videoAdsPage()))];
     case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
     case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
@@ -259,6 +265,7 @@ async function navigate() {
   if (next === 'welcome' || next === 'rename') joinedNow = true; // 이 기기에서 방금 가입하는 중
   at = talk || !TALK ? next : null;
   try { if (next === 'login') localStorage.removeItem(JOINED); else if (TALK && next === 'open') localStorage.setItem(JOINED, joinedAs()); } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  if (at === 'open' && !opened && wide.matches && current?.swap?.(location.hash)) return;
   current?.dispose?.();
   if (next !== 'open') { // 가입을 마치기 전에는 메뉴 없이 이 화면만. 마치면 'kkb-talk' 소식을 받아 원래 가려던 화면을 연다
     current = next === 'rename' ? lazy('아이디와 이름 정하기', () => import('./pages/rename.ts').then((x) => x.renamePage(() => { naming.now = 'open'; void navigate(); }))) : next === 'welcome' ? lazy('환영해요', () => import('./pages/welcome.ts').then((x) => x.welcomePage()))
@@ -286,6 +293,7 @@ async function navigate() {
   if (TALK && at === 'open') void loadFeatures().then(async () => { if (featureOn('surveyplus') && my === turn) await (await import('./ui/survey-card.ts')).offerSurvey(); }).catch(() => {});
 }
 window.addEventListener('hashchange', navigate);
+wide.onchange = () => { if (/^#\/talk(\/r\/|$)/.test(location.hash)) void navigate(); };
 if (TALK) window.addEventListener('kkb-talk', () => {
   const go = () => { if (stage() !== at) void navigate(); else { askAds(); syncPhone(); } };
   // 로그인 전에는 기능 목록을 못 받았을 수 있다. 쇼핑 서버가 느려도 톡은 3초 안에 연다

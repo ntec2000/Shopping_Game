@@ -1,4 +1,5 @@
 /** 테마와 색(#/theme): 준비된 테마를 고르거나 바탕·카드·글자·단추 색을 직접 정한다. 견본이 먼저 바뀌고, '이 테마 쓰기'를 눌러야 앱 전체가 바뀐다 */
+import { lead } from './tops-talk.ts';
 import '../talk/settings.css';
 import './theme-page.css';
 import { h, set, toast, tr } from '../ui/dom.ts';
@@ -68,12 +69,12 @@ export function themePage(): Page {
   const groups = THEME_GROUPS.filter(([g]) => !TALK || g !== APP_ONLY), grids = groups.map(([, keys]) => h('div', { class: 'th-grid' }, ...keys.map(tile)));
   const cats = groups.map(([g], i) => h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onclick: () => open(i) }, g));
   const open = (n: number) => { grids.forEach((x, i) => { x.hidden = i !== n; }); cats.forEach((x, i) => x.setAttribute('aria-pressed', String(i === n))); };
-  open(Math.max(0, groups.findIndex(([, keys]) => keys.some((k) => look.c[0] && THEMES[k]!.slice(1).join() === look.c.slice(0, THEMES[k]!.length - 1).join()))));
-  const el = h('div', { class: 'th' }, h('div', { class: 'th-stage' }, preview, h('div', { class: 'th-view', role: 'group', 'aria-label': '미리보기' }, ...views)),
-    h('div', { class: 'th-set' }, part('준비된 테마', h('div', { class: 'th-chips' }, ...cats), ...grids),
+  if (!TALK) open(Math.max(0, groups.findIndex(([, keys]) => keys.some((k) => look.c[0] && THEMES[k]!.slice(1).join() === look.c.slice(0, THEMES[k]!.length - 1).join()))));
+  const el = h('div', { class: TALK ? 'th th--ly' : 'th' }, ...((stage, set) => TALK ? [lead('테마와 색 · 마음에 드는 색을 고르고 아래에서 바꾸기를 눌러요.'), set, stage] : [stage, set])(h('div', { class: 'th-stage' }, preview, h('div', { class: 'th-view', role: 'group', 'aria-label': '미리보기' }, ...views)),
+    h('div', { class: 'th-set' }, part('준비된 테마', h('div', { class: 'th-chips' }, ...cats), ...grids.flatMap((g, i) => TALK ? [h('h3', {}, groups[i]![0]), g] : [g])),
       part('내 색 만들기', warn, h('div', {}, own(bg, '바탕', '화면 뒤'), own(card, '카드', '상자와 메뉴'), own(ink, '글자', '제목과 본문'), own(ac, '단추와 강조', '누르는 곳'), own(bub, '내 말풍선', '대화방')), h('p', { class: 'muted' }, '어떤 색을 골라도 글자가 읽히도록 나머지 색을 저절로 맞춰요.')),
       part('모양', h('h3', {}, '모서리'), pills('s', '모서리', SHAPES), h('h3', {}, '그림자'), pills('d', '그림자', DEPTHS)),
       h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: (e: Event) => ring(() => { resetTheme(); setMine('lime'); look = now(); draw(); toast('처음 색으로 돌렸어요.'); }, e.currentTarget as Element) }, '처음 색으로 되돌리기'),
-      h('p', { class: 'muted' }, '이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.')), decide);
+      h('p', { class: 'muted' }, '이 기기에서만 바뀌어요. 다른 사람에게는 그대로 보여요.'))), decide);
   draw(); return { el, title: tr('테마와 색') };
 }

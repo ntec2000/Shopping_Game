@@ -4,7 +4,11 @@ import { fmtWon, h, raw } from './dom.ts';
 
 const TOWN = 'kkb-town';
 export const town = () => { try { return localStorage.getItem(TOWN) ?? ''; } catch { return ''; } };
-export const setTown = (t: string) => { try { if (t) localStorage.setItem(TOWN, t); else localStorage.removeItem(TOWN); } catch { /* 저장소를 쓸 수 없는 환경 */ } };
+/** wide: 목록에서 고른 동네가 속한 곳('서울 금천구'). 직접 적었으면 비어 있다 */
+export const setTown = (t: string, wide = '') => { try { if (t) { localStorage.setItem(TOWN, t); localStorage.setItem(`${TOWN}-in`, wide); } else { localStorage.removeItem(TOWN); localStorage.removeItem(`${TOWN}-in`); } } catch { /* 저장소를 쓸 수 없는 환경 */ } };
+export const townIn = () => { try { return localStorage.getItem(`${TOWN}-in`) ?? ''; } catch { return ''; } };
+/** 가게가 적은 동네가 내 동네인지. '독산1동'을 골라도 '독산동' 가게를 찾는다 */
+export const inTown = (area: string, t = town()) => { const cut = (x: string) => x.replace(/제?\d+(?=동)/g, ''); return !!t && cut(area).includes(cut(t)); };
 
 /** 시안의 특가 칸: 그림 위에 짧은 표시, 가게 이름, 상품, 값 */
 export function dealTile(x: { href: string; kind: string; pic: Node; tag?: string; hot?: boolean; shop: string; name: string; now?: number; was?: number; note?: string }) {

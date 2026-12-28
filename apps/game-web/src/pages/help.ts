@@ -1,4 +1,5 @@
 /** 운영자에게 도움 요청: 주문·환불 문제, 이용 정지 이의 신청. 답은 이 화면에서 본다 */
+import { faq } from './tops-talk.ts';
 import '../club.css';
 import '../shops.css';
 import '../guard.css';
@@ -30,7 +31,7 @@ export function helpPage() {
         const id = await askDesk(c, s, [`[${KINDS[kind.value as Kind]}] ${body()}`, order && `${order.shop} · ${order.title} · ${order.price.toLocaleString('ko-KR')}원 · ${order.state}`].filter(Boolean).join('\n'), txnId()); clear(); location.hash = roomHref(id);
       }), h('p', { class: 'muted' }, s.hours ? h('span', {}, '답하는 시간', raw(`: ${s.hours}. `)) : null, h('span', {}, tr('상담 글은 나와 운영자만 보고, {0}일 뒤 지워져요.').replace('{0}', String(s.days))))); };
     void deskInfo().then(({ support: s }) => { if (s && s.user !== c.session.userId) { draw(s); kind.addEventListener('change', () => draw(s)); } });
-    return h('div', { class: 'gd-page club adm' }, h('section', { class: 'sheet' }, h('h2', {}, '운영자에게 도움 요청'), h('p', { class: 'muted' }, '가게와 이야기해도 풀리지 않을 때 보내 주세요. 운영자는 대화를 볼 수 없으니 무슨 일이 있었는지 적어 주세요. 주소, 전화번호, 계좌번호는 적지 마세요.'),
+    return h('div', { class: 'gd-page club adm' }, faq(), h('section', { class: 'sheet' }, h('h2', {}, '운영자에게 도움 요청'), h('p', { class: 'muted' }, '가게와 이야기해도 풀리지 않을 때 보내 주세요. 운영자는 대화를 볼 수 없으니 무슨 일이 있었는지 적어 주세요. 주소, 전화번호, 계좌번호는 적지 마세요.'),
       h('label', { class: 'field' }, '어떤 일인가요?', kind), picked, h('label', { class: 'field' }, '내용', text), chat, mail, h('p', { class: 'muted' }, '보낸 요청은 180일 뒤에 지워져요. 환불은 가게가 직접 해요.')), h('section', { class: 'sheet' }, h('h2', {}, '내가 보낸 요청'), list));
   };
   return talkPage('도움 요청', (c) => [box ??= build(c)]);

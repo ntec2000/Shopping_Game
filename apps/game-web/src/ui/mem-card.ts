@@ -43,7 +43,7 @@ const me = async () => {
   return { c, name: c.me?.name || '', id: await n.myAddLink(c).catch(() => null), qr: q.qrImg };
 };
 /** 한 번에 크게: 흰 바탕에 QR만. 웹은 화면 밝기를 바꿀 수 없어 꺼지지 않게만 하고 밝기를 올려 달라고 알린다 */
-async function openQr() {
+export async function openQr() {
   const m = await me(); if (!m?.id) { (await import('../pages/talk.ts')).openMyCode(); return; } // 아이디를 아직 안 정했으면 정하는 화면으로
   const wake = navigator.wakeLock?.request('screen').catch(() => null);
   openModal(h('div', { class: 'mc-qr' }, h('h2', {}, raw(m.name)), h('p', { class: 'num' }, raw(`@${m.id.id}`)), m.qr(m.id.link, '내 QR 코드', 280), h('p', {}, '잘 안 읽히면 휴대폰 화면을 밝게 해 주세요.')), { label: '내 QR 코드', onClose: () => { void wake?.then((x) => x?.release()); } });

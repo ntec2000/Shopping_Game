@@ -2,6 +2,7 @@
  * 게임 라운지 (#/play): 고급 10 · 3D 5 · 해외 인기 6 · 카지노식 10(재미로만) · 보드 10 + 기존 포인트 게임.
  * 한 판 화면은 #/g/<id>.
  */
+import { playTop } from './tops-talk.ts';
 import { blank, clearBtn } from '../ui/blank.ts';
 import { icSearch } from '../ui/icons.ts';
 import { featureOn } from '../ui/features.ts';
@@ -109,7 +110,7 @@ export function loungePage(): Page {
   }
   paint();
   const recent = recentGames();
-  const el = TALK ? h('div', { class: 'gx-lounge' }, ...talkTop(recent), h('div', { id: 'game-categories' }), tabs, search, body) : h('div', { class: 'gx-lounge' },
+  const el = TALK ? h('div', { class: 'gx-lounge' }, playTop([...ALL.filter((g) => pays(g) && g.cat === 'mini'), ...WORLD, ...G3D].slice(0, 12).map((g) => ({ href: `#/g/${g.id}`, em: findItem(`#/g/${g.id}`)?.em ?? '🎮', name: g.name, sub: g.desc }))), ...talkTop(recent), h('div', { id: 'game-categories' }), tabs, search, body) : h('div', { class: 'gx-lounge' },
     h('section', { class: 'x-hero gx-hero' }, h('h2', { class: 'x-hero__t' }, '게임 ', h('em', { style: 'display:inline' }, `${ALL.length}종`)),
       h('p', { class: 'x-hero__note' }, '그래픽 좋은 공개 게임, 3D 레이싱·볼링부터 2048·솔리테어·바둑·체스까지. 소리와 함께 마음껏.')),
     h('section', { class: 'game-discover', 'aria-labelledby': 'game-discover-title' },

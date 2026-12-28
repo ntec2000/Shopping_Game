@@ -836,4 +836,6 @@ export const screensEn: Record<string, string> = {
   '이날은 일정이 없어요.': 'No events on this day.',
   '다른 달력 앱으로 내보내기': 'Export to another calendar app',
   '쇼핑·게임 화면과 약관은 한국어로 보여요. 아직 번역하지 않은 문구는 영어로 보여요.': 'Shopping, games and the terms are shown in Korean. Text not translated yet is shown in English.',
+  '대화를 골라 주세요': 'Choose a chat',
+  '왼쪽 목록에서 대화방을 누르면 여기에 열려요.': 'Click a chat on the left and it opens here.',
 };

@@ -1,5 +1,6 @@
 import { seen } from '../stats/seen.ts';
 import '../club.css';
+import '../lay.css';
 import { maskRich } from '../talk/app/safety.ts';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
@@ -59,6 +60,17 @@ export function compose(c: MatrixClient, r: Room, sec?: Room) {
     const post = async (to: string) => { const full = { ...content, [ARTICLE]: { ...record(content[ARTICLE]), membersOnly: true, tags: tagsIn(text) } }; if (at) { await book(c, to, full, at); toast('정한 시각에 올라가요. 메뉴의 예약함에서 볼 수 있어요.'); } else await c.event(to, 'm.room.message', full, txnId()); };
     if (scope.value !== 'secret' && isPublic(r)) await post(r.id); else if (sec) await post(sec.id); else makeSecret(c, post);
   });
+}
+/** 마이 스토리 맨 위 글 칸: 글만 바로 올린다. 사진과 비밀 글은 아래 단추로 여는 글쓰기에서 */
+function quick(cur: () => MatrixClient | null, full: () => void) {
+  const text = h('textarea', { class: 'inp', rows: 2, maxlength: 2000, 'aria-label': '스토리 글', placeholder: tr('오늘 있었던 일을 남겨 보세요') }) as HTMLTextAreaElement;
+  const go = action('스토리 남기기', async () => {
+    const c = cur(), v = text.value.trim(); if (!c) return; if (!v) { toast('내용을 적어 주세요'); text.focus(); return; }
+    const me = c.session.userId, had = [...c.rooms.values()].find((r) => !r.encrypted && !r.invite && story(r) && owner(r) === me && isPublic(r)), id = had?.id ?? await makeStory(c), r = had ?? c.rooms.get(id) ?? await c.seen(id);
+    if (!r) throw new KitError('required', '잠시 뒤에 다시 눌러 주세요.');
+    await c.event(id, 'm.room.message', { ...storyPost(safeText(r, me, v), []), [ARTICLE]: { membersOnly: true, tags: tagsIn(v) } }, txnId()); text.value = ''; toast('스토리를 올렸어요. 까까바톡 회원 누구나 볼 수 있어요.');
+  }, '');
+  return h('section', { class: 'ly ly-write', 'aria-label': '스토리 쓰기' }, text, go, h('button', { type: 'button', class: 'ly-all', onclick: full }, '사진·영상을 넣거나 비밀 글로 쓰기'));
 }
 /** 글 속 #꼬리표 */
 const icSave = icon('M6 4h12v16l-6-4-6 4z');
@@ -175,10 +187,12 @@ export function storyPage(where?: string, eventId?: string) {
   shelf = '';
   const key = where ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
+  let now: MatrixClient | null = null, start = () => {}; const box = where ? null : quick(() => now, () => start());
   const page = talkPage(where?.startsWith('@') ? '프로필' : '마이 스토리', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
     const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), who = where?.startsWith('@') ? where : '', id = where === 'me' ? mine?.id : who ? (rooms.find((r) => !r.invite && owner(r) === who && isPublic(r)) ?? rooms.find((r) => !r.invite && owner(r) === who))?.id : where, current = id ? rooms.filter((r) => r.id === id) : rooms;
     const add = () => { if (mine) compose(c, mine, sec); else void startStory(c).catch((e: unknown) => toast(message(e), 'err')); }, lane = (here = '') => storyRow(c, rooms.filter((r) => !r.invite), add, here);
+    now = c; start = add; if (box && !id && feedView !== 'list' && feedView !== 'ask') root.append(box);
     if (who && !id) { // 스토리를 아직 안 읽어 온 사람은 들어가 보고, 없으면 같은 모양의 프로필만
       if (!tried.has(who)) { tried.add(who); void c.join(storyAlias(who)).then(() => paint(), () => {}); }
       const p = whoIs(c, who); root.append(lane(who), personHead(c, { user: who, ...p }, otherActs(c, who, p.name, '', undefined))); return [root];
@@ -191,8 +205,7 @@ export function storyPage(where?: string, eventId?: string) {
     if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
     else if (!id) {
       if (open.length || friends(c).length) root.append(storyRow(c, open, add));
-      if (mine) { const b = h('button', { type: 'button', class: 'bd-write' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, '오늘 어떤 하루였나요?'), h('b', { 'aria-hidden': 'true' }, '+')); b.addEventListener('click', () => compose(c, mine, sec)); root.append(b); if (!banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); } }
-      else root.append(h('section', { class: 'club-panel' }, h('b', {}, '내 스토리를 시작해 보세요'), h('p', {}, '사진, 글, 재미있는 영상을 올리면 까까바톡 회원 누구나 볼 수 있어요. 비밀로 올린 글은 고른 친구만 봐요.'), action('+ 첫 글 올리기', () => startStory(c), 'btn--sm')));
+      if (mine && !banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); }
       if (!joining) { joining = true; void joinFriends(c); }
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }
     }

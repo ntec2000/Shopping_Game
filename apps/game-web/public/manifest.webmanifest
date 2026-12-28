@@ -33,6 +33,43 @@
       "purpose": "maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "./shots/pc-talk.jpg",
+      "sizes": "1440x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "톡 목록과 대화방을 나란히 보기"
+    },
+    {
+      "src": "./shots/pc-games.jpg",
+      "sizes": "1440x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "바로 하는 무료 게임"
+    },
+    {
+      "src": "./shots/phone-list.jpg",
+      "sizes": "720x1439",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "친구와 단톡방"
+    },
+    {
+      "src": "./shots/phone-room.jpg",
+      "sizes": "720x1439",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "대화와 영상 통화"
+    },
+    {
+      "src": "./shots/phone-games.jpg",
+      "sizes": "720x1439",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "바로 하는 무료 게임"
+    }
+  ],
   "categories": [
     "social",
     "shopping",

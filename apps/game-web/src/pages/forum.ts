@@ -7,6 +7,8 @@ import '../forum.css';
 import { h, raw, set, toast, tr } from '../ui/dom.ts';
 import { icon, icSearch } from '../ui/icons.ts';
 import { openModal } from '../ui/modal.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
+import '../lay.css';
 import { adTop } from '../ui/ads.ts';
 import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
@@ -19,7 +21,7 @@ import { readNotice } from '../talk/app/club3.ts';
 import { readSubs, shortTime, sift, SIEVE, tally, TOPICS, type Item, type Order, type Sieve } from '../talk/app/forum.ts';
 import { deskInfo } from '../talk/desk.ts';
 import { coverOf } from '../talk/video-cover.ts';
-import { action, href, power, record, str, strings } from './club.ts';
+import { action, clubGate, href, power, record, str, strings } from './club.ts';
 import { boardCard, nameOf } from './post-card.ts';
 import { markRow } from '../talk/marks.ts';
 import { isT16, TYPE_MARK, typeOf } from '../talk/app/type16.ts';
@@ -85,10 +87,21 @@ const rowOf = (c: MatrixClient, x: Row) => h('li', {}, h('a', { class: x.read ? 
       h('span', { class: 'fm-t' }, h('span', { class: 'fm-line' }, x.pin ? h('em', { class: 'fm-pin' }, x.pin === 2 ? '필독' : '공지') : x.topic || x.where ? h('em', {}, raw(`[${x.topic ? tr(x.topic) : x.where}]`)) : null, h('b', {}, raw(x.title)), x.comments ? h('i', { class: 'fm-n num', 'aria-label': tr('댓글 {0}개').replace('{0}', String(x.comments)) }, `(${x.comments})`) : null, Date.now() - x.ts < 86_400_000 ? h('i', { class: 'fm-new', 'aria-label': '새 글' }, 'N') : null),
         h('small', { class: 'num' }, h('span', {}, raw(x.name)), markRow(c, x.sender), x.t16 ? h('span', {}, raw(x.t16)) : null, h('span', {}, shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))), x.views === undefined ? null : h('span', {}, `${tr('조회')} ${x.views}`), h('span', {}, `${tr('추천')} `, x.up ? h('strong', {}, String(x.up)) : '0'))),
       thumb(c, x)));
-/** 커뮤니티 첫 화면에 보일 공개 게시판의 새 글 몇 줄 */
+/** 커뮤니티 첫 화면: 들어간 모임과 공개 게시판의 글을 한 줄로. 가입 규칙을 확인하지 않은 모임의 글은 빼고 확인하는 곳을 알려 준다. 묶음은 게시판 이름과 말머리로 고른다 */
+const KINDS: [string, RegExp | null][] = [['전체', null], ['동네 소식', /동네|소식|정보|후기|공지|행사/], ['취미 모임', /취미|모임|운동|음악|책|게임|공예|문화|공부|여행|반려/], ['나눔', /나눔|무료|드려요|드립니다/]];
+let kind = 0;
+export function clubFeed(c: MatrixClient, spaces: readonly Room[], start: () => unknown): HTMLElement {
+  const found = [...new Set(spaces.flatMap((s) => statesOf(s, 'm.space.child').map((x) => c.rooms.get(x.state_key))))].filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board'), gates = found.map((r) => clubGate(c, r)), boards = found.filter((_, i) => !gates[i]), gate = gates.find((g) => g !== null), can = boards.filter((r) => str(record(stateOf(r, CHANNEL)).kind) !== 'notice' || power(r, c.session.userId) >= 50);
+  const root = h('div', { class: 'ly' }), all = rowsOf(c, boards, true).sort((a, b) => b.ts - a.ts), marks = new Map(boards.map((r) => [r.id, tally(boardEvents(r), c.session.userId)]));
+  const card = (x: Row) => { const t = marks.get(x.room.id)!(x.id), up = h('button', { type: 'button', 'aria-pressed': String(t.voted === UP), 'aria-label': `${tr('추천')} ${t.up}`, onclick: () => { up.disabled = true; void vote(c, x.room, x.id, UP).catch((e) => toast(message(e), 'err')).finally(() => { up.disabled = false; }); } }, emoji3d('👍', 18), h('span', { class: 'num' }, String(t.up)));
+    return h('article', { class: 'ly-post' }, h('a', { href: href('board', x.room.id, x.id) }, h('small', {}, raw(`${x.where} · ${shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))}`)), h('b', {}, raw(x.title)), x.text && x.text !== x.title ? h('p', {}, raw(x.text.slice(0, 200))) : null, thumb(c, x)), h('div', {}, up, h('a', { href: href('board', x.room.id, x.id) }, emoji3d('💬', 18), h('span', { class: 'num' }, tr('댓글 {0}').replace('{0}', String(x.comments)))))); };
+  const draw = () => { const re = KINDS[kind]![1], list = all.filter((x) => !re || re.test(`${x.where} ${x.tags.join(' ')} ${x.title}`));
+    set(root, h('div', { class: 'ly-pick is-row', role: 'group', 'aria-label': '글 종류' }, ...KINDS.map(([n], i) => h('button', { type: 'button', 'aria-pressed': String(i === kind), onclick: () => { kind = i; draw(); } }, n))),
+      h('div', {}, action('글쓰기', async () => { if (can.length) await write(c, can); else await start(); }, 'btn--sm')), gate, ...list.slice(0, 20).map(card), list.length ? null : h('p', { class: 'bd-empty' }, all.length ? '여기에 맞는 글이 없어요.' : '모임에 들어가거나 공개 게시판을 열면 글이 여기에 보여요.')); };
+  draw(); return root;
+}
 /** 위젯용: 공개 게시판의 새 글 제목 */
 export async function latest(c: MatrixClient, n: number) { square ||= (await deskInfo()).square ?? ''; const sq = [...c.rooms.values()].find((r) => isSpace(r) && !r.invite && isSquare(r.id)), boards = sq ? statesOf(sq, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board') : []; return rowsOf(c, boards, true).sort((a, b) => b.ts - a.ts).slice(0, n).map((x) => ({ title: x.title, href: href('board', x.room.id, x.id) })); }
-export const newest = (c: MatrixClient, boards: readonly Room[], n: number) => h('ul', { class: 'fm-list' }, ...rowsOf(c, boards, true).sort((a, b) => b.pin - a.pin || b.ts - a.ts).slice(0, n).map((x) => rowOf(c, x)));
 
 let hitNext = false; // 게시판 화면의 HIT을 누르고 넘어올 때
 const ORDERS: [Order, string][] = [['new', '최신순'], ['up', '추천순'], ['talk', '댓글 많은 순'], ['view', '조회순']];

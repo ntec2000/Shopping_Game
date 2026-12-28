@@ -1,4 +1,6 @@
 /** 쇼핑몰: 상품 목록, 상품 상세, 장바구니. 돈은 매장에서 낸다 */
+import '../lay.css';
+import { TALK } from '../talk/flag.ts';
 import { blank } from '../ui/blank.ts';
 import '../mall.css';
 import { findAddress } from '../ui/address.ts';
@@ -114,7 +116,7 @@ export function mallPage(): Page {
     const cats = shop ? null : h('div', { class: 'ml-cats', role: 'group', 'aria-label': '분류 바로 가기' }, ...CATEGORIES.filter((c) => all.some((p) => p.category === c)).map((c) => h('button', { type: 'button', onclick: () => { only = ''; q.category = c; q.sub = []; drawChips(); draw(); chips.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }, h('i', {}, emoji3d(PICS[c], 40)), h('span', {}, c))));
     if (cats && cats.children.length > 2) set(catsAt, cats);
     clearInterval(timer); timer = window.setInterval(tick, 1000); tick(); drawPerk(); drawChips(); draw();
-    set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 예시 상품이고 실제로 주문되지 않아요.') : null, h('div', { class: 'ml-top' }, search, h('a', { class: 'btn btn--ghost', href: '#/mall/cart' }, `담은 것 ${readCart().length}`)), hints, tabs, shop ? null : placeLine(), special, perk, chips, h('div', { class: 'ml-bar' }, count, sort, filter), list, h('a', { class: 'ml-open', href: '#/mall/my' }, h('b', {}, '내 가게 열기'), h('small', {}, '상품을 올리고 상세 페이지를 블록으로 꾸며요'))); if (!back) arrive(list); // 처음 본 상품 목록만 차례로
+    set(el, api.mode === 'mock' ? h('p', { class: 'notice' }, '미리보기예요. 예시 상품이고 실제로 주문되지 않아요.') : null, h('div', { class: 'ml-top' }, search, h('a', { class: 'btn btn--ghost', href: '#/mall/cart' }, `담은 것 ${readCart().length}`)), hints, ...(TALK && !shop ? [chips, h('div', { class: 'ly ly-quick' }, h('div', { class: 'ly-two' }, h('a', { class: 'btn btn--line', href: '#/mall/cart' }, '장바구니'), h('a', { class: 'btn btn--line', href: '#/mall/my' }, '내 가게'))), tabs, placeLine(), special, perk] : [tabs, shop ? null : placeLine(), special, perk, chips]), h('div', { class: 'ml-bar' }, count, sort, filter), list, h('a', { class: 'ml-open', href: '#/mall/my' }, h('b', {}, '내 가게 열기'), h('small', {}, '상품을 올리고 상세 페이지를 블록으로 꾸며요'))); if (!back) arrive(list); // 처음 본 상품 목록만 차례로
   }
   const off1 = new AbortController(); // 다른 화면으로 옮기기 직전(누르는 순간)의 자리를 적는다
   addEventListener('click', () => { if (ready) history.replaceState({ kkb: 0, ...history.state, mall: { q, only, view, y: Math.max(scroller()?.scrollTop ?? 0, scrollY) } satisfies Spot }, ''); }, { capture: true, signal: off1.signal });

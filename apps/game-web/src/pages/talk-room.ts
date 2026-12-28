@@ -508,7 +508,7 @@ export function roomPage(id: string): Page {
     const waiting = canAnswer(r, me) ? asking(r).length : 0; if (waiting) askBar.textContent = tr('{0}명이 이 방에 들어오고 싶어 해요. 눌러서 보기').replace('{0}', String(waiting));
     const quick = () => void import('../talk/quick-reply.ts').then((x) => x.openQuick(c, input), (e: unknown) => toast(message(e), 'err'));
     const sc = isShopChat(r) && peers.length === 1, owner = sc && ownerSide(r, me) && verdict(c, r, () => paint()).v === 'ok';
-    bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined, quick) : null;
+    bar = (solo || sc) && !r.encrypted && routeOn('#/shops') ? roomBar(c, all, solo || peers[0]!, bar, owner ? () => void import('../talk/shop-order.ts').then((x) => { try { x.quoteForm(c, null, { id: shopIdOf(r), name: r.title }, r); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'err'); } }) : undefined, quick, sc && !ownerSide(r, me) ? `#/shops/${encodeURIComponent(shopIdOf(r))}` : '') : null;
     if (dk) deskRow = deskBar(c, r, help, deskRow, quick);
     const who1 = strangerOf(c, r); if (who1) strange ??= strangerCard(c, r, who1);
     return [...(waiting ? [askBar] : []), top, jumpNew, log, down, ...(bar?.el ? [bar.el] : []), ...(dk && deskRow?.el ? [deskRow.el] : []), sending, replyBar, names, ...(plus ? [plus.typing] : []), ...(!dk && adviceOn(c) && !r.encrypted && msgs.length && msgs.at(-1)!.m.sender !== me ? [tips] : []), lengthHint, ...(who1 ? [strange!] : []), form];

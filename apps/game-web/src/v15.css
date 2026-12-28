@@ -61,7 +61,6 @@ html.kd .talk-rooms .talk-row { gap: 14px; padding-inline: 2px; }
 html.kd .club-panel .btn--sm { min-height: 44px; padding-inline: 18px; }
 /* 마이: 프로필 다음에 자주 보는 숫자(포인트·쿠폰·단골·절약)를 크게, 설정 줄은 뒤로 */
 html.kd .me { display: flex; flex-direction: column; }
-html.kd .me > .d-me { order: -2; } html.kd .me > .d-kpi { order: -1; }
 html.kd .d-kpi.d-kpi--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: var(--shadow-1); }
 html.kd .d-kpi--4 b { font-size: 1.0625rem; font-variant-numeric: tabular-nums; } html.kd .d-kpi--4 span { font-size: .8125rem; color: var(--ink-3); }
 html.kd .d-kpi--4 a:first-child b { color: var(--lime-ink); }

@@ -1,0 +1,19 @@
+/* 넓은 화면의 톡 두 칸. 화면 전체는 멈춰 있고 목록과 대화가 따로 움직인다 */
+@media (min-width: 1024px) {
+  html.kd .app:has(.duo) { max-width: 1440px; height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr); }
+  html.kd .app:has(.duo) :is(.tabhead, .newsline) { max-width: none; }
+  html.kd .app:has(.duo) > .main { display: flex; flex-direction: column; min-height: 0; max-width: none; padding: 0; }
+  html.kd .main > :has(> .duo) { flex: 1; min-height: 0; }
+  .duo { display: grid; grid-template-columns: clamp(300px, 34%, 380px) minmax(0, 1fr); height: 100%; border-top: 1px solid var(--line); }
+  .duo__list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px 0; }
+  .duo__room { min-width: 0; min-height: 0; border-inline-start: 1px solid var(--line); }
+  .duo__room > .blank { height: 100%; align-content: center; }
+  .duo .talk-room { max-width: none; height: 100%; }
+  .duo .talk-room > header > a[href='#/talk'] { display: none; } /* 목록이 옆에 있어 돌아갈 단추가 필요 없다 */
+  .duo .talk-room > header { padding-inline-start: 16px; }
+  .duo .talk-rooms .talk-row[aria-current] { background: var(--surface-2); border-radius: 12px; }
+  html.kd .k .main .duo .talk-field .inp { outline: 0; background: none; box-shadow: none; } /* 휴대폰처럼 바깥 상자만 보이고, 초점도 그 상자의 선으로 보여 준다 */
+  /* 줄에 마우스를 올리면 시각 자리에 '더 보기'가 나온다 */
+  .k .duo .talk-list-entry > .icon-btn { inset-block: 0; inset-inline-end: 0; margin-block: auto; background: none; }
+}
+@media (min-width: 1024px) and (hover: hover) { .duo .talk-list-entry:has(> .icon-btn):hover .talk-row__m { visibility: hidden; } }

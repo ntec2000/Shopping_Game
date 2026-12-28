@@ -1,5 +1,6 @@
 // Lucian UX/UI Prompt #402 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#402
 import { heldRef } from '../ui/access-gate.ts';
+import { askApp, inApp } from '../ui/app-shell.ts';
 import { h, tr, updating } from '../ui/dom.ts';
 import { safeTransport } from './matrix.ts';
 const KEY = 'kkb-sso-state';
@@ -14,7 +15,8 @@ export function findSocialProvider(providers: Provider[], name: '카카오' | '�
 }
 
 const newState = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); // 오래된 앱 안 브라우저에는 randomUUID가 없다
-export function startSocial(id: string): void {
+/** google: 우리 안드로이드 앱에서 구글을 눌렀을 때. 구글이 앱 안 화면을 막아 앱이 휴대폰의 브라우저를 열고, 끝나면 앱으로 돌아온다 */
+export async function startSocial(id: string, google = false): Promise<void> {
   if (!safeTransport(location.protocol, location.hostname)) throw new Error('안전한 연결이 필요해요');
   const state = newState();
   // 앱 안 브라우저는 카카오·네이버 로그인을 다녀오면 sessionStorage를 잃곤 해서 10분 동안 localStorage에도 둔다
@@ -23,7 +25,9 @@ export function startSocial(id: string): void {
   try { localStorage.setItem(KEY, JSON.stringify([state, Date.now()])); kept = true; } catch { /* 위 저장소로 */ }
   if (!kept) throw new Error('간편 로그인을 위해 브라우저 저장소를 허용해 주세요.');
   const redirect = new URL(location.pathname, location.origin); redirect.searchParams.set('kkb_sso', state);
-  location.assign(`/_matrix/client/v3/login/sso/redirect/${encodeURIComponent(id)}?redirectUrl=${encodeURIComponent(redirect.href)}`);
+  const to = `/_matrix/client/v3/login/sso/redirect/${encodeURIComponent(id)}?redirectUrl=${encodeURIComponent(redirect.href)}`;
+  if (!google || !inApp()) { location.assign(to); return; }
+  if ((await askApp({ do: 'sso', url: location.origin + to })).ok !== true) throw new Error('구글 로그인은 이 앱에서 아직 열 수 없어요. 카카오나 네이버, 아이디로 로그인해 주세요.');
 }
 
 /** 앱 안 브라우저에서 구글을 누르면 기기의 기본 브라우저로 이 화면을 연다(구글이 앱 안 로그인을 막는다). 초대 코드는 주소에 실어 보낸다 */
@@ -68,12 +72,13 @@ export function socialLoginPreview(inside = false, invite = ''): HTMLElement {
     stack.replaceChildren(...names.map((name) => {
       const provider = findSocialProvider(providers, name);
       const b = h('button', { class: `talk-social__button talk-social__button--${LOOK[name][0]}`, type: 'button', 'aria-label': `${name} 로그인` }, mark(name), h('span', { class: 'talk-social__name' }, name), lastLogin() === name ? h('small', { class: 'talk-social__last' }, '지난번에 쓴 방법') : null);
-      if (provider) b.addEventListener('click', () => {
+      if (provider) b.addEventListener('click', async () => {
         const label = b.lastElementChild!, was = label.textContent;
         const busy = (on: boolean) => { for (const x of stack.querySelectorAll('button')) x.disabled = on; label.textContent = on ? tr('이동하고 있어요…') : was; b.setAttribute('aria-busy', String(on)); };
         try {
           if (name === 'Google' && inside) { if (openOutside(invite)) { status.textContent = tr('기본 브라우저에서 이어서 구글로 로그인해 주세요.'); return; } status.textContent = tr('구글은 앱 안에서 로그인을 막고 있어요. 다른 계정으로 로그인해 주세요.'); return; }
-          busy(true); status.textContent = tr('로그인 화면으로 이동하고 있어요.'); markLogin(name); startSocial(provider.id);
+          busy(true); status.textContent = tr('로그인 화면으로 이동하고 있어요.'); markLogin(name); await startSocial(provider.id, name === 'Google');
+          if (name === 'Google' && inApp()) { busy(false); status.textContent = tr('브라우저에서 구글로 로그인하면 앱으로 돌아와요.'); return; }
           // 이동하지 못하면 단추를 다시 살리고 까닭을 알린다
           setTimeout(() => { if (document.visibilityState === 'visible') { busy(false); status.textContent = tr('로그인 화면으로 이동하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); } }, 12000);
         } catch (error) { busy(false); status.textContent = tr(error instanceof Error ? error.message : '간편 로그인을 시작할 수 없어요.'); }
