@@ -21,7 +21,11 @@ import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
-  const faceSlot = h('div', {}), widgets = h('div', {}); if (TALK) void import('../ui/widgets.ts').then((m) => { widgets.append(m.widgetBoard('home')); top.el.querySelector('.k-find')?.after(widgets); }, () => {}); // 첫 화면 무게를 늘리지 않게 나중에
+  const faceSlot = h('div', {}), pass = h('div', {}), widgets = h('div', {});
+  if (TALK) { // 첫 화면 무게를 늘리지 않게 나중에. 멤버십 카드는 위에, 내 위젯은 화면 맨 아래에
+    void import('../ui/mem-card.ts').then((m) => { pass.append(m.memCard()); top.el.querySelector('.k-find')?.after(pass); }, () => {});
+    void import('../ui/widgets.ts').then((m) => widgets.append(m.widgetBoard('home')), () => {});
+  }
   let stopTick = () => {};
   let s: RewardSummary | null = null;
 
@@ -219,13 +223,14 @@ export function homePage(): Page {
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
         attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      TALK ? widgets : null,
       h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `,
         h('a', { href: '#/history' }, '이용 조건 보기')));
   }
 
   async function load() {
-    if (TALK) set(el, top.el); else set(el, loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
-    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, TALK ? top.el : null, retryView(load)); }
+    if (TALK) set(el, top.el, widgets); else set(el, loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, TALK ? top.el : null, retryView(load), TALK ? widgets : null); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));
