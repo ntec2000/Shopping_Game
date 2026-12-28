@@ -1,4 +1,5 @@
 /** 영상 광고 보기: 올린 영상은 끝까지 보면, 링크 광고는 까까바 광고 글을 10초 보면 포인트. SNS 영상을 본 것에는 포인트를 주지 않는다(유튜브 규칙) */
+import { TALK } from '../talk/flag.ts';
 import { api, type VideoItem } from '../api/index.ts';
 import { fmtClock, fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { icPlay } from '../ui/icons.ts';
@@ -58,7 +59,7 @@ export function videoAdsPage(): Page {
       const count = h('b', { class: 'num' }), bar = h('progress', { max: s.dailyLimit, 'aria-label': '오늘 본 영상' }), rest = h('small', {});
       const tally = () => { const n = Math.max(0, s.dailyLimit - s.todayVideos); set(count, tr('{0}편').replace('{0}', String(s.todayVideos))); bar.value = s.todayVideos; set(rest, n ? tr('오늘 {0}편 더 받을 수 있어요').replace('{0}', String(n)) : '오늘 받을 수 있는 영상 포인트를 다 받았어요.'); if (pay) pay.full = n === 0; }; tally();
       const mine = [
-        list.length || earn ? h('section', { class: 'va-sum', 'aria-label': '오늘 본 영상' }, h('small', {}, '오늘 포인트를 받은 영상'), count, bar, rest) : null,
+        TALK || list.length || earn ? h('section', { class: 'va-sum', 'aria-label': '오늘 본 영상' }, h('small', {}, '오늘 포인트를 받은 영상'), count, bar, rest) : null,
         list.length ? h('section', {}, h('h2', {}, '끝까지 보면 포인트가 쌓여요'), h('ul', { class: 'va-grid' }, ...list.map(card))) : null].filter((x) => x !== null);
       el.replaceChildren(...mine,
         ...(sns.list.length ? [h('section', {}, h('h2', {}, '까까바 공식 영상'), h('p', { class: 'muted' }, earn ? tr('광고 글을 {0}초 보면 포인트가 쌓여요. 영상은 원할 때만 보면 돼요.').replace('{0}', String(pay!.seconds)) : '유튜브와 SNS 영상은 포인트 없이 보는 영상이에요.'), h('ul', { class: list.length ? 'va-grid is-sns' : 'va-grid is-sns is-lead' }, ...sns.list.map((x) => h('li', {}, snsCard(x, pay, () => { s.todayVideos++; tally(); })))))] : []),

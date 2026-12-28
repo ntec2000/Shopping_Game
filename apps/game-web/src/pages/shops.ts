@@ -2,6 +2,7 @@
  * 가게 톡: 사장님이 여는 공개 가게방. 손님은 들어가지 않고도 가게를 볼 수 있고, 단골이 되면(방에 들어가면) 특가 알림을 받는다.
  * 예약과 견적은 사장님과의 1:1 대화에서 주고받아 다른 손님에게 보이지 않는다.
  */
+import { emoji3d } from '../ui/emoji3d.ts';
 import { nameKey, seen } from '../stats/seen.ts';
 import { icQrCode } from '../ui/icons.ts';
 import { findAddress } from '../ui/address.ts';
@@ -25,7 +26,11 @@ import { INFO, readInfo } from '../talk/terms.ts';
 import { deskInfo, shopShown } from '../talk/desk.ts';
 import { reportClub } from './club-find.ts';
 import { reviewRule } from '../ui/review-rule.ts';
-import { dealTile, setTown, town } from '../ui/deal-tile.ts';
+import { dealTile, inTown, town } from '../ui/deal-tile.ts';
+import type { Slide } from '../ui/ad-rotor.ts';
+import '../lay.css';
+import { BIZ_CATS, bizCat, inBiz } from '../menu/biz-cats.ts';
+import { openRegion } from '../ui/region-sheet.ts';
 import { pointPill } from '../ui/shell.ts';
 import { newSteps, nextStep, rangeFor, rateFor, unitAt } from '../talk/app/shop-plus.ts';
 import { dealFaces, dealRoom, liveAnswer, proBox, proForm, quietForm, quietLine, stopForm, stopLine } from '../talk/shop-plus.ts';
@@ -71,15 +76,15 @@ export async function findShops(c: MatrixClient, text: string, since: string): P
   return { list: list.filter((x) => x !== null && !x.shop.closed && (x.owner === c.session.userId || shopShown(desk, x.id))) as View[], next: str(r.next_batch, 500) };
 }
 /** 홈의 가게 소식: 위쪽 배너(특가, 푸드트럭 도착)와 특가 칸. 내가 방금 보낸 특가와 내 동네 가게가 먼저, 나머지는 날마다 다른 가게부터 */
-export async function homeShops(c: MatrixClient): Promise<{ banners: HTMLElement[]; cards: HTMLElement[] }> {
-  const { list } = await findShops(c, '', ''), t = Date.now(), day = list.length ? Math.floor(t / 86_400_000) % list.length : 0, home = town(), first = (v: View) => (v.owner === c.session.userId && liveDeals(v.shop, t).length ? 2 : 0) + (home && v.shop.area.includes(home) ? 1 : 0), all = [...list.slice(day), ...list.slice(0, day)].sort((a, b) => first(b) - first(a));
-  const pic = (v: View) => avatar(v.name, v.face || undefined, v.id), deals = all.flatMap((v) => liveDeals(v.shop, t).slice(0, 2).map((d) => ({ v, d }))), here = all.filter((v) => v.shop.stop && v.shop.stop.from <= t && v.shop.stop.until > t);
-  const ban = (v: View, tag: string, title: string, small: Node) => h('a', { href: shopHref(v.id) }, h('i', {}, tag), h('b', {}, raw(title)), h('small', {}, small), h('em', {}, '톡으로 가기 ›'));
+export async function homeShops(c: MatrixClient): Promise<{ slides: Slide[]; cards: HTMLElement[] }> {
+  const { list } = await findShops(c, '', ''), t = Date.now(), day = list.length ? Math.floor(t / 86_400_000) % list.length : 0, first = (v: View) => (v.owner === c.session.userId && liveDeals(v.shop, t).length ? 2 : 0) + (inTown(v.shop.area) ? 1 : 0), all = [...list.slice(day), ...list.slice(0, day)].sort((a, b) => first(b) - first(a));
+  const pic = (v: View) => avatar(v.name, v.face || undefined, v.id), art = (v: View) => v.face ? pic(v) : h('span', { class: 'ly-face' }, emoji3d(BIZ_CATS.find((b) => inBiz(b, v.shop))?.em ?? '🏪', 56)), deals = all.flatMap((v) => liveDeals(v.shop, t).slice(0, 2).map((d) => ({ v, d }))), here = all.filter((v) => v.shop.stop && v.shop.stop.from <= t && v.shop.stop.until > t);
+  const ban = (v: View, tag: string, title: string, desc: string): Slide => ({ tag, brand: v.name, title, desc, href: shopHref(v.id), cta: '매장 톡 바로가기', pic: pic(v) });
   const left = (until: number) => { const m = Math.max(1, Math.round((until - t) / 60_000)); return m < 60 ? `마감 ${m}분` : m < 1440 ? `마감 ${Math.round(m / 60)}시간` : '특가'; };
-  const banners = [...deals.map(({ v, d }) => ban(v, d.goal ? '공동구매' : '오늘의 특가', `${d.title} ${offOf(d)}%`, raw(`${v.name} · ${fmtWon(d.now)}`))), ...here.map((v) => ban(v, '푸드트럭 도착 알림', v.shop.stop!.place, raw(v.name)))].slice(0, 6);
-  const cards = [...deals.map(({ v, d }) => dealTile({ href: shopHref(v.id), kind: d.goal ? 'group' : v.shop.cat, pic: pic(v), tag: d.goal ? '공동구매' : left(d.until), hot: true, shop: v.name, name: d.title, now: d.now, was: d.was })),
-    ...[0, 1].flatMap((n) => all.flatMap((v) => { const g = v.shop.goods.filter(sellable)[n]; return g ? [dealTile({ href: shopHref(v.id), kind: v.shop.cat, pic: pic(v), tag: v.shop.cat === 'home' ? '매물' : g.kind === 'service' ? '견적' : undefined, shop: v.name, name: g.name, now: g.price })] : n ? [] : [dealTile({ href: shopHref(v.id), kind: v.shop.cat, pic: pic(v), tag: v.shop.quote ? '견적' : undefined, shop: v.name, name: v.shop.about || v.name })]; }))];
-  return { banners, cards };
+  const slides = [...deals.map(({ v, d }) => ban(v, d.goal ? '공동구매' : '오늘의 특가', `${d.title} ${offOf(d)}%`, `${fmtWon(d.was)} → ${fmtWon(d.now)}`)), ...here.map((v) => ban(v, '푸드트럭 도착', v.shop.stop!.place, v.shop.about || v.shop.area))].slice(0, 6);
+  const cards = [...deals.map(({ v, d }) => dealTile({ href: shopHref(v.id), kind: d.goal ? 'group' : v.shop.cat, pic: art(v), tag: d.goal ? '공동구매' : left(d.until), hot: true, shop: v.name, name: d.title, now: d.now, was: d.was })),
+    ...[0, 1].flatMap((n) => all.flatMap((v) => { const g = v.shop.goods.filter(sellable)[n]; return g ? [dealTile({ href: shopHref(v.id), kind: v.shop.cat, pic: art(v), tag: v.shop.cat === 'home' ? '매물' : g.kind === 'service' ? '견적' : undefined, shop: v.name, name: g.name, now: g.price })] : n ? [] : [dealTile({ href: shopHref(v.id), kind: v.shop.cat, pic: art(v), tag: v.shop.quote ? '견적' : undefined, shop: v.name, name: v.shop.about || v.name })]; }))];
+  return { slides, cards };
 }
 /** 후기 사진은 펼칠 때 받는다 */
 function shots(c: MatrixClient, list: string[]) { const d = h('details', {}, h('summary', {}, tr(`사진 ${list.length}장 보기`))); d.addEventListener('toggle', () => d.append(photos(c, list)), { once: true }); return d; }
@@ -283,6 +288,7 @@ async function askOwner(c: MatrixClient, v: View, g: Goods) {
   await c.event(room, 'm.room.message', { msgtype: 'm.text', body: `[${what}] ${g.name} ${fmtWon(g.price)}\n${v.name} ${location.origin}${location.pathname}${shopHref(v.id)}`, 'com.kkakkabatalk.ask': { shop: v.id, item: g.name, price: g.price, kind: booky(g) ? 'book' : 'buy' } }, txnId());
   location.hash = roomHref(room);
 }
+const GOODS_EM: Record<string, string> = { food: '🍽️', delivery: '🛵', parcel: '📦', service: '🛠️', booking: '📅', stay: '🏨', car: '🚗' };
 export const priceOf = (g: Goods) => g.was ? h('span', { class: 'sh-price' }, h('em', {}, `${Math.round((1 - g.price / g.was) * 100)}%`), h('b', {}, fmtWon(g.price)), h('s', {}, fmtWon(g.was))) : h('b', {}, fmtWon(g.price));
 export const closeShop = (c: MatrixClient, id: string) => confirmAction('가게를 닫을까요? 목록에서 사라지고 특가도 내려가요. 받은 예약은 그대로 있어요.', async () => { await c.setState(id, SHOP, { ...now(c, id).shop, deals: [], closed: true }); await (await import('./shop-docs.ts')).dropDocs(now(c, id).shop.sid); await c.call('PUT', `/directory/list/room/${encodeURIComponent(id)}`, { visibility: 'private' }); toast('가게를 닫았어요.'); location.hash = '#/shops'; });
 const follow = (c: MatrixClient, id: string) => confirmAction('단골이 될까요? 특가 알림(광고)을 받고, 이 가게의 다른 단골에게 내 이름과 공개 프로필이 보일 수 있어요. 언제든 그만둘 수 있어요.', async () => { await c.join(id); toast('단골이 됐어요.'); });
@@ -307,25 +313,26 @@ function dealCard(c: MatrixClient, v: View, d: Deal, count: number, full: boolea
 const giftOk = (sid: string | undefined, name: string, el: HTMLElement) => { if (sid) void hiddenGifts(sid).then((x) => { el.hidden = x.has(name); }); return el; };
 export function shopsPage(id = '', asking = false) {
   let found: View[] = [], next = '', state = '', asked = false, turn = 0, guest: Awaited<ReturnType<typeof loadShop>> = null, cat = '', order: 'near' | 'stars' | 'count' | 'done' = 'near', cur: MatrixClient | null = null; const facts = new Map<string, Facts>();
-  const find = h('input', { class: 'inp', type: 'search', placeholder: '가게 이름이나 동네', 'aria-label': '가게 찾기', maxlength: 50 }), head = h('div', {}), list = h('div', { class: 'sh' }), home = h('div', { class: 'club sh' }, head, find, list);
+  const find = h('input', { class: 'inp', type: 'search', placeholder: '가게 이름이나 동네', 'aria-label': '가게 찾기', maxlength: 50 }), head = h('div', {}), list = h('div', { class: 'sh' }), kinds = h('div', {}), home = h('div', { class: 'club sh' }, kinds, find, list, head);
   const load = async (more = false) => {
     const c = cur; if (!c) return; const t = ++turn; state = 'load';
     try { const r = await findShops(c, find.value.trim(), more ? next : ''); if (t !== turn) return; found = more ? [...found, ...r.list] : r.list; next = r.next; state = ''; const w = wish.v; if (w) { wish.v = null; const all = [...joined(c).filter((v) => !v.shop.closed), ...found.filter((v) => !c.rooms.has(v.id))].filter((v) => v.shop.cat === w.cat); try { askForm(c, all, w); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } } else if (asking) { asking = false; try { askForm(c, [...joined(c), ...found.filter((v) => !c.rooms.has(v.id))]); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } } } catch { if (t !== turn) return; state = 'err'; }
     draw(); if (!id && asking && !state) { asking = false; try { askForm(c, [...joined(c).filter((v) => !v.shop.closed), ...found.filter((v) => !c.rooms.has(v.id))]); } catch (e) { toast(e instanceof Error ? e.message : '', 'err'); } }
   };
   const asked0 = new URLSearchParams(location.hash.split('?')[1] ?? '').get('cat') ?? ''; if (!id && Object.hasOwn(CATS, asked0)) { cat = asked0; find.value = ''; }
+  const bz = id ? undefined : bizCat(new URLSearchParams(location.hash.split('?')[1] ?? '').get('biz') ?? ''); let only = bz; if (!id) find.value = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? find.value;
   if (!id && wish.v) { cat = wish.v.cat; find.value = CATS[cat as Cat] ?? ''; }
   let wait = 0; find.oninput = () => { clearTimeout(wait); wait = window.setTimeout(() => void load(), 400); };
   const draw = () => {
     const c = cur; if (!c) return; const t = Date.now(), q = find.value.trim().toLowerCase(), own = myShop(c);
-    const mine = joined(c).filter((v) => !v.shop.closed && (!q || `${v.name} ${v.shop.area} ${v.shop.about}`.toLowerCase().includes(q))), ids = new Set(mine.map((v) => v.id)), home = town(), near = (v: View) => !!home && v.shop.area.includes(home), f = (v: View) => facts.get(v.id), all = [...mine, ...found.filter((v) => !ids.has(v.id) && !c.rooms.has(v.id))].filter((v) => !cat || v.shop.cat === cat).sort((a, b) => order === 'near' ? Number(near(b)) - Number(near(a)) : (f(b)?.[order] ?? 0) - (f(a)?.[order] ?? 0));
+    const mine = joined(c).filter((v) => !v.shop.closed && (!q || `${v.name} ${v.shop.area} ${v.shop.about}`.toLowerCase().includes(q))), ids = new Set(mine.map((v) => v.id)), home = town(), near = (v: View) => inTown(v.shop.area), f = (v: View) => facts.get(v.id), all = [...mine, ...found.filter((v) => !ids.has(v.id) && !c.rooms.has(v.id))].filter((v) => only ? inBiz(only, v.shop) : !cat || v.shop.cat === cat).sort((a, b) => order === 'near' ? Number(near(b)) - Number(near(a)) : (f(b)?.[order] ?? 0) - (f(a)?.[order] ?? 0));
     const deals = all.flatMap((v) => liveDeals(v.shop, t).map((d) => ({ v, d }))).sort((a, b) => Number(!!b.v.room) - Number(!!a.v.room) || a.d.until - b.d.until).slice(0, 10);
     set(head, h('div', { class: 'sh-top' }, action('견적 요청하기', async () => askForm(c, all), ''), link('견적·예약 보기', '#/bookings'), own ? link('판매자센터', '#/shop-center') : action('가게 열기', async () => { needAdult(c, '가게는 19세 이상만 열 수 있어요.'); await shopForm(c); })));
-    set(list, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '종류' }, ...[['', '전체'], ...Object.entries(CATS)].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(cat === k), onclick: () => { cat = k!; draw(); } }, n!))),
-      deals.length ? h('h2', {}, '오늘의 특가') : null, deals.length ? h('ul', { class: 'sh-deals' }, ...deals.map(({ v, d }) => dealCard(c, v, d, 0, false))) : null, h('h2', {}, '가게'), h('div', { class: 'pc-pills', role: 'group', 'aria-label': '가게 순서' }, ...([['near', home ? raw(`📍 ${home}`) : '내 동네 정하기'], ['stars', '별점 높은 것부터'], ['count', '후기 많은 것부터'], ['done', '이용 많은 것부터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(order === k), onclick: async () => { if (k === 'near' && (order === 'near' || !home)) { order = k; townForm(draw); return; } order = k; if (k !== 'near') await Promise.all(all.slice(0, 40).map(async (v) => { if (!facts.has(v.id)) facts.set(v.id, await factsOf(c, v.id)); })); draw(); } }, n))),
-      all.length ? h('ul', { class: 'sh-list' }, ...all.map((v) => h('li', {}, h('a', { class: 'talk-row', href: shopHref(v.id) }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('b', {}, raw(v.name)), h('small', {}, CATS[v.shop.cat], raw(` · ${v.shop.area}`), v.owner === c.session.userId ? ' · 내 가게' : v.room ? ' · 단골' : '', f(v)?.count ? raw(` · ★ ${f(v)!.stars.toFixed(1)} (${f(v)!.count})`) : null, f(v)?.done ? ` · 이용 ${f(v)!.done}건` : null)))))) : null,
+    set(kinds, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '종류' }, ...[['', '전체'], ...Object.entries(CATS)].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(!only && cat === k), onclick: () => { cat = k!; only = undefined; draw(); } }, n!)), only ? h('button', { type: 'button', 'aria-pressed': 'true', onclick: () => { only = undefined; draw(); } }, only.name) : null));
+    set(list, h('div', { class: 'pc-pills', role: 'group', 'aria-label': '가게 순서' }, ...([['near', home ? raw(`📍 ${home}`) : '내 동네 정하기'], ['stars', '별점 높은 것부터'], ['count', '후기 많은 것부터'], ['done', '이용 많은 것부터']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(order === k), onclick: async () => { if (k === 'near' && (order === 'near' || !home)) { order = k; townForm(draw); return; } order = k; if (k !== 'near') await Promise.all(all.slice(0, 40).map(async (v) => { if (!facts.has(v.id)) facts.set(v.id, await factsOf(c, v.id)); })); draw(); } }, n))),
+      all.length ? h('ul', { class: 'ly-shops' }, ...all.map((v) => shopCard(c, v, false, [...(f(v)?.count ? [raw(` · ★ ${f(v)!.stars.toFixed(1)} (${f(v)!.count})`)] : []), ...(f(v)?.done ? [` · 이용 ${f(v)!.done}건`] : [])]))) : null,
       state === 'load' ? h('p', { role: 'status' }, '가게를 찾고 있어요.') : state === 'err' ? h('div', {}, h('p', { role: 'alert' }, '가게 목록을 불러오지 못했어요.'), action('다시 시도', () => load())) : all.length ? null : h('p', { class: 'empty' }, '아직 가게가 없어요. 첫 가게를 열어 보세요.'),
-      next && !state ? action('가게 더 보기', () => load(true)) : null);
+      next && !state ? action('가게 더 보기', () => load(true)) : null, deals.length ? h('h2', {}, '오늘의 특가') : null, deals.length ? h('ul', { class: 'sh-deals' }, ...deals.map(({ v, d }) => dealCard(c, v, d, 0, false))) : null);
   };
   const detail = (c: MatrixClient, v: View, count: (deal: string) => number, said: Said, keys: string[]) => {
     const stars = h('div', { class: 'sh' }); const drawStars = (said: Said) => void realReviews(said, keys).then((l) => { set(stars, ...(l.length ? [h('h2', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), h('ul', { class: 'sh-list' }, ...l.slice(0, 30).map((x) => h('li', { class: 'sh-rev' }, h('b', {}, raw(x.name || '손님')), h('span', { 'aria-label': tr(`${x.stars}점`) }, '★'.repeat(x.stars)), x.text ? h('p', {}, raw(x.text)) : null, x.photos ? shots(c, x.photos) : null,
@@ -333,14 +340,19 @@ export function shopsPage(id = '', asking = false) {
     const s = v.shop, me = c.session.userId, mine = v.owner === me, r = v.room, answer = h('div', { role: 'status' }), goods = s.goods.filter((g) => g.st !== 'hidden'), open = openNow(s.time, Date.now()), trade = h('p', { class: 'muted' }), deals = [...liveDeals(s, Date.now()), ...(mine || s.closed ? [] : ended(s, Date.now()))];
     if (s.biz) void biz().then((B) => set(trade, ...bizPath(B, s.biz).flatMap((t, i) => i ? [raw(' > '), h('span', {}, t)] : [h('span', {}, t)])), () => {});
     drawStars(said); const told = (w: string, t = '') => { if (s.sid && !mine) seen('tshop', s.sid, w, t); }; told('view');
+    const dealList = deals.length ? h('ul', { class: 'sh-deals' }, ...deals.map((d) => dealCard(c, v, d, count(d.id), true))) : null;
+    // 가게 상품을 두 칸씩 먼저 보여 주고, 누르면 아래의 예약·문의 줄로 간다
+    const tiles = goods.length && !mine ? h('div', { class: 'ly' }, h('div', { class: 'ly-h' }, h('h2', {}, '가게 상품')), h('div', { class: 'ly-goods' }, ...goods.slice(0, 6).map((g, i) => h('button', { type: 'button', onclick: () => shown?.querySelectorAll('.sh-goods > li')[i]?.scrollIntoView({ block: 'center' }) }, h('span', {}, emoji3d(GOODS_EM[g.kind ?? ''] ?? '🛍️', 40)), h('b', {}, raw(g.name)), h('small', { class: 'num' }, fmtWon(g.price)))))) : null;
     return h('div', { class: 'club sh' }, h('div', { class: 'talk-row' }, avatar(v.name, v.face || undefined, v.id), h('span', { class: 'talk-row__t' }, h('h2', {}, raw(v.name)), h('small', {}, CATS[s.cat], raw(` · ${s.area}`)))), s.about ? h('p', {}, raw(s.about)) : null, s.svc?.length ? h('ul', { class: 'sh-svc', 'aria-label': '해 드리는 일' }, ...s.svc.map((x) => h('li', {}, x))) : null, s.intro ? introVideo(c, s.intro.url) : null, s.biz ? trade : null,
       s.time && open && !s.closed ? h('p', { class: 'sh-open', 'data-s': open }, h('b', {}, OPEN[open]), raw(` ${s.time.open} ~ ${s.time.shut}`), s.time.off.length ? h('span', {}, raw(' · '), h('span', {}, '쉬는 날'), raw(' '), ...s.time.off.map((d) => h('span', {}, WEEK[d]!, raw(' ')))) : null) : null, s.hours ? h('p', {}, '영업 안내 ', raw(s.hours)) : null, stopLine(s),
       quietLine(s),
+      mine ? null : dealList,
       s.closed ? h('p', { role: 'status' }, '문을 닫은 가게예요.') : mine ? h('div', { class: 'sh-top' }, h('a', { class: 'btn', href: '#/shop-center' }, '판매자센터 열기'), action('오늘의 특가 보내기', async () => dealForm(c, v.id, false)), action('공동구매 열기', async () => dealForm(c, v.id, true)), action('한가한 시간 할인', async () => quietForm(c, v.id)), action('예약 확인하기', async () => checkCode(c)), s.cat === 'truck' ? action('오늘 서는 곳 알리기', async () => stopForm(c, v.id)) : null, action('소개·단가표·자동 답', async () => proForm(c, v.id)), link('받은 예약과 견적', '#/bookings'), action('가게 정보 고치기', async () => shopForm(c, now(c, v.id))), action('가게 닫기', async () => closeShop(c, v.id)))
-        : h('div', { class: 'sh-top' }, action('매장 톡 보내기', async () => { told('talk'); location.hash = roomHref((await shopRoom(c, v)).id); }, ''), action('문의하기', async () => { told('talk'); inquiryForm(c, v); }), s.quote ? action('견적 요청하기', async () => askForm(c, [v])) : null, r ? action('단골 그만두기', async () => confirmAction('단골을 그만둘까요? 특가 알림도 오지 않아요.', async () => { await c.leave(v.id); await c.call('POST', `${path(v.id)}/forget`, {}).catch(() => {}); /* 잊지 않으면 서버가 나갈 때의 옛 가게 정보를 계속 준다 */ toast('단골을 그만뒀어요.'); location.hash = '#/shops'; })) : action('단골 되기', async () => follow(c, v.id))),
+        : h('div', { class: 'sh-top' }, action('가게에 문의하기', async () => { told('talk'); inquiryForm(c, v); }, ''), action('매장 톡 보내기', async () => { told('talk'); location.hash = roomHref((await shopRoom(c, v)).id); }), s.quote ? action('견적 요청하기', async () => askForm(c, [v])) : null, r ? action('단골 그만두기', async () => confirmAction('단골을 그만둘까요? 특가 알림도 오지 않아요.', async () => { await c.leave(v.id); await c.call('POST', `${path(v.id)}/forget`, {}).catch(() => {}); /* 잊지 않으면 서버가 나갈 때의 옛 가게 정보를 계속 준다 */ toast('단골을 그만뒀어요.'); location.hash = '#/shops'; })) : action('단골 되기', async () => follow(c, v.id))),
       r && !mine ? action(c.muted.has(v.id) ? '특가 알림 켜기' : '특가 알림 끄기', async () => { await c.setMuted(v.id, !c.muted.has(v.id)); toast('알림 설정을 바꿨어요.'); }) : null,
       s.dlv && !mine && !s.closed && goods.some((g) => sellable(g) && (g.kind === 'delivery' || g.kind === 'parcel')) ? action(goods.every((g) => g.kind !== 'delivery') ? '택배로 주문하기' : '배달 주문하기', async () => deliveryForm(c, v), '') : null,
-      deals.length ? h('ul', { class: 'sh-deals' }, ...deals.map((d) => dealCard(c, v, d, count(d.id), true))) : null,
+      mine ? dealList : null,
+      tiles,
       proBox(c, s, keys.length),
       goods.length ? h('h2', {}, '메뉴와 상품') : null, goods.length ? h('ul', { class: 'sh-list sh-goods' }, ...goods.map((g) => h('li', { onclick: () => told('item', nameKey(g.name)) }, h('span', {}, raw(g.name), g.desc ? h('small', { class: 'sh-desc' }, raw(g.desc)) : h('br'), g.house ? houseBox(g) : priceOf(g), g.dep ? h('small', { class: 'sh-desc' }, '예약금 ', fmtWon(g.dep)) : null, g.ins ? h('small', { class: 'sh-desc' }, '보험 ', raw(g.ins.map((r) => `${r.name} +${fmtWon(r.price)}`).join(', '))) : null, g.left > 0 && g.left <= 10 ? h('small', {}, raw(' '), `${g.left}개 남았어요`) : null), mine || s.closed ? null : !sellable(g) ? h('small', { class: 'sh-out' }, '품절') : h('div', { class: 'sh-acts' },
         g.kind === 'service' ? action('견적 요청', async () => askForm(c, [{ ...v, shop: { ...s, quote: true } }], { cat: '', title: g.name, body: '', area: s.area, start: 0 }), 'btn--sm') : isTrip(g.kind) ? action('예약', async () => stayForm(c, v, g), 'btn--sm') : g.kind === 'parcel' && s.dlv ? null : action(g.house ? '집 보러 가기' : '예약', async () => bookForm(c, v, { title: g.name, unit: dueOf(g), ...(g.kind === 'booking' && { way: 'visit' }) }), 'btn--sm'),
@@ -369,7 +381,7 @@ interface Facts { stars: number; count: number; done: number }
 async function factsOf(c: MatrixClient, id: string): Promise<Facts> { const x = await loadShop(c, id).catch(() => null), l = x ? await realReviews(x.said, x.keys) : []; return { stars: l.length ? l.reduce((a, r) => a + r.stars, 0) / l.length : 0, count: l.length, done: x?.keys.length ?? 0 }; }
 const starsOf = async (c: MatrixClient, id: string) => (await factsOf(c, id)).stars;
 /** 동네 이름을 직접 적는다. 위치 정보는 쓰지 않고 이 기기에만 둔다 */
-export function townForm(done: () => void) { const t = field('', 20); t.value = town(); dialog('내 동네 정하기', [labeled('동네 이름 (예: 독산동)', t), h('p', { class: 'muted' }, '이 동네의 가게를 먼저 보여 드려요. 이 기기에만 저장하고 위치는 확인하지 않아요.')], async () => { setTown(clean(t.value, 20)); done(); }); }
+export const townForm = (done: () => void) => void import('../ui/region-sheet.ts').then((m) => m.openRegion(done));
 /** 견적·예약: 손님으로 보낸 것과 사장님으로 받은 것 */
 /** 받은 견적을 한 표에 나란히: 값·시작·포함·A/S·추가 비용·유효기간·별점 */
 function compareTable(quoted: Order[], stars: Map<string, number>) {
@@ -403,8 +415,29 @@ function whenLeft(o: Order) {
   const b = o.mine as Book; if (b.order !== 'book' || b.way !== 'visit' && b.way !== 'pickup' || !b.start) return null;
   const n = daysTo(b.start, Date.now()); return n < 0 ? null : h('p', { class: 'sh-left' }, n ? tr('{0}일 뒤').replace('{0}', String(n)) : '오늘이에요');
 }
+/** 가게 한 칸: 얼굴, 이름, 종류와 동네, 오늘의 특가 한 줄, 오른쪽 단추 하나 */
+export const shopCard = (c: MatrixClient, v: View, book = false, more: (string | Node)[] = []) => {
+  const d = liveDeals(v.shop, Date.now())[0], dep = v.shop.goods.filter((g) => sellable(g) && g.dep).map((g) => g.dep!), open = openNow(v.shop.time, Date.now());
+  return h('li', { class: 'ly-shop' }, h('a', { href: shopHref(v.id) }, avatar(v.name, v.face || undefined, v.id), h('span', {}, h('b', {}, raw(v.name), open && !v.shop.closed ? h('i', { 'data-s': open }, OPEN[open]) : null), h('small', {}, CATS[v.shop.cat], raw(` · ${v.shop.area}`), v.owner === c.session.userId ? ' · 내 가게' : v.room ? ' · 단골' : '', ...more), v.shop.about && !book ? h('small', {}, raw(v.shop.about)) : null, book ? h('small', { class: 'num' }, dep.length ? tr('예약금 {0}부터').replace('{0}', fmtWon(Math.min(...dep))) : '예약금 없음') : null)),
+    book ? h('a', { class: 'btn', href: shopHref(v.id) }, '📅 ', h('span', {}, '예약하기')) : h('div', { class: 'ly-shop__d' }, d ? h('span', {}, h('b', {}, raw(d.title), raw(' '), h('span', { class: 'num' }, fmtWon(d.now))), h('small', {}, raw(whenText(d.until)), ' 까지')) : h('small', {}, '지금 열린 특가가 없어요'), v.owner === c.session.userId ? link('판매자센터', '#/shop-center') : action('톡 문의', async () => { location.hash = roomHref((await shopRoom(c, v)).id); }, 'btn--sm')));
+};
+/** 예약을 받는 업종. 가게가 예약 상품을 올렸을 때만 보인다 */
+const BOOKS: [string, string[], RegExp?][] = [['음식점', ['food']], ['이미용·뷰티', ['beauty']], ['마사지·스파', ['beauty'], /마사지|스파|테라피|왁싱|피부/], ['숙박', ['stay']], ['병원', ['hospital']], ['동물병원', ['vet']], ['운동·레저', ['sport', 'leisure']]];
+function bookNear(c: MatrixClient) {
+  let pick = '', all: View[] = [], state = 'load'; const el = h('section', { class: 'ly' });
+  const draw = () => {
+    const near = all.filter((v) => !town() || inTown(v.shop.area)), of = (n: string) => { const b = BOOKS.find((x) => x[0] === n); return !b ? near : near.filter((v) => b[1].some((id) => inBiz(bizCat(id)!, v.shop)) && (!b[2] || b[2].test(`${v.name} ${v.shop.about} ${v.shop.goods.map((g) => g.name).join(' ')}`))); }, list = of(pick);
+    set(el, h('div', { class: 'ly-bar' }, h('span', {}, h('b', {}, '📍 ', raw((town() ? tr('{0} 예약 가능 업소') : tr('예약 가능 업소')).replace('{0}', town()))), h('small', {}, '예약을 받는 가게만 보여요 · 예약금은 가게마다 달라요')), h('button', { type: 'button', class: 'btn', onclick: () => openRegion(draw) }, '지역 변경')),
+      h('div', { class: 'ly-pick is-row', role: 'group', 'aria-label': '예약 업종' }, ...['', ...BOOKS.map((x) => x[0])].map((n) => h('button', { type: 'button', 'aria-pressed': String(pick === n), onclick: () => { pick = n; draw(); } }, n || '전체'))),
+      h('p', { class: 'muted small', role: 'status' }, state === 'load' ? '예약할 수 있는 가게를 찾고 있어요.' : state === 'err' ? '가게 목록을 불러오지 못했어요.' : tr('{0} · 총 {1}곳').replace('{0}', tr(pick || '전체')).replace('{1}', String(list.length))),
+      list.length ? h('ul', { class: 'ly-shops' }, ...list.slice(0, 30).map((v) => shopCard(c, v, true))) : state ? null : h('p', { class: 'muted' }, '이 동네에는 아직 예약을 받는 가게가 없어요. 지역을 바꾸거나 견적을 요청해 보세요.'),
+      state === 'err' ? action('다시 시도', load) : null, pick === '동물병원' ? h('a', { class: 'btn btn--line', href: '#/places?k=vet' }, '전국 동물병원에 전화로 예약하기') : null);
+  };
+  const load = async () => { state = 'load'; draw(); try { const { list } = await findShops(c, '', ''), mine = joined(c); all = [...mine, ...list.filter((v) => !mine.some((m) => m.id === v.id))].filter((v) => !v.shop.closed && v.owner !== c.session.userId && v.shop.goods.some((g) => sellable(g) && booky(g))); state = ''; } catch { state = 'err'; } draw(); };
+  void load(); return el;
+}
 export function bookingsPage() {
-  let side: 'me' | 'shop' = 'me', cur: MatrixClient | null = null, sig = '', by: 'price' | 'date' | 'stars' = 'price', tab: '' | 'quote' | 'book' = ''; const stars = new Map<string, number>(), box = h('div', { class: 'club sh' });
+  let side: 'me' | 'shop' = 'me', cur: MatrixClient | null = null, sig = '', by: 'price' | 'date' | 'stars' = 'price', tab: '' | 'quote' | 'book' = ''; const stars = new Map<string, number>(), box = h('div', { class: 'club sh' }); let near: HTMLElement | null = null;
   const draw = (force = false) => {
     const c = cur; if (!c) return; const me = c.session.userId, all = allOrders(c), shop = !!myShop(c) || all.some((o) => o.who !== me), list = all.filter((o) => (o.who === me) === (side === 'me'));
     const wait = [...c.rooms.values()].filter((r) => r.invite && (!r.title || kindOf(r) === 'shopchat')).length, s = JSON.stringify([side, tab, shop, wait, all.map((o) => [o.id, o.state, o.theirs])]); if (!force && s === sig) return; sig = s;
@@ -432,6 +465,6 @@ export function bookingsPage() {
       ...(side === 'shop' ? [h('div', { class: 'd-h' }, h('h2', {}, '받은 예약과 견적'), h('small', {}, rest.length ? `${rest.length}건` : '내역 없음')), ...rest.map(card), rest.length ? null : h('div', { class: 'd-sheet d-none' }, icQrCode(), h('b', {}, '아직 받은 예약이 없어요'), link('톡에서 예약하러 가기', '#/talk'))] : []),
       h('div', { class: 'd-h' }, h('h2', {}, '배달·택배·여행')), h('div', { class: 'd-sheet d-rows' }, ...([['#/orders', '배달·주문', '주문한 것과 배달 상태'], ['#/parcels', '택배 조회', '송장 번호로 어디쯤인지 보기'], ['#/shops?cat=car', '렌트카 예약', '여행 원스톱 예약'], ['#/shops?cat=stay', '숙소 예약', '여행 원스톱 예약'], ['#/shops?cat=food', '맛집 예약', '여행 원스톱 예약'], ['#/travel', '여행 계획', '날짜와 할 일 정리']] as const).map(([href, n, w]) => h('a', { class: 'd-row', href }, h('span', {}, h('b', {}, n), h('small', {}, w)), h('i', { class: 'go', 'aria-hidden': 'true' })))));
   };
-  const page = talkPage('견적·예약', (c) => { if (!cur) { catchUp(c, true); if (myShop(c)) catchUp(c, false); } cur = c; draw(); return [box]; });
+  const page = talkPage('견적·예약', (c) => { if (!cur) { catchUp(c, true); if (myShop(c)) catchUp(c, false); } cur = c; draw(); return [near ??= bookNear(c), box]; });
   return { ...page, tools: [pointPill] };
 }

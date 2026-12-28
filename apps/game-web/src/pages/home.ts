@@ -17,15 +17,11 @@ import { introPending, openIntro } from '../ui/intro.ts';
 import { featureOn } from '../ui/features.ts';
 import { homeHero } from '../ui/hero.ts';
 import { homeTop } from './home-top.ts';
+import type { talkTop } from './home-talk.ts';
 import { TALK } from '../talk/flag.ts';
 
 export function homePage(): Page {
   const el = h('div', {});
-  const faceSlot = h('div', {}), pass = h('div', {}), widgets = h('div', {});
-  if (TALK) { // 첫 화면 무게를 늘리지 않게 나중에. 멤버십 카드는 위에, 내 위젯은 화면 맨 아래에
-    void import('../ui/mem-card.ts').then((m) => { pass.append(m.memCard()); top.el.querySelector('.k-find')?.after(pass); }, () => {});
-    void import('../ui/widgets.ts').then((m) => widgets.append(m.widgetBoard('home')), () => {});
-  }
   let stopTick = () => {};
   let s: RewardSummary | null = null;
 
@@ -197,42 +193,38 @@ export function homePage(): Page {
     const list = [[featureOn('attendance'), sum.attendance.todayClaimed], [featureOn('timer'), sum.timer.claimedToday > 0],
       [featureOn('video'), sum.video.todayVideos > 0], [true, sum.reserve.state !== 'none']] as const;
     const on = list.filter(([f]) => f), done = on.filter(([, d]) => d).length;
-    return h('span', { class: `mission-count num${done === on.length ? ' is-all' : ''}`, 'aria-label': `미션 ${on.length}개 중 ${done}개 완료` }, `${done}/${on.length} 완료`);
+    return [done, on.length] as [number, number];
   }
 
-  const top = homeTop();
-  const hero = homeHero();
-  const banners = homeBanners();
-  const leftSlot = h('div', { class: 'tl-slot' });
-  if (featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
-  const feedAd = adFeed(0); // 게임과 미션 사이 광고 한 칸 (다시 그려도 같은 칸을 쓴다)
+  const top = TALK ? null : homeTop(); let talk: ReturnType<typeof talkTop> | null = null; // 톡 앱의 홈은 home-talk.ts. 첫 화면 무게를 늘리지 않게 load에서 받는다
+  const banners = TALK ? null : homeBanners(), hero = TALK ? null : homeHero(), leftSlot = h('div', { class: 'tl-slot' });
+  if (!TALK && featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
+  const feedAd = TALK ? null : adFeed(0); // 게임과 미션 사이 광고 한 칸 (다시 그려도 같은 칸을 쓴다)
   const tickers: (() => void)[] = [];
+  const mockNote = () => api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null;
+  const foot = () => h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `, h('a', { href: '#/history' }, '이용 조건 보기'));
   function render() {
-    if (!s) return;
-    if (TALK) void Promise.all([import('../talk/session.ts'), import('../talk/profile-nudge.ts')]).then(([t, x]) => set(faceSlot, t.client ? x.profileBanner(t.client) : null), () => {}); // 사진이 없으면 프로필 완성 띠
-    tickers.length = 0;
-    set(el,
-      ...(TALK ? [top.el, faceSlot, banners, h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auctionRow())] : [top.el, wallet(s), hero, banners]),
-      leftSlot,
-      api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null,
-      TALK ? null : h('section', { class: 'sheet', 'aria-labelledby': 'games' },
+    if (!s) return; tickers.length = 0;
+    if (talk) { talk.missions(missionDone(s), [attendanceRow(s), videoRow(s), timerRow(s), reserveRow(s)]); set(el, talk.el, mockNote(), foot()); return; }
+    const [done, all] = missionDone(s);
+    set(el, top!.el, wallet(s), hero, banners, leftSlot, mockNote(),
+      h('section', { class: 'sheet', 'aria-labelledby': 'games' },
         h('div', { class: 'sheet__head' }, h('h2', { id: 'games' }, '게임하고 포인트 받기', exTag('예시 보상')), h('a', { class: 'link', href: '#/play' }, '전체 보기')),
         h('div', { class: 'games games--home' }, ...GAMES.map((g) => h('a', { class: `game game--${g.tone}`, href: g.href },
           h('p', { class: 'game__name' }, g.name), h('span', { class: 'game__badge num' }, g.badge))))),
       feedAd,
       h('section', { class: 'sheet', 'aria-labelledby': 'missions' },
-        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), missionDone(s)),
-        attendanceRow(s), TALK ? null : auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
-      TALK ? widgets : null,
-      h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `,
-        h('a', { href: '#/history' }, '이용 조건 보기')));
+        h('div', { class: 'sheet__head' }, h('h2', { id: 'missions' }, '오늘의 미션', exTag('예시 보상')), h('span', { class: `mission-count num${done === all ? ' is-all' : ''}`, 'aria-label': `미션 ${all}개 중 ${done}개 완료` }, `${done}/${all} 완료`)),
+        attendanceRow(s), auctionRow(), videoRow(s), timerRow(s), reserveRow(s)),
+      foot());
   }
 
   async function load() {
-    if (TALK) set(el, top.el, widgets); else set(el, loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
-    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, TALK ? top.el : null, retryView(load), TALK ? widgets : null); }
+    set(el, talk?.el ?? loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
+    if (TALK && !talk) try { talk = (await import('./home-talk.ts')).talkTop(); set(el, talk.el); } catch { return set(el, retryView(load)); }
+    try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, talk?.el ?? null, retryView(load)); }
   }
   void load();
   stopTick = everySecond(() => tickers.forEach((f) => f()));
-  return { el, dispose: () => { stopTick(); top.dispose(); } };
+  return { el, dispose: () => { stopTick(); top?.dispose(); } };
 }

@@ -1,4 +1,5 @@
 /** 택배 보관함: 송장번호를 모아 두고 택배사 조회 화면을 연다. 내 계정에만 저장한다 */
+import { lead } from './tops-talk.ts';
 import '../club.css';
 import '../shops.css';
 import { COURIERS, PARCELS, addParcel, readParcels, REASONS, trackUrl, type Parcel, type Reason } from '../talk/app/parcel.ts';
@@ -34,7 +35,7 @@ export function parcelsPage() {
   return talkPage('택배 보관함', (c) => {
     const list = all(c), s = JSON.stringify(list); if (s !== sig || !box.firstChild) { sig = s;
       const on = list.filter((p) => !p.got), off = list.filter((p) => p.got);
-      set(box, action('송장 넣기', async () => add(c), ''), h('p', { class: 'muted' }, '배송 위치는 택배사 화면에서 보여요. 송장번호는 내 계정에만 저장돼요.'), on.length ? h('h2', {}, `오는 택배 ${on.length}개`) : null, on.length ? h('ul', { class: 'sh-deals' }, ...on.map((p) => card(c, p))) : null,
+      set(box, lead('택배 보관함 · 아직 받지 않은 택배를 모아 봐요.'), action('송장 넣기', async () => add(c), ''), h('p', { class: 'muted' }, '배송 위치는 택배사 화면에서 보여요. 송장번호는 내 계정에만 저장돼요.'), on.length ? h('h2', {}, `오는 택배 ${on.length}개`) : null, on.length ? h('ul', { class: 'sh-deals' }, ...on.map((p) => card(c, p))) : null,
         off.length ? h('h2', {}, '받은 택배') : null, off.length ? h('ul', { class: 'sh-deals' }, ...off.map((p) => card(c, p))) : null, list.length ? null : h('p', { class: 'empty' }, '넣은 송장이 없어요. 택배를 주문했다면 송장번호를 넣어 보세요.')); }
     return [box];
   });

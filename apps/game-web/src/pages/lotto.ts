@@ -1,3 +1,5 @@
+import { luckySix } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import { h, prefersReducedMotion, raw, toast, tr, locale, withBusy } from '../ui/dom.ts';
 import { copyBtn } from '../ui/alive.ts';
 import { haptic } from '../bridge.ts';
@@ -331,6 +333,7 @@ export function lottoPage(): Page {
   paint();
 
   const el = h('div', { class: 'lx' },
+    TALK ? luckySix(() => pickLine([], [])) : null,
     stage,
     result,
     h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '로또 정보' }, ...tabBtns), panel,

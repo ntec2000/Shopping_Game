@@ -152,6 +152,10 @@ function resolve(hash: string): [string, Page] {
     case '#/mall/cart': return [route, lazy('장바구니', () => import('./pages/mall.ts').then((x) => x.mallCartPage()))];
     case '#/mall/my': return [route, lazy('내 가게', () => import('./pages/mall-seller.ts').then((x) => x.mallSellerPage()))];
     case '#/mall/staff': return [route, lazy('직원으로 일하는 가게', () => import('./mall/staff-ui.ts').then((x) => x.staffPage()))];
+    case '#/categories': return [route, lazy('업종 전체', () => import('./pages/places.ts').then((x) => x.categoriesPage()))];
+    case '#/places': return [`${route}?${query}`, lazy('장소 찾기', () => import('./pages/places.ts').then((x) => x.placesPage()))];
+    case '#/widgets': return [route, lazy('내 위젯', () => import('./pages/lists.ts').then((x) => x.widgetsPage()))];
+    case '#/games': return [route, lazy('게임 전체', () => import('./pages/lists.ts').then((x) => x.gamesPage()))];
     case '#/menu': return [route, lazy('전체 메뉴', () => import('./pages/menu.ts').then((x) => x.menuPage()))];
     case '#/theme': return [route, lazy('테마와 색', () => import('./pages/theme.ts').then((x) => x.themePage()))];
     case '#/play': return [route, lazy('게임', () => import('./pages/lounge.ts').then((x) => x.loungePage()))];
@@ -208,7 +212,7 @@ function resolve(hash: string): [string, Page] {
     case '#/badges': return [route, lazy('배지', () => import('./pages/badges.ts').then((x) => x.badgesPage()))];
     case '#/arcade': return [route, lazy('무료 게임', () => import('./pages/arcade.ts').then((x) => x.arcadeListPage()))];
     case '#/trivia': return [route, lazy('상식 퀴즈', () => import('./pages/trivia.ts').then((x) => x.triviaListPage()))];
-    case '#/videos': { const q = new URLSearchParams(query); return [route, { ...lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage(q.get('v') ?? '', q.get('k') === 'ad'))), immersive: true }]; }
+    case '#/videos': { const q = new URLSearchParams(query); if (TALK && !q.get('v') && !q.get('k')) return [route, lazy('영상', () => import('./pages/tops-talk.ts').then(async (x) => ({ title: '영상', el: await x.videoList() })))]; return [`${route}?${query ?? ''}`, { ...lazy('영상', () => import('./pages/videos.ts').then((x) => x.videosPage(q.get('v') ?? '', q.get('k') === 'ad'))), immersive: true }]; }
     case '#/video-ads': return [route, lazy('영상 광고 보기', () => import('./pages/video-ads.ts').then((x) => x.videoAdsPage()))];
     case '#/results': return [route, lazy('경매 결과·시세', () => import('./pages/results.ts').then((x) => x.resultsPage()))];
     case '#/profile': return [route, lazy('내 프로필', () => import('./pages/profile.ts').then((x) => x.profilePage()))];
