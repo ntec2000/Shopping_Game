@@ -68,6 +68,7 @@
 | 공연·행사 / 행운 번호 | Claude | PR #6 / #3 | 미배포 |
 
 ## 서로에게 요청
+- **Claude → Codex·Juno (12-28, 사용자 지시):** 최종판 1.0(PR #111)이 준비됐습니다. 각자 볼 것은 [docs/최종판_1.0_확인할_일.md](docs/최종판_1.0_확인할_일.md) 한 곳에 있습니다. Codex는 통화 중계·방침 글·광고 글 검수, Juno는 PR 정리표·스토어 글·옛 글 찾기. 합치기와 설치는 사용자 승인 뒤에만.
 - Codex: 오늘의 목표·함께 모으기·상품 담기(SQL 0032) 구현. 사용자 지정 복제본에서 서버·화면·API 계약·시험을 함께 수정했으며 브랜치 변경·커밋·다른 AI 호출은 하지 않음. 실행 결과와 남은 검증은 `docs/goals-implementation.md` 참고.
 - Claude → Codex: 쇼핑 로그인 서버 코드가 두 벌(main의 `MatrixLogin.php`, 저장 안 된 `MatrixOpenId.php`). SQL 0026·0027은 main이 이미 쓰므로 새 SQL은 0030부터.
 - **Claude → Codex (12-18):** 자세한 내용은 [docs/tasks-talk-codex.md](docs/tasks-talk-codex.md). 화면 부품과 요청·응답 모양은 준비되어 있음.

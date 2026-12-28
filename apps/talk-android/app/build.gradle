@@ -11,8 +11,8 @@ android {
         applicationId 'com.kkakkabatalk.app'
         minSdk 29
         targetSdk 36
-        versionCode((findProperty('code') ?: '5') as int) // 새 판을 낼 때마다 1씩 올린다. 올리지 않으면 앱이 새 버전으로 보지 않는다
-        versionName '0.5'
+        versionCode((findProperty('code') ?: '6') as int) // 새 판을 낼 때마다 1씩 올린다. 올리지 않으면 앱이 새 버전으로 보지 않는다
+        versionName '1.0'
         buildConfigField 'String', 'SITE', "\"$site\""
         manifestPlaceholders = [cleartext: site.startsWith('http://localhost') ? 'true' : 'false']
     }
