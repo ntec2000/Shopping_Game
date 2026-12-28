@@ -9993,7 +9993,7 @@ export const shopVi: Record<string, string> = {
   "매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 광고는 키워드에 맞는 관심사를 직접 고른 회원에게 작게 보여요(대화 글은 읽지 않아요).": "Quảng cáo cửa hàng và quảng cáo từ khóa được đăng ký ở Trung tâm người bán và duyệt bên dưới. Quảng cáo đã duyệt hiện nhỏ cho hội viên tự chọn sở thích hợp với từ khóa (không đọc nội dung trò chuyện).",
   "통화를 기기끼리 바로 연결만 해요": "Cuộc gọi chỉ kết nối trực tiếp giữa các thiết bị",
   "통화가 어려우면 중계 서버를 거쳐요": "Cuộc gọi dùng máy chủ chuyển tiếp khi cần",
-  "통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Không đi qua máy chủ chuyển tiếp. Cuộc gọi giữa các mạng khác nhau có thể không kết nối, và người kia có thể thấy địa chỉ IP của bạn.",
+  "국외 통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Không đi qua máy chủ chuyển tiếp ở nước ngoài. Cuộc gọi giữa các mạng khác nhau có thể không kết nối, và người kia có thể thấy địa chỉ IP của bạn.",
   "와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리도 통화가 되게 해요. 중계 서버는 암호로 잠긴 소리와 화면만 전해서 내용을 볼 수 없어요.": "Giúp gọi được giữa các mạng khác nhau như Wi-Fi và dữ liệu di động. Máy chủ chuyển tiếp chỉ chuyển âm thanh và hình ảnh đã mã hóa nên không xem được nội dung.",
   "중계 다시 쓰기": "Dùng lại chuyển tiếp",
   "바로 연결만": "Chỉ kết nối trực tiếp",

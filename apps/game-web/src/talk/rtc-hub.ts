@@ -18,7 +18,7 @@ async function relayKey(c: MatrixClient): Promise<TurnInfo | null> {
     return one && Array.isArray(one.urls) ? { uris: one.urls.filter((u): u is string => typeof u === 'string'), username: one.username as string, password: one.credential as string, ttl: 3600 } : null;
   } catch { return null; }
 }
-/** 보안 점검에서 고른 '기기끼리 바로 연결만': 통화 중계 서버를 거치지 않는다 */
+/** 보안 점검에서 고른 '기기끼리 바로 연결만': 국외 통화 중계 서버를 거치지 않는다 */
 export const p2pOnly = () => { try { return localStorage.getItem(P2P) === '1'; } catch { return false; } };
 export const setP2pOnly = (on: boolean) => { try { if (on) localStorage.setItem(P2P, '1'); else localStorage.removeItem(P2P); } catch { /* 이번만 */ } turn = null; };
 async function turnOf(c: MatrixClient) {

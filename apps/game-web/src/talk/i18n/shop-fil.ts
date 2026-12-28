@@ -9993,7 +9993,7 @@ export const shopFil: Record<string, string> = {
   "매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 광고는 키워드에 맞는 관심사를 직접 고른 회원에게 작게 보여요(대화 글은 읽지 않아요).": "Ang ad ng tindahan at keyword ad ay ina-apply sa Seller Center at inaaprubahan sa ibaba. Lalabas nang maliit ang naaprubahang ad sa mga miyembrong pumili ng interes na tugma sa keyword (hindi binabasa ang mga chat).",
   "통화를 기기끼리 바로 연결만 해요": "Direktang device-to-device lang ang tawag",
   "통화가 어려우면 중계 서버를 거쳐요": "Gumagamit ng relay server ang tawag kapag kailangan",
-  "통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Hindi dumadaan sa relay server. Maaaring hindi kumonekta ang tawag sa magkaibang network, at maaaring makita ng kausap ang IP address mo.",
+  "국외 통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Hindi dumadaan sa relay server sa ibang bansa. Maaaring hindi kumonekta ang tawag sa magkaibang network, at maaaring makita ng kausap ang IP address mo.",
   "와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리도 통화가 되게 해요. 중계 서버는 암호로 잠긴 소리와 화면만 전해서 내용을 볼 수 없어요.": "Nagpapagana ng tawag sa magkaibang network, gaya ng Wi-Fi at mobile data. Naka-encrypt na tunog at video lang ang dinadaan ng relay kaya hindi nito nakikita ang laman.",
   "중계 다시 쓰기": "Gamitin ulit ang relay",
   "바로 연결만": "Direkta lang",
