@@ -1,4 +1,6 @@
 /** 매장 픽업 주문: 앱에서 고르고 결제는 매장에서 한다. 금액은 서버가 다시 계산한다. */
+import { lead } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import '../orders.css';
 import { api, ApiFailure, type Store } from '../api/index.ts';
 import { fmtNum, fmtWon, h, set, toast, withBusy, tr, locale } from '../ui/dom.ts';
@@ -67,7 +69,7 @@ export function ordersPage(): Page {
     set(el, loading(3));
     try {
       const { rows } = await api.raw<{ rows: Order[] }>('GET', '/v1/orders'), ship = rows.some((o) => o.shipping) ? (await import('../mall/ship-ui.ts')).shipView : null;
-      set(el, rows.length ? null : h('div', { class: 'empty' }, h('h2', {}, '아직 주문이 없어요'), h('p', {}, '매장 메뉴에서 골라 담고 찾으러 갈 시각을 정하면 돼요.'), h('a', { class: 'btn', href: '#/stores' }, '매장 보기')),
+      set(el, TALK ? lead('주문한 배달·픽업 내역이에요. 배달과 예약은 예약·견적에서도 볼 수 있어요.') : null, rows.length ? null : h('div', { class: 'empty' }, h('h2', {}, '아직 주문이 없어요'), h('p', {}, '매장 메뉴에서 골라 담고 찾으러 갈 시각을 정하면 돼요.'), h('a', { class: 'btn', href: '#/stores' }, '매장 보기')),
         ...rows.map((o) => {
           const open = ['placed', 'accepted', 'ready'].includes(o.status);
           const cancel = h('button', { type: 'button', class: 'btn btn--ghost btn--block' }, '주문 취소');

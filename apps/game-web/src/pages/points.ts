@@ -1,4 +1,6 @@
 /** 포인트 현황: 날짜별 모은 포인트·잔액 그래프와 요약 (#/points). 포인트만 보여 주고 현금 표시는 하지 않는다. */
+import { pointsTop } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import { api, type PointStats } from '../api/index.ts';
 import { fmtNum, fmtPoint, h, tr } from '../ui/dom.ts';
 import { plot } from '../stats/view.ts';
@@ -18,7 +20,7 @@ export function pointsPage(): Page {
   const body = h('div', {}), mine = earnedBox();
   const tabs = h('nav', { class: 'lx-tabs', 'aria-label': '기간' }, ...RANGES.map((d) =>
     h('button', { type: 'button', 'aria-pressed': String(d === days), onclick: () => { days = d; sync(); void load(); } }, `${d}일`)));
-  const el = h('div', { class: 'points st-glass' }, rankCard(), mine, tabs, body);
+  const el = h('div', { class: 'points st-glass' }, ...(TALK ? [pointsTop(api.pointStats(7))] : []), rankCard(), mine, tabs, body);
 
   function sync() { [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i] === days))); }
 

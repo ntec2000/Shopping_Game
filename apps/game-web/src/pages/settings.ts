@@ -1,4 +1,6 @@
 /** 설정: 내 프로필과 큰 메뉴 줄. 줄을 누르면 그 묶음이 열린다 */
+import '../lay.css';
+import { emoji3d } from '../ui/emoji3d.ts';
 import '../talk/settings.css';
 import { lineAdsOff, setLineAdsOff } from '../talk/line-ad.ts';
 import { featureOn } from '../ui/features.ts';
@@ -95,7 +97,9 @@ export function settingsPage() {
     const admin = make([icGear, '총괄 관리자', go('#/talk-admin')]); admin.hidden = true; void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 막는 일은 서버가 한다
     const all = rows.map(([title, l], i) => { const list = l.map(make); return { list, el: fold(title, raw(l.map((x) => tr(x[1])).join(', ')), list, { id: `set:${title}`, open: !i }) }; }), find = h('input', { class: 'inp', type: 'search', placeholder: '설정 찾기', 'aria-label': '설정 찾기', autocomplete: 'off' });
     find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const x of all) { for (const b of x.list) b.hidden = !!q && !b.dataset.t!.includes(q); foldFind(x.el, !!q, x.list.some((b) => !b.hidden)); } };
-    return h('div', { class: 'set' }, me, h('label', { class: 'set-find' }, icSearch(), find), admin, h('div', { class: 'set-list' }, ...all.map((x) => x.el)));
+    const fast: [string, string, () => unknown][] = [['🎨', '테마와 색', go('#/theme')], ['🔔', '알림', alarms], ['🔒', '보안 점검', go('#/security')], ['📄', '개인정보와 약관', go('#/my-info')], ['🔎', '쉬운 화면', go('#/simple')], ['📢', '소식', go('#/notices')], ['🚪', '로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()]];
+    const quick = h('div', { class: 'ly-rows ly-quick' }, h('div', { class: 'ly-rows__b' }, ...fast.map(([em, name, run]) => h('button', { type: 'button', onclick: () => void Promise.resolve().then(run).catch((e) => toast(message(e), 'err')) }, emoji3d(em, 24), h('span', {}, h('b', {}, name)), h('i', { class: 'go', 'aria-hidden': 'true' })))));
+    return h('div', { class: 'set' }, quick, me, h('label', { class: 'set-find' }, icSearch(), find), admin, h('div', { class: 'set-list' }, ...all.map((x) => x.el)));
   };
   return talkPage('앱 설정', (c) => [root ??= build(c)]);
 }

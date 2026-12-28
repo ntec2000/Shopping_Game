@@ -1,4 +1,6 @@
-import { memCard, pointFlow, skinPicker } from '../ui/mem-card.ts';
+import { emoji3d } from '../ui/emoji3d.ts';
+import { missionTop, walletTop } from './tops-talk.ts';
+import { memCard, openQr, pointFlow, skinPicker } from '../ui/mem-card.ts';
 import { shownNum } from '../ui/shown.ts';
 import { blank } from '../ui/blank.ts';
 import { avatar, myNick, nickCard } from '../ui/nick.ts';
@@ -54,7 +56,8 @@ async function todayHot() {
 }
 export const missionsPage = () => page('오늘의 미션', async (el, reload) => {
   const acts = featureOn('activity') ? await api.raw<{ rows: { id: string; points: number; done: boolean }[] }>('GET', '/v1/activity').catch(() => null) : null, names = acts && (await import('../talk/earn-data.ts')).ACTS, more = acts && featureOn('actevents') ? await api.raw<{ rows: { id: string; points: number; hot: boolean }[] }>('GET', '/v1/activity/events').catch(() => null) : null, each = (await import('../talk/earn-data.ts')).EVENTS;
-  el.replaceChildren(await todayHot(), missionCard(await api.missions(), reload, await api.summary().catch(() => null)), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
+  const sum = await api.summary().catch(() => null);
+  el.replaceChildren(TALK ? await missionTop(!!sum?.attendance.todayClaimed) : '', await todayHot(), missionCard(await api.missions(), reload, sum), acts && names ? sheet('act-h', '활동 포인트', h('span', { class: 'muted num' }, `${acts.rows.filter((x) => x.done).length}/${acts.rows.length}`),
     h('ol', { class: 'ms-list' }, ...acts.rows.filter((x) => Object.hasOwn(names, x.id) && routeOn(names[x.id as Act][1])).map((x) => h('li', { class: x.done ? 'is-done' : undefined }, h('span', { class: 'ms-check', 'aria-hidden': 'true' }, x.done ? '✓' : ''), h('a', { href: names[x.id as Act][1] }, names[x.id as Act][0]), h('small', {}, x.done ? '완료' : `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 한 번 받아요. 무엇을 썼는지는 쇼핑 서버로 보내지 않아요.')) : '', more ? sheet('evt-h', '할 때마다 받는 포인트', '', h('ul', { class: 'ms-each' }, ...more.rows.filter((x) => Object.hasOwn(each, x.id) && x.points > 0).sort((a, b) => b.points - a.points).map((x) => h('li', {}, h('span', {}, each[x.id as keyof typeof each]), x.hot ? h('em', {}, '오늘 두 배') : null, h('b', { class: 'num' }, `${fmtNum(x.points)}P`)))), h('p', { class: 'notice' }, '활동마다 하루에 받을 수 있는 횟수가 있어요. 보내거나 쓴 내용은 쇼핑 서버로 가지 않아요.')) : '', h('p', { class: 'notice' }, '미션은 매일 자정(한국 시간)에 바뀌어요. 각 활동의 포인트는 따로 받고, 3개를 모두 하면 보너스를 더 받아요.'));
 });
 
@@ -85,8 +88,8 @@ export const rankingPage = () => page('랭킹', async (el, reload) => {
 /** 친구 초대: 내 코드 공유, 친구 코드 넣기 (까까바 회원 연결 후) */
 export const invitePage = () => page('친구 초대', async (el, reload) => {
   const v: InviteView = await api.invite();
-  const copy = copyBtn('코드 복사', () => v.code, 'btn--ghost', '초대 코드를 복사했어요', '길게 눌러 복사해 주세요');
-  const share = h('button', { type: 'button', class: 'btn' }, '공유하기');
+  const copy = copyBtn(TALK ? '초대 코드 복사하기' : '코드 복사', () => v.code, 'btn--ghost', '초대 코드를 복사했어요', '길게 눌러 복사해 주세요');
+  const share = h('button', { type: 'button', class: 'btn' }, TALK ? '초대 코드 알려 주기' : '공유하기');
   share.hidden = !('share' in navigator);
   share.addEventListener('click', async () => { const s = await import('../talk/session.ts').catch(() => null), c = s?.client; const url = c ? await (await import('../talk/invite.ts')).onceLink(c) : `${location.origin}${location.pathname}?kkb_ref=${v.code}`; void navigator.share?.({ text: v.open === false ? '까까바톡에서 같이 놀아요!' : `까까바톡에서 같이 놀아요! 이 링크로 가입하면 둘 다 ${fmtNum(v.points)}P를 받아요.`, url }).catch(() => {}); });
   const input = h('input', { class: 'input', inputmode: 'text', maxlength: '8', autocomplete: 'off', placeholder: '친구 코드 8자리', 'aria-label': '친구 초대 코드' }) as HTMLInputElement;
@@ -96,8 +99,7 @@ export const invitePage = () => page('친구 초대', async (el, reload) => {
   el.replaceChildren(
     sheet('iv-h', '내 초대 코드', h('span', { class: 'muted num' }, `${v.invited}/${v.max}명`),
       h('p', { class: 'iv-code num', 'aria-label': `초대 코드 ${v.code.split('').join(' ')}` }, v.code),
-      h('div', { class: 'cta-row' }, copy, share),
-      v.open === false ? null : h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`)),
+      ...((say, act) => TALK ? [say, act] : [act, say])(v.open === false ? null : h('p', { class: 'muted' }, `친구가 내 코드를 넣으면 나와 친구 모두 ${fmtNum(v.points)}P를 받아요.`), h('div', { class: 'cta-row' }, ...(TALK ? [share, copy] : [copy, share])))),
     v.open === false ? h('p', { class: 'muted' }, '초대 포인트는 업데이트 중이에요. 링크를 보내 친구를 초대할 수는 있어요.') : sheet('iv-r', '친구 코드 넣기', null, input, go,
       h('p', { class: 'muted' }, '가입하고 30일 안에 한 번만 넣을 수 있어요. 나보다 먼저 가입한 친구의 코드만 쓸 수 있어요.')),
     featureOn('referral2') ? referralBox(reload) : '',
@@ -202,7 +204,7 @@ async function myWallet(coupons: number) {
 export const walletPage = () => page('쿠폰 지갑', async (el) => {
   const list: Coupon[] = await api.coupons();
   const total = list.reduce((a, c) => a + c.faceValueWon, 0);
-  el.replaceChildren(TALK ? await myWallet(list.length) : '',
+  el.replaceChildren(...(TALK ? [walletTop(list, () => void openQr()), await myWallet(list.length)] : []),
     sheet('wl-h', '내 할인권', h('span', { class: 'muted num' }, `${list.length}장 · ${fmtNum(total)}원`),
       list.length ? h('ul', { class: 'wl-list' }, ...list.map((c) => {
         const b = copyBtn('복사', () => c.code, 'btn--sm', '코드를 복사했어요', '길게 눌러 복사해 주세요'); b.setAttribute('aria-label', tr(`${c.title} 코드 복사`));
@@ -249,5 +251,5 @@ export const inboxPage = () => page('알림함', async (el) => {
     return list.length ? h('ul', { class: 'al-list' }, ...list.map((r) => { const last = r.msgs.at(-1), who = last && last.sender !== me ? r.members[last.sender]?.name ?? '' : ''; return h('li', { class: 'al-row is-new' }, h('a', { href: roomHref(r.id) }, h('span', { class: 'al-face', 'aria-hidden': 'true' }, avatar(r.title || who, undefined, last?.sender)), h('span', { class: 'al-main' }, h('span', { class: 'al-top' }, h('span', { class: 'al-kind' }, tr('{0}개').replace('{0}', String(r.unread))), h('b', {}, r.title || who), h('small', {}, last ? ago(last.ts) : '')), h('span', { class: 'al-text' }, who ? tr('{0}님의 새 메시지').replace('{0}', () => who) : '')))); })) : blank(icChat, '읽지 않은 대화가 없어요.', '새 메시지가 오면 여기에 보여요.'); };
   const show = () => { body.replaceChildren(tab === 'al' ? alertsView(c, (n) => { const a = adTop(n); a.classList.add('al-adbox'); return a; }, (name, id) => avatar(name, undefined, id)) : tab === 'chat' ? chats() : todo); for (const b of tabs.children) (b as HTMLElement).dataset.t === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); };
   const tabs = h('nav', { class: 'tabpills al-tabs', 'aria-label': '알림함' }, ...([['al', '알림'], ['chat', '대화'], ['todo', '오늘 할 일']] as const).map(([v, t]) => h('button', { type: 'button', 'data-t': v, onclick: () => { tab = v; show(); } }, t)));
-  el.replaceChildren(tabs, body); show();
+  el.replaceChildren(items.length ? h('ul', { class: 'ib-list ib-top' }, ...items.slice(0, 3).map(([i, t, href]) => h('li', {}, h('a', { href }, emoji3d(i, 24), h('span', {}, t), h('i', { class: 'go', 'aria-hidden': 'true' }))))) : '', tabs, body); show();
 });

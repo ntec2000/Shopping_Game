@@ -14,6 +14,7 @@ import { TALK } from '../talk/flag.ts';
 import { finder } from '../menu/find.ts';
 import type { Hit } from '../menu/find-all.ts';
 import { chipBar } from '../ui/chipbar.ts';
+import { menuRows } from './lists.ts';
 import type { Page } from '../ui/shell.ts';
 
 const tile = (i: MenuItem, withPath = false) => {
@@ -93,7 +94,7 @@ export function menuPage(): Page {
       }));
     spy.watch(pane);
   }
-  if (cur) paint();
+  if (cur && !TALK) paint();
   // 왼쪽 분류 줄은 왼쪽으로 밀면 숨고, 오른쪽으로 밀거나 손잡이를 누르면 다시 나온다 (화면 맨 끝은 휴대폰의 뒤로 가기 몫이라 피한다)
   const fold = (on: boolean) => { browse.classList.toggle('is-folded', on); opener.hidden = !on; opener.setAttribute('aria-expanded', String(!on)); };
   const opener = h('button', { class: 'mn-open', type: 'button', hidden: true, 'aria-label': '분류 펴기', onclick: () => fold(false) }, '›');
@@ -101,14 +102,15 @@ export function menuPage(): Page {
   browse.addEventListener('touchstart', (e) => { const t = e.touches[0]!; x0 = t.clientX; y0 = t.clientY; onSide = side.contains(e.target as Node); }, { passive: true });
   browse.addEventListener('touchend', (e) => { const t = e.changedTouches[0]!, dx = t.clientX - x0, dy = t.clientY - y0; if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     if (dx < 0 && onSide && !browse.classList.contains('is-folded')) fold(true); else if (dx > 0 && x0 > 24 && browse.classList.contains('is-folded')) fold(false); });
-  browse.append(opener, side, pane);
+  // 톡 앱은 링크의 자리대로 대분류 제목 아래 한 줄씩 모두 펼친다
+  if (TALK) browse.replaceChildren(...menuRows()); else browse.append(opener, side, pane);
 
   // 좁은 화면에서는 위쪽 소리 단추가 숨으므로 여기에도 둔다
   const sound = h('button', { class: 'btn btn--line btn--block mn-sound', type: 'button' }, sfxOn() ? '효과음 끄기' : '효과음 켜기');
   sound.addEventListener('click', () => { setSfx(!sfxOn()); sound.textContent = tr(sfxOn() ? '효과음 끄기' : '효과음 켜기'); });
   const el = h('div', { class: 'mn' },
     h('form', { class: 'mn-search', role: 'search', onsubmit: (e: Event) => { e.preventDefault(); clearTimeout(timer); search(); remember(); input.blur(); } }, input),
-    past, results, recentRow, adCarousel('top'), browse, sound,
+    past, results, ...(TALK ? [browse, recentRow, adCarousel('top')] : [recentRow, adCarousel('top'), browse]), sound,
     h('p', { class: 'mn-foot' }, '"광고" 표시는 매장·까까바 광고예요. 포인트는 현금으로 바꿀 수 없어요. 3D 그림: Microsoft Fluent Emoji (MIT)'));
   return { el, title: '전체 메뉴', dispose: () => spy?.dispose() };
 }

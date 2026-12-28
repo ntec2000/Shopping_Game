@@ -1,3 +1,5 @@
+import { auctionHub } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import { play } from '../ui/sfx.ts';
 import { api, ApiFailure, type LiveOverview, type LiveRound } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
@@ -58,9 +60,8 @@ export function livePage(): Page {
     if (key !== shownKey) {
       shownKey = key;
       el.replaceChildren(
-        auctionTabs('live'),
-        c.status === 'live' ? liveCard(c) : resultCard(c),
-        upcomingCard(n),
+        ...(TALK ? [auctionHub('live'), h('p', { class: 'notice' }, '실시간 경매는 15분마다 열려요. 가격이 내려가다 먼저 누른 사람이 가져가요.'), ...(c.status === 'live' ? [liveCard(c), upcomingCard(n)] : [upcomingCard(n), h('a', { class: 'btn btn--line btn--block', href: '#/game' }, '경매 게임 보기'), resultCard(c)]), auctionTabs('live')]
+          : [auctionTabs('live'), c.status === 'live' ? liveCard(c) : resultCard(c), upcomingCard(n)]),
         logCard(),
         h('section', { class: 'sheet lv__rules', 'aria-labelledby': 'lv-rules' },
           h('div', { class: 'sheet__head' }, h('h2', { id: 'lv-rules' }, '이렇게 진행돼요')),

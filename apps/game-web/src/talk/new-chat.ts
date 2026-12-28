@@ -106,7 +106,7 @@ function scanQr(found: (text: string) => void, photo: () => void) {
   }, () => { m.close(); toast('카메라를 쓸 수 없어요. 사진에서 QR을 읽어 주세요.', 'err'); photo(); });
 }
 /** 친구 추가: 위에 QR 스캔·연락처·아이디·추천 친구, 가운데 내 QR과 공유 */
-export function openAddFriend(c: MatrixClient, preset = '') {
+export function openAddFriend(c: MatrixClient, preset = '', by: '' | 'id' | 'qr' = '') {
   const me = c.session.userId;
   const input = h('input', { class: 'inp', 'aria-label': '친구 아이디', placeholder: '친구 아이디', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true, value: preset });
   const lookUp = async (v: string) => { const id = await findId(c, v); if (!id) throw new Error('없는 아이디예요. 친구 아이디를 다시 확인해 주세요.'); if (id === me) throw new Error('내 아이디예요. 친구 아이디를 적어 주세요.'); await askAdd(c, id, () => m.close()); };
@@ -141,5 +141,6 @@ export function openAddFriend(c: MatrixClient, preset = '') {
   }, () => {});
   const m = openModal(h('section', { class: 'sheet talk-ask add-friend' }, h('h2', {}, '친구 추가'), tiles, photo, byId, card, actBtn('직함과 기술로 사람 찾기', 'btn--ghost btn--block', async () => { const x = await import('../pages/career.ts'); m.close(); x.findPeople(c); }), more), { label: '친구 추가' });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) (byId.querySelector('button') as HTMLButtonElement | null)?.click(); });
+  if (by === 'id') showId(); else if (by === 'qr') scanQr(got, () => photo.click());
   if (preset) void lookUp(preset).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'err'));
 }
