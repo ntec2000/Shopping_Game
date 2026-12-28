@@ -9158,7 +9158,7 @@ export const shopEn: Record<string, string> = {
   "매장 광고와 키워드 광고는 판매자센터에서 신청하고, 아래에서 승인해요. 승인된 광고는 키워드에 맞는 관심사를 직접 고른 회원에게 작게 보여요(대화 글은 읽지 않아요).": "Shop ads and keyword ads are requested in the Seller Center and approved below. Approved ads appear in small form to members who picked an interest matching the keywords (chats are not read).",
   "통화를 기기끼리 바로 연결만 해요": "Calls connect device to device only",
   "통화가 어려우면 중계 서버를 거쳐요": "Calls use a relay server when needed",
-  "국외 통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Calls don't go through the overseas relay server. Calls between different networks may fail, and the other person may see your IP address.",
+  "통화 중계 서버를 거치지 않아요. 서로 다른 인터넷끼리는 통화가 안 될 수 있고, 상대가 내 인터넷 주소를 알 수 있어요.": "Calls don't go through the relay server. Calls between different networks may fail, and the other person may see your IP address.",
   "와이파이와 휴대폰 데이터처럼 서로 다른 인터넷끼리도 통화가 되게 해요. 중계 서버는 암호로 잠긴 소리와 화면만 전해서 내용을 볼 수 없어요.": "Lets calls work across different networks, like Wi-Fi and mobile data. The relay only passes encrypted audio and video, so it can't see the content.",
   "중계 다시 쓰기": "Use relay again",
   "바로 연결만": "Direct only",
