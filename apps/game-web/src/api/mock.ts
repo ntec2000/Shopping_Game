@@ -620,7 +620,7 @@ export class MockApi implements Api {
   async news() {
     return { on: true, speed: 'normal' as const, items: [
       { title: '오늘 21시 실시간 경매 특별 회차가 열려요', href: '#/live', source: '', urgent: true },
-      { title: '7일 연속 출석하면 70,000P 보너스', href: '#/', source: '', urgent: false },
+      { title: '7일 연속 출석하면 400P 보너스', href: '#/', source: '', urgent: false },
       { title: '[예시] 관리자 화면에서 공지를 쓰면 여기에 흘러요', href: null, source: '', urgent: false },
     ] };
   }

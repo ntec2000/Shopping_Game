@@ -37,8 +37,10 @@ export function homePage(): Page {
 
   /** 홈 맨 위: 오늘 받을 혜택과 내 포인트 (2안 디자인 · 기능은 예전 지갑과 같음) */
   let lastPoints: number | null = null;
+  /** 오늘 받는(받은) 출석 포인트. 금액은 날마다 바뀐다 */
+  const attToday = (a: RewardSummary['attendance']) => a.rewards[a.todayClaimed ? a.streak - 1 : a.streak % 7] ?? 0;
   function wallet(sum: RewardSummary) {
-    const a = sum.attendance, per = a.rewards[0] ?? 0;
+    const a = sum.attendance, per = attToday(a);
     const up = lastPoints !== null && sum.points > lastPoints; lastPoints = sum.points;
     const amount = h('p', { class: `wallet__amount num${up ? ' is-up' : ''}` }, fmtPoint(sum.points));
     const go = a.todayClaimed
@@ -94,7 +96,7 @@ export function homePage(): Page {
   function attendanceBoard(sum: RewardSummary, onStamp: () => Promise<number | null>) {
     const a = sum.attendance;
     const filled = a.todayClaimed ? a.streak : a.streak % 7;
-    return stampBoard({ filled, todayDone: a.todayClaimed, perDay: a.rewards[0] ?? 0, bonus: a.weekBonus,
+    return stampBoard({ filled, todayDone: a.todayClaimed, perDay: attToday(a), bonus: a.weekBonus,
       dates: stampDates(a.todayClaimed ? Math.max(0, a.streak - 1) : a.streak % 7), onStamp });
   }
   function openAttendance(sum: RewardSummary) {
@@ -110,7 +112,7 @@ export function homePage(): Page {
     const card = h('div', { class: 'att' },
       h('div', { class: 'att__hero', 'aria-hidden': 'true' }, h('img', { src: './kkakkaba-symbol.svg', alt: '' }), h('span', { class: 'att__coin' }, 'P')),
       h('h2', { class: 'att__t' }, '7일 연속 출석하고 포인트 받기'),
-      h('p', { class: 'att__sub' }, `매일 ${fmtNum(sum.attendance.rewards[0] ?? 0)}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
+      h('p', { class: 'att__sub' }, `오늘 ${fmtNum(attToday(sum.attendance))}P · 7일째 ${fmtNum(sum.attendance.weekBonus)}P 보너스 · 하루 빠지면 처음부터`),
       board.el, amount);
     const m = openModal(card, { label: '출석 도장', onClose: () => { if (got !== null) render(); } });
     // 도장이 찍히면 금액이 튀어 오른다
