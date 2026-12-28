@@ -37,7 +37,8 @@ return [
     // Synapse에 authlib가 있어야 한다(pip install "matrix-synapse[jwt]"). 켜기 전에 서버 담당 점검을 받는다
     'passkey' => ['on' => false, 'dir' => 'C:/xampp/talk-passkey', 'jwtKey' => 'C:/xampp/kg-talk-keys/passkey.key', 'issuer' => 'kkb-passkey', 'audience' => 'synapse'],
     'push' => ['dir' => 'C:/xampp/talk-push', 'url' => 'https://kkakkabatalk.com/_matrix/push/v1/notify'],
-    // 통화 중계 (call-relay.php, Cloudflare Realtime TURN). 비워 두면 꺼짐. 값은 이 파일에만 두고 채팅·저장소에 붙이지 않는다
+    // 통화 중계 (call-relay.php). 이 PC에서 직접 하면 relay/relay-on.cmd가 'turnSecret'과 'turnUris' 줄을 넣는다(손으로 넣지 않는다)
+    // 중계 회사(Cloudflare Realtime TURN)를 쓰면 아래 두 값. 비워 두면 꺼짐. 값은 이 파일에만 두고 채팅·저장소에 붙이지 않는다
     // 'turnKeyId' => '32자리 Key ID', 'turnApiToken' => 'API 토큰',
     // 다시 가입한 계정의 가입·초대 포인트 막기 (returning.php). 끄면(on false) 탈퇴 기록을 남기지 않는다. 켜는 것과 기간은 운영자 승인 뒤
     // secret은 설치할 때 서버에서 만든다: php -r "echo bin2hex(random_bytes(32));"  같은 값을 쇼핑 서버 설정 talk.returnSecret에도 넣는다
