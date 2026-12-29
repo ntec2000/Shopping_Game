@@ -1,5 +1,8 @@
 /** 화면 글 번역표. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const shopVi: Record<string, string> = {
+  "프로필 설정": "Cài đặt hồ sơ",
+  "꾸미기 상점 · 포인트 선물": "Cửa hàng trang trí · Tặng điểm",
+  "바꾼 내용이 있어요. 완료를 누른 뒤에 스토리를 열어 주세요.": "Bạn có thay đổi chưa lưu. Hãy nhấn Xong rồi mở tin.",
   "답 속의 표": "Bảng trong câu trả lời",
   "맞음": "Có",
   "아님": "Không",

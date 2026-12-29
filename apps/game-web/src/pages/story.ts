@@ -41,6 +41,10 @@ import { kindState, needOf, record, str, strings, href, link, field, panel, powe
 const owner = ownerOf;
 const story = (r: Room) => kindOf(r) === 'story' || stateOf(r, 'm.room.create')[STORY] === true;
 const isPublic = (r: Room) => stateOf(r, 'm.room.join_rules').join_rule === 'public';
+/** 그 사람의 전체 공개 스토리. 방 이름이 아니라 종류와 만든 사람으로 찾는다 */
+export const publicOf = (c: MatrixClient, user: string) => [...c.rooms.values()].find((r) => !r.encrypted && story(r) && !r.invite && owner(r) === user && isPublic(r));
+/** 이미 만든 내 비밀 스토리. 글을 쓸 때 넘겨야 비밀 방이 또 생기지 않는다 */
+export const secretOf = (c: MatrixClient) => [...c.rooms.values()].find((r) => !r.encrypted && story(r) && !r.invite && owner(r) === c.session.userId && !isPublic(r));
 /** 글 쓰기. 기본은 전체 공개(pub), 비밀을 고르면 초대한 친구만 있는 방(sec)에 쓴다 */
 export function compose(c: MatrixClient, r: Room, sec?: Room) {
   if (!isPublic(r)) sec = r; // 비밀 스토리 안에서 쓰면 그대로 비밀
@@ -95,7 +99,7 @@ const make = (c: MatrixClient, request: ReturnType<typeof storyRoom>) => c.creat
 /** 전체 공개 스토리를 바로 만든다. 친구를 고를 필요가 없다 */
 /** 내 전체 공개 스토리 방을 만들고(있으면 그 방) 번호를 돌려준다 */
 export async function makeStory(c: MatrixClient): Promise<string> { const me = c.session.userId; return make(c, publicStoryRoom(me)).catch(async () => (await c.join(storyAlias(me)) as { room_id: string }).room_id); } // 이미 만든 적이 있으면 그 방
-async function startStory(c: MatrixClient) {
+export async function startStory(c: MatrixClient) {
   const id = await makeStory(c);
   toast('내 스토리를 만들었어요. 이제 글을 올려 보세요.'); location.hash = href('story', id);
 }
@@ -188,12 +192,13 @@ export function storyPage(where?: string, eventId?: string) {
   shelf = '';
   const key = where ?? '', more = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) (xs[0]!.target as HTMLButtonElement).click(); }, { rootMargin: '400px' }); // 끝까지 내리면 저절로 더
   void import('../talk/moment-ui.ts').then((m) => { if (!disposed) { moment = m; paint(); } }).catch(() => {});
+  let album: ((c: MatrixClient) => HTMLElement) | undefined; if (!where) void import('./story-album.ts').then((x) => { if (!disposed) { album = x.keepAlbum({ face: true, max: 9 }); paint(); } }).catch(() => {});
   let now: MatrixClient | null = null, start = () => {}; const box = where ? null : quick(() => now, () => start());
   const page = talkPage(where?.startsWith('@') ? '프로필' : '마이 스토리', (c) => {
     const root = h('div', { class: 'club bd' }), me = c.session.userId, rooms = [...c.rooms.values()].filter((r) => !r.encrypted && story(r));
     const own = rooms.filter((r) => !r.invite && owner(r) === me), mine = own.find(isPublic), sec = own.find((r) => !isPublic(r)), who = where?.startsWith('@') ? where : '', id = where === 'me' ? mine?.id : who ? (rooms.find((r) => !r.invite && owner(r) === who && isPublic(r)) ?? rooms.find((r) => !r.invite && owner(r) === who))?.id : where, current = id ? rooms.filter((r) => r.id === id) : rooms;
     const add = () => { if (mine) compose(c, mine, sec); else void startStory(c).catch((e: unknown) => toast(message(e), 'err')); }, lane = (here = '') => storyRow(c, rooms.filter((r) => !r.invite), add, here);
-    now = c; start = add; if (box && !id && feedView !== 'list' && feedView !== 'ask') root.append(box);
+    now = c; start = add;
     if (who && !id) { // 스토리를 아직 안 읽어 온 사람은 들어가 보고, 없으면 같은 모양의 프로필만
       if (!tried.has(who)) { tried.add(who); void c.join(storyAlias(who)).then(() => paint(), () => {}); }
       const p = whoIs(c, who); root.append(lane(who), personHead(c, { user: who, ...p }, otherActs(c, who, p.name, '', undefined))); return [root];
@@ -206,6 +211,8 @@ export function storyPage(where?: string, eventId?: string) {
     if (one) { root.append(...profile(c, one)); if (owner(one) !== me) { seen('story', owner(one), 'view'); if (eventId) seen('story', owner(one), 'read', eventId); } }
     else if (!id) {
       if (open.length || friends(c).length) root.append(storyRow(c, open, add));
+      if (album) root.append(album(c)); // 내 프로필과 그 아래 내 앨범. 어느 단추를 골라도 늘 이 자리
+      if (box && feedView !== 'list' && feedView !== 'ask') root.append(box); // 글 칸은 앨범 아래. 위에 두면 앨범이 첫 화면에서 밀려난다
       if (mine && !banned) { banned = true; void import('../talk/people.ts').then((x) => x.sweepBlocked(c)); }
       if (!joining) { joining = true; void joinFriends(c); }
       if (moment) { const d = h('details', { class: 'bd-moment' }, h('summary', {}, '오늘의 순간'), moment.momentPanel(c)); d.open = momentOpen; d.addEventListener('toggle', () => { momentOpen = d.open; }); root.append(d); }

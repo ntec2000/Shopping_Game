@@ -16,7 +16,7 @@ import { statusNow } from './kit/profile2.ts';
 import { daysView, legacyDay, openDays, publicDays, type DDay } from './ddays.ts';
 import { FX, isBg, MXC, pastPhotos, readLook, sceneOf, STICKER_MAX, STICKERS, type FxId, type Look, type Sticker } from './look-data.ts';
 import { markRow } from './marks.ts';
-import { others, stateOf, type MatrixClient } from './matrix.ts';
+import { others, type MatrixClient } from './matrix.ts';
 import { iconBtn, icMore } from './menu-ui.ts';
 import { readProfileExtra, savePublicProfile } from './profile-extra-data.ts';
 import { actBtn, avatar, dataUrl, jpegBlob, message, paint, roomHref, shortId } from './session.ts';
@@ -112,24 +112,30 @@ async function stockBg(pick: (b: Blob) => Promise<void>) {
 /** 점 세 개: 내 프로필에서 자주 하는 일 */
 function moreSheet(c: MatrixClient, close: () => void) {
   const row = (label: string, run: () => unknown) => h('button', { class: 'btn btn--ghost btn--block', type: 'button', onclick: () => { m.close(); close(); void run(); } }, label);
-  const m = openModal(h('div', { class: 'sheet' }, row('프로필 공유 (내 QR)', async () => (await import('../pages/talk.ts')).openMyCode()), row('D-Day·배경 꾸미기', () => editHome(c)),
+  const m = openModal(h('div', { class: 'sheet' }, row('프로필 공유 (내 QR)', async () => (await import('../pages/talk.ts')).openMyCode()), row('프로필 설정', () => editHome(c)),
     row('내 활동 모두 보기', () => openStory(c, c.session.userId)), row('설정', () => { location.hash = '#/settings'; })), { label: '더 보기' });
 }
 /** 아래에서 살짝 올라온 스토리 창: 첫 줄 사진을 보여 주고, 누르거나 위로 밀면 모아 보기로 */
-function peek(c: MatrixClient, user: string, name: string) {
-  const row = h('span', { class: 'ph-peek__row' }), b = h('button', { class: 'ph-peek', type: 'button', 'aria-label': '스토리 모아 보기', onclick: () => void gallery(c, user, name) }, h('i', { 'aria-hidden': 'true' }), h('b', {}, '스토리'), row);
-  let y0 = 0; b.addEventListener('touchstart', (e) => { y0 = e.touches[0]!.clientY; }, { passive: true }); b.addEventListener('touchend', (e) => { if (y0 - e.changedTouches[0]!.clientY > 30) void gallery(c, user, name); });
-  void Promise.all([import('./kit/feed.ts'), import('../pages/club.ts')]).then(([f, club]) => {
-    const r = [...c.rooms.values()].find((x) => !x.invite && stateOf(x, 'm.room.canonical_alias').alias === f.storyAlias(user)); if (!r || !b.isConnected) return;
-    const urls = f.feed([{ roomId: r.id, owner: user, events: club.events(r) }], 30).flatMap((it) => it.photos.slice(0, 1).map((p) => p.url)).slice(0, 3);
-    for (const u of urls) { const img = h('img', { alt: '' }); row.append(img); void c.image(u).then(dataUrl).then((s) => { img.src = s; }, () => img.remove()); }
+function peek(c: MatrixClient, user: string, name: string, ok = () => true) {
+  const open = () => { if (ok()) void gallery(c, user, name); };
+  const row = h('span', { class: 'ph-peek__row' }), b = h('button', { class: 'ph-peek', type: 'button', 'aria-label': '스토리 모아 보기', onclick: open }, h('i', { 'aria-hidden': 'true' }), h('b', {}, '스토리'), row);
+  // 손가락을 따라 올라오다가 놓으면 펼친다. 조금만 끌었으면 제자리로
+  let y0: number | null = null, t0 = 0; const lift = (y: number) => { b.style.transform = y ? `translateY(${y}px)` : ''; };
+  b.addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 ? e.touches[0]!.clientY : null; t0 = e.timeStamp; b.classList.add('is-drag'); }, { passive: true });
+  b.addEventListener('touchmove', (e) => { if (y0 !== null) lift(Math.min(0, e.touches[0]!.clientY - y0)); }, { passive: true });
+  const drop = (up: number, ms: number) => { y0 = null; b.classList.remove('is-drag'); lift(0); if (up > 60 || up > 24 && up / Math.max(1, ms) > .3) open(); };
+  b.addEventListener('touchend', (e) => { if (y0 !== null) drop(y0 - e.changedTouches[0]!.clientY, e.timeStamp - t0); }); b.addEventListener('touchcancel', () => drop(0, 1));
+  void Promise.all([import('../pages/story.ts'), import('../pages/story-gallery.ts'), import('../pages/post-tools.ts'), import('./video-cover.ts')]).then(([s, g, t, v]) => {
+    const r = s.publicOf(c, user); if (!r || !b.isConnected) return;
+    const cells = g.galleryPosts(c, r, user).flatMap((p) => { const clip = t.filesOf(p.e).find((x) => x.type.startsWith('video/')); return p.photos[0] ? [() => c.image(p.photos[0]!).then(dataUrl)] : clip ? [() => v.coverOf(c, clip)] : []; }).slice(0, 3); // 영상만 올린 글도 표지로 보인다
+    for (const get of cells) { const img = h('img', { alt: '' }); row.append(img); void get().then((u) => { img.src = u; }, () => img.remove()); }
   }).catch(() => {});
   return b;
 }
 /** 갤러리를 바로 연다. 아직 불러오지 않은 스토리면 스토리 화면으로 */
 const gallery = async (c: MatrixClient, user: string, name: string) => {
-  const { storyAlias } = await import('./kit/feed.ts'), r = [...c.rooms.values()].find((x) => !x.invite && stateOf(x, 'm.room.canonical_alias').alias === storyAlias(user)); if (!r) return openStory(c, user);
-  (await import('../pages/story-gallery.ts')).openGallery(c, r, { user, name, ...(user === c.session.userId ? { write: () => void import('../pages/story.ts').then((x) => x.compose(c, r)) } : {}) });
+  const r = (await import('../pages/story.ts')).publicOf(c, user); if (!r) return openStory(c, user);
+  (await import('../pages/story-gallery.ts')).openGallery(c, r, { user, name, ...(user === c.session.userId ? { write: () => void import('../pages/story.ts').then((x) => x.compose(c, r, x.secretOf(c))) } : {}) });
 };
 const openStory = async (c: MatrixClient, user: string) => {
   const { storyAlias } = await import('./kit/feed.ts');
@@ -224,7 +230,9 @@ export async function editHome(c: MatrixClient, start?: 'bg') {
     s.close(); toast('프로필을 저장했어요'); paint(); void import('./multi.ts').then((x) => x.syncMulti(c)).catch(() => {});
   });
   set(s.view, bg, fx, pins, h('header', {}, iconBtn(icClose, '저장하지 않고 닫기', () => s.close()), h('b', {}, '프로필 편집'), save),
-    h('div', { class: 'ph-main' }, day, face, name, status, song, h('label', { class: 'ph-quiet' }, quiet, ' ', '조용히 바꾸기 (친구 목록에 알리지 않아요)'), h('button', { class: 'ph-past', type: 'button', onclick: () => { s.close(); void import('./profile-extra.ts').then((x) => x.editProfileExtra(c)).catch((e) => toast(message(e), 'err')); } }, '링크·생일·배지·상태 기간 정하기')), tools, album, cam, wall);
+    h('div', { class: 'ph-main' }, day, face, name, status, song, h('label', { class: 'ph-quiet' }, quiet, ' ', '조용히 바꾸기 (친구 목록에 알리지 않아요)'), h('button', { class: 'ph-past', type: 'button', onclick: () => { s.close(); void import('./profile-extra.ts').then((x) => x.editProfileExtra(c)).catch((e) => toast(message(e), 'err')); } }, '링크·생일·배지·상태 기간 정하기')), tools,
+    peek(c, c.session.userId, me.name, () => { const same = now() === was; if (!same) toast('바꾼 내용이 있어요. 완료를 누른 뒤에 스토리를 열어 주세요.', 'err'); return same; }), album, cam, wall);
+  const now = () => JSON.stringify([l, name.value, status.value, shot.length]), was = now(); // 저장하지 않은 편집이 스토리로 가면서 사라지지 않게
   drawBg(); drawFace(); drawRest(); drawPins();
   if (start) [...tools.querySelectorAll('button')].find((b) => b.textContent?.includes('배경'))?.click(); // 프로필의 '배경 사진 추가'로 들어오면 배경 고르기를 바로 연다
 }

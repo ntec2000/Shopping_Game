@@ -1,4 +1,4 @@
-/** 스토리 갤러리: 화면 가득 세 칸 격자. 점 세 개에서 격자·블록·목록으로 바꾸고, 고른 모양은 이 기기에 남긴다 */
+/** 스토리 갤러리: 화면 가득 세 칸 격자. 위의 탭으로 사진·영상·글을 나눠 본다. 점 세 개에서 격자·블록·목록으로 바꾸고, 고른 모양은 이 기기에 남긴다 */
 import { h, locale, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { icClose, icon } from '../ui/icons.ts';
@@ -32,17 +32,30 @@ export function galleryPosts(c: MatrixClient, r: Room, owner: string): GridPost[
   }).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.e.origin_server_ts - a.e.origin_server_ts);
 }
 
-export function openGallery(c: MatrixClient, r: Room, o: { user: string; name: string; write?: () => void }) {
-  let view = saved(); const body = h('div', { class: 'gl__body' }), day = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', day: 'numeric' });
+export type Kind = 'all' | 'photo' | 'video' | 'text';
+const KINDS: [Kind, string][] = [['all', '전체'], ['photo', '사진'], ['video', '영상'], ['text', '글']];
+const hasVideo = (p: GridPost) => filesOf(p.e).some((f) => f.type.startsWith('video/'));
+/** 탭에 맞는 글만. 사진과 영상이 함께 있는 글은 두 탭에 모두 나오고, 영상 탭에서는 영상이 칸이 된다 */
+export const ofKind = (posts: readonly GridPost[], k: Kind): GridPost[] => k === 'all' ? [...posts] : k === 'photo' ? posts.filter((p) => p.photos.length) : k === 'video' ? posts.filter(hasVideo).map((p) => ({ ...p, photos: [] })) : posts.filter((p) => !p.photos.length && !hasVideo(p));
+
+/** 전체·사진·영상·글 탭 */
+export const kindTabs = (now: () => Kind, pick: (k: Kind) => void): HTMLElement => {
+  const all = KINDS.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === now()), onclick: () => { pick(k); all.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i]![0] === k))); } }, label));
+  return h('div', { class: 'gl__tabs', role: 'group', 'aria-label': '스토리 보기' }, ...all);
+};
+
+export function openGallery(c: MatrixClient, r: Room, o: { user: string; name: string; kind?: Kind; write?: () => void }) {
+  let view = saved(), kind: Kind = o.kind ?? 'all'; const body = h('div', { class: 'gl__body' }), day = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long', day: 'numeric' });
   const leave = (to: string) => { m.close(); location.hash = to; }, toPost = (id: string) => leave(href('story', r.id, id));
   const thumb = (p: GridPost) => { const v = filesOf(p.e).find((f) => f.type.startsWith('video/')); if (!p.photos[0] && !v) return null; const img = h('img', { alt: '' }); void (p.photos[0] ? c.image(p.photos[0]).then(dataUrl) : coverOf(c, v!)).then((s) => { img.src = s; }, () => img.remove()); return img; };
   const draw = () => {
-    const posts = galleryPosts(c, r, o.user), row = (p: GridPost) => h('button', { type: 'button', onclick: () => toPost(p.id) }, thumb(p), h('span', {}, h('b', {}, raw(bodyOf(p.e).trim().slice(0, 200) || tr('사진'))), h('small', {}, p.pinned ? tr('고정한 글') + ' · ' : '', raw(day.format(p.e.origin_server_ts)))));
-    set(body, !posts.length ? h('p', { class: 'bd-empty' }, '아직 올린 글이 없어요.') : view === 'grid' ? storyGrid(c, posts, toPost, true) : view === 'brick' ? masonry(storyGrid(c, posts, toPost, true)) : h('div', { class: view === 'block' ? 'gl__block' : 'gl__list' }, ...posts.slice(0, 200).map(row)),
+    const posts = ofKind(galleryPosts(c, r, o.user), kind), row = (p: GridPost) => h('button', { type: 'button', onclick: () => toPost(p.id) }, thumb(p), h('span', {}, h('b', {}, raw(bodyOf(p.e).trim().slice(0, 200) || tr('사진'))), h('small', {}, p.pinned ? tr('고정한 글') + ' · ' : '', raw(day.format(p.e.origin_server_ts)))));
+    set(body, !posts.length ? h('p', { class: 'bd-empty' }, kind === 'photo' || kind === 'video' ? '아직 올린 사진이나 영상이 없어요.' : '아직 올린 글이 없어요.') : view === 'grid' ? storyGrid(c, posts, toPost, true) : view === 'brick' ? masonry(storyGrid(c, posts, toPost, true)) : h('div', { class: view === 'block' ? 'gl__block' : 'gl__list' }, ...posts.slice(0, 200).map(row)),
       r.prev ? action('지난 글 더 불러오기', async () => { await c.older(r); draw(); }) : null);
   };
+  const tabs = kindTabs(() => kind, (k) => { kind = k; draw(); body.scrollTop = 0; });
   const box = h('div', { class: 'wr gl' }, h('header', { class: 'gl__top' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': '닫기', onclick: () => m.close() }, icClose()), h('h2', {}, raw(o.name)),
     o.write ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': '새 글 올리기', onclick: () => { m.close(); o.write!(); } }, icAdd()) : null,
-    h('button', { type: 'button', class: 'icon-btn', 'aria-label': '보는 방식', onclick: () => rowsSheet('보는 방식', [['', VIEWS.map(([v, label]) => [label, () => { view = v; try { localStorage.setItem(KEY, v); } catch { /* 이번만 */ } draw(); }, undefined, v === view ? '지금' : undefined] as const).map((x) => [...x] as [string, () => void, undefined, string | undefined])], ['', [['스토리 화면으로 가기', () => leave(href('story', r.id))]]]]) }, icMore())), body);
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': '보는 방식', onclick: () => rowsSheet('보는 방식', [['', VIEWS.map(([v, label]) => [label, () => { view = v; try { localStorage.setItem(KEY, v); } catch { /* 이번만 */ } draw(); }, undefined, v === view ? '지금' : undefined] as const).map((x) => [...x] as [string, () => void, undefined, string | undefined])], ['', [['스토리 화면으로 가기', () => leave(href('story', r.id))]]]]) }, icMore())), tabs, body);
   const m = openModal(box, { label: tr('스토리 갤러리') }); draw();
 }

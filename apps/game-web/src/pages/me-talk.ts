@@ -3,13 +3,13 @@ import '../lay.css';
 import type { Coupon, RewardSummary } from '../api/index.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { routeOn } from '../ui/features.ts';
-import { fmtNum, h, raw, set, tr } from '../ui/dom.ts';
+import { fmtNum, h, raw, set, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { goingCard, goings, KINDS, type Going } from '../ui/order-block.ts';
 import { town } from '../ui/deal-tile.ts';
 import { readCart } from '../mall/api.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
-import { avatar, roomHref } from '../talk/session.ts';
+import { avatar, message, onTalk, roomHref } from '../talk/session.ts';
 import { allOrders, whenText } from '../talk/shop-order.ts';
 
 interface Row { em: string; name: string; tag?: string | Node; href?: string; run?: () => void }
@@ -19,7 +19,7 @@ const sheet = (title: string, ...body: (Node | null)[]) => { const card = h('div
 const none = (t: string, why: string) => h('div', { class: 'ly-order' }, h('b', {}, t), h('span', { class: 'ly-order__w' }, why));
 const more = (href: string, t: string) => h('a', { class: 'btn btn--line', href }, t);
 
-export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coupon[], badges: number | null, out: { logout: () => void; withdraw: () => void }): { top: HTMLElement[]; groups: (HTMLElement | null)[] } {
+export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coupon[], badges: number | null, out: { logout: () => void; withdraw: () => void; hold: (off: () => void) => void }): { top: HTMLElement[]; groups: (HTMLElement | null)[] } {
   const me = c.session.userId, mine = allOrders(c).filter((o) => o.who === me), cart = readCart().reduce((n, l) => n + l.qty, 0);
   const first = h('div', { class: 'ly' }), third = h('div', { class: 'ly' }); let list: Going[] | null = null;
   const cnt = (n: number) => tr('{0}건').replace('{0}', fmtNum(n)), key = (o: typeof mine[number]) => roomHref(o.r.id);
@@ -48,14 +48,17 @@ export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coup
       { em: '✅', name: '도착한 견적 · 확정 내역', tag: list ? cnt(quoted.length) : '', run: () => show('도착한 견적 · 확정 내역', quoted, '가게가 답하면 여기서 비교하고 정할 수 있어요.', '#/bookings', '견적 비교하기') }]));
   };
   draw(); void goings(c).then((l) => { list = l; draw(); }, () => { list = []; draw(); });
+  const home = () => void import('../talk/profile-home.ts').then((p) => p.openHome(c, me, c.me.name, c.me.avatar)), edit = () => void import('../talk/profile-home.ts').then((p) => p.editHome(c)).catch((e) => toast(message(e), 'err'));
+  const album = h('div', {}); void import('./story-album.ts').then((x) => { const mine = x.keepAlbum({}); out.hold(onTalk(() => { const a = mine(c); if (a.parentNode !== album) album.replaceChildren(a); })); }, () => {}); // 프로필 바로 아래의 내 스토리. 글을 올리거나 고치면 바로 바뀐다
   const kpi = (href: string, v: string, k: string) => h('a', { href }, h('b', { class: 'num' }, v), h('span', {}, k));
   return {
-    top: [h('a', { class: 'ly-me', href: '#/story/me' }, avatar(c.me.name, c.me.avatar, me), h('span', {}, h('b', {}, raw(c.me.name)), h('small', {}, raw(me.split(':')[0]!), town() ? raw(` · ${town()}`) : null))),
+    top: [h('button', { class: 'ly-me', type: 'button', onclick: home }, avatar(c.me.name, c.me.avatar, me), h('span', {}, h('b', {}, raw(c.me.name)), h('small', {}, raw(me.split(':')[0]!), town() ? raw(` · ${town()}`) : null))),
+      h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn', onclick: edit }, '프로필 설정'), h('button', { type: 'button', class: 'btn btn--line', onclick: home }, '내 프로필 보기')), album,
       h('nav', { class: 'd-kpi ly-kpi', 'aria-label': '내 요약' }, kpi('#/points', sum ? fmtNum(sum.points) : '…', '포인트'), kpi('#/wallet', sum ? tr('{0}장').replace('{0}', fmtNum(coupons.length)) : '…', '할인권'), kpi('#/badges', badges === null ? '…' : tr('{0}개').replace('{0}', fmtNum(badges)), '배지'))],
     groups: [first, third,
       group('🎁', '혜택 · 단골 매장', [{ em: '🎟️', name: '할인권 · 쿠폰함', tag: sum ? tr('{0}장').replace('{0}', fmtNum(coupons.length)) : '', href: '#/wallet' }, { em: '🎁', name: '보낸 · 받은 선물함', href: '#/gifts' }, { em: '❤️', name: '찜한 매장 · 상품', href: '#/favorites' }, { em: '💬', name: '작성한 리뷰 · 매장 문의', href: '#/talk' }]),
       group('', '활동', [{ em: '🏅', name: '포인트 더 받기', href: '#/perks' }, { em: '🎯', name: '미션', href: '#/missions' }, { em: '🎮', name: '게임 라운지', href: '#/play' }, { em: '🔨', name: '실시간 경매', href: '#/live' }, { em: '🍀', name: '로또 행운 번호', href: '#/lotto' }, { em: '🔮', name: '운세', href: '#/fortune' }, { em: '🐷', name: '목표 모으기', href: '#/goals' }, { em: '🌱', name: '텃밭', href: '#/farm' }, { em: '🤝', name: '친구 초대', href: '#/invite' }, { em: '🏅', name: '배지', href: '#/badges' }, { em: '💪', name: '건강', href: '#/health' }]),
-      group('', '내 정보', [{ em: '🙂', name: '내 프로필', href: '#/profile' }, { em: '📖', name: '마이 스토리', href: '#/story' }, { em: '💡', name: '관심사', href: '#/interests' }, { em: '🧾', name: '포인트 내역', href: '#/history' }, { em: '🏆', name: '포인트 현황', href: '#/points' }, { em: '❤️', name: '찜', href: '#/favorites' }]),
+      group('', '내 정보', [{ em: '🙂', name: '내 프로필', run: home }, { em: '✏️', name: '프로필 설정', run: edit }, { em: '🎀', name: '꾸미기 상점 · 포인트 선물', href: '#/profile' }, { em: '📖', name: '마이 스토리', href: '#/story' }, { em: '💡', name: '관심사', href: '#/interests' }, { em: '🧾', name: '포인트 내역', href: '#/history' }, { em: '🏆', name: '포인트 현황', href: '#/points' }, { em: '❤️', name: '찜', href: '#/favorites' }]),
       group('', '사장님', [{ em: '👔', name: '사장님 모드', href: '#/owner' }, { em: '🧑‍🍳', name: '판매자센터', href: '#/shop-center' }, { em: '🏪', name: '내 가게', href: '#/mall/my' }, { em: '📣', name: '매장 광고 안내', href: '#/ad-info' }]),
       group('', '앱', [{ em: '🔔', name: '알림함', href: '#/inbox' }, { em: '⚙️', name: '앱 설정', href: '#/settings' }, { em: '🎨', name: '테마와 색', href: '#/theme' }, { em: '📢', name: '소식', href: '#/notices' }, { em: '❓', name: '도움 요청', href: '#/help' }, { em: '🚨', name: '내 신고', href: '#/fraud' }, { em: '📄', name: '개인정보와 약관', href: '#/my-info' }]),
       h('section', { class: 'ly-rows' }, h('div', { class: 'ly-rows__b' }, row({ em: '🚪', name: '로그아웃', run: out.logout }), row({ em: '✖️', name: '탈퇴하기', run: out.withdraw })))],

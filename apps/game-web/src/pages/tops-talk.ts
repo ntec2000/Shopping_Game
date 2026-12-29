@@ -83,7 +83,7 @@ export async function profileTop(): Promise<HTMLElement | null> {
     await savePublicProfile(c, { links: x.links, birthday: x.birthday, showcase: x.showcase.map((b) => ({ id: b.id, lv: Number(b.value) })), status: t ? { text: t, until: t === now.status ? x.status?.until : undefined } : undefined, look: readLook((now.extra as { look?: unknown } | null | undefined)?.look) });
     const { toast } = await import('../ui/dom.ts'); toast('프로필을 저장했어요');
   });
-  return h('section', { class: 'ly', 'aria-label': '이름과 상태 메시지' }, h('div', { class: 'ly-me' }, s.avatar(me.name, me.avatar, c.session.userId), h('span', {}, h('b', {}, raw(me.name)), h('small', {}, raw(c.session.userId.split(':')[0]!)))), h('label', { class: 'field' }, '이름', name), h('label', { class: 'field' }, '상태 메시지', say), save);
+  return h('section', { class: 'ly', 'aria-label': '이름과 상태 메시지' }, h('div', { class: 'ly-me' }, s.avatar(me.name, me.avatar, c.session.userId), h('span', {}, h('b', {}, raw(me.name)), h('small', {}, raw(c.session.userId.split(':')[0]!)))), h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn btn--line', onclick: () => void import('../talk/profile-home.ts').then((p) => p.openHome(c, c.session.userId, c.me.name, c.me.avatar)) }, '내 프로필 보기'), h('button', { type: 'button', class: 'btn btn--line', onclick: () => void import('../talk/profile-home.ts').then((p) => p.editHome(c)) }, '프로필 설정')), h('label', { class: 'field' }, '이름', name), h('label', { class: 'field' }, '상태 메시지', say), save);
 }
 /** 영상: 카드마다 시청 단추 */
 export async function videoList(): Promise<HTMLElement> {

@@ -1,5 +1,8 @@
 /** 화면 글 번역표. 화면 글을 바꾸면 여기도 바꾼다(빠지면 한국어로 보인다) */
 export const shopEn: Record<string, string> = {
+  "프로필 설정": "Profile settings",
+  "꾸미기 상점 · 포인트 선물": "Decoration shop · Gift points",
+  "바꾼 내용이 있어요. 완료를 누른 뒤에 스토리를 열어 주세요.": "You have unsaved changes. Tap Done first, then open your stories.",
   "답 속의 표": "Table in the answer",
   "맞음": "Yes",
   "아님": "No",
