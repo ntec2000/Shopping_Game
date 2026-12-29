@@ -59,6 +59,7 @@ fn main() {
                 .title("까까바톡")
                 .inner_size(1180.0, 800.0)
                 .min_inner_size(360.0, 560.0)
+                .prevent_overflow() // 작은 노트북에서 창이 화면 밖으로 나가지 않게
                 .center()
                 .visible(!quiet)
                 .disable_drag_drop_handler() // 대화방에 파일을 끌어다 놓기는 화면이 직접 받는다
