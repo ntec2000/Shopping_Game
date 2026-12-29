@@ -8,8 +8,19 @@ timeout 300 adb wait-for-device || { echo '::error::update-test: 가상 휴대�
 adb shell input keyevent 82
 fail() { echo "::error::update-test: $1"; dump | tr '>' '\n' | grep -oE 'text="[^"]+"' | head -20 | tr '\n' ' ' | sed 's/^/::error::화면 /'; echo; adb logcat -d -s KkbUpdate AndroidRuntime | tail -15 | tr '\n' '|' | sed 's/^/::error::기록 /'; echo; exit 1; }
 dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml 2> /dev/null; }
-# 글자가 맞는 단추를 찾아 누른다
-tap() { for _ in $(seq 30); do b=$(dump | tr '>' '\n' | grep -iE "text=\"($1)\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tail -1 | grep -oE '[0-9]+' | tr '\n' ' '); if [ -n "$b" ]; then set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return 0; fi; sleep 2; done; fail "단추 없음: $1"; }
+# 글자가 맞는 단추의 자리
+spot() { dump | tr '>' '\n' | grep -iE "text=\"($1)\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tail -1 | grep -oE '[0-9]+' | tr '\n' ' '; }
+# 창이 뜨는 중에 누르면 안드로이드가 무시할 때가 있어, 같은 자리에 그대로 있으면 세 번까지 다시 누른다
+tap() {
+  local n=0 b
+  for _ in $(seq 30); do
+    b=$(spot "$1")
+    [ -z "$b" ] && [ $n -gt 0 ] && return 0
+    if [ -n "$b" ]; then [ $n -ge 3 ] && return 0; read -r x1 y1 x2 y2 <<< "$b"; adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); n=$((n + 1)); fi
+    sleep 2
+  done
+  fail "단추 없음: $1"
+}
 said() { for _ in $(seq 30); do adb logcat -d -s KkbUpdate | grep -q "$1" && return 0; sleep 2; done; fail "기록 없음: $1"; }
 code() { adb shell dumpsys package $P | grep -oE 'versionCode=[0-9]+' | head -1 | cut -d= -f2; }
 fresh() { adb uninstall $P > /dev/null 2>&1; adb install "$OLD" > /dev/null || fail '옛 버전 설치'; adb reverse tcp:8000 tcp:8000 > /dev/null; adb logcat -c; adb shell am start -n $P/.MainActivity > /dev/null; }
