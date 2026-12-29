@@ -12,9 +12,10 @@ import { chosen, EACH, EMOTICON, emoText, EVERY, LIVE, SETS, setOf, starred, THE
 import { lucide } from '../ui/lucide.ts';
 
 const TABS = { home: '홈', hot: '인기', fresh: '신규', free: '무료', mine: '내 이모티콘' } as const; type Tab = keyof typeof TABS;
-export function emoticonsPage(start = false): Page {
+/** start: 'mine'이면 내 이모티콘, 묶음 번호면 그 묶음을 바로 연다 */
+export function emoticonsPage(start = ''): Page {
   const tabs = h('div', { class: 'pc-pills', role: 'group', 'aria-label': '이모티콘 샵' }), body = h('div', { class: 'emo-shop__body' }, loading());
-  let shop: EmoShop = { on: false, owned: [], popular: [] }, tab: Tab = start ? 'mine' : 'home', theme: Theme | '' = '', who = '';
+  let shop: EmoShop = { on: false, owned: [], popular: [] }, tab: Tab = start === 'mine' ? 'mine' : 'home', theme: Theme | '' = '', who = '';
   const has = (s: EmoSet) => shop.owned.includes(s.id), cost = (s: EmoSet) => !s.price ? tr('무료') : has(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`;
   const tile = (s: EmoSet, i = 0) => { const b = h('button', { type: 'button', class: 'emo-tile', onclick: () => detail(s) }, emoImg(s, 0, !!s.live && i < 9, 6), h('b', {}, s.name), h('small', {}, cost(s))); b.style.setProperty('--tone', s.tone); return b; };
   const list = (sets: readonly EmoSet[]) => h('ul', { class: 'emo-list' }, ...sets.map((s) => h('li', {}, h('button', { type: 'button', onclick: () => detail(s) }, h('span', { class: 'emo-list__t' }, h('b', {}, s.name), h('small', {}, `${tr(s.live ? '움직이는 글자' : THEME[s.theme])} · ${cost(s)}`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 4)))));
@@ -53,6 +54,6 @@ export function emoticonsPage(start = false): Page {
       await c.event(await c.openDm(paid), 'm.room.message', { msgtype: 'm.text', body: `🎁 이모티콘 '${s.name}'을 선물했어요. 이모티콘 샵의 내 이모티콘에서 확인해 주세요.` }, txn); m.close(); toast('이모티콘을 선물했어요.');
     })), { label: '이모티콘 선물' });
   }
-  const load = async () => { try { shop = await loadShop(); draw(); } catch { set(body, h('p', {}, '이모티콘 샵을 열지 못했어요.'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void load() }, '다시 불러오기')); } };
+  const load = async () => { try { shop = await loadShop(); draw(); const s = setOf(start); start = ''; if (s && body.isConnected) detail(s); } catch { set(body, h('p', {}, '이모티콘 샵을 열지 못했어요.'), h('button', { type: 'button', class: 'btn btn--ghost', onclick: () => void load() }, '다시 불러오기')); } };
   void load(); return { el: h('div', { class: 'emo-shop' }, tabs, body), title: '이모티콘 샵' };
 }
