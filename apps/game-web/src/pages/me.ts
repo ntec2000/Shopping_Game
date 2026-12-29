@@ -42,17 +42,18 @@ export function mePage(): Page {
     const c = TALK && routeOn('#/shops') ? client : null; if (c) await talkBody(c, null, [], []); else el.replaceChildren(loading(3));
     try {
       const [sum, coupons, home] = await Promise.all([api.summary(), api.coupons().catch(() => [] as Coupon[]), c ? loadFeatures().then(() => featureOn('mehome') ? api.raw<Home>('GET', '/v1/me/home') : null).catch(() => null) : null]);
-      if (c) { await talkBody(c, sum, coupons, [saved(c, home), rankCard(), quick(), band(sum), grid(), liveChips(), adTop(2) ?? '', strip(), nickCard(), byCategory(sum), openOnPhone()]); return; }
+      if (c) { await talkBody(c, sum, coupons, [quick(), band(sum), grid(), liveChips(), adTop(2) ?? '', strip(), nickCard(), byCategory(sum), openOnPhone()], [saved(c, home), rankCard()]); return; }
       el.replaceChildren(...(TALK ? [rankCard(), widgets, quick(), band(sum), grid(), liveChips(), adTop(2), strip(), nickCard()] : [nickCard(), rankCard(), wallet(sum)]),
         links(), byCategory(sum), couponBox(sum, coupons), openOnPhone(), leaveBtn());
     } catch { if (c) await talkBody(c, null, [], [quick(), grid(), retryView(load), openOnPhone()]); else el.replaceChildren(retryView(load)); }
   }
-  /** 톡 앱의 마이(me-talk.ts). 링크 화면에 없는 기능은 맨 아래 '더 보기'에 접어 둔다 */
-  const talkBody = async (c: NonNullable<typeof client>, sum: RewardSummary | null, coupons: Coupon[], extra: (Node | string)[]) => {
-    const { talkMe } = await import('./me-talk.ts'), way = (f: 'openLogout' | 'openWithdraw') => () => void import('../ui/withdraw.ts').then((m) => m[f]()), badges = sum ? await Promise.all([api.badges(), import('./badges-data.ts')]).then(([{ stats }, b]) => b.BADGES.filter((x) => b.badgeLevel(stats[x.key] ?? 0, x.tiers) > 0).length, () => 0) : null;
+  /** 톡 앱의 마이(me-talk.ts). 링크 화면에 없는 기능은 맨 아래 '더 보기'에 모으되, 처음부터 펴 두어 바로 보이게 한다. 아바타와 계급은 맨 위 */
+  const talkBody = async (c: NonNullable<typeof client>, sum: RewardSummary | null, coupons: Coupon[], extra: (Node | string)[], mine: Node[] = []) => {
+    const { talkMe, setup, ownerFlip } = await import('./me-talk.ts'), way = (f: 'openLogout' | 'openWithdraw') => () => void import('../ui/withdraw.ts').then((m) => m[f]()), badges = sum ? await Promise.all([api.badges(), import('./badges-data.ts')]).then(([{ stats }, b]) => b.BADGES.filter((x) => b.badgeLevel(stats[x.key] ?? 0, x.tiers) > 0).length, () => 0) : null;
     const m = talkMe(c, sum, coupons, badges, { logout: way('openLogout'), withdraw: way('openWithdraw') }), nudge = await import('../talk/profile-nudge.ts').then((x) => x.profileBanner(c), () => null);
     const owner = h('button', { class: 'd-sheet d-row d-avatar', type: 'button', onclick: () => void import('../talk/profile-home.ts').then((p) => p.makeSheet(c)) }, icUser(), h('span', {}, h('b', {}, '아바타 만들기'), h('small', {}, '얼굴 보정, 사진 꾸미기, 캐릭터')));
-    el.replaceChildren(...[...m.top, nudge, ...m.groups.slice(0, -1), fold(h('h2', {}, '더 보기'), '위젯, 계급, 아바타, 기록과 도구', [owner, widgets, ...extra, links()], { id: 'me:more' }), m.groups.at(-1)!].filter((x) => x !== null && x !== undefined));
+    const sets = h('div', {}), drawSets = () => { const s = setup(drawSets); sets.replaceChildren(...(s ? [s] : [])); }; drawSets();
+    el.replaceChildren(...[...m.top, owner, ...mine, nudge, ...m.groups.slice(0, 3), sum ? couponBox(sum, coupons) : null, ...m.groups.slice(3, 5), sets, ownerFlip(mySummary(c).owner), ...m.groups.slice(5, -1), fold(h('h2', {}, '더 보기'), '위젯, 바로가기, 기록과 도구', [widgets, ...extra, links()], { id: 'me:more', open: true }), m.groups.at(-1)!].filter((x) => x !== null && x !== undefined));
   };
   /** 단골 가게, 이번 달 절약, 기다리는 선물 */
   const saved = (c: NonNullable<typeof client>, home: Home | null) => { const x = mySummary(c), go = (href: string, n: number, k: string) => h('a', { href }, h('b', { class: 'num' }, fmtNum(n)), h('span', {}, k)); return h('nav', { class: 'd-kpi ly-kpi', 'aria-label': '단골과 절약' }, go('#/shops', x.fans, '단골가게'), go('#/bookings', Math.max(x.saved, home?.savedMonth ?? 0), '이번 달 절약'), go('#/gifts', home?.giftsWaiting ?? 0, '기다리는 선물')); };
@@ -107,7 +108,7 @@ export function mePage(): Page {
       h('div', { class: 'sheet__head' }, h('h2', { id: 'me-cp' }, '내 할인권'), h('a', { class: 'link', href: '#/wallet' }, '모두 보기')),
       list.length
         ? h('ul', { class: 'log ledger' }, ...list.slice(0, 5).map((c) => h('li', {},
-          h('span', {}, h('b', {}, c.title), h('br', {}), h('small', { class: 'num' }, c.code)),
+          h('span', {}, h('b', {}, c.title), ...(TALK ? [] : [h('br', {}), h('small', { class: 'num' }, c.code)])),
           h('span', { class: c.status === 'ISSUED' ? 'tag' : 'tag tag--pending' }, c.status === 'ISSUED' ? '앱으로 보냄' : '연결 대기'))))
         : h('p', { class: 'muted cp-none' }, '아직 바꾼 할인권이 없어요.'));
   }

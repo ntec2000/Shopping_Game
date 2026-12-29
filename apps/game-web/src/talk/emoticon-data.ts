@@ -5,12 +5,12 @@ import { liveOf, PACKS, type LivePack } from './emo-live-data.ts';
 export const EMOTICON = 'com.kkakkabatalk.emoticon';
 export type Theme = 'day' | 'work' | 'love' | 'meal' | 'hello' | 'cheer' | 'reply' | 'school' | 'trip' | 'play' | 'weather' | 'party' | 'family' | 'deal';
 export const THEME: Record<Theme, string> = { day: '매일', work: '회사', love: '마음', meal: '밥과 가족', hello: '인사', cheer: '응원', reply: '짧은 대답', school: '학교', trip: '나들이', play: '놀이', weather: '날씨', party: '기념일', family: '우리 집', deal: '거래' };
-/** 포인트로 받는 묶음의 처음 값. 여기 없는 주제는 무료. 관리자가 바꾸면 서버가 보낸 값을 쓴다(Services/Emoticons.php의 PRICE와 같은 묶음) */
-export const PRICE: Partial<Record<Theme | 'live', number>> = { live: 300, day: 200, hello: 200, cheer: 200 };
+/** 포인트로 받는 묶음의 처음 값: 움직이는 이모티콘(12-29 사용자 결정). 여기 없는 주제는 무료. 관리자가 바꾸면 서버가 보낸 값을 쓴다(Services/Emoticons.php의 PRICE와 같은 묶음) */
+export const PRICE: Partial<Record<Theme | 'live', number>> = { live: 300 };
 /** 서버가 지금 포인트로 받는다고 알려 준 묶음. 포인트 샵이 열리기 전에는 비어 있어 모두 무료로 쓴다 */
 let paid: ReadonlySet<string> = new Set();
 export const setPaid = (v: unknown) => { paid = new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string' && Object.hasOwn(PRICE, x)) : []); };
-const priceOf = (t: Theme | 'live') => !paid.has(t) ? 0 : PRICE[t] === 200 ? shown('rules.emoBasic', 200) : shown('rules.emoSpecial', 300);
+const priceOf = (t: Theme | 'live') => !paid.has(t) ? 0 : shown('rules.emoSpecial', 300);
 export const WHO: Record<string, string> = { kabi: '까비', posil: '포실이', mungge: '뭉게', kkumul: '꾸물이', mallang: '말랑이', kokkok: '콕콕이', nyang: '냥냥이', tosun: '토순이', gomgom: '곰곰이', ppiyak: '삐약이' };
 export interface EmoSet { id: string; who: string; theme: Theme; name: string; price: number; tone: string; live?: LivePack }
 

@@ -323,7 +323,7 @@ html.kd .talk-send .inp { flex: 1 1 100%; min-height: 44px; max-height: 40dvh; p
 html.kd .mdl.mdl--vv .mdl__box::before { display: none; } /* 바텀 시트 손잡이 없이 */
 html .mdl.mdl--vv .mdl__box { padding: 0; animation: none; overflow: hidden; width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; background: #000; box-shadow: none; }
 .mdl--vv .mdl__x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; float: none; margin: 0; background: rgb(255 255 255 / .18); color: #fff; }
-.vv { position: relative; display: grid; place-items: center; width: 100%; height: 100%; background: #000; color: #fff; touch-action: none; }
+.vv { position: relative; display: grid; place-items: center; width: 100%; height: 100%; background: #000; color: #fff; touch-action: pinch-zoom; }
 .vv__v { width: 100%; height: 100%; object-fit: contain; background: #000; }
 .vv__v.is-tall { object-fit: cover; }
 .vv__bar { position: absolute; inset: auto 0 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .6)); }
@@ -384,13 +384,11 @@ html.kd .talk-login .talk-login__more { min-height: 1.55em; white-space: nowrap;
 .ps__ex b { color: var(--ink); }
 .ps__unlink { margin-top: 12px; min-height: 44px; }
 .ps__list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-/* 입력창: 더하기 하나와 둥근 칸 하나. 단추는 칸 안 오른쪽에 작게 */
-html.kd .talk-send { flex-wrap: nowrap; gap: 2px; padding: 6px 10px max(6px, env(safe-area-inset-bottom)) 4px; } html.kd .talk-send:focus-within { border-top-color: var(--line); }
-.talk-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; min-height: 44px; border-radius: 22px; background: var(--surface-2); padding-inline-end: 2px; } .talk-field:focus-within { box-shadow: inset 0 0 0 1px var(--ink-3); }
-html.kd .talk-field .inp { flex: 1 1 0; width: auto; min-height: 44px; padding: 10px 4px 10px 16px; } html.kd .talk-field .icon-btn { width: 40px; min-width: 40px; color: var(--ink-2); font-size: .9375rem; } .talk-field .icon-btn svg { width: 22px; height: 22px; }
-/* 긴 글: 자판을 뺀 보이는 높이(--room-h, talk-room.ts가 넣는다)의 40%까지만 커지고 그 뒤로는 안에서 넘긴다. dvh는 자판을 모른다. 답장·안내 줄이 겹쳐 자리가 모자라면 입력 칸이 줄어 자판 뒤로 밀리지 않는다 */
-html.kd .talk-send { flex: 0 1 auto; min-height: 56px; align-items: stretch; } .talk-field { align-items: stretch; } .talk-send > .btn, .talk-field > button { align-self: flex-end; }
-html.kd .talk-field .inp { max-height: calc(var(--room-h, 100dvh) * .4); }
-html.kd .talk-room .talk-field .talk-go.btn { width: 44px; min-width: 44px; border: 5px solid transparent; background-clip: padding-box !important; } .talk-field .talk-go svg { width: 18px; height: 18px; }
-.talk-send:not(.is-typing) .talk-field :is(.talk-go, .talk-look-btn:not([aria-pressed=true])), .talk-send.is-typing .talk-hash { display: none; }
-html.kd .talk-send > .btn.talk-pic { border: 0; border-radius: 50%; background: none !important; box-shadow: none; } .talk-log :is(.pm-song, .op-card, .talk-contact) { box-sizing: border-box; max-width: 100%; }
+/* 입력창: 카카오톡처럼 글 칸이 가로 전체를 쓰고, 단추는 그 아래 한 줄. 둥근 칸 하나로 줄이지 않는다(사용자 12-29) */
+html.kd .talk-send { flex: 0 1 auto; flex-flow: column; align-items: stretch; gap: 0; min-height: 96px; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); } html.kd .talk-send:focus-within { border-top-color: var(--ink-3); }
+/* 긴 글: 자판을 뺀 보이는 높이(--room-h, talk-room.ts가 넣는다)의 40%까지만 커지고 그 뒤로는 안에서 넘긴다. dvh는 자판을 모른다. 답장·안내 줄이 겹쳐 자리가 모자라면 글 칸이 줄고 단추 줄은 그대로 남는다 */
+html.kd .talk-send .inp { flex: 0 1 auto; width: 100%; min-height: 44px; max-height: calc(var(--room-h, 100dvh) * .4); padding: 10px 8px 6px; }
+.talk-tools { flex: none; display: flex; align-items: center; } html.kd .talk-tools :is(.icon-btn, .btn.talk-pic) { border: 0; border-radius: 50%; background: none !important; box-shadow: none; color: var(--ink-2); font-size: 1rem; } .talk-tools :is(.icon-btn, .talk-pic) svg { width: 24px; height: 24px; }
+html.kd .talk-room .talk-tools .talk-go.btn { width: auto; min-width: 72px; height: 44px; padding: 0 16px; border: 4px solid transparent; border-radius: 12px; background-clip: padding-box !important; font-size: .9375rem; }
+@media (min-width: 1024px) { html.kd .talk-send .inp { min-height: 72px; } }
+.talk-log :is(.pm-song, .op-card, .talk-contact) { box-sizing: border-box; max-width: 100%; }

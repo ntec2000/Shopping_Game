@@ -65,7 +65,7 @@ export function dirs(c: GameCtx, el: HTMLElement, on: (d: 'up' | 'down' | 'left'
   el.addEventListener('pointercancel', (e) => swipe.cancel(e.pointerId));
   el.addEventListener('pointerleave', (e) => swipe.cancel(e.pointerId));
   el.addEventListener('pointerup', (e) => { const direction = swipe.up(e.pointerId, e.clientX, e.clientY); if (direction) on(direction); });
-  el.style.touchAction = 'none';
+  el.style.touchAction = 'pinch-zoom';
   c.onDispose(() => window.removeEventListener('keydown', key));
 }
 export function pad(on: (d: 'up' | 'down' | 'left' | 'right' | 'act') => void, act = '') {

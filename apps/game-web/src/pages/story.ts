@@ -22,6 +22,7 @@ import { guidesOf } from './board.ts';
 import { storyGrid } from './story-grid.ts';
 import { filesOf } from './post-tools.ts';
 import { accountHead, personHead, type HeadHooks } from './story-head.ts';
+import { postStats } from '../talk/app/cover.ts';
 import { hitWord, OPTS, readOpts, readSaved, readWords, SAVED, toggleSaved, WORDS } from '../talk/app/story-opts.ts';
 import { icChat, icFriends, icGear, icList, icSearch, icon } from '../ui/icons.ts';
 import { photoUrls, plainRich, readRich, RICH, richBrief, styled } from '../ui/rich.ts';
@@ -461,8 +462,10 @@ function profile(c: MatrixClient, r: Room): HTMLElement[] {
   }
   const g = roomId(guestId) ? c.rooms.get(guestId) : undefined, traces = g && !g.invite ? events(g).filter((e) => e.type === 'm.room.message' && !e.redacted && !relOf(e).rel_type).slice(-3).reverse() : [];
   const recent = traces.length ? h('section', { class: 'tr-recent', 'aria-label': '최근 흔적' }, h('div', { class: 'tr-h' }, h('h3', {}, '최근 흔적'), h('a', { href: href('board', guestId) }, '모두 보기')), h('ul', {}, ...traces.map((e) => h('li', {}, h('b', {}, raw(nameOf(g!, e.sender))), h('span', {}, ...traceWords(e)))))) : null;
+  const best = postStats(events(r)).filter((x) => x.likes + x.comments > 0).sort((a, b) => b.likes + b.comments - a.likes - a.comments).slice(0, 3); // 반응을 받은 글만
+  const top = best.length ? h('section', { class: 'tr-recent', 'aria-label': '인기 글' }, h('div', { class: 'tr-h' }, h('h3', {}, '인기 글')), h('ul', { class: 'st-best' }, ...best.map((x) => h('li', {}, h('a', { href: href('story', r.id, x.id) }, h('b', {}, raw(x.title || tr('사진'))), h('small', { class: 'num' }, raw(tr('좋아요 {0} 댓글 {1}').replace('{0}', String(x.likes)).replace('{1}', String(x.comments))))))))) : null;
   const now = Date.now(), mineAll = { roomId: r.id, owner: user, events: events(r) }, ring = rings([mineAll], readSeen(c.account.get(SEEN), now), now)[0], past = ring ?? pastRing(mineAll);
   const write = () => compose(c, r, secret()), face = () => { if (past) viewStories(c, [past], 0, write); else if (own) void import('./talk.ts').then((x) => x.openProfile(c)); else void import('../talk/people.ts').then((x) => x.openFull(c, user, name, r.members[user]?.avatar)); };
   const shelfGo = (x: typeof shelf) => () => { shelf = x; feedView = 'all'; location.hash = '#/story'; };
-  return [accountHead(c, r, { user, own, name, face: own ? c.me.avatar : r.members[user]?.avatar, readers, fresh: !!ring?.fresh, today: !!ring }, { write, video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), face, extra, more, chon: () => { feedView = 'list'; location.hash = '#/story'; }, saved: shelfGo('saved'), boards: shelfGo('pins') }), ...(recent ? [recent] : [])];
+  return [accountHead(c, r, { user, own, name, face: own ? c.me.avatar : r.members[user]?.avatar, readers, fresh: !!ring?.fresh, today: !!ring }, { write, video: () => uploadVideo(c, () => toast('영상을 올렸어요.')), face, extra, more, chon: () => { feedView = 'list'; location.hash = '#/story'; }, saved: shelfGo('saved'), boards: shelfGo('pins') }), ...(top ? [top] : []), ...(recent ? [recent] : [])];
 }

@@ -129,7 +129,7 @@ export function drag(c: GameCtx, el: HTMLElement, on: { move?(dx: number, dy: nu
   const mv = (e: PointerEvent) => { if (e.pointerId !== id) return; const [x, y] = rel(e); on.move?.(e.clientX - sx, e.clientY - sy, x, y); };
   const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; on.up?.(e.clientX - sx, e.clientY - sy, performance.now() - t0); };
   el.addEventListener('pointerdown', dn); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.style.touchAction = 'none';
+  el.style.touchAction = 'pinch-zoom';
   c.onDispose(() => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); });
 }
 /** 눌린 키 상태 */

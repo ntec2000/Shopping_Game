@@ -6,7 +6,7 @@
 .live-stage.is-paper { background: #fff; }
 .live-stage video, .live-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .live-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.live-stage canvas.is-on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.live-stage canvas.is-on { pointer-events: auto; touch-action: pinch-zoom; cursor: crosshair; }
 .live-stage [hidden] { display: none; }
 .live-turn { justify-content: center; align-items: center; }
 .live-pens { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

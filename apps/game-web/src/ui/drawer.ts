@@ -31,7 +31,7 @@ export function openDrawer(from: HTMLElement) {
   // 나온 쪽으로 밀어 닫기. 위아래로 넘기는 손짓과 헷갈리지 않게 옆으로 먼저 움직였을 때만
   const out = document.documentElement.dir === 'rtl' ? -1 : 1; let x0 = 0, y0 = 0, t0 = 0, x = 0, way = '';
   box.addEventListener('touchstart', (e) => { const t = e.touches[0]!; if (e.touches.length > 1) return; x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; x = 0; way = ''; }, { passive: true });
-  box.addEventListener('touchmove', (e) => { const t = e.touches[0]!, dx = (t.clientX - x0) * out, dy = Math.abs(t.clientY - y0); if (!way && Math.max(Math.abs(dx), dy) > 10) way = dx > dy ? 'x' : 'y'; if (way !== 'x') return;
+  box.addEventListener('touchmove', (e) => { if (e.touches.length > 1) return; const t = e.touches[0]!, dx = (t.clientX - x0) * out, dy = Math.abs(t.clientY - y0); if (!way && Math.max(Math.abs(dx), dy) > 10) way = dx > dy ? 'x' : 'y'; if (way !== 'x') return;
     x = Math.max(0, dx); box.style.transition = 'none'; box.style.transform = `translateX(${x * out}px)`; }, { passive: true });
   const end = (e: TouchEvent) => { if (way !== 'x') return; way = ''; box.style.transition = ''; box.style.transform = ''; if (e.type === 'touchend' && (x > box.offsetWidth / 3 || x > 24 && x / (e.timeStamp - t0) > .4)) m.close(); };
   box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);

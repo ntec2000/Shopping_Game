@@ -5,10 +5,10 @@ test('이모티콘: 모든 세트의 그림이 빠짐없이 있고 바깥 파일
   assert.equal(new Set(SETS.map((s) => s.id)).size, SETS.length); assert.ok(SETS.some((s) => !s.price));
   for (const s of SETS) for (let n = 0; n < EACH; n++) { const svg = emoSvg(s, n); assert.ok(emoText(s, n)); assert.match(emoMotion(s, n), /^(hop|sway|shake|pop)$/); assert.doesNotMatch(svg, /undefined|NaN|href|script|url\(/); assert.equal(svg.split('<g').length, svg.split('</g>').length); }
 });
-test('이모티콘 샵: 캐릭터마다 모든 주제가 있고 가격은 주제로 정해진다 (서버 Emoticons.php와 같은 규칙)', () => {
+test('이모티콘 샵: 캐릭터마다 모든 주제가 있고 움직이는 묶음만 포인트로 받는다 (서버 Emoticons.php와 같은 규칙)', () => {
   assert.equal(SETS.length, Object.keys(WHO).length * Object.keys(THEME).length); assert.ok([...SETS, ...LIVE].every((s) => s.price === 0), '포인트 샵이 열리기 전에는 모두 무료');
   setPaid(['live', 'day', 'hello', 'cheer', 'toString', 3]); for (const s of [...SETS, ...LIVE]) { assert.match(s.id, /^[a-z]{1,16}-[a-z]{1,16}$/); assert.equal(s.price, PRICE[s.live ? 'live' : s.theme] ?? 0); }
-  assert.equal(SETS.filter((s) => s.price).length, 30); assert.ok(LIVE.every((s) => s.price === 300)); setPaid(undefined); assert.equal(LIVE[0]!.price, 0);
+  assert.equal(SETS.filter((s) => s.price).length, 0); assert.ok(LIVE.every((s) => s.price === 300)); setPaid(undefined); assert.equal(LIVE[0]!.price, 0);
 });
 test('이모지 전체: 겹치지 않고 살색 고르기 글자는 넣지 않는다', () => {
   const all = allEmoji().flatMap(([, x]) => x); assert.ok(all.length > 900); assert.equal(new Set(all).size, all.length); assert.ok(all.includes('😀') && all.includes('🍚') && !all.includes('🏻'));

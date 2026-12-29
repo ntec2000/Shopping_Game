@@ -22,7 +22,7 @@ html.kd .me__links .me__link { padding-inline-start: 12px; } .set-list > .fold .
 
 /* 2. 옆 메뉴. 아래 메뉴(90) 위로 화면 높이를 다 쓴다 */
 html .mdl.mdl.drw { z-index: 100; display: block; padding: 0; background: rgb(16 16 16 / .5); animation: drw-dim .24s ease-out; }
-html .mdl.mdl.drw .mdl__box { position: absolute; inset-block: 0; inset-inline-end: 0; width: min(340px, 88vw); max-width: none; max-height: none; border-radius: 24px 0 0 24px; padding: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-shadow: none; animation: none; transition: transform .3s cubic-bezier(.32, .72, 0, 1); }
+html .mdl.mdl.drw .mdl__box { position: absolute; inset-block: 0; inset-inline-end: 0; width: min(340px, 88vw); max-width: none; max-height: none; border-radius: 24px 0 0 24px; padding: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; box-shadow: none; animation: none; transition: transform .3s cubic-bezier(.32, .72, 0, 1); }
 html[dir=rtl] .mdl.mdl.drw .mdl__box { border-radius: 0 24px 24px 0; --out: -100%; }
 @starting-style { html .mdl.mdl.drw .mdl__box { transform: translateX(var(--out, 100%)); } }
 html .mdl.mdl.drw.is-out .mdl__box { transform: translateX(var(--out, 100%)) !important; transition: transform .18s ease-out; }

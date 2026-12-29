@@ -42,14 +42,14 @@ button[data-st=fail] { animation: st-no .34s ease; }
 @keyframes st-no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 
 /* 대화 보내기: 글을 비운 뒤에도 0.6초 동안 남아 체크를 보여 준다 */
-html.kd .talk-send .talk-field .talk-go.btn.is-sent { display: grid; position: relative; } .talk-go.is-sent > * { opacity: 0; } .talk-send .talk-field:has(.talk-go.is-sent) .talk-hash { display: none; }
+.talk-go.is-sent { position: relative; } .talk-go.is-sent > * { opacity: 0; }
 /* 안내 줄: 됐으면 연두 체크, 안 됐으면 느낌표. 색만으로 알리지 않는다 */
 .toast:is(.toast--done, .toast--err) { padding-left: 44px; } .toast:is(.toast--done, .toast--err)::before { position: absolute; top: 50%; left: 18px; }
 .toast--done::before { content: ''; box-sizing: border-box; width: 8px; height: 14px; margin: -9px 0 0 4px; border: solid var(--lime); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); animation: st-draw .3s .1s var(--glide) backwards; }
 .toast--err::before { content: '!' / ''; width: 18px; margin-top: -9px; border-radius: 50%; background: var(--surface); color: var(--deep); font-size: .8125rem; line-height: 18px; text-align: center; }
 
 /* 4. 밀어서 확정: 주문처럼 실수로 눌리면 안 되는 것 */
-html.kd .btn.slide.slide, .btn.slide.slide { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 64px; border-radius: 30px; overflow: hidden; background-color: var(--surface-2); color: var(--ink); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+html.kd .btn.slide.slide, .btn.slide.slide { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 64px; border-radius: 30px; overflow: hidden; background-color: var(--surface-2); color: var(--ink); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 .slide__bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--x, 0px) + 60px); border-radius: 30px; background: var(--lime); }
 .slide__knob { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--deep); color: var(--lime-up, var(--lime)); transform: translateX(var(--x, 0px)); cursor: grab; }
 .slide__knob svg { width: 24px; height: 24px; }

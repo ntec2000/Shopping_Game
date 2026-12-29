@@ -2,7 +2,7 @@ import { isAppFault } from './app/app-fault.ts';
 import { QUIET, quietNow, readQuiet as nightOf, shut, useMine, useTheme } from './own-data.ts';
 import { markedUnread, roomHidden } from './list-settings.ts';
 import { LOUD } from '../ui/tones.ts';
-import { playVoice } from './voice.ts';
+import { buzz, playVoice } from './voice.ts';
 import '../talk.css';
 import '../frame.css';
 import '../guard.css';
@@ -75,11 +75,16 @@ function alertMsg(room: Room, m: Msg) {
   if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me) && !keywordHit(savedKeywords(client), m.body)) return; // 알림을 꺼도 나를 부르거나 정한 키워드가 나오면 알린다
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (quietNow(nightOf(client.account.get(QUIET)))) return;
-  if (!document.hidden) { void playVoice(); window.dispatchEvent(new CustomEvent('kkb-ding', { detail: roomHref(room.id) })); toast(shut(room.id) ? title : `${title} · ${body}`); return; }
+  if (!document.hidden && (m.content?.['com.kkakkabatalk.call'] as { on?: unknown } | undefined)?.on === true) return; // 보고 있으면 벨이 울린다
+  const from = shut(room.id) ? '' : who; // 잠근 방은 누가 보냈는지 읽지 않는다
+  if (!document.hidden) { buzz(); void playVoice(false, from); window.dispatchEvent(new CustomEvent('kkb-ding', { detail: roomHref(room.id) })); toast(shut(room.id) ? title : `${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { ...LOUD, body: '새 메시지가 도착했어요.', tag: room.id, icon: './kkakkaba-symbol.svg', data: { roomId: room.id, board: kindOf(room) === 'board' } };
-  try { const n = new Notification('까까바톡', opts); n.onclick = () => { window.focus(); location.hash = kindOf(room) === 'board' ? `#/board/${encodeURIComponent(room.id)}` : roomHref(room.id); n.close(); }; }
-  catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', opts)); } // 안드로이드 크롬은 이 방법만 된다
+  void (matchMedia('(pointer: fine)').matches ? playVoice(false, from) : Promise.resolve(false)).then((said) => { // PC는 창이 뒤에 있어도 소리를 낼 수 있다. 음성이 나면 알림 소리는 겹치지 않게 끈다
+  const { vibrate, ...still } = opts as NotificationOptions & { vibrate?: unknown }, how = said ? { ...still, silent: true } : opts;
+  try { const n = new Notification('까까바톡', how); n.onclick = () => { window.focus(); location.hash = kindOf(room) === 'board' ? `#/board/${encodeURIComponent(room.id)}` : roomHref(room.id); n.close(); }; }
+  catch { void navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification('까까바톡', how)); } // 안드로이드 크롬은 이 방법만 된다
+  });
 }
 export function end() {
   if (client) try { dropSession(client.session.token); } catch { /* 저장소를 쓸 수 없는 환경 */ }

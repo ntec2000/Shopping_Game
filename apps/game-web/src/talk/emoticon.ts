@@ -7,15 +7,19 @@ import { api } from '../api/index.ts';
 import { featureOn, loadFeatures } from '../ui/features.ts';
 import type { MatrixClient, Msg } from './matrix.ts';
 import { message } from './session.ts';
-import { allEmoji, chosen, EACH, EMOTICON, emoMotion, emoSvg, emoText, EVERY, findEmo, LIVE, readEmo, recentOf, setPaid, starOf, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
+import { allEmoji, chosen, EACH, EMOTICON, emoMotion, emoSvg, emoText, EVERY, findEmo, LIVE, PRICE, readEmo, recentOf, setPaid, starOf, usedEmo, type EmoRef, type EmoSet } from './emoticon-data.ts';
 import { liveOf, picOf } from './emo-live-data.ts';
 import { blockedSearch } from './app/safety.ts';
 
 export interface EmoShop { on: boolean; owned: string[]; popular: string[] }
+let have: string[] = [], known = false;
+/** 샵이 켜져 있는데 아직 답을 못 받았으면 움직이는 묶음을 공짜로 풀지 않는다 */
+const openNow = () => { if (!known) setPaid(featureOn('emoticon') ? Object.keys(PRICE) : undefined); return EVERY.filter((s) => !s.price || have.includes(s.id)); };
 /** 무료 세트는 서버 없이도 쓴다. 포인트로 받는 묶음은 서버가 알려 준다 */
 export async function loadShop(): Promise<EmoShop> {
-  await loadFeatures(); const on = featureOn('emoticon'), x = on ? await api.raw<{ owned: string[]; popular?: string[]; paid?: string[] }>('GET', '/v1/emoticons') : null; setPaid(x?.paid);
-  return { on, owned: [...new Set([...EVERY.filter((s) => !s.price).map((s) => s.id), ...x?.owned ?? []])], popular: x?.popular ?? [] };
+  await loadFeatures(); const on = featureOn('emoticon'); openNow();
+  const x = on ? await api.raw<{ owned: string[]; popular?: string[]; paid?: string[] }>('GET', '/v1/emoticons') : null; setPaid(x?.paid); have = x?.owned ?? []; known = true;
+  return { on, owned: [...new Set([...EVERY.filter((s) => !s.price).map((s) => s.id), ...have])], popular: x?.popular ?? [] };
 }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let art: Promise<typeof import('./emo-live.ts')> | undefined;
@@ -131,7 +135,7 @@ type Part = 'find' | 'emo' | 'mini' | 'look';
 export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Promise<unknown>, basic: (close: () => void) => HTMLElement, sendAnim?: (i: number, glyph: string) => Promise<unknown>, sendMine?: (png: Blob, size: number, text: string) => Promise<unknown>, secret = false) {
   const mine = () => c.account.get(EMOTICON), typing = !!document.querySelector('textarea[aria-label="메시지"]');
   const parts = h('div', { class: 'emo-parts', role: 'group', 'aria-label': '이모티콘 창' }), tabs = h('div', { class: 'emo-tabs', role: 'group', 'aria-label': '이모티콘 묶음' }), body = h('div', { class: 'emo-body' });
-  let part: Part = 'emo', tab = '', mini = sendAnim ? 'anim' : 'basic', owned = EVERY.filter((s) => !s.price), busy = false, stopMine = () => {};
+  let part: Part = 'emo', tab = '', mini = sendAnim ? 'anim' : 'basic', owned = openNow(), busy = false, stopMine = () => {};
   const cell = ({ set: s, n }: EmoRef) => h('button', { type: 'button', onclick: async () => {
     if (busy) return; busy = true;
     try { await send(s, n); m.close(); if (!secret) void c.setAccount(EMOTICON, usedEmo(mine(), s, n)).catch(() => {}); } catch (e) { toast(message(e), 'err'); } finally { busy = false; }
@@ -144,12 +148,12 @@ export function pickEmoticon(c: MatrixClient, send: (s: EmoSet, n: number) => Pr
   const avatarTab = () => { const box = h('div', {}, h('p', { class: 'muted' }, '스티커를 그리고 있어요')); let off = false; stopMine = () => { off = true; };
     void import('./avatar-sticker.ts').then((x) => { if (off) return; const t = x.stickerTab(async (png, size, text) => { await sendMine!(png, size, text); m.close(); }, () => { m.close(); void import('./avatar-studio.ts').then(async (y) => y.openMyAvatar(c, async (jpeg, virtual) => { await (await import('./profile-home.ts')).changePhoto(c, jpeg, virtual); })); }); stopMine = t.stop; box.replaceChildren(t.el); }).catch((e: unknown) => toast(message(e), 'err')); return box; };
   const icon = (now: string, id: string, label: string, face: Node | string, go: () => void) => h('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(id === now), onclick: () => { go(); draw(); } }, face);
-  const draw = () => { stopMine(); stopMine = () => {}; const use = chosen(mine(), owned), star = starOf(mine()), recent = recentOf(mine()); body.scrollTop = 0;
+  const draw = () => { stopMine(); stopMine = () => {}; const use = chosen(mine(), owned), star = starOf(mine()).filter((x) => owned.includes(x.set)), recent = recentOf(mine()).filter((x) => owned.includes(x.set)); body.scrollTop = 0;
     set(parts, ...([['find', '검색'], ['emo', '이모티콘'], ['mini', '이모지'], ['look', '둘러보기']] as [Part, string][]).filter(([p]) => p !== 'look' || !secret).map(([p, label]) => h('button', { type: 'button', 'aria-pressed': String(p === part), onclick: () => { part = p; draw(); if (p === 'find') find.focus(); } }, label)));
     if (!tab || (setGone(tab) && !use.some((s) => s.id === tab))) tab = star.length ? 'star' : recent.length ? 'recent' : use[0]?.id ?? 'recent';
     tabs.hidden = part === 'find' || part === 'look';
     if (part === 'find') { set(body, find, found); hits(); return; }
-    if (part === 'look') { set(body, h('p', { class: 'muted' }, '묶음을 누르면 그 묶음을 바로 쓸 수 있어요.'), ...LIVE.map((s) => { const b = h('button', { type: 'button', class: 'emo-look', onclick: () => { if (!owned.includes(s)) { m.close(); location.hash = '#/emoticons'; return; } if (!use.includes(s)) void c.setAccount(EMOTICON, { ...mine(), use: [s.id, ...use.map((x) => x.id)] }).catch(() => {}); part = 'emo'; tab = s.id; owned = [...new Set([s, ...owned])]; draw(); if (!use.includes(s)) set(body, grid(full(s))); } }, h('span', {}, h('b', {}, s.name), h('small', {}, !s.price ? '무료' : owned.includes(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 2)); b.style.setProperty('--tone', s.tone); return b; }), h('a', { class: 'btn btn--ghost btn--block', href: '#/emoticons', onclick: () => m.close() }, '이모티콘 샵 열기')); return; }
+    if (part === 'look') { set(body, h('p', { class: 'muted' }, owned.length < EVERY.length ? '값이 적힌 묶음은 누르면 포인트로 받을 수 있어요. 나머지는 바로 써요.' : '묶음을 누르면 그 묶음을 바로 쓸 수 있어요.'), ...LIVE.map((s) => { const b = h('button', { type: 'button', class: 'emo-look', onclick: () => { if (!owned.includes(s)) { m.close(); location.hash = `#/emoticons/${s.id}`; return; } if (!use.includes(s)) void c.setAccount(EMOTICON, { ...mine(), use: [s.id, ...use.map((x) => x.id)] }).catch(() => {}); part = 'emo'; tab = s.id; owned = [...new Set([s, ...owned])]; draw(); if (!use.includes(s)) set(body, grid(full(s))); } }, h('span', {}, h('b', {}, s.name), h('small', {}, !s.price ? '무료' : owned.includes(s) ? '가지고 있어요' : `${fmtNum(s.price)}P`)), emoImg(s, 0), emoImg(s, 1), emoImg(s, 2)); b.style.setProperty('--tone', s.tone); return b; }), h('a', { class: 'btn btn--ghost btn--block', href: '#/emoticons', onclick: () => m.close() }, '이모티콘 샵 열기')); return; }
     if (part === 'mini') { const t = (id: string, label: string, face: Node | string) => icon(mini, id, label, face, () => { mini = id; });
       set(tabs, sendAnim ? t('anim', '움직이는 이모지', animImg(0, '')) : null, t('basic', '이모지', '😊'), typing ? t('kao', '글자 이모티콘과 특수문자', '(^ᴗ^)') : null);
       set(body, mini === 'anim' ? h('div', { class: 'emo-grid' }, ...ANIM.map(([e, name], i) => h('button', { type: 'button', 'aria-label': name, onclick: () => { m.close(); void sendAnim?.(i, e); } }, animImg(i, name)))) : mini === 'kao' ? kaoTab(() => m.close()) : h('div', {}, basic(() => m.close()), typing ? kaoTab(() => m.close(), allEmoji(), 'emo-kao emo-all') : null)); return; }

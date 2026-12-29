@@ -127,7 +127,7 @@ function resolve(hash: string): [string, Page] {
     if (route === '#/calc') return [route, lazy('계산기', () => import('./pages/calc.ts').then((x) => x.calcPage()))];
     if (TALK && route === '#/weather') return [route, lazy('날씨', () => import('./pages/weather.ts').then((x) => x.weatherPage()))];
     if (route === '#/clock') return [route, lazy('시계', () => import('./pages/clock.ts').then((x) => x.clockPage()))];
-    if (TALK && /^#\/emoticons(\/mine)?$/.test(route)) return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage(route.endsWith('/mine'))))];
+    if (TALK && /^#\/emoticons(\/[a-z-]{4,33})?$/.test(route)) return [route, lazy('이모티콘 샵', () => import('./pages/emoticons.ts').then((x) => x.emoticonsPage(route.slice(12))))];
     if (TALK && route === '#/gift-shop') return [`${route}?${query}`, lazy('선물 가게', () => import('./pages/gift-shop.ts').then((x) => x.giftShopPage(new URLSearchParams(query).get('t') ?? '')))];
     if (route === '#/gifts') return [route, lazy('선물함', () => import('./pages/gifts.ts').then((x) => x.giftsPage()))];
     if (route === '#/settings') return [route, lazy('앱 설정', () => import('./pages/settings.ts').then((x) => x.settingsPage()))];
@@ -320,7 +320,7 @@ startLiveReminders();
 startBidReminders();
 startStoreAds();
 startPwa();
-startPinch();
+startPinch(); if (matchMedia('(hover: hover) and (pointer: fine)').matches) void import('./ui/hscroll.ts').then((m) => m.startRows()).catch(() => {});
 if (TALK) startFull();
 void import('./ui/alive.ts').then((x) => x.startAlive()).catch(() => {}); // 단추가 살아 움직이는 부품. 못 받아도 단추는 그대로 눌린다
 void import('./ui/touch-fx.ts').then((x) => x.startTouchFx()).catch(() => {}); // 누른 자리 물결과 카드 기울기. 보이기만 한다

@@ -10,7 +10,7 @@ foreach (['LocalHttp.php', 'call-relay.php'] as $f) copy("$src/talk-api/$f", "$d
 $p = random_int(20000, 40000); $c = $p + 1; $rp = $p + 2; $oldTurn = "<?php final class Turn { function __construct(\$c) {} function handle(...\$a) { return [503, []]; } }\n";
 file_put_contents("$d/matrix.php", "<?php http_response_code(401); echo '{}';");
 // 가짜 윈도 명령: 끄기면 중계를 멈추고, 켜기면 시작한다
-file_put_contents("$d/ps.sh", "#!/bin/bash\ns=\$(echo \"\$1\" | base64 -d)\necho \"\$s\" >> $d/ps.log\n[ -f $d/pid ] && kill \$(cat $d/pid) 2>/dev/null; rm -f $d/pid\ncase \"\$s\" in *Register-ScheduledTask\\ -TaskName*) [ -f $d/refuse ] && exit 1; chmod +x $d/home/kkb-relay.exe; $d/home/kkb-relay.exe $d/home/secret.txt 127.0.0.1:$rp >/dev/null 2>&1 & echo \$! > $d/pid;; esac\nexit 0\n"); chmod("$d/ps.sh", 0700);
+file_put_contents("$d/ps.sh", "#!/bin/bash\ns=\$(echo \"\$1\" | base64 -d)\necho \"\$s\" >> $d/ps.log\n[ -f $d/pid ] && kill \$(cat $d/pid) 2>/dev/null; rm -f $d/pid\ncase \"\$s\" in *Register-ScheduledTask\\ -TaskName*) [ -f $d/refuse ] && { rm $d/refuse; exit 1; }; [ -f $d/broken ] && exit 1; chmod +x $d/home/kkb-relay.exe; $d/home/kkb-relay.exe $d/home/secret.txt 127.0.0.1:$rp >/dev/null 2>&1 & echo \$! > $d/pid;; esac\nexit 0\n"); chmod("$d/ps.sh", 0700);
 $env = ['TALK_API_CONFIG' => "$d/conf.php", 'TALK_API_DIR' => "$d/web", 'TALK_API_PROBE' => "http://127.0.0.1:$p/call-relay.php", 'RELAY_HOME' => "$d/home", 'RELAY_PS' => "$d/ps.sh", 'RELAY_PORT' => (string) $rp] + getenv();
 $null = [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']];
 $srv = [proc_open([PHP_BINARY, '-d', 'opcache.enable=0', '-S', "127.0.0.1:$p", '-t', "$d/web"], $null, $x, null, $env), proc_open([PHP_BINARY, '-S', "127.0.0.1:$c", "$d/matrix.php"], $null, $x)];
@@ -29,8 +29,19 @@ foreach ($shapes as $n => $body) {
     sleep(1); [$s, $o] = $run(['off']); $check($s === 0 && $conf() == $was && !is_dir("$d/home"), "$n: 끄고 지움 $o");
 }
 $body = $shapes['손으로 쓴 모양']; $same = fn () => file_get_contents("$d/conf.php") === $body && file_get_contents("$d/web/Turn.php") === $oldTurn && !is_file("$d/pid");
-$set($body); touch("$d/refuse"); [$s, $o] = $run(); unlink("$d/refuse"); $check($s === 1 && $same(), "예약 작업을 못 만듦: 되돌림 $o");
+$set($body); touch("$d/refuse"); [$s, $o] = $run(); $check($s === 1 && $same() && !is_dir("$d/home"), "예약 작업을 못 만듦: 되돌림 $o");
 $set($body); [$s, $o] = $run([], ['TALK_API_PROBE' => "http://127.0.0.1:$p/none.php"]); $check($s === 1 && $same(), "켠 뒤 확인 실패: 되돌림 $o");
+// 켜져 있는 것을 다시 설치하다 실패하면 전에 돌던 중계가 같은 비밀값으로 살아 있어야 한다
+$set($body); [$s, $o] = $run(); $check($s === 0, "다시 설치 시험 준비 $o"); $on = (string) file_get_contents("$d/conf.php"); $sec = $conf()['turnSecret'];
+$back = function () use ($d, $on, $sec): bool {
+    if (file_get_contents("$d/conf.php") !== $on || trim((string) file_get_contents("$d/home/secret.txt")) !== $sec || (fileperms("$d/home/secret.txt") & 077) !== 0) return false;
+    return is_file("$d/pid") && posix_kill((int) file_get_contents("$d/pid"), 0);
+};
+sleep(1); touch("$d/refuse"); [$s, $o] = $run(); $check($s === 1 && $back() && str_contains($o, '전에 돌던 중계도 다시 켰습니다'), "다시 설치 중 예약 작업 실패: 전의 중계가 살아남 $o");
+sleep(1); [$s, $o] = $run([], ['TALK_API_PROBE' => "http://127.0.0.1:$p/none.php"]); $check($s === 1 && $back(), "다시 설치한 뒤 확인 실패: 전의 중계가 살아남 $o");
+sleep(1); copy("$d/run/kkb-relay.exe", "$d/good"); file_put_contents("$d/run/kkb-relay.exe", "#!/bin/sh\nexit 1\n"); [$s, $o] = $run(); rename("$d/good", "$d/run/kkb-relay.exe"); $check($s === 1 && $back(), "새 프로그램이 돌지 않음: 전의 프로그램이 살아남 $o");
+sleep(1); touch("$d/broken"); [$s, $o] = $run(); unlink("$d/broken"); $check($s === 1 && file_get_contents("$d/conf.php") === $on && str_contains($o, '다시 켜지 못했습니다'), "되살리지 못하면 그렇게 말함 $o");
+[$s, $o] = $run(['off']); $check($s === 0, "정리 $o");
 foreach ($srv as $x) proc_terminate($x);
 exec('rm -rf ' . escapeshellarg($d));
 echo "$pass passed, $fail failed\n"; exit($fail ? 1 : 0);

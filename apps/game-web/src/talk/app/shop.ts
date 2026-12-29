@@ -5,6 +5,7 @@
 import { bizNoOk } from './biz-no.ts';
 import { kitError } from '../kit/errors.ts';
 import { isCourier, isNo, cleanNo, REASONS, type Courier, type Reason } from './parcel.ts';
+import { readFacts, type Fact } from './facts.ts';
 import { bannedWord, maskPii } from './safety.ts';
 import { spanOf } from './trip.ts';
 
@@ -29,7 +30,7 @@ export const SALE = { on: '판매중', soldout: '품절', hidden: '숨김' } as 
 export const canDep = (k: string) => isTrip(k) || k === 'booking';
 export const GIFTS = { parcel: '받는 사람이 주소를 적는 택배 선물', voucher: '가게에서 QR로 쓰는 교환권' } as const;
 /** price는 손님이 내는 값. was는 할인하기 전 값(0이면 할인 없음), left는 재고(-1이면 무제한) */
-export interface Goods { name: string; price: number; was: number; left: number; st: keyof typeof SALE; kind: Kind; biz: string; desc: string; gift: '' | keyof typeof GIFTS; say: string; /** 렌터카에서 고르는 보험과 하루 값 */ ins?: Rate[]; /** 예약할 때 먼저 내는 예약금. 전체 값에 들어 있다 */ dep?: number; /** 부동산 매물. 값(price)은 보증금이나 매매가 */ house?: House }
+export interface Goods { name: string; price: number; was: number; left: number; st: keyof typeof SALE; kind: Kind; biz: string; desc: string; gift: '' | keyof typeof GIFTS; say: string; /** 렌터카에서 고르는 보험과 하루 값 */ ins?: Rate[]; /** 예약할 때 먼저 내는 예약금. 전체 값에 들어 있다 */ dep?: number; /** 부동산 매물. 값(price)은 보증금이나 매매가 */ house?: House; /** 업종마다 다른 안내(객실 인원, 원산지 등) */ facts?: Fact[] }
 export const DEALS = { rent: '월세', lease: '전세', sale: '매매' } as const;
 export interface House { deal: keyof typeof DEALS; rent: number; fee: number; size: number; rooms: number; floor: string; place: string; move: string; reg: string }
 function readHouse(v: unknown): House | null { const x = obj(v), y = { floor: txt(x.floor, 20), place: txt(x.place, 60), move: txt(x.move, 20), reg: txt(x.reg, 30) }; return typeof x.deal === 'string' && Object.hasOwn(DEALS, x.deal) && int(x.rent, 0, MAX_WON) && int(x.fee, 0, 100_000_000) && int(x.size, 1, 100_000) && int(x.rooms, 0, 50) && y.place && y.reg ? { deal: x.deal as House['deal'], rent: x.rent, fee: x.fee, size: x.size, rooms: x.rooms, ...y } : null; }
@@ -79,7 +80,7 @@ export type Way = 'pickup' | 'visit' | 'delivery';
 /** 배달·택배: 최소 주문 금액과 배달팁. 배달은 가게가 직접 한다 */
 export interface Dlv { min: number; tip: number }
 const readDlv = (v: unknown): Dlv | null => { const d = obj(v); return int(d.min, 0, MAX_WON) && int(d.tip, 0, 1_000_000) ? { min: d.min, tip: d.tip } : null; };
-export interface Shop { /** 재능 서비스 */ svc?: string[]; /** 짧은 소개 영상 */ intro?: { url: string; thumb: string }; cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; quiet?: Quiet; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
+export interface Shop { /** 업종마다 다른 안내(들어가는 시간, 진료 과목 등) */ facts?: Fact[]; /** 재능 서비스 */ svc?: string[]; /** 짧은 소개 영상 */ intro?: { url: string; thumb: string }; cat: Cat; area: string; hours: string; about: string; quote: boolean; goods: Goods[]; faq: Faq[]; deals: Deal[]; closed: boolean; dlv: Dlv | null; biz: string; time: Hours | null; seller: Seller | null; quiet?: Quiet; /** 손님이 물으면 자주 묻는 질문에서 바로 답하기 */ auto?: true; stop?: Stop; pro?: Pro; rates?: Rate[]; /** 단가표에 맞는 요청에 견적을 저절로 보내기 */ autoq?: true; /** 주문 서버의 가게 번호 */ sid?: string }
 
 const pics = (v: unknown, n: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && /^mxc:\/\/[\w.:-]+\/[\w-]+$/.test(x)).slice(0, n);
 function readMore(s: Raw): Pick<Shop, 'auto' | 'stop' | 'pro' | 'rates' | 'autoq' | 'quiet'> {
@@ -96,8 +97,8 @@ function readEasy(s: Raw): Pick<Shop, 'svc' | 'intro'> {
 export function readShop(v: unknown): Shop | null {
   const s = obj(v); if (typeof s.cat !== 'string' || !Object.hasOwn(CATS, s.cat)) return null;
   const list = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n).map(obj);
-  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 3) || isBiz(s.biz, 2) ? s.biz : '', ...readEasy(s), time: readHours(s.time), seller: readSeller(s.seller), ...readMore(s),
-    goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60), ...(canDep(String(g.kind)) && !g.house && int(g.dep, 100, Number(g.price)) && { dep: g.dep }), ...(g.kind === 'car' && readIns(g.ins).length && { ins: readIns(g.ins) }), ...(g.kind === 'booking' && s.cat === 'home' && readHouse(g.house) && { house: readHouse(g.house)! }) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
+  return { cat: s.cat as Cat, area: txt(s.area, 40), hours: txt(s.hours, 80), about: txt(s.about, 300), quote: s.quote === true, closed: s.closed === true, dlv: readDlv(s.dlv), biz: isBiz(s.biz, 3) || isBiz(s.biz, 2) ? s.biz : '', ...readEasy(s), ...(readFacts(s.facts).length && { facts: readFacts(s.facts) }), time: readHours(s.time), seller: readSeller(s.seller), ...readMore(s),
+    goods: list(s.goods, MAX_GOODS).map((g): Goods => { const biz = isBiz(g.biz, 3) ? g.biz : '', only = shopOnly(biz); return { name: txt(g.name, 40), price: g.price as number, was: int(g.was, 1, MAX_WON) && g.was > Number(g.price) ? g.was : 0, left: int(g.left, 0, 99_999) ? g.left : -1, st: pick(SALE, g.st, 'on'), kind: only && g.kind === 'parcel' ? 'booking' : pick(KINDS, g.kind, 'delivery'), biz, desc: txt(g.desc, 70), gift: only || (g.gift !== 'parcel' && g.gift !== 'voucher') ? '' : g.gift, say: txt(g.say, 60), ...(canDep(String(g.kind)) && !g.house && int(g.dep, 100, Number(g.price)) && { dep: g.dep }), ...(g.kind === 'car' && readIns(g.ins).length && { ins: readIns(g.ins) }), ...(readFacts(g.facts).length && { facts: readFacts(g.facts) }), ...(g.kind === 'booking' && s.cat === 'home' && readHouse(g.house) && { house: readHouse(g.house)! }) }; }).filter((g) => g.name && int(g.price, 0, MAX_WON)),
     faq: list(s.faq, 10).map((f) => ({ q: txt(f.q, 40), a: txt(f.a, 300) })).filter((f) => f.q && f.a),
     deals: list(s.deals, 10).filter((d) => okId(d.id) && txt(d.title, 40) && int(d.was, 1, MAX_WON) && int(d.now, 0, d.was as number) && int(d.until, 0, 8e15) && int(d.left, 0, 9999) && int(d.goal, 0, 500))
       .map((d) => ({ id: d.id as string, title: txt(d.title, 40), was: d.was as number, now: d.now as number, until: d.until as number, left: d.left as number, goal: d.goal as number, way: d.way === 'visit' ? 'visit' : 'pickup', ...(readSteps(d).length && { steps: readSteps(d) }) })) };
@@ -109,6 +110,8 @@ export function clean(text: string, n: number, need = ''): string {
   if (bannedWord(t) || bannedWord(t, true)) throw kitError('invalid', '쓸 수 없는 말이나 팔 수 없는 물건이 있어요.');
   return maskPii(t).text.slice(0, n);
 }
+/** 업종별 안내를 저장하기 전에 다른 글과 똑같이 거른다 */
+export const putFacts = (l: readonly Fact[]): Fact[] => readFacts(l.map(([n, t]) => [n, clean(t, 60)]));
 /** "이름 가격" 한 줄씩 */
 export function parseGoods(text: string): Pick<Goods, 'name' | 'price'>[] {
   return text.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30).map((l) => {
@@ -137,7 +140,8 @@ export function putGoods(list: readonly Goods[], x: Omit<Goods, 'price' | 'was'>
   if (x.house && !readHouse(x.house)) throw kitError('required', '매물은 소재지, 면적, 중개사무소 등록번호를 모두 적어 주세요.');
   if (x.ins && (x.ins.length > 3 || readIns(x.ins).length !== x.ins.length)) throw kitError('invalid', '보험은 3가지까지, 한 줄에 하나씩 "이름 하루값"으로 적어 주세요.');
   if (x.dep !== undefined && (!canDep(x.kind) || x.house || !int(x.dep, 100, off || full))) throw kitError('invalid', '예약금은 예약 상품에만, 100원부터 파는 값까지 적을 수 있어요.');
-  const g: Goods = { ...rest, name, price: off || full, was: off ? full : 0, desc: clean(x.desc, 70), say: clean(x.say, 60) }, at = list.findIndex((y) => y.name === old);
+  const facts = putFacts(x.facts ?? []); delete rest.facts;
+  const g: Goods = { ...rest, ...(facts.length && { facts }), name, price: off || full, was: off ? full : 0, desc: clean(x.desc, 70), say: clean(x.say, 60) }, at = list.findIndex((y) => y.name === old);
   if (at >= 0) return list.map((y, i) => i === at ? g : y);
   if (list.length >= MAX_GOODS) throw kitError('limit', `상품은 ${MAX_GOODS}개까지 올릴 수 있어요.`);
   return [g, ...list];

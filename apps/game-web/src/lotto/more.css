@@ -18,7 +18,7 @@
 .lt-cells .xb { width: 60px; height: 60px; font-size: 1.375rem; transition: transform .24s var(--ease-out); }
 .lt-cells .is-hit { background: var(--lime-wash); }
 .lt-cells .is-hit .xb { transform: scale(1.12); }
-.lt-scratch canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; transition: opacity .24s ease; }
+.lt-scratch canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; cursor: pointer; transition: opacity .24s ease; }
 .lt-scratch.is-open canvas { opacity: 0; pointer-events: none; }
 .lt-say { min-height: 1.5em; margin: 8px 0 12px; text-align: center; font-weight: 600; }
 

@@ -84,3 +84,24 @@ test('세부 업종 이름과 전통시장 누리집', async () => {
   const f = JSON.parse(readFileSync(new URL('../public/places/market.json', import.meta.url), 'utf8')) as { hp: string[]; d: { r: number[][] }[] }, web = f.d.flatMap((x) => x.r).map((r) => r[9] ?? 0).filter(Boolean);
   assert.ok(web.length > 40); for (const n of web) assert.match(f.hp[n - 1] ?? '', /\./); // 누리집 번호는 1부터
 });
+
+test('12-28 재배치에서 빠졌던 바로가기가 홈과 마이에 있다', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8'), more = read('home-more.ts'), me = read('me-talk.ts');
+  for (const x of ['gifts', 'parcels', 'mall', 'live', 'auction2', 'haggle', 'wallet', 'prize', 'story', 'ai', 'arcade', 'trivia', 'club']) assert.ok(more.includes(`'#/${x}'`), x);
+  for (const x of ['storeGallery()', 'mallGallery()', 'fortuneCard()', 'lastDrawCard()', 'favCard()', 'todayHero()', 'hotGames()']) assert.ok(more.includes(x), x);
+  for (const [f, xs] of [['home-more.ts', ['memCard()']], ['home-talk.ts', ['MORE_CATS', 'slice(0, 8)']], ['club.ts', ['squareNews(']], ['story.ts', ['postStats(']], ['me.ts', ['ownerFlip(', 'couponBox']], ['shop-center.ts', ['qrOf(v)', 'facts.el']]] as const) for (const x of xs) assert.ok(read(f).includes(x), `${f} ${x}`);
+  const ways = WAYS.flatMap((g) => g[2]).map((w) => w[4]); assert.ok(ways.includes('#/goals') && ways.includes('#/game'));
+  assert.match(me, /#\/fraud/); assert.match(me, /#\/gifts/); assert.match(read('me.ts'), /\[\.\.\.m\.top, owner,/);
+});
+
+test('옆으로 넘기는 줄: 아랍어(오른쪽에서 시작)에서도 화살표가 맞는 쪽에 나온다', () => {
+  assert.match(readFileSync(new URL('../src/ui/hscroll.ts', import.meta.url), 'utf8'), /direction === 'rtl' \? max \+ row\.scrollLeft/);
+});
+
+test('톡 입력창: 글 칸이 가로 전체, 단추는 그 아래 한 줄 (사용자 12-29, 둥근 칸 하나로 줄이지 않기)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const room = await readFile(new URL('../src/pages/talk-room.ts', import.meta.url), 'utf8'), css = await readFile(new URL('../src/talk.css', import.meta.url), 'utf8');
+  assert.match(room, /class: 'talk-send' \}, pick, input, tools\)/);
+  assert.match(css, /html\.kd \.talk-send \.inp \{[^}]*width: 100%[^}]*--room-h/);
+  assert.doesNotMatch(room + css, /talk-field/);
+});

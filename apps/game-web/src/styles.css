@@ -316,7 +316,7 @@ code, kbd, pre, samp, select, textarea, optgroup { font-family: var(--font); }
 .tiers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tiers li { background: var(--purple-wash); border-radius: 16px; padding: 10px; font-size: .8125rem; color: var(--ink-2); display: grid; }
 .tiers b { font-size: 1.0625rem; color: var(--purple-ink); }
-.arena { position: relative; height: calc(100dvh - 250px); min-height: 380px; border-radius: var(--r-sheet); overflow: hidden; touch-action: none; user-select: none;
+.arena { position: relative; height: calc(100dvh - 250px); min-height: 380px; border-radius: var(--r-sheet); overflow: hidden; touch-action: pinch-zoom; user-select: none;
   background: var(--lime-wash); }
 .arena.is-over { filter: grayscale(.4); }
 .arena__cannon { position: absolute; left: 50%; bottom: 10px; width: 64px; height: 28px; margin-left: -32px; border-radius: 16px 16px 8px 8px; background: var(--deep); }
@@ -1447,7 +1447,7 @@ textarea.inp { resize: vertical; }
 .arc-stack { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; }
 .arc-box { position: relative; height: 30px; flex: none; border-radius: 6px; background: var(--purple); border: 2px solid var(--purple-wash); }
 .arc-box--move { position: absolute; top: 6px; background: var(--mint); }
-.arc-field { position: relative; width: min(300px, 100%); height: 320px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; touch-action: none; container-type: inline-size; }
+.arc-field { position: relative; width: min(300px, 100%); height: 320px; border-radius: 16px; background: var(--purple-wash); overflow: hidden; touch-action: pinch-zoom; container-type: inline-size; }
 .arc-drop { position: absolute; top: 0; left: -12px; font-size: 1.25rem; will-change: transform; }
 .arc-cart { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 1.75rem; }
 .arc-maze { display: grid; grid-template-columns: repeat(7, 40px); border: 2px solid var(--ink); }

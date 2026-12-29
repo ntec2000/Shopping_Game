@@ -11,6 +11,7 @@ import { kindOf, sharedOf, stateOf, type MatrixClient } from '../talk/matrix.ts'
 import { KitError } from '../talk/kit/errors.ts';
 import { featureOn } from '../ui/features.ts';
 import { canDep, DEALS, GIFTS, isTrip, KINDS, parseGoods, type House, liveDeals, MAX_GOODS, offOf, openNow, putGoods, readKeys, SALE, SHOP, SHOP_DEAL, SHOP_DONE, SHOP_REVIEW, type Goods, type Kind } from '../talk/app/shop.ts';
+import { goodsAsks } from '../talk/app/facts.ts';
 import { CENTER, CHANNELS, dayOf, guests, feeOf, isBack, lowStock, markPaid, monthOf, needs, netOf, paid, queue, readCenter, readMonth, SALES, searchGoods, shareOf, sum, tabOf, TABS, week, type Center, type Month, type Row, type Tab } from '../talk/app/shop-center.ts';
 import { register } from '../talk/shop-server.ts';
 import { allOrders, catchUp, editSales, numOf, orderBox, quoteForm, realReviews, whenText, type Order } from '../talk/shop-order.ts';
@@ -20,7 +21,7 @@ import { care, type Mine } from '../talk/care.ts';
 import { action, confirmAction, dialog, field, link } from './club.ts';
 import { canSlot, slotForm } from '../talk/shop-live.ts';
 import { proForm, stopForm } from '../talk/shop-plus.ts';
-import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, houseBox, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
+import { biz, bizPath, bizPick, checkCode, closeShop, dealForm, digits, factBox, houseBox, labeled, myShops, needAdult, now, priceOf, select, shopForm, shopHref, WEEK, type View } from './shops.ts';
 
 type Page = 'home' | 'stats' | 'goods' | 'orders' | 'fans' | 'sales' | 'shop';
 const PAGES: [Page, string][] = [['home', '가게 대시보드'], ['stats', '통계'], ['goods', '상품 · 서비스 관리'], ['orders', '주문 · 배달 · 택배 · 예약'], ['fans', '단골 · 타임특가 · 문의'], ['sales', '정산 · 매출 내역'], ['shop', '가게 정보 · 영업 설정']];
@@ -35,17 +36,19 @@ function goodsForm(c: MatrixClient, shop: string, B: Tree, old?: Goods) {
   const ins = field('한 줄에 하나, 예: 완전자차 15000', 200, true), insBox = labeled('보험과 하루 값 (선택, 3가지까지)', ins); ins.rows = 3; ins.value = (old?.ins ?? []).map((r) => `${r.name} ${r.price}`).join('\n');
   const dep = digits(9, old?.dep ? String(old.dep) : ''), depBox = labeled('예약금 (선택, 원)', dep);
   name.value = old?.name ?? ''; desc.value = old?.desc ?? ''; say.value = old?.say ?? '';
+  const facts = factBox(() => goodsAsks(kind.value, cat.get()), old?.facts); cat.el.addEventListener('change', facts.draw); kind.addEventListener('change', facts.draw);
   const draw = () => { const f = numOf(full), o = numOf(off); rate.textContent = tr(o > 0 && o < f ? `${Math.round((1 - o / f) * 100)}% 할인해요` : '할인가를 적으면 할인율을 셈해 드려요.'); left.disabled = many.checked; sayBox.hidden = !gift.value; houseAsk.hidden = !home || kind.value !== 'booking'; houseSet.hidden = houseAsk.hidden || !isHouse.checked; rentBox.hidden = deal.value !== 'rent'; insBox.hidden = kind.value !== 'car'; depBox.hidden = !canDep(kind.value) || !houseSet.hidden; stock.hidden = isTrip(kind.value) || kind.value === 'service' || !houseSet.hidden; };
   for (const el of [full, off]) el.oninput = draw; for (const el of [many, gift, kind, isHouse, deal]) el.onchange = draw; draw();
-  dialog(old ? '상품 고치기' : '상품·서비스 올리기', [labeled('이름', name), labeled('판매 유형', kind), houseAsk, houseSet, insBox, h('fieldset', { class: 'sh-set' }, h('legend', {}, '분류'), cat.el), labeled('한 줄 설명 (선택)', desc), h('div', { class: 'sh-two' }, labeled('정가 (원)', full), labeled('할인가 (선택)', off)), rate, depBox, stock, labeled('판매 상태', st), labeled('선물하기', gift), sayBox,
+  dialog(old ? '상품 고치기' : '상품·서비스 올리기', [labeled('이름', name), labeled('판매 유형', kind), houseAsk, houseSet, insBox, h('fieldset', { class: 'sh-set' }, h('legend', {}, '분류'), cat.el), facts.el, labeled('한 줄 설명 (선택)', desc), h('div', { class: 'sh-two' }, labeled('정가 (원)', full), labeled('할인가 (선택)', off)), rate, depBox, stock, labeled('판매 상태', st), labeled('선물하기', gift), sayBox,
     h('p', { class: 'muted' }, '렌터카는 하루, 숙소는 하룻밤, 맛집은 한 사람 값을 적어 주세요. 사거나 예약한 돈은 가게에서 받아요.')], async () => {
     needAdult(c, '가게는 19세 이상만 열 수 있어요.');
     const house: House | undefined = houseSet.hidden ? undefined : { deal: deal.value as House['deal'], rent: deal.value === 'rent' ? numOf(rent) : 0, fee: fee.value.trim() ? numOf(fee) : 0, size: Math.round(Number(size.value) * 100), rooms: rooms.value.trim() ? numOf(rooms) : 0, floor: floor.value, place: place.value, move: move.value, reg: reg.value }; if (house && !now(c, shop).shop.seller) throw new KitError('required', '매물을 올리려면 가게 정보에서 판매자 정보를 먼저 적어 주세요.');
-    const cover = insBox.hidden ? [] : parseGoods(ins.value), free = stock.hidden || many.checked, v = now(c, shop), goods = putGoods(v.shop.goods, { name: name.value, kind: kind.value as Kind, biz: cat.get(), desc: desc.value, full: numOf(full), off: off.value.trim() ? numOf(off) : 0, left: free ? -1 : numOf(left), st: st.value as Goods['st'], gift: gift.value as Goods['gift'], say: gift.value ? say.value : '', ...(house && { house }), ...(cover.length && { ins: cover }), ...(!depBox.hidden && dep.value.trim() && { dep: numOf(dep) }) }, old?.name);
+    const cover = insBox.hidden ? [] : parseGoods(ins.value), free = stock.hidden || many.checked, v = now(c, shop), goods = putGoods(v.shop.goods, { name: name.value, kind: kind.value as Kind, biz: cat.get(), desc: desc.value, full: numOf(full), off: off.value.trim() ? numOf(off) : 0, left: free ? -1 : numOf(left), st: st.value as Goods['st'], gift: gift.value as Goods['gift'], say: gift.value ? say.value : '', facts: facts.get(), ...(house && { house }), ...(cover.length && { ins: cover }), ...(!depBox.hidden && dep.value.trim() && { dep: numOf(dep) }) }, old?.name);
     await c.setState(shop, SHOP, { ...v.shop, goods }); toast(old ? '상품을 고쳤어요.' : '상품을 올렸어요.');
   });
 }
 
+const qrOf = async (v: View) => (await import('../talk/shop-qr.ts')).shopQr(v.name, `${location.origin}${location.pathname}${shopHref(v.id)}`);
 export function shopCenterPage() {
   let page: Page = 'home', tab: Tab = 'delivery', kind = '', sale = '', month = '', pay = '', cur: MatrixClient | null = null, B: Tree | null = null, sig = '', asked = false, desk = readDesk(null), why: Mine['why'] = {}; const told = new Map<string, string>();
   const find = h('input', { class: 'inp', type: 'search', placeholder: '상품 이름이나 분류', 'aria-label': '상품 찾기', maxlength: 40 }), goodsBox = h('div', { class: 'sh' }), box = h('div', { class: 'club sh sc' }); find.oninput = () => drawGoods();
@@ -75,7 +78,7 @@ export function shopCenterPage() {
       h('div', { class: 'sc-kpis' }, kpi('오늘 매출', fmtWon(today), '이용을 마친 주문만 세요', () => to('sales')), kpi('이번 달 매출', fmtWon(sum(mine)), `주문 ${mine.reduce((a, r) => a + r.n, 0)}건`, () => to('sales')), kpi('아직 못 받은 돈', fmtWon(due.reduce((a, r) => a + netOf(r) - r.got, 0)), '받으면 매출에서 표시하세요', () => to('sales')), kpi('단골', `${fansOf(v)}명`, `재구매율 ${g.rate}%`, () => to('fans'))),
       h('section', { class: 'sc-card' }, h('div', { class: 'sc-row' }, h('h2', {}, '최근 7일 매출'), h('b', {}, fmtWon(days.reduce((a, d) => a + d.won, 0)))),
         h('ol', { class: 'sc-bars' }, ...days.map((d, i) => h('li', { 'data-now': i === 6 ? '1' : undefined }, h('small', {}, raw(d.won ? Math.abs(d.won) >= 10_000 ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(d.won) : d.won.toLocaleString() : '0')), h('i', { 'aria-hidden': 'true', style: `height:${Math.max(2, d.won / top * 96)}px` }), h('span', {}, i === 6 ? '오늘' : WEEK[new Date(d.at + 9 * 3_600_000).getUTCDay()]!))))),
-      h('div', { class: 'sh-top' }, action('예약 확인하기', async () => checkCode(c), ''), link('손님이 보는 화면', shopHref(v.id)))];
+      h('div', { class: 'sh-top' }, action('예약 확인하기', async () => checkCode(c), ''), action('가게 QR 홍보물', async () => qrOf(v)), link('손님이 보는 화면', shopHref(v.id)))];
   };
   const drawGoods = () => {
     const c = cur, v = c && pick(c).v; if (!c || !v) return; const all = v.shop.goods, name = (b: string) => B ? bizPath(B, b).flatMap((x) => [x, tr(x)]).join(' ') : '', list = searchGoods(all, find.value, kind, sale, name), n = (k: string) => all.filter((g) => g.st === k).length;
@@ -99,7 +102,7 @@ export function shopCenterPage() {
     const g = guests(months(c), v.id, Date.now()), asks = queue(os.filter((o) => inTab(o, 'ask'))), live = liveDeals(v.shop, Date.now()), past = v.room!.msgs.filter((m) => !m.deleted && m.content?.[SHOP_DEAL]).slice(-10).reverse(), stars = h('p', {});
     void realReviews(sharedOf(v.room!, SHOP_REVIEW).map((e) => ({ id: e.state_key, who: e.sender, name: '', at: e.origin_server_ts, v: e.content })), readKeys(stateOf(v.room!, SHOP_DONE))).then((l) => { if (l.length) set(stars, h('span', {}, `후기 ${l.length}개 · ★ ${(l.reduce((a, x) => a + x.stars, 0) / l.length).toFixed(1)}`), raw(' '), link('후기 보기', shopHref(v.id))); });
     return [h('div', { class: 'sc-kpis sc-kpis--3' }, ...([['단골', `${fansOf(v)}명`], ['재구매율', `${g.rate}%`], ['이번 달 재방문', `${g.again}명`]] as const).map(([k, n]) => h('div', { class: 'sc-kpi' }, h('span', {}, k), h('b', {}, n)))), h('p', { class: 'muted' }, '재구매율은 이용을 마친 손님 가운데 두 번 넘게 온 사람의 비율이에요.'), stars,
-      h('h2', {}, '특가 알림'), h('div', { class: 'sh-top' }, action('타임특가 알림 보내기', async () => dealForm(c, v.id, false), ''), action('공동구매 열기', async () => dealForm(c, v.id, true))), live.length ? h('ul', { class: 'sh-list' }, ...live.map((d) => h('li', { class: 'sc-line' }, h('b', {}, raw(d.title)), h('span', {}, raw(`${offOf(d)}% · ${fmtWon(d.now)}`)), h('small', { class: 'muted' }, raw(whenText(d.until)), ' 마감')))) : h('p', { class: 'empty' }, '지금 열린 특가가 없어요.'),
+      h('h2', {}, '특가 알림'), h('div', { class: 'sh-top' }, action('타임특가 알림 보내기', async () => dealForm(c, v.id, false), ''), action('공동구매 열기', async () => dealForm(c, v.id, true)), action('가게 QR 홍보물', async () => qrOf(v))), live.length ? h('ul', { class: 'sh-list' }, ...live.map((d) => h('li', { class: 'sc-line' }, h('b', {}, raw(d.title)), h('span', {}, raw(`${offOf(d)}% · ${fmtWon(d.now)}`)), h('small', { class: 'muted' }, raw(whenText(d.until)), ' 마감')))) : h('p', { class: 'empty' }, '지금 열린 특가가 없어요.'),
       past.length ? h('details', {}, h('summary', {}, '보낸 알림'), h('ul', { class: 'sh-list' }, ...past.map((m) => h('li', { class: 'sc-line' }, h('span', {}, raw(m.body)), h('small', { class: 'muted' }, raw(whenText(m.ts))))))) : null,
       h('h2', {}, '1:1 문의'), h('p', { class: 'muted' }, '손님의 전화번호는 보이지 않고, 문의 대화에는 광고가 나오지 않아요.'), ...(asks.length ? asks.slice(0, 50).map((o) => cardOf(c, o)) : [h('p', { class: 'empty' }, '아직 문의가 없어요.')])];
   };
