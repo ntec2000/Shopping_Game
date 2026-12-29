@@ -5732,7 +5732,7 @@ export const shopEn: Record<string, string> = {
   "서버를 거치지 않는 파일": "File sent without the server",
   "{0}분 {1}초": "{0} min {1} s",
   "받지 않았어요": "No answer",
-  "부재중 통화": "Missed call",
+  "전화를 걸었어요": "Started a call", "부재중 통화": "Missed call",
   "다시 걸기": "Call back",
   "🚨 긴급 호출": "🚨 Urgent call",
   "이미 시간이 지난 경매예요.": "The auction time has already passed.",
