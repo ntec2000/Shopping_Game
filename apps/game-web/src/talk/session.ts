@@ -56,7 +56,7 @@ function begin(s: Session) {
   void client.loadMe().catch(() => {}); // 실패하면 아이디로 보여 준다
   void askNicks([s.userId]); keepPerson(client);
   void client.start();
-  void import('./push.ts').then((x) => { if (client === mine) x.renewPush(mine); }).catch(() => {});
+  void import('./push.ts').then((x) => { if (client === mine) return x.renewPush(mine); }).catch(() => {});
   quiet(); const stops = [watchReminders(client)]; quiet = () => stops.forEach((f) => f());
   void Promise.all([import('./ring.ts'), import('./anniv-watch.ts'), import('./later.ts')]).then(([r, a, l]) => { if (client === mine) stops.push(r.watchAlarms(mine), a.watchAnniv(mine), l.watchLater(mine)); }).catch(() => {});
   { let n = 0; const t = window.setInterval(() => { if (client !== mine || ++n > 60) { clearInterval(t); return; } if (!mine.ready) return; clearInterval(t); void import('./people.ts').then((x) => x.sweepBlocked(mine)).catch(() => {}); void import('./temp-pass-ui.ts').then((x) => x.watchNotice(mine)).catch(() => {}); void import('./login-alert.ts').then((x) => x.checkLogins(mine)).catch(() => {}); }, 2000); } // 앱을 열면 한 번, 첫 동기화가 끝난 뒤: 이미 차단한 사람을 내 스토리·흔적 방에서 내보낸다 // 첫 화면 크기를 지키려고 나중에 받는다
@@ -237,7 +237,7 @@ export function talkPage(title: string, draw: (c: MatrixClient) => HTMLElement[]
   const off = h('p', { class: 'talk-off', role: 'status' }, '연결이 끊겨 다시 연결하고 있어요');
   let form: HTMLElement | null = null;
   // 같은 요소면 다시 붙이지 않는다: 새 소식이 와도 입력 포커스와 스크롤이 그대로 남게
-  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) { const at = next.map((n) => n.scrollTop); el.replaceChildren(...next); next.forEach((n, i) => { if (at[i]) n.scrollTop = at[i]!; }); } }; // 다시 붙이면 스크롤이 맨 위로 가므로 되돌린다
+  const show = (...next: HTMLElement[]) => { if (next.length !== el.children.length || next.some((n, i) => el.children[i] !== n)) { const at = next.map((n) => n.scrollTop), on = document.activeElement as HTMLElement | null; el.replaceChildren(...next); next.forEach((n, i) => { if (at[i]) n.scrollTop = at[i]!; }); if (on && on !== document.activeElement && el.contains(on)) on.focus({ preventScroll: true }); } }; // 다시 붙이면 스크롤이 맨 위로 가고 입력 칸의 초점이 풀리므로 되돌린다
   const render = () => {
     if (!client) { if (!form) set(el, form = loginForm()); return; } // 입력 중인 글자가 지워지지 않게 한 번만
     form = null;

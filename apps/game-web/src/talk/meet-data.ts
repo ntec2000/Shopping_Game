@@ -14,6 +14,12 @@ export interface Meet { id: string; title: string; start: number; place: string 
 export type MeetState = 'wait' | 'yes' | 'no' | 'gone' | 'past';
 const DAY = 86_400_000;
 export const canMeet = (c: MatrixClient, r: Room) => others(r, c.session.userId).length === 1 && mayState(r, c.session.userId, ROOM_EVENT);
+/** 방금 만든 방은 나, 권한, 상대가 나눠서 온다. 카드를 적을 수 있을 때까지 최대 8초 기다리고, 그래도 안 되면 들어간 방만 준다 */
+export async function readyRoom(c: MatrixClient, id: string, tries = 80, gap = 100): Promise<Room | null> {
+  const inside = () => { const r = c.rooms.get(id); return r?.members[c.session.userId]?.membership === 'join' ? r : null; };
+  for (let i = 0; i < tries; i++) { const r = inside(); if (r && canMeet(c, r)) return r; await new Promise((ok) => setTimeout(ok, gap)); }
+  return inside();
+}
 
 export function newMeet(x: Meet, now: number): Meet {
   if (!Number.isFinite(x.start) || x.start <= now || x.start > now + 365 * DAY) throw kitError('invalid', '지금부터 1년 안의 날짜와 시간을 골라 주세요.');

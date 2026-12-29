@@ -1,5 +1,5 @@
 // v11 적립 편의 화면 (#/perks): 오늘의 질문·조각 모으기·게임 단계 보상·보너스 코드·내 포인트 한눈에·누락 문의
-import { memCard } from '../ui/mem-card.ts';
+import '../lay.css';
 import { menuIcon } from '../ui/menu-icon.ts';
 import { api } from '../api/index.ts';
 import { fmtNum, h, locale, raw, set, toast, tr, withBusy } from '../ui/dom.ts';
@@ -11,6 +11,7 @@ import { pointPill, refreshPoints, type Page } from '../ui/shell.ts';
 import { CAT_LINK, GAMES, remaining, type Overview, type Poll, type PuzzleView, type StepsView } from '../perks/rules.ts';
 import { exTag, loading, retryView, showError } from './common.ts';
 import { adVideoCard } from './home-top.ts';
+import { perksTop } from './perks-talk.ts';
 
 type Pts = { credited: number; balance: number };
 const sheet = (id: string, title: string, side: Node | string | null, ...body: (Node | string | null)[]) =>
@@ -102,12 +103,9 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
   }).catch(() => set(ads, h('p', { class: 'muted' }, '광고를 불러오지 못했어요.')));
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side);
-  return [h('div', {}, memCard([['할인권', cps], ['오늘 적립', day]]),
-    h('div', { class: 'pcard-acts' }, h('a', { class: 'btn', href: '#/video-ads' }, '광고 보기'), h('a', { class: 'btn btn--ghost', href: '#/history' }, '내 리워드 보기')), note),
-    head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
+  return [head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
     h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), h('i', { class: 'go', 'aria-hidden': 'true' }))),
-    h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기')),
-    h('nav', { class: 'd-kinds', 'aria-label': '리워드 메뉴' }, ...([['#/video-ads', '영상 광고'], ['#/missions', '미션'], ['#/play', '게임'], ['#/wallet', '지갑'], ['#/invite', '친구 초대'], ['#/lotto', '행운 번호'], ['#/fortune', '운세']] as const).map(([href, n]) => h('a', { href }, n)))];
+    h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기'))];
 }
 
 /** 웰컴 게임을 나중에 하기로 한 회원에게만 보인다 */
@@ -129,7 +127,7 @@ export function perksPage(): Page {
     h('ul', { class: 'dm-list' }, ...M.filter(([, , , href]) => routeOn(href.split('?')[0]!)).map(([ic, t, d, href, go]) => h('li', {}, h('span', { class: 'dm-ic', 'aria-hidden': 'true' }, menuIcon(ic, 24)), h('span', { class: 'dm-t' }, h('b', {}, t), h('small', {}, d)), h('a', { class: 'btn btn--sm', href }, go)))));
   const load = () => {
     const opt = <T,>(on: boolean, path: string) => (on ? api.raw<T>('GET', path).catch(() => null) : Promise.resolve(null));
-    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), wel = welcomeCard(), t = TALK ? rewardTop(over) : [], top = TALK ? [t[0]!, wel, adVideoCard(), dm, ...t.slice(1)] : []; el.replaceChildren(...top, loading(3));
+    const over = api.raw<Overview>('GET', '/v1/perks/overview'), dm = ways(), wel = welcomeCard(), t = TALK ? rewardTop(over) : [], pt = TALK ? perksTop(over, api.summary().then((s) => s.attendance.todayClaimed)) : null, top = pt ? [pt.card, wel, pt.groups, adVideoCard(), ...t] : []; el.replaceChildren(...top, loading(3));
     Promise.all([opt<{ poll: Poll | null }>(featureOn('poll'), '/v1/perks/poll'), api.raw<PuzzleView>('GET', '/v1/perks/puzzle'), api.raw<StepsView>('GET', '/v1/perks/steps'), over])
       .then(([pl, z, st, ov]) => {
         const [balance, inquiry] = overviewCard(ov, load);

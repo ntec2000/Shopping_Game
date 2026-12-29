@@ -14,7 +14,7 @@ test('게임 목록을 떠난 뒤 도착한 포인트 탭 모듈은 화면을 �
     const page = runInNewContext(`${js}; loungePage()`, {
       location: { hash: '#/play?tab=point' }, URLSearchParams, CATS: [['point', '포인트']], TALK: true,
       h: (tag: string, _: unknown, ...children: unknown[]) => { const el = new FakeElement(tag); el.append(...children); return el; },
-      recentGames: () => [], talkTop: () => [], loadPoint: () => wait.promise,
+      recentGames: () => [], talkTop: () => [], playTop: () => null, ALL: [], WORLD: [], G3D: [], loadPoint: () => wait.promise,
     });
     page.dispose();
     if (reject) wait.reject(new Error('offline')); else wait.resolve({ playHubPage: () => { started++; return { el: {} }; } });

@@ -17,7 +17,8 @@ import { adCarousel, adSlot } from './ads.ts';
 import { featureOn, hideOff, routeOn, showAdminLink, talkOnly } from './features.ts';
 
 export interface Page { el: HTMLElement; dispose?: () => void; title?: string; immersive?: boolean;
-  /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[] }
+  /** 톡 앱 탭 화면: 제목 자리에 넣을 것과 오른쪽 위 아이콘 */ lead?: HTMLElement; tools?: HTMLElement[];
+  /** 주소가 바뀌어도 화면이 스스로 바꿨으면 true (PC의 톡 두 칸) */ swap?: (hash: string) => boolean }
 
 const pointSay = h('span', { class: 'sr-only' }, '내 포인트 내역 보기'); // 읽어 주는 기기에 숫자와 함께 들리게
 export const pointPill = h('a', { class: 'pill num', href: '#/history', hidden: true }); // 포인트를 받아 오기 전에는 빈 알약(-)을 보이지 않는다
@@ -41,7 +42,7 @@ export async function refreshPoints(points?: number) {
 
 type Tab = [string, string, () => SVGElement, RegExp];
 const T_TALK = /^#\/(talk|friends|story|calendar|club|board|join)\b/, T_GIFT = /^#\/(video-ads|perks|missions|play|g|wallet|points|history|exchange|goals|badges|ranking|invite|stamps?|raffle|prize|donate|farm|memory|shoot|quiz|easy|trivia|arcade|roulette|jackpot|lotto|fortune)\b/, T_BOOK = /^#\/(bookings|orders|parcels|travel)\b/;
-const T_GAME = /^#\/(game|haggle)\b/, T_HOME = /^#\/((stores?|live|bid|auction2|deals|nearby|favorites|shops|shop-center|market-talk|flea|videos|shorts|mall|goods|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME, T_GAME].some((x) => x.test(r)) };
+const T_GAME = /^#\/(game|haggle)\b/, T_HOME = /^#\/((stores?|live|bid|auction2|deals|nearby|favorites|shops|shop-center|market-talk|categories|places|games|widgets|flea|videos|shorts|mall|goods|results|mybox|events|cards)\b|$)/, T_ME: Pick<RegExp, 'test'> = { test: (r) => ![T_TALK, T_GIFT, T_BOOK, T_HOME, T_GAME].some((x) => x.test(r)) };
 /** 톡만 열기를 켰을 때는 홈·리워드·예약을 숨기고, 그 자리에 친구를 둔다 */
 const ONLY_TABS: Tab[] = [['#/talk', '톡', icChat, /^#\/(talk|join)\b/], ['#/friends', '친구', icFriends, /^#\/(friends|calendar)\b/], ['#/me', '마이', icUser, /^#\/(?!(talk|join|friends|calendar)\b)./]];
 const TABS: Tab[] = TALK ? [
@@ -103,7 +104,7 @@ const menuBtn = () => { const b = h('button', { class: 'icon-btn menu-btn', type
 export function fillHead(page: Page, route = '') {
   if (page.lead) lead.replaceChildren(page.lead);
   if (page.tools || route) tools.replaceChildren(
-    ...(page.tools ?? (route === '#/' ? [pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])),
+    ...(page.tools ?? (route === '#/' ? [TALK ? null : pointPill, toolLink('#/inbox', '알림함', icBell)] : [toolLink('#/menu', '전체 메뉴에서 찾기', icSearch)])).filter((x) => !!x),
     ...[fullBtn()].filter((x) => !!x), guideBtn(), menuBtn());
 }
 /** 오른쪽 위 이용 가이드. 아직 한 번도 열지 않았으면 점을 찍는다 (내용은 누를 때 받는다) */
@@ -154,7 +155,7 @@ export function renderShell(root: HTMLElement, page: Page, route: string) {
   const talk = tab || talkOnly() || /^#\/(talk|friends|join|settings|shop-center|shops|gifts|orders|parcels|pay|my-info|work|memo)\b/.test(route); // 톡 앱 탭 화면에는 홍보 줄을 넣지 않는다 (탭 화면 광고는 화면이 직접 한 칸 넣는다)
   const main = h('main', { class: 'main', id: 'main' }, talk ? null : promoBar, TALK || talk ? null : liveBar, cookieSlot(route), route === '#/' && !TALK ? adCarousel('top') : null, page.el, talk || MINE.test(route) ? null : adSlot('bottom'), TALK && APP_ROW.includes(route.split('?')[0]!) && !talkOnly() ? appRow() : null, route === '#/' || route === '#/me' ? companyFooter() : null, admin);
   const skip = h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); main.setAttribute('tabindex', '-1'); main.focus(); } }, '본문 바로 가기');
-  root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK ? newsLine() : null, pills, main, tabs));
+  root.replaceChildren(h('div', { class: TALK ? 'app k' : 'app', 'data-tab': tab ? route.slice(2) || 'shop' : undefined }, skip, top, TALK && route !== '#/' ? newsLine() : null, pills, main, tabs));
   watchFeatures(root); watchScrollRows(root);
   void refreshPoints();
 }

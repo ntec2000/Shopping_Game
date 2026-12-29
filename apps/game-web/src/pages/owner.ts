@@ -1,4 +1,6 @@
 /** 사장님 화면 (#/owner): 관리자가 준 매장 코드로 들어와 팝업 광고·경품·타임세일을 신청하고 후기에 답글 */
+import { ownerTop } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import { api } from '../api/index.ts';
 import { fmtWon, h, set, toast, withBusy, tr } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -61,11 +63,11 @@ async function openStampQr() {
 }
 
 export function ownerPage(): Page {
-  const el = h('div', {});
+  const el = h('div', {}), all = TALK ? h('div', { class: 'ly-stack' }, ownerTop(), el) : el;
   let stopScanner: (() => void) | undefined;
   let scannerGeneration = 0;
   let orders: ReturnType<typeof ownerOrders> | undefined;
-  const pg: Page = { el, title: '사장님', dispose: () => { scannerGeneration++; stopScanner?.(); orders?.stop(); } };
+  const pg: Page = { el: all, title: '사장님', dispose: () => { scannerGeneration++; stopScanner?.(); orders?.stop(); } };
   const login = () => {
     const code = field('매장 코드', { placeholder: '예: s21:ABCD2345EF', autocomplete: 'off', spellcheck: 'false' });
     const b = h('button', { type: 'button', class: 'btn btn--block btn--lg' }, '들어가기');

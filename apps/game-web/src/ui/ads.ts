@@ -5,7 +5,7 @@ import { h, prefersReducedMotion, tr } from './dom.ts';
 import { emoji3d } from './emoji3d.ts';
 
 /** 큰 배너 오른쪽 3D 그림: 광고가 가리키는 화면에 맞춰 고른다 */
-const AD_ART: Record<string, string> = { '#/lotto': '🍀', '#/ad-info': '📣', '#/exchange': '🎟️', '#/live': '🔨', '#/videos': '📺', '#/me': '💰', '#/': '📅', '#/play': '🎮', '#/prize': '🎁' };
+export const AD_ART: Record<string, string> = { '#/lotto': '🍀', '#/ad-info': '📣', '#/exchange': '🎟️', '#/live': '🔨', '#/videos': '📺', '#/me': '💰', '#/': '📅', '#/play': '🎮', '#/prize': '🎁' };
 import { cardDeck } from './deck.ts';
 import { featureOn, loadFeatures, routeOn } from './features.ts';
 import { adLeft, watchCap } from './ad-cap.ts';
@@ -23,13 +23,13 @@ export const loadAds = () => (cache ??= api.ads().catch(() => { cache = null; re
 export const forgetMine = () => { mine = null; };
 
 /** 노출·누름 세기: 가게가 예약한 광고는 늘, 관리자 배너는 서버가 센다고 할 때만. 하루 횟수 제한은 이 기기에서 센다 */
-function watch(el: HTMLElement, ad: Ad) {
+export function watchAd(el: HTMLElement, ad: Ad) {
   watchCap(el, ad);
   const id = ad.id.startsWith('slot-') ? ad.id : ad.track ? `b-${ad.id}` : null;
   if (id) void import('../stats/seen.ts').then((x) => x.watchAd(el, id, !!ad.why)).catch(() => {});
 }
 
-const safeHref = (href?: string) => (href && /^(#\/|https:\/\/)/.test(href) ? href : undefined);
+export const safeHref = (href?: string) => (href && /^(#\/|https:\/\/)/.test(href) ? href : undefined);
 
 /** 위·아래 광고 띠. 광고가 없으면 아무것도 보이지 않는다 */
 export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
@@ -43,7 +43,7 @@ export function adSlot(slot: 'top' | 'bottom'): HTMLElement {
       h('span', { class: 'adban__label' }, ad.label ?? '광고'),
       h('span', { class: 'adban__text' }, h('b', {}, ad.title), ad.body ? h('small', {}, ad.body) : null),
       ad.cta ? h('span', { class: 'adban__cta' }, ad.cta) : null);
-    box.append(card); watch(card, ad);
+    box.append(card); watchAd(card, ad);
     const w = whyLink(ad); if (w) box.append(w);
     if (href === '#/live') box.append(liveClockLine(box)); // 경매 광고: 지금 시각 + 다음 경매까지
   });
@@ -60,7 +60,7 @@ function adCard(ad: Ad, cls: string): HTMLElement {
     h('span', { class: `${cls}__label` }, ad.why ? tr('맞춤 광고') : ad.label ?? '광고'),
     h('b', { class: `${cls}__t` }, ad.title), ad.body ? h('small', { class: `${cls}__s` }, ad.body) : null,
     ad.cta ? h('span', { class: `${cls}__cta` }, `${ad.cta} ›`) : null);
-  watch(el, ad);
+  watchAd(el, ad);
   return el;
 }
 

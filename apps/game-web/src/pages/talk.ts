@@ -1,5 +1,6 @@
 import { blank, clearBtn } from '../ui/blank.ts';
-import { noteRow } from '../talk/note-row.ts';
+import '../lay.css';
+import { noteBar, noteRow } from '../talk/note-row.ts';
 import { loadNews, newsRow } from '../talk/news-row.ts';
 import { asker, deskSeen, deskState, deskTitle, isDeskChat, STATES, supportNow, takeDesk } from '../talk/desk-chat.ts';
 import { isShopChat, shopTitle, shopVerified, watchShop } from '../talk/shop-chat.ts';
@@ -90,7 +91,7 @@ export function talkListPage(): Page {
   const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1);
   const friendsTab = h('a', { href: '#/friends' }, '친구');
   const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '마이 스토리'), h('a', { href: '#/club' }, '커뮤니티'), iconBtn(icMore, '채팅 메뉴', () => { const c = client; if (c) void import('../talk/list-top.ts').then((x) => x.openTop(c)).catch((e) => toast(message(e), 'err')); }));
-  const search = h('label', { class: 'talk-search' }, icSearch(), find), plus = h('button', { class: 'talk-new-btn', type: 'button', 'aria-label': '새 대화 (여럿 고르면 단톡)', onclick: () => { if (client) openNewChat(client); } }, icNewChat());
+  const search = h('label', { class: 'talk-search' }, icSearch(), find), plus = h('button', { class: 'talk-new-btn', type: 'button', 'aria-label': '새 대화 (여럿 고르면 단톡)', onclick: () => { if (client) openNewChat(client); } }, icNewChat()), seek = h('div', { class: 'ly-seek' }, search, plus);
   let selected = 'all'; // all·unread·fav·one·groups·deal·ask·team·hidden 또는 'f:폴더 이름'
   const filters = h('nav', { class: 'talk-filters', 'aria-label': '대화 필터' });
   const filterButton = (label: string | Node, filter: string) => {
@@ -120,8 +121,8 @@ export function talkListPage(): Page {
     // 추천 친구 등에서 더했지만 아직 대화방이 없는 친구도 '전체'와 '친구 1:1'에 보이고 센다. 누르면 그때 1:1 대화를 연다
     const withRoom = new Set(people.flatMap((r) => { const o = others(r, me); return !r.title && o.length === 1 ? [o[0]!] : []; })), blocked = new Set(blockedOf(c));
     const noRoom = Object.entries(friendsOf(c).friends).filter(([id]) => id !== me && !withRoom.has(id) && !blocked.has(id));
-    set(filters, tab('전체', seen.length + noRoom.length, 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...(asks ? [tab('메시지 요청', asks, 'req')] : []), tab('즐겨찾기', seen.filter((r) => r.fav).length, 'fav'), tab('친구 1:1', people.length - many + noRoom.length, 'one'), tab('단톡', many, 'groups'), ...(desks.length ? [tab('상담', desks.length, 'desk')] : []),
-      ...(trade ? [tab('매장 톡', seen.filter(isShopChat).length, 'shopchat'), tab('단골특가', dealCount(shops, false), 'deal'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team')] : []), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
+    set(filters, tab('전체', seen.length + noRoom.length, 'all'), filterButton(h('span', { class: 'k-pill' }, '안 읽음', waiting ? unreadMark(waiting) : null), 'unread'), ...(asks ? [tab('메시지 요청', asks, 'req')] : []), tab('즐겨찾기', seen.filter((r) => r.fav).length, 'fav'), tab('단톡', many, 'groups'), ...(desks.length ? [tab('상담', desks.length, 'desk')] : []),
+      ...(trade ? [tab('매장 톡', seen.filter(isShopChat).length, 'shopchat'), tab('1:1 견적·문의', orders.size, 'ask'), tab('공동구매', dealCount(shops, true), 'team'), tab('단골특가', dealCount(shops, false), 'deal')] : []), tab('친구 1:1', people.length - many + noRoom.length, 'one'), ...folders.map((x) => filterButton(raw(x), `f:${x}`)), hides ? filterButton('숨긴 대화방', 'hidden') : null);
     filters.scrollLeft = left;
     const rows = rooms.map((r) => {
       const unread = all(r).reduce((s, x) => s + x.unread, 0), marked = all(r).some(markedUnread);
@@ -156,7 +157,7 @@ export function talkListPage(): Page {
     const nw = selected === 'all' || selected === 'unread' ? newsRow(c, q, selected === 'unread', time) : null; if (nw) rows.unshift(nw);
     set(box, none && !noRoom.length ? nw ? h('div', {}, h('ul', { class: 'talk-list talk-rooms' }, nw), none) : none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : blank(q ? icSearch : icChat, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'fav' && !q ? '즐겨찾기한 대화가 없어요. 대화를 길게 눌러 즐겨찾기를 고르면 여기에 모여요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.', '', selected === 'all' && !q ? null : clearBtn(() => { find.value = ''; selected = 'all'; paint(); }, '모두 보기'))),
       ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
-    return [start, search, news, noteRow(c), filters, ...(trade ? [talkStrip(c, shops)].filter((x) => x !== null) : []), box, ad, plus];
+    return [noteBar(c), start, seek, filters, news, ...(trade ? [talkStrip(c, shops)] : []), noteRow(c), box, ad].filter((x) => x !== null);
   });
   return { ...page, tools };
 }
@@ -198,8 +199,10 @@ export function friendsPage(): Page {
     for (const r of c.rooms.values()) if (!r.invite) for (const id of others(r, me)) friends.set(id, r.members[id]!);
     const data = friendsOf(c), blocked = blockedOf(c), names = new Map([...friends].map(([id, f]) => [id, f.name]));
     const row = (id: string, name: string, small: string) => {
-      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(name)), ...sideOf(c, id)), h('small', {}, raw(small))));
-      b.className = 'talk-row'; return h('li', {}, b);
+      const b = h('button', { type: 'button', class: 'talk-row btn', onclick: () => openPerson(c, id, names.get(id) ?? name, friends.get(id)?.avatar) }, avatar(name, friends.get(id)?.avatar, id), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(name)), ...sideOf(c, id), h('span', { class: 'talk-kind', 'data-k': 'one' }, raw(shortId(id, me)))), h('small', {}, small ? raw(small) : '상태 메시지가 없어요')));
+      b.className = 'talk-row'; if (blocked.includes(id)) return h('li', {}, b);
+      const go = h('button', { type: 'button', class: 'btn btn--sm', 'aria-label': tr('{0}님과 대화').replace('{0}', name), onclick: async () => { go.disabled = true; try { location.hash = roomHref(await c.openDm(id)); } catch (e) { toast(message(e), 'err'); go.disabled = false; } } }, '대화');
+      return h('li', { class: 'ly-pal' }, b, go);
     };
     const drawList = () => {
       const q = search.value.replace(/\s+/g, '').toLowerCase(), fits = (id: string, name: string) => !q || name.replace(/\s+/g, '').toLowerCase().includes(q) || id.includes(q) || shortId(id, me).includes(q);
@@ -207,13 +210,13 @@ export function friendsPage(): Page {
       const met = [...friends].filter(([id, f]) => !data.friends[id] && !blocked.includes(id) && fits(id, f.name)).sort((a, b) => a[1].name.localeCompare(b[1].name, 'ko'));
       const maybe = q ? [] : maybeFriends(c), bookN = q ? 0 : bookCount(c);
       const hidden = Object.entries(data.friends).filter(([id, f]) => f.hidden && !blocked.includes(id));
-      const favs = mine.filter((f) => f.fav), rest = sortBy(mine.filter((f) => !f.fav), data), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, peek(c, f.id).status || shortId(f.id, me)))), fresh = q ? [] : mine.filter((f) => peek(c, f.id).at);
+      const favs = mine.filter((f) => f.fav), rest = sortBy(mine.filter((f) => !f.fav), data), rowsOf = (list: typeof mine) => h('ul', { class: 'talk-list' }, ...list.map((f) => row(f.id, f.name, peek(c, f.id).status ?? ''))), fresh = q ? [] : mine.filter((f) => peek(c, f.id).at);
       const asks = q ? 0 : received(c).length;
       set(people, asks ? h('a', { class: 'talk-chon-ask', href: '#/story', onclick: (e: Event) => { e.preventDefault(); void import('./story.ts').then((x) => { x.showChonAsks(); location.hash = '#/story'; }); } }, h('b', {}, '1촌 신청'), h('span', { class: 'talk-badge' }, String(asks)), h('i', { class: 'go', 'aria-hidden': 'true' })) : null, fresh.length ? part('news', `업데이트한 프로필 ${fresh.length}`, h('div', { class: 'k-news' }, ...fresh.map((f) => h('button', { type: 'button', onclick: () => openPerson(c, f.id, f.name, friends.get(f.id)?.avatar) }, avatar(f.name, friends.get(f.id)?.avatar, f.id), h('span', {}, raw(f.name)))))) : null, favs.length ? part('fav', `즐겨찾기 ${favs.length}`, rowsOf(favs)) : null, q ? null : news(), part('all', `친구 ${rest.length}`, rest.length > 1 && !q ? h('div', { class: 'k-sort', role: 'group', 'aria-label': '친구 순서' }, ...([['name', '가나다순'], ['added', '추가순']] as const).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((byAdded() ? 'added' : 'name') === k), onclick: () => { localStorage.setItem('kkb-fsort', k); drawList(); } }, n))) : null, rest.length ? rowsOf(rest) : q ? h('p', { class: 'muted' }, '찾는 친구가 없어요.') : h('div', { class: 'talk-hello' }, h('p', {}, favs.length ? '다른 친구도 불러 보세요.' : '친구를 추가하면 여기에 모여요.'), actBtn('친구 추가', 'btn--sm', async () => openAddFriend(c)))),
         q ? null : top,
         !q ? h('ul', { class: 'talk-list' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => void import('../talk/suggest.ts').then((x) => x.openSuggest(c)) }, h('span', { class: 'talk-short', 'aria-hidden': 'true' }, '+'), h('span', { class: 'talk-row__t' }, h('b', {}, maybe.length + bookN ? tr('추천 친구 더 보기 ({0})').replace('{0}', String(maybe.length + bookN)) : '추천 친구 더 보기'), h('small', {}, bookN ? tr('연락처에 있는 친구 {0}명').replace('{0}', String(bookN)) : maybe.length ? tr(maybe[0]!.why) : '숨기거나 지운 친구도 다시 추가할 수 있어요'))))) : null,
-        met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, shortId(id, me))))) : null,
-        hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, shortId(id, me))))) : null,
+        met.length ? part('met', `대화한 사람 ${met.length}`, h('ul', { class: 'talk-list' }, ...met.map(([id, f]) => row(id, f.name, peek(c, id).status ?? '')))) : null,
+        hidden.length ? part('hidden', `숨긴 친구 ${hidden.length}`, h('ul', { class: 'talk-list' }, ...hidden.map(([id, f]) => row(id, f.name ?? names.get(id) ?? id, peek(c, id).status ?? '')))) : null,
         blocked.length ? part('blocked', `차단한 사람 ${blocked.length}`, h('ul', { class: 'talk-list' }, ...blocked.map((id) => h('li', { class: 'talk-row' }, h('span', { class: 'talk-row__t' }, h('b', {}, raw(shortId(id, me)))), actBtn('차단 풀기', 'btn--sm btn--ghost', async () => { if (await (await import('../talk/people.ts')).blockPerson(c, id, false)) toast('차단을 풀었어요'); }))))) : null);
     };
     const club = (r: Room) => /^(board|market)$/.test(kindOf(r)), work = (r: Room) => kindOf(r) === 'work';
@@ -228,7 +231,8 @@ export function friendsPage(): Page {
       line(icStore, '가게 톡과 오늘의 특가', () => { location.hash = '#/shops'; }), line(icGift, '생일·기념일과 축하 카드', () => { location.hash = '#/anniv'; })), widgets);
     search.oninput = drawList; drawList();
     const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
-    return [search, h('ul', { class: 'talk-list fd-me' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => openProfile(c) }, avatar(c.me.name, c.me.avatar, me), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(c.me.name)), markRow(c, me)), h('small', {}, c.me.avatar ? '내 프로필 보기' : '프로필 사진을 넣어 주세요'))))), people, book, more, ad, hello].filter((x): x is HTMLElement => !!x);
+    const n = Object.keys(data.friends).length, lead = h('div', { class: 'ly ly-pals' }, h('p', { class: 'muted' }, tr('친구 {0}명 · 아이디나 QR로 친구를 더해요.').replace('{0}', fmtNum(n))), h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn', onclick: () => openAddFriend(c, '', 'id') }, '아이디로 추가'), h('button', { type: 'button', class: 'btn btn--line', onclick: () => openAddFriend(c, '', 'qr') }, 'QR로 추가')));
+    return [lead, search, people, h('ul', { class: 'talk-list fd-me' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => openProfile(c) }, avatar(c.me.name, c.me.avatar, me), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(c.me.name)), markRow(c, me)), h('small', {}, c.me.avatar ? '내 프로필 보기' : '프로필 사진을 넣어 주세요'))))), book, more, ad, hello].filter((x): x is HTMLElement => !!x);
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };

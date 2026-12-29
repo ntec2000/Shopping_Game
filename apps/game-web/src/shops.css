@@ -116,3 +116,6 @@
 .sd-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; } .sd-agree input { width: 22px; height: 22px; accent-color: var(--ink); }
 .so-grid--3 { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .so-grid[hidden] { display: none; } .so-pick { word-break: keep-all; overflow-wrap: anywhere; } .so-grid--3 .so-pick { font-size: .9375rem; }
 .so-path { margin: 0; color: var(--ink-2); } .so-hits { display: grid; } .so-hits:empty { display: none; } .so-hit { display: grid; gap: 2px; min-height: 56px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; } .so-hit small { color: var(--ink-2); }
+/* 담은 것: 화면 아래에 붙는 주문 막대 */
+.sh-cart { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / .14); } .sh-cart[hidden] { display: none; }
+.sh-cart > span { display: grid; flex: 1; min-width: 0; } .sh-cart small { color: var(--ink-2); font-size: .8125rem; } .sh-go { display: grid; gap: 8px; }

@@ -1,3 +1,5 @@
+import { badgeTiles } from './tops-talk.ts';
+import { TALK } from '../talk/flag.ts';
 import { api } from '../api/index.ts';
 import { fmtNum, h, set } from '../ui/dom.ts';
 import type { Page } from '../ui/shell.ts';
@@ -11,7 +13,7 @@ export function badgesPage(): Page {
     try {
       const { stats } = await api.badges();
       const list = BADGES.filter((b) => stats[b.key] !== undefined), got = list.reduce((a, b) => a + badgeLevel(stats[b.key]!, b.tiers), 0), all = list.length * 4;
-      set(el,
+      set(el, TALK ? badgeTiles(list.map((b) => ({ icon: b.icon, name: b.name, got: badgeLevel(stats[b.key]!, b.tiers) > 0 }))) : null,
         h('section', { class: 'sheet' },
           h('div', { class: 'sheet__head' }, h('h2', {}, '내 배지'), h('span', { class: 'muted num' }, `${got} / ${all}단계`)),
           h('p', { class: 'muted' }, '놀면서 쌓인 기록으로 배지가 자라요. 배지는 포인트를 주지 않는 기념품이에요.')),

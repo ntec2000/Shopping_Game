@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { publicPages } from './src/talk/public-pages.ts';
 
 // 까까바톡 시험: MATRIX_TARGET(예: http://서버:18008)이 있으면 회원용 API만 넘긴다. 관리자 API(/_synapse)는 넘기지 않는다.
 const target = process.env.MATRIX_TARGET;
@@ -26,6 +27,7 @@ const head = { name: 'kkb-head',
   generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
     this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HEAD.U}</loc></url></urlset>\n` });
     // robots.txt는 도메인 맨 위에서만 읽힌다. kkakkaba.com은 기존 사이트 것이 있으므로 톡 묶음에만 넣는다
+    if (talk) for (const [fileName, source] of Object.entries(publicPages())) this.emitFile({ type: 'asset', fileName, source }); // 스토어가 요구하는 공개 글
     if (talk) this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nDisallow: /api/\nDisallow: /talk-api/\nDisallow: /_matrix/\nDisallow: /_synapse/\nSitemap: ${HEAD.U}sitemap.xml\n` });
   } };
 

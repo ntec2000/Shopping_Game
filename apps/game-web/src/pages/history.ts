@@ -1,3 +1,5 @@
+
+import { TALK } from '../talk/flag.ts';
 import { shownNum } from '../ui/shown.ts';
 import { api } from '../api/index.ts';
 import { fmtNum, h, locale } from '../ui/dom.ts';
@@ -11,7 +13,7 @@ const dt = new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'n
 export function historyPage(): Page {
   // 달 합계는 서버가 센 것이 오면 바꾼다(목록은 최근 500건까지라 많이 모으면 모자란다)
   let months: ReturnType<typeof monthlyTotals> | null = null;
-  const mon = h('ul', { class: 'mon' }), body = h('div', {}), el = h('div', {}, earnedBox((m) => { months = m; month(); }), body);
+  const mon = h('ul', { class: 'mon' }), body = h('div', {}), box = earnedBox((m) => { months = m; month(); }), el = h('div', {}, ...(TALK ? [body, box] : [box, body]));
   let rows: Awaited<ReturnType<typeof api.ledger>> = [];
   const month = () => mon.replaceChildren(...(months?.slice(0, 3) ?? monthlyTotals(rows)).map((m) => h('li', {}, h('b', {}, `${Number(m.month.slice(5))}월`), h('span', { class: 'num plus' }, `+${fmtNum(m.plus)}P`), h('span', { class: 'num minus' }, `${fmtNum(m.minus)}P`))));
   async function load() {

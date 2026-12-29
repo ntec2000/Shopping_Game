@@ -11,8 +11,8 @@ android {
         applicationId 'com.kkakkabatalk.app'
         minSdk 29
         targetSdk 36
-        versionCode((findProperty('code') ?: '4') as int) // 새 판을 낼 때마다 1씩 올린다. 올리지 않으면 앱이 새 버전으로 보지 않는다
-        versionName '0.4'
+        versionCode((findProperty('code') ?: '6') as int) // 새 판을 낼 때마다 1씩 올린다. 올리지 않으면 앱이 새 버전으로 보지 않는다
+        versionName '1.0'
         buildConfigField 'String', 'SITE', "\"$site\""
         manifestPlaceholders = [cleartext: site.startsWith('http://localhost') ? 'true' : 'false']
     }
@@ -25,4 +25,9 @@ android {
     buildTypes { release { signingConfig key ? signingConfigs.official : signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    // 앱을 닫아도 오는 알림 (UnifiedPush, Apache-2.0). 우리 앱 안에서 구글 알림 서버에 바로 등록한다
+    implementation 'org.unifiedpush.android:connector:3.3.6'
+    implementation 'org.unifiedpush.android:embedded-fcm-distributor:3.1.0'
+}

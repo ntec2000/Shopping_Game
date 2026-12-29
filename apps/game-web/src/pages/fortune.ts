@@ -1,3 +1,5 @@
+import '../lay.css';
+import { TALK } from '../talk/flag.ts';
 import { api, ApiFailure } from '../api/index.ts';
 import { menuIcon } from '../ui/menu-icon.ts';
 import { fmtNum, h, toast, locale } from '../ui/dom.ts';
@@ -12,6 +14,7 @@ export const FORTUNE_MENU: [string, string, string, string][] = [ // 경로, 그
   ['name', '🖋️', '성명학', '한자 획수 풀이'], ['iching', '🪙', '주역', '동전 던져 괘 뽑기'], ['star', '⭐', '별자리', '오늘의 별자리'], ['tarot', '💳', '타로', '섞고 골라 직접 뒤집기'], ['dream', '🔮', '꿈해몽', '꿈에 나온 것을 카드로 풀기'], ['birth', '💎', '탄생석', '달마다 다른 보석과 꽃말'],
 ];
 export function fortuneMenu(active?: string) {
+  if (TALK) return h('nav', { class: 'ly-pick is-row ly-quick', 'aria-label': '운세 메뉴' }, ...([['', '', '오늘의 운세'], ...FORTUNE_MENU]).map(([k, , name]) => h('a', { href: k ? `#/fortune/${k}` : '#/fortune', 'aria-current': (active ?? '') === k ? 'page' : undefined }, name!)));
   return h('nav', { class: 'ft-menu', 'aria-label': '운세 메뉴' },
     h('a', { href: '#/fortune', class: 'ft-menu__tile', 'aria-current': active ? undefined : 'page' }, h('span', { 'aria-hidden': 'true' }, menuIcon('🍀', 36)), h('b', {}, '오늘의 운세')),
     ...FORTUNE_MENU.map(([k, ic, name]) => h('a', { href: `#/fortune/${k}`, class: 'ft-menu__tile', 'aria-current': active === k ? 'page' : undefined },
@@ -26,12 +29,12 @@ export function fortunePage(): Page {
 
   function render() {
     const c = todayCommon(now), b = readBirth();
-    el.replaceChildren(
+    el.replaceChildren(TALK ? fortuneMenu() : '',
       h('section', { class: 'ft-today', 'aria-labelledby': 'ft-t' },
         h('p', { class: 'ft-today__date num' }, new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now)),
         h('h2', { id: 'ft-t' }, '오늘의 운세'), h('span', { class: 'ft-fun' }, '재미로 보는 운세'),
         h('p', {}, c.line)),
-      fortuneMenu(),
+      TALK ? '' : fortuneMenu(),
       b ? result(b) : form(),
       h('p', { class: 'notice' }, '띠·별자리·일진은 달력으로 계산하고, 풀이와 음식 추천은 재미로 쓴 문장이에요. 생년월일은 이 기기에만 저장되고 서버로 보내지 않아요.'));
   }

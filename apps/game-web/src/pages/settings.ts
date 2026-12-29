@@ -1,4 +1,6 @@
 /** 설정: 내 프로필과 큰 메뉴 줄. 줄을 누르면 그 묶음이 열린다 */
+import '../lay.css';
+import { emoji3d } from '../ui/emoji3d.ts';
 import '../talk/settings.css';
 import { lineAdsOff, setLineAdsOff } from '../talk/line-ad.ts';
 import { featureOn } from '../ui/features.ts';
@@ -68,7 +70,7 @@ export function settingsPage() {
     set(face, avatar(c.me.name, c.me.avatar, c.session.userId), h('i', {}, lucide('pencil'))); set(info, raw(shortId(c.session.userId, c.session.userId)));
     const account = () => sheet('계정', menuRow('내 이메일 확인', async () => (await import('../talk/mail.ts')).openMail(c)), menuRow('아이디 바꾸기', async () => { const x = await import('../talk/nick.ts'); await x.askNicks([c.session.userId]); x.openMyId(c); }), menuRow('상태·링크·생일 공개 설정', async () => (await import('../talk/profile-extra.ts')).editProfileExtra(c)), menuRow('멀티프로필', async () => (await import('../talk/multi.ts')).openMulti(c)),
       menuRow('보안 점검과 로그인한 기기', go('#/security')), menuRow('로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()), menuRow('탈퇴하기', async () => (await import('../ui/withdraw.ts')).openWithdraw(), 'is-danger'));
-    const alarms = () => sheet('알림', inApp() ? flip('휴대폰 알림', '앱이 뒤에 있을 때 새 메시지와 전화를 알려 드려요. 앱을 완전히 닫으면 오지 않아요.', 'Notification' in window && Notification.permission === 'granted', async (on) => { if (!on) throw new Error('휴대폰 설정의 까까바톡 알림에서 꺼 주세요.'); if (!('Notification' in window) || await Notification.requestPermission() !== 'granted') throw new Error('휴대폰의 알림 허용을 확인해 주세요.'); }) : flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('휴대폰의 알림 허용을 확인해 주세요.'); }),
+    const alarms = () => sheet('알림', flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('Notification' in window && Notification.permission === 'granted' ? '지금은 앱을 닫았을 때 알림을 켤 수 없어요. 앱이 켜져 있으면 알려 드려요.' : '휴대폰의 알림 허용을 확인해 주세요.'); }),
       menuRow('방해 금지 시간', async () => (await import('../talk/own-room.ts')).openQuiet(c)), menuRow('키워드 알림', async () => (await import('../talk/room-more.ts')).openKeywords(c)),
       flip('까까바 음성 알림', '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); if (on) void playVoice(true); }), flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
       menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),
@@ -95,7 +97,9 @@ export function settingsPage() {
     const admin = make([icGear, '총괄 관리자', go('#/talk-admin')]); admin.hidden = true; void import('./talk-admin.ts').then((x) => x.myRole(c)).then((r) => { admin.hidden = !r; }, () => {}); // 막는 일은 서버가 한다
     const all = rows.map(([title, l], i) => { const list = l.map(make); return { list, el: fold(title, raw(l.map((x) => tr(x[1])).join(', ')), list, { id: `set:${title}`, open: !i }) }; }), find = h('input', { class: 'inp', type: 'search', placeholder: '설정 찾기', 'aria-label': '설정 찾기', autocomplete: 'off' });
     find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const x of all) { for (const b of x.list) b.hidden = !!q && !b.dataset.t!.includes(q); foldFind(x.el, !!q, x.list.some((b) => !b.hidden)); } };
-    return h('div', { class: 'set' }, me, h('label', { class: 'set-find' }, icSearch(), find), admin, h('div', { class: 'set-list' }, ...all.map((x) => x.el)));
+    const fast: [string, string, () => unknown][] = [['🎨', '테마와 색', go('#/theme')], ['🔔', '알림', alarms], ['🔒', '보안 점검', go('#/security')], ['📄', '개인정보와 약관', go('#/my-info')], ['🔎', '쉬운 화면', go('#/simple')], ['📢', '소식', go('#/notices')], ['🚪', '로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()]];
+    const quick = h('div', { class: 'ly-rows ly-quick' }, h('div', { class: 'ly-rows__b' }, ...fast.map(([em, name, run]) => h('button', { type: 'button', onclick: () => void Promise.resolve().then(run).catch((e) => toast(message(e), 'err')) }, emoji3d(em, 24), h('span', {}, h('b', {}, name)), h('i', { class: 'go', 'aria-hidden': 'true' })))));
+    return h('div', { class: 'set' }, quick, me, h('label', { class: 'set-find' }, icSearch(), find), admin, h('div', { class: 'set-list' }, ...all.map((x) => x.el)));
   };
   return talkPage('앱 설정', (c) => [root ??= build(c)]);
 }
