@@ -39,7 +39,7 @@ def make(x,reg,eye=None,brow=None,nose=None,lip=None,skin=None,lipc=None,browc=N
     if skin:
         t=hexlab(skin); ref=np.median(B[230:400,250:390].reshape(-1,3),0); sk=L.copy(); dl=L[...,0]-ref[0]
         sk[...,0]=t[0]+dl*np.where(dl>0,1.3 if t[0]<70 else 1,.55+.45*t[0]/ref[0]); sk[...,1]=L[...,1]+t[1]-ref[1]; sk[...,2]=L[...,2]+t[2]-ref[2]
-        tt=soft(lz*(L[...,0]>72)*(L[...,1]<11),.8) if lipbox else 0; w=head[...,None]*(1-tt)*(1-ew)*(1-lw*.35); o=L*(1-w)+sk*w
+        tt=soft(ell([(lipbox[0],lipbox[1]-8,60,24)] if lipbox else [reg["lip"]])*(L[...,0]>72)*(L[...,1]<11),.8) if lipbox else 0; w=head[...,None]*(1-tt)*(1-ew)*(1-lw*.1); o=L*(1-w)+sk*w
         if lipc is None: lipc=None
     if lipc and lip:
         t=hexlab(lipc); ref=np.median(L[lips>0],0); q=L.copy(); q[...,0]=np.clip(t[0]+(L[...,0]-ref[0])*.9,3,97); q[...,1]=t[1]+(L[...,1]-ref[1])*.4; q[...,2]=t[2]+(L[...,2]-ref[2])*.4
