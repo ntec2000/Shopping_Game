@@ -122,6 +122,7 @@ public class MainActivity extends Activity {
                 case "push" -> push(q.optString("key"), a, reply);
                 case "push-off" -> { UnifiedPush.unregister(this, Push.ME); send(reply, a, "ok", true); }
                 case "quiet" -> { Notes.quiet(this, q.optBoolean("on"), q.optInt("from"), q.optInt("to")); send(reply, a, "ok", true); }
+                case "alert" -> { Notes.alert(this, q.optBoolean("voice", true), q.optString("ring"), q.optBoolean("buzz", true)); send(reply, a, "ok", true); }
                 case "sso" -> send(reply, a, "ok", sso(Uri.parse(q.optString("url"))));
                 case "steps" -> {
                     Runnable read = () -> { if (q.optBoolean("ask")) walk(true); steps(n -> send(reply, a, n == null ? "denied" : "steps", n == null ? true : n)); };
