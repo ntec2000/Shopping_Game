@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buzz, canBuzz, playVoice, setBuzz, setNameOn, setVoice, voiceOn } from '../src/talk/voice.ts';
+import { buzz, canBuzz, playVoice, ring, RINGS, setBuzz, setNameOn, setRing, setVoice, voiceOn } from '../src/talk/voice.ts';
 
 test('까까바 음성 미리 듣기, 중복 방지, 음소거와 재생 제한', async () => {
-  let calls = 0, blocked = false;
+  let calls = 0, blocked = false; let made: { src: string } | undefined;
   class Clip {
-    constructor(url: string) { assert.equal(url, './kkakkaba-voice.mp3'); }
+    constructor(url: string) { assert.equal(url, './kkakkaba-notice-voice.mp3'); made = this; }
+    src = '';
     async play() { calls++; if (blocked) throw new Error('denied'); }
     pause() {}
   }
   Object.assign(globalThis, { Audio: Clip });
   try {
-    assert.ok(readFileSync(new URL('../public/kkakkaba-voice.mp3', import.meta.url)).length > 5000);
+    for (const [, file] of Object.values(RINGS)) assert.ok(readFileSync(new URL(`../public/${file}`, import.meta.url)).length > 5000);
     assert.ok(voiceOn());
     assert.ok(await playVoice());
     assert.equal(await playVoice(), false);
@@ -26,6 +27,7 @@ test('까까바 음성 미리 듣기, 중복 방지, 음소거와 재생 제한'
     blocked = false;
     assert.ok(await playVoice());
     assert.equal(calls, 4);
+    setRing('notice'); assert.equal(made?.src, './kkakkaba-notice.mp3', '고른 소리로 바꾼다'); setRing('both'); assert.equal(ring(), 'both');
   } finally { Reflect.deleteProperty(globalThis, 'Audio'); }
 });
 

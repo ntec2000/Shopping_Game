@@ -75,6 +75,7 @@ function alertMsg(room: Room, m: Msg) {
   if (twins(client.rooms, room, me).some((r) => client!.muted.has(r.id)) && !m.mentions?.includes(me) && !keywordHit(savedKeywords(client), m.body)) return; // 알림을 꺼도 나를 부르거나 정한 키워드가 나오면 알린다
   const title = roomTitle(room, me), who = room.members[m.sender]?.name ?? m.sender, body = `${room.title ? `${who}: ` : ''}${[...m.body].slice(0, 80).join('')}`;
   if (quietNow(nightOf(client.account.get(QUIET)))) return;
+  if (!document.hidden && (m.content?.['com.kkakkabatalk.call'] as { on?: unknown } | undefined)?.on === true) return; // 보고 있으면 벨이 울린다
   const from = shut(room.id) ? '' : who; // 잠근 방은 누가 보냈는지 읽지 않는다
   if (!document.hidden) { buzz(); void playVoice(false, from); window.dispatchEvent(new CustomEvent('kkb-ding', { detail: roomHref(room.id) })); toast(shut(room.id) ? title : `${title} · ${body}`); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;

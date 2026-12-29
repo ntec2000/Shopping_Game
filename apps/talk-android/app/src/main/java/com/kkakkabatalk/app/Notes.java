@@ -25,7 +25,8 @@ final class Notes {
             if (x.getId().equals("talk")) m.deleteNotificationChannel("talk"); // 1.0 시험판의 옛 채널
         }
         NotificationChannel msg = new NotificationChannel(now, "새 메시지", level);
-        if (now.contains("voice")) msg.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.kkakkaba_voice),
+        int sound = now.contains("-both") ? R.raw.kkakkaba_notice_voice : now.contains("-notice") ? R.raw.kkakkaba_notice : now.contains("-voice") ? R.raw.kkakkaba_voice : 0;
+        if (sound != 0) msg.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + sound),
             new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         buzz(msg, now.endsWith("buzz"));
         m.createNotificationChannel(msg);
@@ -35,9 +36,9 @@ final class Notes {
         m.createNotificationChannel(new NotificationChannel("still", "방해 금지 시간의 메시지", NotificationManager.IMPORTANCE_LOW));
     }
     private static void buzz(NotificationChannel x, boolean on) { if (on) x.setVibrationPattern(new long[] {0, 200, 100, 200}); x.enableVibration(on); }
-    /** 앱 설정의 '까까바 음성 알림'과 '새 메시지 진동'. 앱을 닫은 동안에는 웹에 물을 수 없어 적어 둔다 */
-    static void alert(Context c, boolean voice, boolean buzz) { set(c).edit().putBoolean("voice", voice).putBoolean("buzz", buzz).apply(); channels(c); }
-    private static String messages(Context c) { SharedPreferences q = set(c); return "msg" + (q.getBoolean("voice", true) ? "-voice" : "") + (q.getBoolean("buzz", true) ? "-buzz" : ""); }
+    /** 앱 설정의 '새 메시지 소리'와 '새 메시지 진동'. 앱을 닫은 동안에는 웹에 물을 수 없어 적어 둔다 */
+    static void alert(Context c, boolean voice, String ring, boolean buzz) { set(c).edit().putBoolean("voice", voice).putString("ring", ring.equals("notice") || ring.equals("voice") ? ring : "both").putBoolean("buzz", buzz).apply(); channels(c); }
+    private static String messages(Context c) { SharedPreferences q = set(c); return "msg" + (q.getBoolean("voice", true) ? "-" + q.getString("ring", "both") : "") + (q.getBoolean("buzz", true) ? "-buzz" : ""); }
     /** 대화방 번호(!로 시작)와 소리 시험만 메시지로 울린다 */
     private static boolean message(String tag) { return tag.startsWith("!") || tag.equals("talk") || tag.equals("kkb-test"); }
     /** 방금 알린 방인가 */

@@ -21,7 +21,7 @@ import { openClose } from '../talk/people-more.ts';
 import { pushOn, tellApp, togglePush } from '../talk/push.ts';
 import { actBtn, avatar, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
-import { buzz, buzzOn, canBuzz, canName, nameOn, playVoice, setBuzz, setNameOn, setVoice, voiceOn } from '../talk/voice.ts';
+import { buzz, buzzOn, canBuzz, canName, nameOn, playVoice, ring, RINGS, type Ring, setBuzz, setNameOn, setRing, setVoice, voiceOn } from '../talk/voice.ts';
 import { lastSync, namesOn, setNames } from '../talk/own-data.ts';
 
 const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon('M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z'), icDisk = icon('M4 5h16v6H4z', 'M4 13h16v6H4z', 'M7 8h0', 'M7 16h0'),
@@ -34,6 +34,12 @@ export function flip(title: string, say: string, on: boolean, change: (on: boole
   const el = h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: off });
   el.onchange = () => { const want = el.checked; el.disabled = true; void Promise.resolve().then(() => change(want)).catch((e) => { el.checked = !want; toast(message(e), 'err'); }).finally(() => { el.disabled = false; }); };
   return Object.assign(h('label', { class: 'set-flip' }, h('span', {}, h('b', {}, title), h('small', {}, say)), el), { el });
+}
+/** 새 메시지 소리 고르기. 누르면 바로 들려준다 */
+function rings() {
+  const box = h('div', { class: 'k-chips', role: 'radiogroup', 'aria-label': '새 메시지 소리 고르기' }, ...(Object.keys(RINGS) as Ring[]).map((r) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(r === ring()), onclick: (e: Event) => {
+    setRing(r); tellApp(); void playVoice(true); for (const b of box.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); } }, RINGS[r][0])));
+  return box;
 }
 const sheet = (title: string, ...x: (Node | null)[]) => openModal(h('section', { class: 'sheet talk-ask set-in' }, h('h2', {}, title), ...x.filter((n) => n !== null)), { label: title });
 const go = (href: string) => async () => { location.hash = href; }; // 창은 화면이 바뀌면 스스로 닫힌다
@@ -72,8 +78,8 @@ export function settingsPage() {
       menuRow('보안 점검과 로그인한 기기', go('#/security')), menuRow('로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()), menuRow('탈퇴하기', async () => (await import('../ui/withdraw.ts')).openWithdraw(), 'is-danger'));
     const alarms = () => sheet('알림', flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('Notification' in window && Notification.permission === 'granted' ? '지금은 앱을 닫았을 때 알림을 켤 수 없어요. 앱이 켜져 있으면 알려 드려요.' : '휴대폰의 알림 허용을 확인해 주세요.'); }),
       menuRow('방해 금지 시간', async () => (await import('../talk/own-room.ts')).openQuiet(c)), menuRow('키워드 알림', async () => (await import('../talk/room-more.ts')).openKeywords(c)),
-      flip('까까바 음성 알림', inApp() ? '새 메시지를 까까바 음성으로 알려요. 앱을 닫아도 음성이 나요.' : '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); tellApp(); if (on) void playVoice(true); }),
-      canName() ? flip('보낸 사람 이름 읽어 주기', '까까바 음성 대신 누가 보냈는지 말해 줘요. 메시지 내용은 읽지 않아요. 옆 사람에게 들릴 수 있어요.', nameOn(), (on) => { setNameOn(on); if (on) void playVoice(true, c.me.name); }) : null,
+      flip('새 메시지 소리', inApp() ? '새 메시지가 오면 아래에서 고른 소리로 알려요. 앱을 닫아도 소리가 나요.' : '앱을 쓰는 동안 새 메시지가 오면 아래에서 고른 소리로 알려요.', voiceOn(), (on) => { setVoice(on); tellApp(); if (on) void playVoice(true); }), rings(),
+      canName() ? flip('보낸 사람 이름 읽어 주기', '알림 소리 대신 누가 보냈는지 말해 줘요. 메시지 내용은 읽지 않아요. 옆 사람에게 들릴 수 있어요.', nameOn(), (on) => { setNameOn(on); if (on) void playVoice(true, c.me.name); }) : null,
       flip('새 메시지 진동', !canBuzz() ? '이 휴대폰의 브라우저는 진동을 울릴 수 없어요.' : inApp() ? '새 메시지가 오면 진동으로도 알려요.' : '앱을 쓰는 동안 진동으로도 알려요. 앱을 닫았을 때는 휴대폰의 알림 설정을 따라요.', canBuzz() && buzzOn(), (on) => { setBuzz(on); tellApp(); if (on) buzz(true); }, !canBuzz()),
       flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
       menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),

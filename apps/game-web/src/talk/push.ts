@@ -1,7 +1,7 @@
 import type { MatrixClient } from './matrix.ts';
 import { toast, tr } from '../ui/dom.ts';
 import { askApp, inApp } from '../ui/app-shell.ts';
-import { buzzOn, voiceOn } from './voice.ts';
+import { buzzOn, ring, voiceOn } from './voice.ts';
 
 /** 앱을 닫아도 오는 알림. 알림에는 대화 내용과 보낸 사람을 싣지 않는다 (talk-api/push.php, public/sw.js) */
 const APP = 'com.kkakkabatalk.web', API = '/talk-api/push.php', KEY = 'kkb-push', MINE = 'kkb-push-key';
@@ -48,7 +48,7 @@ export async function renewPush(c: MatrixClient) {
 }
 
 /** 앱을 닫은 동안의 음성과 진동. 그때는 화면이 없어 앱이 적어 둔 값을 쓴다 */
-export const tellApp = () => { if (inApp()) void askApp({ do: 'alert', voice: voiceOn(), buzz: buzzOn() }); };
+export const tellApp = () => { if (inApp()) void askApp({ do: 'alert', voice: voiceOn(), ring: ring(), buzz: buzzOn() }); };
 
 export async function togglePush(c: MatrixClient) {
   if (pushOn()) {

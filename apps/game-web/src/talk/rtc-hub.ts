@@ -52,7 +52,10 @@ export let call: Call | null = null;
 const ui = () => import('./call-ui.ts');
 export const callMax = (video: boolean) => CALL_MAX[video ? 'video' : 'audio'];
 export function beginCall(c: MatrixClient, room: string, people: string[], video: boolean, media: { audio: MediaStreamTrack | null; video: MediaStreamTrack | null }) {
-  call = Call.start(netOf(c), room, people, video, media); logWhenDone(c, call); return call;
+  call = Call.start(netOf(c), room, people, video, media); logWhenDone(c, call);
+  // 벨 신호는 톡을 열어 둔 기기에만 닿는다. 글을 한 줄 남겨 닫힌 휴대폰에도 알림이 가게 하고, 45초 안에 열면 벨이 울린다
+  void c.event(room, 'm.room.message', { msgtype: 'm.text', body: video ? '영상 통화를 걸었어요' : '음성 통화를 걸었어요', [CALL_LOG]: { id: call.id, video, on: true } }, txnId()).catch(() => {});
+  return call;
 }
 /** 건 사람이 끝나면 대화방에 한 줄 남긴다. 받지 못한 사람은 이 글의 알림으로 부재중을 안다 */
 function logWhenDone(c: MatrixClient, now: Call) {
