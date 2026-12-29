@@ -39,6 +39,17 @@ jobs:
           timeout 900 bash apps/talk-android/update-test.sh old.apk new fake
       - uses: actions/upload-artifact@v4
         with: { name: kkakkabatalk-test-apk, path: release/, retention-days: 14, if-no-files-found: error }
+  # 커밋 글에 [초안]이 있을 때만: 시험판을 공개하지 않은 초안 릴리스에 올려 둔다(저장소를 고칠 수 있는 사람만 보임)
+  draft:
+    needs: test
+    if: contains(github.event.head_commit.message, '[초안]')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kkakkabatalk-test-apk, path: d }
+      - run: gh release create "apk-${GITHUB_SHA::8}" --draft --target "$GITHUB_SHA" --title "안드로이드 시험판 ${GITHUB_SHA::8}" --notes "초안. 시험용 열쇠로 서명해 나눠 주지 않습니다." d/*
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
   release:
     if: github.event_name == 'workflow_dispatch'
     needs: test

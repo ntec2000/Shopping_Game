@@ -2,14 +2,12 @@ package com.kkakkabatalk.app;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.Notification;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -49,6 +47,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.unifiedpush.android.connector.UnifiedPush;
 
 /** 까까바톡 웹 화면을 담고, 웹이 못 하는 일(연락처 읽기, 파일 저장)만 우리 주소의 화면에 KkbApp으로 열어 준다. 약속: apps/game-web/src/ui/app-shell.ts */
 public class MainActivity extends Activity {
@@ -57,7 +56,10 @@ public class MainActivity extends Activity {
     private final Map<Integer, Runnable> asked = new HashMap<>();
     private final Map<String, Runnable> taps = new HashMap<>(); // 알림을 눌렀을 때 할 일
     private int askNo = 10;
+    static volatile boolean shown; // 화면에 보이는 중이면 Push가 알리지 않는다
+    static volatile Runnable renew; // 살아 있는 화면에 알림 주소가 바뀌었다고 알리기 (Push)
     private WebView web;
+    private final Runnable tellWeb = () -> runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("dispatchEvent(new Event('kkb-push-new'))", null); });
     private Updater updater;
     private ValueCallback<Uri[]> picking;
 
@@ -78,13 +80,16 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // 받은 통화의 소리
+        s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false); // 두 손가락 확대는 되고, 확대 단추는 보이지 않게
+        web.setVerticalScrollBarEnabled(false); web.setHorizontalScrollBarEnabled(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Asks());
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             WebViewCompat.addWebMessageListener(web, "KkbApp", Set.of(BuildConfig.SITE), (v, m, origin, main, reply) -> { if (main && m.getData() != null) answer(m.getData(), reply); });
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("talk", "메시지와 전화", NotificationManager.IMPORTANCE_HIGH));
+        Notes.channels(this);
+        renew = tellWeb;
         if (state == null || web.restoreState(state) == null) web.loadUrl(ours(getIntent().getData()) ? getIntent().getDataString() : BuildConfig.SITE + "/");
     }
     /** 앱이 떠 있을 때 초대 링크나 알림을 눌렀다 */
@@ -93,9 +98,10 @@ public class MainActivity extends Activity {
         Runnable tap = taps.remove(String.valueOf(in.getStringExtra("tag")));
         if (tap != null) tap.run(); else if (ours(in.getData())) web.loadUrl(in.getDataString());
     }
-    @Override protected void onStart() { super.onStart(); updater.look(); }
+    @Override protected void onStart() { super.onStart(); shown = true; updater.look(); }
+    @Override protected void onStop() { super.onStop(); shown = false; }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onDestroy() { walk(false); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (renew == tellWeb) renew = null; walk(false); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
 
     /* 웹이 부탁한 일 */
@@ -116,6 +122,11 @@ public class MainActivity extends Activity {
                 }
                 case "note" -> note(q, () -> send(reply, a, "tap", true));
                 case "note-off" -> { taps.remove(q.optString("tag")); getSystemService(NotificationManager.class).cancel(q.optString("tag"), 1); send(reply, a, "ok", true); }
+                case "push" -> push(q.optString("key"), a, reply);
+                case "push-off" -> { Push.forget(this); UnifiedPush.unregister(this, Push.ME); send(reply, a, "ok", true); }
+                case "quiet" -> { Notes.quiet(this, q.optBoolean("on"), q.optInt("from"), q.optInt("to")); send(reply, a, "ok", true); }
+                case "alert" -> { Notes.alert(this, q.optBoolean("voice", true), q.optString("ring"), q.optBoolean("buzz", true)); send(reply, a, "ok", true); }
+                case "sso" -> send(reply, a, "ok", sso(Uri.parse(q.optString("url"))));
                 case "steps" -> {
                     Runnable read = () -> { if (q.optBoolean("ask")) walk(true); steps(n -> send(reply, a, n == null ? "denied" : "steps", n == null ? true : n)); };
                     if (q.optBoolean("ask")) need(read, Manifest.permission.ACTIVITY_RECOGNITION); else read.run();
@@ -134,15 +145,42 @@ public class MainActivity extends Activity {
         try { a.put(key, value); } catch (JSONException e) { return; }
         runOnUiThread(() -> { if (!isDestroyed()) reply.postMessage(a.toString()); });
     }
-    /** 같은 방(tag)의 알림은 하나로 바꿔 끼운다 */
     private void note(JSONObject q, Runnable tap) {
         String tag = q.optString("tag", "kkb");
         taps.put(tag, tap);
-        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("tag", tag);
-        if (q.optString("to").startsWith("#/")) open.setData(Uri.parse(BuildConfig.SITE + "/" + q.optString("to"))); // 앱이 꺼진 뒤에 눌러도 그 대화방을 연다
-        PendingIntent go = PendingIntent.getActivity(this, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        getSystemService(NotificationManager.class).notify(tag, 1, new Notification.Builder(this, "talk").setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle(q.optString("title")).setContentText(q.optString("body")).setContentIntent(go).setAutoCancel(true).build());
+        Notes.show(this, tag, q.optString("title"), q.optString("body"), q.optString("to"), false);
+    }
+    /** 앱을 닫아도 오는 알림을 받을 주소를 만들어 웹에 준다. 구글 서비스가 없거나 20초 안에 답이 없으면 ok: false */
+    private void push(String key, JSONObject a, JavaScriptReplyProxy reply) {
+        Handler h = new Handler(Looper.getMainLooper());
+        Push.Done[] me = new Push.Done[1];
+        Runnable late = () -> { if (Push.waiting == me[0]) { Push.waiting = null; send(reply, a, "ok", false); } };
+        me[0] = (url, pub, auth) -> {
+            h.removeCallbacks(late);
+            if (url == null) { send(reply, a, "ok", false); return; }
+            try { a.put("endpoint", url).put("key", pub).put("auth", auth); } catch (JSONException e) { return; }
+            send(reply, a, "ok", true);
+        };
+        Push.waiting = me[0];
+        h.postDelayed(late, 20_000);
+        try { UnifiedPush.saveDistributor(this, getPackageName()); UnifiedPush.register(this, Push.ME, null, key); } // 다른 회사의 중계 앱이 깔려 있어도 우리 앱 안의 것만 쓴다
+        catch (Exception e) { h.removeCallbacks(late); late.run(); }
+    }
+    /** 구글은 앱 안 화면의 로그인을 막는다. 휴대폰의 브라우저를 우리 앱 위에 열고, 끝나면 우리 주소로 돌아온다.
+     *  돌아오는 주소를 우리 앱만 받는다고 안드로이드가 확인한 때에만 연다: 아니면 로그인 답이 다른 앱이나 브라우저로 갈 수 있다 */
+    private boolean sso(Uri u) {
+        if (!ours(u) || !String.valueOf(u.getPath()).startsWith("/_matrix/client/v3/login/sso/redirect/")) return false;
+        if (!getPackageName().equals(opens(site.buildUpon().path("/").build()))) return false;
+        String browser = opens(Uri.parse("https://example.com/"));
+        Bundle tab = new Bundle();
+        tab.putBinder("android.support.customtabs.extra.SESSION", null); // 이 이름이 있으면 브라우저가 우리 앱 위에 작은 창으로 연다
+        Intent in = new Intent(Intent.ACTION_VIEW, u).putExtras(tab).setPackage(browser == null || "android".equals(browser) ? "com.android.chrome" : browser);
+        try { startActivity(in); return true; } catch (ActivityNotFoundException e) { return false; }
+    }
+    /** 이 주소를 묻지 않고 여는 앱 */
+    private String opens(Uri u) {
+        ResolveInfo r = getPackageManager().resolveActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE), PackageManager.MATCH_DEFAULT_ONLY);
+        return r == null ? null : r.activityInfo.packageName;
     }
     /** 걷는 동안 켜 두는 걸음 센서. 이 센서는 켜져 있을 때만 세므로, 화면이 꺼져 웹이 묻지 못해도 켜 둔다 */
     private final SensorEventListener walking = new SensorEventListener() {
