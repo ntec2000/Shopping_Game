@@ -11,7 +11,11 @@ const until = async (f, ms = 30000) => { for (const end = Date.now() + ms; Date.
 const start = () => spawn(exe, [], { detached: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' } }).unref();
 
 start();
-let b; ok('앱이 켜짐', await until(async () => (b = await chromium.connectOverCDP('http://127.0.0.1:9333'))));
+let b; ok('앱이 켜짐', await until(async () => (b = await chromium.connectOverCDP('http://127.0.0.1:9333')), 40000));
+if (!b) { // 까닭을 남기고 끝낸다
+  shot('0-fail'); console.log(ps("Get-CimInstance Win32_Process | Where-Object Name -match 'kkakka|webview2' | Select-Object ProcessId,ParentProcessId,CommandLine | Format-List | Out-String -Width 1200"));
+  console.log(ps("Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List TimeCreated,Message | Out-String -Width 400")); process.exit(1);
+}
 const page = () => b.contexts()[0].pages().find((p) => p.url().startsWith('https://kkakkabatalk.com')) ?? b.contexts()[0].pages()[0];
 ok('사이트가 열림', await until(() => page().url().startsWith('https://kkakkabatalk.com/')), page().url());
 const p = page(); await p.waitForLoadState('load'); await wait(6000);
