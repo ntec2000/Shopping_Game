@@ -21,7 +21,7 @@ if (!b) { // 까닭을 남기고 끝낸다
 }
 const page = () => b.contexts()[0].pages().find((p) => p.url().startsWith('https://kkakkabatalk.com')) ?? b.contexts()[0].pages()[0];
 ok('사이트가 열림', await until(() => page().url().startsWith('https://kkakkabatalk.com/')), page().url());
-const p = page(); await p.waitForLoadState('load'); await wait(6000);
+let p = page(); await p.waitForLoadState('load'); await wait(6000);
 ok('로그인 화면이 보임', await until(() => p.evaluate(() => document.body.innerText.trim().length > 20)));
 console.log(ps("(Get-CimInstance Win32_Process | Where-Object CommandLine -match 'embedded-browser-webview=1 --webview-exe-name' | Select-Object -First 1).CommandLine"));
 ok('앱 안임을 앎', await p.evaluate(() => 'KkbDesk' in globalThis));
@@ -29,11 +29,12 @@ ok('PC 기능을 부를 수 없음', await p.evaluate(async () => { const t = gl
 ok('안전한 연결(카메라·마이크·알림을 물을 수 있음)', await p.evaluate(() => isSecureContext && !!navigator.mediaDevices && 'Notification' in globalThis), await p.evaluate(() => Notification.permission));
 shot('1-start');
 
-// 시험 도구는 화면을 늘 '보이는 중'으로 꾸민다. 진짜 상태를 보려고 끈다
-await (await b.contexts()[0].newCDPSession(p)).send('Emulation.setFocusEmulationEnabled', { enabled: false });
+// 시험 도구가 붙어 있으면 화면이 늘 '보이는 중'으로 꾸며진다. 화면이 스스로 적게 하고, 떼었다가 다시 붙여 읽는다
+await p.evaluate(() => { globalThis.seen = []; setInterval(() => globalThis.seen.push(document.hidden), 200); }); await b.close();
 const close = () => ps("$q=Get-Process kkakkabatalk; if ($q.MainWindowTitle) { $q.CloseMainWindow() }"); close(); await wait(2500);
 ok('닫으면 창만 숨고 앱은 남음', !window() && count() === 1, `앱 ${count()}개`);
-ok('숨으면 화면도 앎(새 글을 윈도우 알림으로)', await p.evaluate(() => document.hidden));
+const hiddenAll = async () => { b = await chromium.connectOverCDP('http://127.0.0.1:9333'); p = page(); return p.evaluate(() => globalThis.seen.slice(-6)); };
+await wait(1500); const seen = await hiddenAll(); ok('숨으면 화면도 앎(새 글을 윈도우 알림으로)', seen.slice(0, 4).every(Boolean), seen.join());
 const t = await p.evaluate(async () => { const a = performance.now(); let n = 0; while (performance.now() - a < 5000) { await new Promise((r) => setTimeout(r, 250)); n++; } return n; });
 ok('숨어 있어도 멈추지 않음', t >= 4, `5초에 ${t}번`);
 start(); await wait(3000);
