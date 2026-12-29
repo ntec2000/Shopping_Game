@@ -61,3 +61,9 @@ export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coup
       h('section', { class: 'ly-rows' }, h('div', { class: 'ly-rows__b' }, row({ em: '🚪', name: '로그아웃', run: out.logout }), row({ em: '✖️', name: '탈퇴하기', run: out.withdraw })))],
   };
 }
+
+/** 앱 설정 요약: 지금 상태를 한눈에 보고 바로 고친다 */
+export const setup = (redraw: () => void) => group('', '앱 설정 요약', [{ em: '🔔', name: '알림', tag: 'Notification' in window && Notification.permission === 'granted' ? '받는 중' : '꺼짐', href: '#/settings' }, { em: '🔒', name: '전화번호 보호', tag: '켜짐', href: '#/my-info' },
+  { em: '📍', name: '위치', tag: town() ? raw(town()) : '고르기', run: () => void import('../ui/region-sheet.ts').then((m) => m.openRegion(redraw)) }, { em: '🎯', name: '맞춤 광고', tag: '고르기', href: '#/interests' }]);
+/** 사장님 모드: 켜면 판매자센터로 간다. 가게가 없으면 거기서 연다 */
+export const ownerFlip = (has: boolean) => h('label', { class: 'd-sheet set-flip' }, h('span', {}, h('b', {}, '사장님(제휴점) 모드'), h('small', {}, has ? '켜면 판매자센터가 열려요. 오늘의 타임특가를 직접 톡으로 보내요.' : '켜면 내 가게를 열고 오늘의 타임특가를 직접 톡으로 보낼 수 있어요.')), h('input', { type: 'checkbox', role: 'switch', onchange: () => { location.hash = '#/shop-center'; } }));

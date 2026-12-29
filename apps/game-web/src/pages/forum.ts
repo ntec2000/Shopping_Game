@@ -87,6 +87,11 @@ const rowOf = (c: MatrixClient, x: Row) => h('li', {}, h('a', { class: x.read ? 
       h('span', { class: 'fm-t' }, h('span', { class: 'fm-line' }, x.pin ? h('em', { class: 'fm-pin' }, x.pin === 2 ? '필독' : '공지') : x.topic || x.where ? h('em', {}, raw(`[${x.topic ? tr(x.topic) : x.where}]`)) : null, h('b', {}, raw(x.title)), x.comments ? h('i', { class: 'fm-n num', 'aria-label': tr('댓글 {0}개').replace('{0}', String(x.comments)) }, `(${x.comments})`) : null, Date.now() - x.ts < 86_400_000 ? h('i', { class: 'fm-new', 'aria-label': '새 글' }, 'N') : null),
         h('small', { class: 'num' }, h('span', {}, raw(x.name)), markRow(c, x.sender), x.t16 ? h('span', {}, raw(x.t16)) : null, h('span', {}, shortTime(x.ts, Date.now(), (n) => n ? tr('{0}분 전').replace('{0}', String(n)) : tr('방금'))), x.views === undefined ? null : h('span', {}, `${tr('조회')} ${x.views}`), h('span', {}, `${tr('추천')} `, x.up ? h('strong', {}, String(x.up)) : '0'))),
       thumb(c, x)));
+/** 커뮤니티 첫 화면의 공개 게시판 새 글: 고정 글 먼저. 가입 규칙을 확인하지 않은 게시판은 빼고, 글이 없으면 null */
+export function squareNews(c: MatrixClient, sq: Room, n = 5) {
+  const boards = statesOf(sq, 'm.space.child').map((x) => c.rooms.get(x.state_key)).filter((x): x is Room => !!x && !x.invite && !x.encrypted && kindOf(x) === 'board' && !clubGate(c, x)), l = rowsOf(c, boards, true).sort((a, b) => b.pin - a.pin || b.ts - a.ts).slice(0, n);
+  return l.length ? h('ul', { class: 'fm-list' }, ...l.map((x) => rowOf(c, x))) : null;
+}
 /** 커뮤니티 첫 화면: 들어간 모임과 공개 게시판의 글을 한 줄로. 가입 규칙을 확인하지 않은 모임의 글은 빼고 확인하는 곳을 알려 준다. 묶음은 게시판 이름과 말머리로 고른다 */
 const KINDS: [string, RegExp | null][] = [['전체', null], ['동네 소식', /동네|소식|정보|후기|공지|행사/], ['취미 모임', /취미|모임|운동|음악|책|게임|공예|문화|공부|여행|반려/], ['나눔', /나눔|무료|드려요|드립니다/]];
 let kind = 0;

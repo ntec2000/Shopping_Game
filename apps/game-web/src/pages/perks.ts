@@ -104,7 +104,7 @@ function rewardTop(got: Promise<Overview>): HTMLElement[] {
   void api.ledger().then((l) => { many.textContent = tr(`${l.length}건`); set(logs, ...(l.length ? l.slice(0, 5).map((x) => h('div', { class: 'd-row' }, h('span', {}, h('b', {}, x.reason), h('small', { class: 'num' }, raw(new Date(x.at).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })))), h('strong', { class: `num${x.amount > 0 ? ' is-plus' : ''}` }, `${x.amount > 0 ? '+' : ''}${fmtNum(x.amount)}P`))) : [h('p', { class: 'muted' }, '아직 적립 내역이 없어요.')])); }).catch(() => set(logs, h('p', { class: 'muted' }, '내역을 불러오지 못했어요.')));
   const head = (t: string, side: Node) => h('div', { class: 'd-h' }, h('h2', {}, t), side);
   return [head('바로 체험하기', left), h('div', { class: 'd-sheet' }, ads),
-    h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), h('i', { class: 'go', 'aria-hidden': 'true' }))),
+    h('section', { class: 'd-sheet d-rows', 'data-feature': 'exchange' }, head('포인트 › 할인권 교환소', have), note, box, h('a', { class: 'd-row', href: '#/wallet' }, h('span', {}, h('b', {}, '보유 할인권'), h('small', {}, '바꾼 할인권 모두 보기')), h('i', { class: 'go', 'aria-hidden': 'true' }))),
     h('div', { class: 'd-sheet' }, head('최근 적립·교환 내역', many), logs, h('a', { class: 'btn btn--ghost btn--block', href: '#/history' }, '적립 내역 보기'))];
 }
 

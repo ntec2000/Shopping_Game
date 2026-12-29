@@ -11,6 +11,7 @@ import { emoji3d } from '../ui/emoji3d.ts';
 import { featureOn, routeOn } from '../ui/features.ts';
 import { icGift } from '../ui/icons.ts';
 import { installed, openInstall } from '../ui/install.ts';
+import { memCard } from '../ui/mem-card.ts';
 import { loadStores, productArt } from '../ui/stores.ts';
 import { hotFirst, todayBadge } from '../ui/today.ts';
 import { fortuneCard, lastDrawCard, strip } from './home-top.ts';
@@ -78,7 +79,7 @@ export function homeMore(auction: HTMLElement): HTMLElement[] {
   void Promise.all([import('../talk/session.ts'), import('../talk/profile-nudge.ts')]).then(([t, x]) => set(face, t.client ? x.profileBanner(t.client) : null), () => {});
   if (featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(left, m.todayLeft(o)), () => {});
   const luck = [routeOn('#/fortune') ? fortuneCard() : null, routeOn('#/lotto') ? lastDrawCard() : null].filter((x) => x !== null), games = hotGames();
-  return [face, head('바로가기', '#/menu', '전체 메뉴'), quick(), routeOn('#/live') ? h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auction) : null,
+  return [face, memCard(), head('바로가기', '#/menu', '전체 메뉴'), quick(), routeOn('#/live') ? h('section', { class: 'sheet', 'aria-label': '실시간 경매' }, auction) : null,
     storeGallery(), mallGallery(), luck.length ? h('div', { class: 'x-duo' }, ...luck) : null,
     routeOn('#/exchange') ? h('a', { class: 'k-coupon', href: '#/exchange' }, h('span', {}, h('small', {}, '까까 포인트로 받는'), h('b', {}, '1,000원 할인권'), h('small', {}, '출석·초대·광고로 받은 1,000P마다 한 장')), h('span', { class: 'k-coupon__go' }, icGift(), '바꾸기')) : null,
     strip(), left, homeBanners(), favCard(), adFeed(0), todayHero(), ...games].filter((x): x is HTMLElement => !!x);

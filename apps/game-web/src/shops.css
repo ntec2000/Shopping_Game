@@ -119,3 +119,5 @@
 /* 담은 것: 화면 아래에 붙는 주문 막대 */
 .sh-cart { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / .14); } .sh-cart[hidden] { display: none; }
 .sh-cart > span { display: grid; flex: 1; min-width: 0; } .sh-cart small { color: var(--ink-2); font-size: .8125rem; } .sh-go { display: grid; gap: 8px; }
+.sh-info { margin-block: 4px; font-size: .875rem; } .sh-goods .sh-info { gap: 2px; color: var(--ink-2); font-size: .8125rem; }
+.sh-poster { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; border: 1px solid var(--line); border-radius: 12px; } .sh-link { overflow-wrap: anywhere; font-size: .75rem; color: var(--ink-3); }

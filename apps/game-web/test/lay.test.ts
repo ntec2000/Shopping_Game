@@ -89,5 +89,7 @@ test('12-28 재배치에서 빠졌던 바로가기가 홈과 마이에 있다', 
   const read = (f: string) => readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8'), more = read('home-more.ts'), me = read('me-talk.ts');
   for (const x of ['gifts', 'parcels', 'mall', 'live', 'auction2', 'haggle', 'wallet', 'prize', 'story', 'ai', 'arcade', 'trivia', 'club']) assert.ok(more.includes(`'#/${x}'`), x);
   for (const x of ['storeGallery()', 'mallGallery()', 'fortuneCard()', 'lastDrawCard()', 'favCard()', 'todayHero()', 'hotGames()']) assert.ok(more.includes(x), x);
+  for (const [f, xs] of [['home-more.ts', ['memCard()']], ['home-talk.ts', ['MORE_CATS', 'slice(0, 8)']], ['club.ts', ['squareNews(']], ['story.ts', ['postStats(']], ['me.ts', ['ownerFlip(', 'couponBox']], ['shop-center.ts', ['qrOf(v)', 'facts.el']]] as const) for (const x of xs) assert.ok(read(f).includes(x), `${f} ${x}`);
+  const ways = WAYS.flatMap((g) => g[2]).map((w) => w[4]); assert.ok(ways.includes('#/goals') && ways.includes('#/game'));
   assert.match(me, /#\/fraud/); assert.match(me, /#\/gifts/); assert.match(read('me.ts'), /\[\.\.\.m\.top, owner,/);
 });
