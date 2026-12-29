@@ -39,10 +39,14 @@ async function register(c: MatrixClient): Promise<boolean> {
   await c.call('POST', '/pushers/set', { kind: 'http', app_id: APP, pushkey: keys.p256dh, app_display_name: '까까바톡', device_display_name: inApp() ? '까까바톡 앱' : '까까바톡 웹', lang: document.documentElement.lang || 'ko', append: false,
     data: { url, format: 'event_id_only', endpoint, auth: keys.auth, mac, text: tr('새 메시지가 도착했어요.'), login: tr('다른 기기에서 로그인했어요. 내가 아니면 비밀번호를 바꿔 주세요.') } });
   localStorage.setItem(KEY, '1'); localStorage.setItem(MINE, keys.p256dh);
+  if (inApp()) void askApp({ do: 'note-off', tag: 'push-new' }); // '한 번 열어 주세요' 알림을 지운다
   return true;
 }
+let last: MatrixClient | null = null;
 /** 앱을 열 때마다 조용히 다시 맞춘다(로그인이 바뀌면 서버가 예전 등록을 지운다). 안드로이드 앱은 휴대폰 알림을 허용한 사람이면 끄기 전까지 켜 둔다 */
 export async function renewPush(c: MatrixClient) {
+  if (!last && inApp()) addEventListener('kkb-push-new', () => { if (last) void renewPush(last).catch(() => {}); }); // 쉬는 동안 알림 주소가 바뀌면 앱이 부른다(Push.java)
+  last = c;
   if (inApp()) { await (await import('./app-notes.ts')).appNotes(); tellApp(); }
   if (pushOn() || inApp() && allowed() && localStorage.getItem(KEY) !== '0') await register(c);
 }

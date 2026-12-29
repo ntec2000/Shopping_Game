@@ -57,7 +57,9 @@ public class MainActivity extends Activity {
     private final Map<String, Runnable> taps = new HashMap<>(); // 알림을 눌렀을 때 할 일
     private int askNo = 10;
     static volatile boolean shown; // 화면에 보이는 중이면 Push가 알리지 않는다
+    static volatile Runnable renew; // 살아 있는 화면에 알림 주소가 바뀌었다고 알리기 (Push)
     private WebView web;
+    private final Runnable tellWeb = () -> runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("dispatchEvent(new Event('kkb-push-new'))", null); });
     private Updater updater;
     private ValueCallback<Uri[]> picking;
 
@@ -87,6 +89,7 @@ public class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
             WebViewCompat.addWebMessageListener(web, "KkbApp", Set.of(BuildConfig.SITE), (v, m, origin, main, reply) -> { if (main && m.getData() != null) answer(m.getData(), reply); });
         Notes.channels(this);
+        renew = tellWeb;
         if (state == null || web.restoreState(state) == null) web.loadUrl(ours(getIntent().getData()) ? getIntent().getDataString() : BuildConfig.SITE + "/");
     }
     /** 앱이 떠 있을 때 초대 링크나 알림을 눌렀다 */
@@ -98,7 +101,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); shown = true; updater.look(); }
     @Override protected void onStop() { super.onStop(); shown = false; }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onDestroy() { walk(false); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (renew == tellWeb) renew = null; walk(false); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
 
     /* 웹이 부탁한 일 */
@@ -120,7 +123,7 @@ public class MainActivity extends Activity {
                 case "note" -> note(q, () -> send(reply, a, "tap", true));
                 case "note-off" -> { taps.remove(q.optString("tag")); getSystemService(NotificationManager.class).cancel(q.optString("tag"), 1); send(reply, a, "ok", true); }
                 case "push" -> push(q.optString("key"), a, reply);
-                case "push-off" -> { UnifiedPush.unregister(this, Push.ME); send(reply, a, "ok", true); }
+                case "push-off" -> { Push.forget(this); UnifiedPush.unregister(this, Push.ME); send(reply, a, "ok", true); }
                 case "quiet" -> { Notes.quiet(this, q.optBoolean("on"), q.optInt("from"), q.optInt("to")); send(reply, a, "ok", true); }
                 case "alert" -> { Notes.alert(this, q.optBoolean("voice", true), q.optString("ring"), q.optBoolean("buzz", true)); send(reply, a, "ok", true); }
                 case "sso" -> send(reply, a, "ok", sso(Uri.parse(q.optString("url"))));
