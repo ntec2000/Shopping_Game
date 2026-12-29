@@ -217,7 +217,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-head .gx-tile__art { width: 48px; height: 48px; border-radius: 12px; }
 .gx-best { font-size: .8125rem; color: var(--lime-ink); font-weight: 600; }
 .gx-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: stretch; padding: 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); min-height: 320px; }
-.gx-cv { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto; border-radius: 12px; background: #141417; touch-action: none; }
+.gx-cv { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto; border-radius: 12px; background: #141417; touch-action: pinch-zoom; }
 .gx-hud { display: flex; gap: 14px; justify-content: center; font-size: .8125rem; color: var(--ink-3); }
 .gx-hud b { color: var(--ink); font-size: 1.0625rem; }
 .gx-over { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; border-radius: 20px; background: rgb(13 13 15 / .9); text-align: center; animation: x-pop .35s var(--ease-out); }
@@ -380,7 +380,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-reel__p small { font-size: .6875rem; font-weight: 600; color: #111; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* v14 경품 돌림판 */
 .pw { position: relative; width: min(100%, 320px); margin: 8px auto 4px; aspect-ratio: 1; }
-.pw--flick { touch-action: pan-y; cursor: grab; user-select: none; }
+.pw--flick { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; }
 .pw--flick:active { cursor: grabbing; }
 .pw__svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 18px rgb(0 0 0 / .25)); }
 .pw__pin { position: absolute; left: 50%; top: -6px; z-index: 2; width: 0; height: 0; transform: translateX(-50%); border: 14px solid transparent; border-top: 26px solid var(--ink); }
@@ -504,14 +504,14 @@ label:has(> input[type='checkbox']) { min-height: 44px; }
 .gx-tile--3d .gx-tile__art, .gx-tile__art.gx-tile--3d { background: var(--deep); } .gx-tile--mini .gx-tile__art, .gx-tile__art.gx-tile--mini { background: var(--lime-wash, var(--surface-2)); }
 .gx-tile--world .gx-tile__art, .gx-tile__art.gx-tile--world { background: var(--deep); }
 .g3-wrap { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
-.g3-cv { display: block; width: 100%; border-radius: 16px; background: #0b0d12; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g3-cv { display: block; width: 100%; border-radius: 16px; background: #0b0d12; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
 .g3-msg { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -6px); margin: 0; padding: 6px 14px; border-radius: 999px; background: rgb(13 13 15 / .78); color: #fff; font-weight: 600; font-size: .9375rem; white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
 .g3-msg.is-on { opacity: 1; transform: translate(-50%, 0); }
 .g3-map { position: absolute; right: 8px; top: 8px; width: 84px; height: 84px; pointer-events: none; }
 .g3-hud { scroll-margin-top: 8px; flex-wrap: wrap; row-gap: 2px; }
 
 /* ── 해외 인기 게임 (games/world.ts) ── */
-.wx-2048 { box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 360px; margin: 0 auto; padding: 8px; border-radius: 16px; background: #2a2a30; touch-action: none; }
+.wx-2048 { box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 360px; margin: 0 auto; padding: 8px; border-radius: 16px; background: #2a2a30; touch-action: pinch-zoom; }
 .wx-t { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; background: #3a3a42; color: #fff; font-weight: 600; font-size: clamp(1.1rem, 6vw, 1.75rem); font-variant-numeric: tabular-nums; }
 .wx-t.is-new { animation: x-pop .25s var(--ease-out); }
 .wx-t.v2 { background: #eee4da; color: #3b3b3b; } .wx-t.v4 { background: #ede0c8; color: #3b3b3b; } .wx-t.v8 { background: #f2b179; } .wx-t.v16 { background: #f59563; } .wx-t.v32 { background: #f67c5f; } .wx-t.v64 { background: #f65e3b; }

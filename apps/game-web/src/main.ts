@@ -320,7 +320,7 @@ startLiveReminders();
 startBidReminders();
 startStoreAds();
 startPwa();
-startPinch();
+startPinch(); if (matchMedia('(hover: hover) and (pointer: fine)').matches) void import('./ui/hscroll.ts').then((m) => m.startRows()).catch(() => {});
 if (TALK) startFull();
 void import('./ui/alive.ts').then((x) => x.startAlive()).catch(() => {}); // 단추가 살아 움직이는 부품. 못 받아도 단추는 그대로 눌린다
 void import('./ui/touch-fx.ts').then((x) => x.startTouchFx()).catch(() => {}); // 누른 자리 물결과 카드 기울기. 보이기만 한다

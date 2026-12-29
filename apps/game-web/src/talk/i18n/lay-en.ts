@@ -74,4 +74,5 @@ export const layEn: Record<string, string> = {
   "이 기기에서는 현재 위치를 쓸 수 없어요. 지역을 직접 골라 주세요.": "Location is not available on this device. Please choose an area.", "위치 권한이 꺼져 있어요. 휴대폰 설정에서 켜거나 지역을 직접 골라 주세요.": "Location permission is off. Turn it on in your phone settings or choose an area.",
   "지금 위치를 찾지 못했어요. 잠시 뒤 다시 누르거나 지역을 직접 골라 주세요.": "Could not find your location. Try again soon or choose an area.", "지금 있는 곳 가까이에 우리나라 동네가 없어요. 지역을 직접 골라 주세요.": "There is no Korean neighborhood near you. Please choose an area.", "축산물": "Meat", "농산물": "Farm produce", "의류/신발": "Clothes & shoes",
   "가정용품": "Household goods", "음식점업": "Restaurants", "기타소매업": "Other shops", "근린생활서비스": "Local services",
+  "보낸 · 받은 선물함": "Gifts sent and received", "위젯, 바로가기, 기록과 도구": "Widgets, shortcuts, records and tools",
 };

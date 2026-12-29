@@ -43,7 +43,7 @@ function pullDown(box: HTMLElement, close: () => void) {
     const t = e.touches[0]!; dy = 0; from = t.clientY; at = e.timeStamp;
     on = e.touches.length === 1 && box.scrollTop <= 0 && innerWidth < 768 && from - box.getBoundingClientRect().top < 48 && !(e.target as Element).closest('button, a, input, select, textarea, canvas, [contenteditable]');
   }, { passive: true });
-  box.addEventListener('touchmove', (e) => { if (!on) return; if (e.cancelable) e.preventDefault(); dy = Math.max(0, e.touches[0]!.clientY - from); box.style.transform = `translateY(${dy}px)`; }, { passive: false });
+  box.addEventListener('touchmove', (e) => { if (!on || e.touches.length > 1) return; if (e.cancelable) e.preventDefault(); dy = Math.max(0, e.touches[0]!.clientY - from); box.style.transform = `translateY(${dy}px)`; }, { passive: false });
   const end = (ok: boolean, ms = 0) => {
     if (!on) return; on = false; if (ok && (dy > 110 || dy > 24 && dy / ms > .6)) { close(); return; }
     box.style.transform = ''; if (dy && !prefersReducedMotion()) box.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });

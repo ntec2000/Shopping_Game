@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // 받은 통화의 소리
+        s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false); // 두 손가락 확대는 되고, 확대 단추는 보이지 않게
+        web.setVerticalScrollBarEnabled(false); web.setHorizontalScrollBarEnabled(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.setWebViewClient(new Pages());

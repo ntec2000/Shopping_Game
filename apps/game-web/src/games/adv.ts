@@ -72,7 +72,7 @@ const breakout = G('breakout', '벽돌 깨기', '공을 튕겨 벽돌을 모두 
   const build = () => { bricks = []; for (let r = 0; r < 5 + Math.min(3, level); r++) for (let i = 0; i < 8; i++) bricks.push({ x: 8 + i * 38, y: 40 + r * 18, hp: r < level - 1 ? 2 : 1 }); };
   build();
   const move = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); px = Math.max(30, Math.min(W - 30, ((e.clientX - r.left) / r.width) * W)); };
-  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', (e) => { move(e); stuck = false; }); cv.style.touchAction = 'none';
+  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', (e) => { move(e); stuck = false; }); cv.style.touchAction = 'pinch-zoom';
   dirs(c, h('div'), (d) => { if (d === 'left') px = Math.max(30, px - 30); if (d === 'right') px = Math.min(W - 30, px + 30); if (d === 'act') stuck = false; });
   loop(c, (dt) => {
     if (stuck) { bx = px; by = H - 40; } else { bx += vx * dt; by += vy * dt; }
@@ -162,7 +162,7 @@ const shooter = G('shooter', '우주 방어', '움직이며 쏘아 몰려오는 
   let x = W / 2, score = 0, hp = 3, t = 0, ft = 0, wave = 1; const shots: { x: number; y: number }[] = [], foes: { x: number; y: number; v: number; hp: number }[] = [];
   const stars = Array.from({ length: 40 }, () => ({ x: rand(W), y: rand(H), s: 1 + rand(3) }));
   const move = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); x = Math.max(16, Math.min(W - 16, ((e.clientX - r.left) / r.width) * W)); };
-  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move); cv.style.touchAction = 'none';
+  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move); cv.style.touchAction = 'pinch-zoom';
   dirs(c, h('div'), (d) => { if (d === 'left') x = Math.max(16, x - 24); if (d === 'right') x = Math.min(W - 16, x + 24); });
   loop(c, (dt) => {
     t += dt; ft += dt; wave = 1 + Math.floor(score / 300);

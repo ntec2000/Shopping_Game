@@ -40,7 +40,7 @@ function heroCard(): { el: HTMLElement; dispose: () => void } {
 }
 
 /** 운세 카드: 사주 계산(음력 달력 포함)은 무거워서 나중에 불러온다 */
-function fortuneCard(): HTMLElement {
+export function fortuneCard(): HTMLElement {
   const [, m, d] = kstDate().split('-').map(Number);
   const box = h('a', { class: 'x-card', href: '#/fortune' }, h('span', { class: 'x-card__ic' }, emoji3d('🔮', 40)), h('p', { class: 'x-card__k' }, `오늘의 운세 · ${m}월 ${d}일`), h('p', { class: 'x-card__t' }, '오늘의 기운'), h('p', { class: 'x-card__s' }, '띠·별자리·타로 보기 →'));
   void Promise.all([import('../fortune/calc.ts'), import('../fortune/profile.ts')]).then(([{ personal, todayCommon }, { readProfile }]) => {
@@ -55,7 +55,7 @@ function fortuneCard(): HTMLElement {
   return box;
 }
 
-function lastDrawCard(): HTMLElement {
+export function lastDrawCard(): HTMLElement {
   const t = h('p', { class: 'x-card__t' }, '불러오는 중'), row = h('div', { class: 'x-row' }), k = h('p', { class: 'x-card__k' }, '지난 당첨번호');
   void api.lottoDraws().then((d) => {
     const r = [...d.draws].sort((a, b) => b[0] - a[0])[0];

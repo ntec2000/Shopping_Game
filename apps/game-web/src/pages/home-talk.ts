@@ -1,6 +1,6 @@
 /**
  * 톡 앱의 홈. 위에서부터: 동네·가게 모두 보기·중고나눔 → 찾기 → 업종 줄 → 광고 한 칸 → 주문 다섯 칸 → 동네 인기 특가 → 매장 광고 영상
- * → 내 위젯·오늘의 미션 → 내 가게 등록하기 → 즐길거리(게임 전부). 차례와 자리는 docs/화면_기준_1228.md
+ * → 내 위젯·오늘의 미션 → 내 가게 등록하기 → 예전 홈의 나머지(home-more.ts) → 즐길거리(게임 전부) → 내 위젯. 차례와 자리는 docs/화면_기준_1228.md
  */
 import '../lay.css';
 import { api } from '../api/index.ts';
@@ -28,7 +28,7 @@ export function funItems() {
 }
 const NAMES: Record<string, string> = { '#/roulette': '원판 돌리기', '#/lotto': '행운 번호', '#/fortune': '운세' };
 
-export function talkTop() {
+export function talkTop(auction: () => HTMLElement) {
   const dealsName = h('h2', {}), where = h('button', { class: 'ly-town', type: 'button' }), name = () => { set(where, h('span', {}, '📍 ', town() ? raw(town()) : '동네 고르기'), h('span', { 'aria-hidden': 'true' }, '▾')); dealsName.textContent = town() ? tr('{0} 인기 특가').replace('{0}', town()) : tr('동네 인기 특가'); };
   const moved = () => { name(); void fill(); };
   where.onclick = () => void import('../ui/region-sheet.ts').then((m) => m.openRegion(moved)); name();
@@ -57,15 +57,16 @@ export function talkTop() {
   const panel = h('section', { class: 'sheet ly-missions', id: 'ly-missions', 'aria-label': '오늘의 미션', hidden: true }, loading(2)), done = h('span', { class: 'num' }), mission = h('button', { type: 'button', class: 'btn btn--line', 'aria-expanded': 'false', 'aria-controls': 'ly-missions', onclick: () => { panel.hidden = !panel.hidden; mission.setAttribute('aria-expanded', String(!panel.hidden)); } }, '🎯 ', h('span', {}, '오늘의 미션'), ' ', done, h('i', { 'aria-hidden': 'true' }, '▾'));
   // 가게가 아직 없으면 판매자센터 대신 쉬운 단계를 바로 연다
   const openShop = async (e: Event) => { e.preventDefault(); const me = await talk(), { myShops } = await import('./shops.ts'); if (!me || myShops(me).length) { location.hash = '#/shop-center'; return; } try { await (await import('./shop-open.ts')).openShopEasy(me); } catch (err) { toast(err instanceof Error ? err.message : String(err), 'err'); location.hash = '#/shop-center'; } };
-  const fun = funItems();
+  const fun = funItems(), more = h('div', { class: 'ly ly-late' }), last = h('div', { class: 'ly-late' }); // 예전 홈에 있던 나머지는 나중에 받는다
+  void import('./home-more.ts').then((m) => { more.append(...m.homeMore(auction())); last.append(m.homeWidgets()); }, () => {});
   const el = h('div', { class: 'ly' },
     h('nav', { class: 'ly-nav', 'aria-label': '동네와 가게' }, where, h('a', { href: '#/shops' }, '🏪 ', h('span', {}, '가게 모두 보기')), routeOn('#/flea') ? h('a', { class: 'is-lime', href: '#/flea' }, '🧺 ', h('span', {}, '중고·나눔')) : null),
     find, chips, ad, orders,
     h('div', { class: 'ly-h' }, dealsName, h('a', { href: '#/shops' }, '누르면 매장 상품이 열려요')), grid, none,
     routeOn('#/video-ads') ? h('a', { class: 'ly-video', href: '#/video-ads' }, h('span', { class: 'ly-video__p', 'aria-hidden': 'true' }, icPlay()), h('span', {}, h('b', {}, '매장 광고 영상 보기'), h('small', {}, '내 주변 제휴 매장 영상 보고 포인트 받기')), h('i', {}, '광고')) : null,
     h('div', { class: 'ly-two' }, h('a', { class: 'btn btn--line', href: '#/widgets' }, '🧩 ', h('span', {}, '내 위젯')), mission), panel,
-    h('a', { class: 'btn ly-open', href: '#/shop-center', onclick: (e: Event) => void openShop(e) }, '🏪 ', h('span', {}, '내 가게 등록하기'), ' →'),
+    h('a', { class: 'btn ly-open', href: '#/shop-center', onclick: (e: Event) => void openShop(e) }, '🏪 ', h('span', {}, '내 가게 등록하기'), ' →'), more,
     fun.length ? h('div', { class: 'ly-h' }, h('h2', {}, '즐길거리 ', h('small', {}, '자투리 시간에 게임 즐기고 포인트 받기')), h('a', { href: '#/games' }, '전체 게임')) : null,
-    fun.length ? h('nav', { class: 'ly-fun', 'aria-label': '즐길거리' }, ...fun.map((i) => h('a', { href: i.href }, emoji3d(i.em, 30), h('span', {}, NAMES[i.href] ?? i.name)))) : null);
+    fun.length ? h('nav', { class: 'ly-fun', 'aria-label': '즐길거리' }, ...fun.map((i) => h('a', { href: i.href }, emoji3d(i.em, 30), h('span', {}, NAMES[i.href] ?? i.name)))) : null, last);
   return { el, missions: (count: [number, number], rows: (HTMLElement | null)[]) => { set(panel, ...rows); done.textContent = tr('{0} 완료').replace('{0}', `${fmtNum(count[0])}/${fmtNum(count[1])}`); mission.classList.toggle('is-all', count[0] === count[1]); } };
 }

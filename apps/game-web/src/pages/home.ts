@@ -71,14 +71,14 @@ export function homePage(): Page {
   }
 
   /** 실시간 경매 안내: 진행 중이면 지금 가격, 아니면 다음 회차까지 남은 시간 */
-  function auctionRow() {
+  function auctionRow(run = tickers) {
     const wrap = h('div', { class: 'feature' });
     const clock = h('b', { class: 'num' });
     void api.live().then((d) => {
       const r = d.current.status === 'live' ? d.current : d.next;
       const live = r === d.current;
       const start = Date.parse(r.startsAt), skew = Date.parse(d.now) - Date.now();
-      tickers.push(() => { const s = Math.max(0, Math.ceil((start - Date.now() - skew) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; });
+      run.push(() => { const s = Math.max(0, Math.ceil((start - Date.now() - skew) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; });
       wrap.replaceChildren(
         h('div', {},
           h('p', { class: 'feature__kicker' }, live ? '실시간 경매 진행 중' : '다음 실시간 경매'),
@@ -200,7 +200,7 @@ export function homePage(): Page {
   const banners = TALK ? null : homeBanners(), hero = TALK ? null : homeHero(), leftSlot = h('div', { class: 'tl-slot' });
   if (!TALK && featureOn('perks')) void Promise.all([api.raw<Overview>('GET', '/v1/perks/overview'), import('./perks.ts')]).then(([o, m]) => set(leftSlot, m.todayLeft(o))).catch(() => {});
   const feedAd = TALK ? null : adFeed(0); // 게임과 미션 사이 광고 한 칸 (다시 그려도 같은 칸을 쓴다)
-  const tickers: (() => void)[] = [];
+  const tickers: (() => void)[] = [], clocks: (() => void)[] = []; // clocks: 미션을 다시 그려도 남는 시계
   const mockNote = () => api.mode === 'mock' ? h('p', { class: 'mock-note' }, h('b', {}, '개발용 화면'), '실제 포인트·할인권이 지급되지 않습니다.') : null;
   const foot = () => h('p', { class: 'foot' }, `포인트는 현금으로 바꿀 수 없습니다. 하루 적립 한도는 ${shownNum('daily.total', 50000)}P(출석 별도)이며 모은 포인트는 사라지지 않습니다. 이벤트 조건은 바뀔 수 있습니다. `, h('a', { href: '#/history' }, '이용 조건 보기'));
   function render() {
@@ -221,10 +221,10 @@ export function homePage(): Page {
 
   async function load() {
     set(el, talk?.el ?? loading(4)); // 톡 앱은 시안의 첫 화면을 바로 보인다
-    if (TALK && !talk) try { talk = (await import('./home-talk.ts')).talkTop(); set(el, talk.el); } catch { return set(el, retryView(load)); }
+    if (TALK && !talk) try { talk = (await import('./home-talk.ts')).talkTop(() => auctionRow(clocks)); set(el, talk.el); } catch { return set(el, retryView(load)); }
     try { s = await api.summary(); if (introPending()) openIntro(); render(); void maybeShowNotices(kstDay(Date.now())).finally(() => void maybeShowPopup()); } catch { set(el, talk?.el ?? null, retryView(load)); }
   }
   void load();
-  stopTick = everySecond(() => tickers.forEach((f) => f()));
+  stopTick = everySecond(() => [...tickers, ...clocks].forEach((f) => f()));
   return { el, dispose: () => { stopTick(); top?.dispose(); } };
 }
