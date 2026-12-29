@@ -59,7 +59,8 @@ function shareCard(c: MatrixClient, r: Room, m: Msg, info: FileInfo): HTMLElemen
 export function rtcCard(c: MatrixClient, r: Room, m: Msg): HTMLElement | null {
   if (m.deleted) return null;
   const info = readFileInfo(m.content?.[SHARE]); if (info) return shareCard(c, r, m, info);
-  const log = m.content?.[CALL_LOG] as { video?: unknown; sec?: unknown } | undefined; if (!log || typeof log !== 'object') return null;
+  const log = m.content?.[CALL_LOG] as { video?: unknown; sec?: unknown; on?: unknown } | undefined; if (!log || typeof log !== 'object') return null;
   const sec = typeof log.sec === 'number' && log.sec > 0 ? Math.round(log.sec) : 0, video = log.video === true, mine = m.sender === c.session.userId;
+  if (log.on === true) return h('div', { class: 'talk-file talk-call' }, h('b', {}, video ? '영상 통화' : '음성 통화'), h('small', {}, '전화를 걸었어요'));
   return h('div', { class: 'talk-file talk-call' }, h('b', {}, video ? '영상 통화' : '음성 통화'), h('small', {}, sec ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : mine ? '받지 않았어요' : '부재중 통화'), actBtn(mine ? '다시 걸기' : '전화 걸기', 'btn--sm', async () => (await import('./call-ui.ts')).startCall(c, r, video)));
 }
