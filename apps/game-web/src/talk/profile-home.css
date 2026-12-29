@@ -54,6 +54,8 @@ button.ph-stick { pointer-events: auto; touch-action: pinch-zoom; cursor: grab; 
 .ph nav { border-top: 0; background: none; padding-bottom: 12px; } .ph nav button span:first-child { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgb(255 255 255 / .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .ph header .icon-btn { border-radius: 50%; background: rgb(255 255 255 / .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .ph-peek { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; width: 100%; padding: 8px 12px calc(env(safe-area-inset-bottom) + 12px); border: 0; border-radius: 20px 20px 0 0; background: rgb(255 255 255 / .92); color: #15151a; font: inherit; cursor: pointer; text-shadow: none; }
+.ph-peek { touch-action: pinch-zoom; transition: transform .26s cubic-bezier(.22, 1, .36, 1); } .ph-peek.is-drag { transition: none; } .ph-peek::after { content: ''; position: absolute; inset: 100% 0 auto; height: 100dvh; background: inherit; }
+@media (prefers-reduced-motion: reduce) { .ph-peek { transition: none; } }
 .ph-peek i { width: 36px; height: 4px; border-radius: 2px; background: #c9c9d1; } .ph-peek b { justify-self: start; font-size: .9375rem; }
 .ph-peek__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; } .ph-peek__row:empty { display: none; } .ph-peek__row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; max-height: 18dvh; }
 .ph-make { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; } .ph-make + .ph-make { border-top: 1px solid var(--line); } .ph-make > span:nth-child(2) { display: grid; flex: 1; gap: 2px; min-width: 0; } .ph-make b { font-size: .9375rem; } .ph-make small { color: var(--ink-3); }
@@ -82,3 +84,5 @@ button.ph-stick { pointer-events: auto; touch-action: pinch-zoom; cursor: grab; 
 .ph-days { display: grid; gap: 4px; } .ph-days__more summary { cursor: pointer; font-size: .8125rem; opacity: .85; list-style: none; } .ph-days__more summary::-webkit-details-marker { display: none; } .ph-days__more .ph-day b { font-size: 1.0625rem; }
 .dd-list { display: grid; gap: 8px; } .dd-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); } .dd-row b { font-variant-numeric: tabular-nums; } .dd-row small { color: var(--ink-3); }
 .ph-type { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 20px; background: rgb(0 0 0 / .55); color: white; font-weight: 600; text-decoration: none; }
+/* 편집 화면: 글을 쓸 때는 자판에 밀리지 않게 스토리 창을 접는다 */
+.is-edit:has(.ph-in:focus) .ph-peek { display: none; }

@@ -162,7 +162,7 @@ export function talkListPage(): Page {
   return { ...page, tools };
 }
 
-/** 내 프로필 홈. 생년월일은 [개인정보와 약관]에서 고친다 */
+/** 내 프로필 홈. 친구 목록보다 위에 둔다(아래로 내리면 못 찾는다). 생년월일은 [개인정보와 약관]에서 고친다 */
 export const openProfile = (c: MatrixClient) => void import('../talk/profile-home.ts').then((x) => x.openHome(c, c.session.userId, c.me.name, c.me.avatar)).catch((e) => toast(message(e), 'err'));
 
 import { received } from '../talk/chon.ts';
@@ -232,7 +232,7 @@ export function friendsPage(): Page {
     search.oninput = drawList; drawList();
     const hello = h('div', {}); void import('../talk/likes-ui.ts').then((x) => { const a = x.askLikes(); if (a) hello.append(a); }).catch(() => {});
     const n = Object.keys(data.friends).length, lead = h('div', { class: 'ly ly-pals' }, h('p', { class: 'muted' }, tr('친구 {0}명 · 아이디나 QR로 친구를 더해요.').replace('{0}', fmtNum(n))), h('div', { class: 'ly-two' }, h('button', { type: 'button', class: 'btn', onclick: () => openAddFriend(c, '', 'id') }, '아이디로 추가'), h('button', { type: 'button', class: 'btn btn--line', onclick: () => openAddFriend(c, '', 'qr') }, 'QR로 추가')));
-    return [lead, search, people, h('ul', { class: 'talk-list fd-me' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => openProfile(c) }, avatar(c.me.name, c.me.avatar, me), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(c.me.name)), markRow(c, me)), h('small', {}, c.me.avatar ? '내 프로필 보기' : '프로필 사진을 넣어 주세요'))))), book, more, ad, hello].filter((x): x is HTMLElement => !!x);
+    return [lead, search, h('ul', { class: 'talk-list fd-me' }, h('li', {}, h('button', { class: 'talk-row', type: 'button', onclick: () => openProfile(c) }, avatar(c.me.name, c.me.avatar, me), h('span', { class: 'talk-row__t' }, h('b', { class: 'fd-name' }, h('span', {}, raw(c.me.name)), markRow(c, me)), h('small', {}, c.me.avatar ? '내 프로필 보기' : '프로필 사진을 넣어 주세요'))))), people, book, more, ad, hello].filter((x): x is HTMLElement => !!x);
   });
   const timer = setInterval(() => { if (!document.hidden) paint(); }, 30000);
   return { ...page, tools, dispose: () => { clearInterval(timer); page.dispose?.(); } };
