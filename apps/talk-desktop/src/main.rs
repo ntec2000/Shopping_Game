@@ -14,15 +14,18 @@ use tauri_plugin_opener::OpenerExt;
 const HOST: &str = "kkakkabatalk.com";
 /// 간편 로그인만 창 안에서 연다. 나머지 주소는 PC의 브라우저로 보낸다
 const LOGIN: [&str; 6] = ["kauth.kakao.com", "accounts.kakao.com", "nid.naver.com", "accounts.google.com", "accounts.google.co.kr", "accounts.youtube.com"];
-/// 알림을 눌렀을 때 화면이 부르는 주소. 숨은 창을 다시 보이게만 한다
-const SHOW: &str = "kkakkabatalk";
-/// 사이트가 '앱 안'임을 알게 하고, 알림을 누르면 숨은 창이 나오게 한다
+/// 사이트가 '앱 안'임을 알게 하고, 알림을 누르면 숨은 창이 나오게 한다. SHOW는 켤 때마다 새로 정하는 주소라 다른 사이트는 알 수 없다
 const INIT: &str = "if (location.origin === 'https://kkakkabatalk.com' && top === self) {
   Object.defineProperty(window, 'KkbDesk', { value: true });
   const focus = window.focus.bind(window);
-  window.focus = () => { window.open('kkakkabatalk:show'); focus(); };
+  window.focus = () => { window.open('SHOW'); focus(); };
 }";
 
+/// 알림을 눌렀을 때 우리 화면이 부르는 주소. 숨은 창을 다시 보이게만 한다
+fn show_url() -> String {
+    let n = || std::hash::BuildHasher::build_hasher(&std::collections::hash_map::RandomState::new());
+    format!("kkakkabatalk:{:016x}{:016x}", std::hash::Hasher::finish(&n()), std::hash::Hasher::finish(&n()))
+}
 fn ours(u: &Url) -> bool {
     u.scheme() == "https" && u.host_str() == Some(HOST) && u.port().is_none()
 }
@@ -54,6 +57,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--quiet"])))
         .setup(|app| {
             let (nav, popup) = (app.handle().clone(), app.handle().clone());
+            let call = show_url();
             let quiet = std::env::args().any(|a| a == "--quiet"); // PC를 켤 때 저절로 시작하면 창을 띄우지 않는다
             let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("까까바톡")
@@ -64,14 +68,14 @@ fn main() {
                 .visible(!quiet)
                 .disable_drag_drop_handler() // 대화방에 파일을 끌어다 놓기는 화면이 직접 받는다
                 .additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI --disable-background-timer-throttling --autoplay-policy=no-user-gesture-required")
-                .initialization_script(INIT)
+                .initialization_script(INIT.replace("SHOW", &call))
                 .on_navigation(move |u| {
                     if stays(u) { return true; }
                     if outside(u) { let _ = nav.opener().open_url(u.as_str(), None::<&str>); }
                     u.scheme() == "about" || u.scheme() == "blob"
                 })
                 .on_new_window(move |u, _| {
-                    if u.scheme() == SHOW { show(&popup); return NewWindowResponse::Deny; }
+                    if u.as_str() == call { show(&popup); return NewWindowResponse::Deny; }
                     if ours(&u) || u.as_str() == "about:blank" { return NewWindowResponse::Allow; } // 탈퇴할 때 다시 로그인하는 작은 창
                     if outside(&u) { let _ = popup.opener().open_url(u.as_str(), None::<&str>); }
                     NewWindowResponse::Deny
@@ -127,6 +131,11 @@ mod tests {
     fn 우리_주소와_로그인만_창_안에서() {
         for s in ["https://kkakkabatalk.com/#/talk", "https://accounts.kakao.com/login", "http://tauri.localhost/"] { assert!(stays(&u(s)), "{s}"); }
         for s in ["http://kkakkabatalk.com/", "https://kkakkabatalk.com.evil.kr/", "https://kkakkabatalk.com:8443/", "https://user@evil.kr/kkakkabatalk.com", "https://example.com/", "file:///C:/Windows/win.ini"] { assert!(!stays(&u(s)), "{s}"); }
+    }
+    #[test]
+    fn 창을_부르는_주소는_켤_때마다_다르다() {
+        let a = show_url();
+        assert!(a != show_url() && u(&a).as_str() == a && !outside(&u(&a)) && !stays(&u(&a)));
     }
     #[test]
     fn 위험한_주소는_다른_프로그램에_넘기지_않는다() {
