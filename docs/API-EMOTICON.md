@@ -19,7 +19,7 @@
 6. 돈으로 사는 기능, 되팔기, 포인트로 되돌리기는 없다.
 
 ## 켜는 순서
-1. `deploy/server-patches/emoticon-live-a947ef17.patch`를 운영과 같은 서버 코드(a947ef17)에 넣고 시험한다. 새 SQL은 없다(`0079_emoticons.sql`이 들어 있어야 함). `Services/Emoticons.php` 한 파일만 바뀐다: day, hello, cheer 캐릭터 묶음을 유료에서 뺀다. 서버 가지 c63916ee는 운영보다 옛 판이라 거기서 만든 파일로 덮으면 새 설정이 사라진다.
+1. `deploy/server-patches/emoticon-live-a947ef17.patch`를 운영과 같은 서버 코드(a947ef17)에 넣고 시험한다. 새 SQL은 없다(`0079_emoticons.sql`이 들어 있어야 함). `Services/Emoticons.php` 한 파일만 바뀐다: day, hello, cheer 캐릭터 묶음을 유료에서 뺀다. 서버 가지 c63916ee는 운영보다 옛 판이라 거기서 만든 파일로 덮으면 새 설정이 사라진다. **설치 파일은 이 패치가 아니라 검수를 마친 것을 씁니다(프로젝트 파일 `emoticon-1229/`, 설치순서의 해시와 같아야 함).**
 2. 새 화면 묶음을 설치한다.
 3. 마지막에 `features.emoticon`을 1로 한다. 되돌릴 때는 0으로만 바꾸면 모두 무료로 돌아가고, 받은 묶음 기록은 남는다.
 
