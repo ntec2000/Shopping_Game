@@ -28,7 +28,8 @@ ok('PC 기능을 부를 수 없음', await p.evaluate(async () => { const t = gl
 ok('안전한 연결(카메라·마이크·알림을 물을 수 있음)', await p.evaluate(() => isSecureContext && !!navigator.mediaDevices && 'Notification' in globalThis), await p.evaluate(() => Notification.permission));
 shot('1-start');
 
-ps("(Get-Process kkakkabatalk | Where-Object MainWindowHandle -ne 0).CloseMainWindow()"); await wait(2500);
+const wins = () => ps(`Add-Type 'using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;public class W{delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumWindows(P p,IntPtr l);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);public static string All(uint id){var o=new List<string>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==id){var s=new StringBuilder(99);GetClassName(h,s,99);o.Add(h+":"+s+":"+IsWindowVisible(h));}return true;},IntPtr.Zero);return string.Join(" | ",o);}}'; $q=Get-Process kkakkabatalk; "main=$($q.MainWindowHandle) " + [W]::All($q.Id)`);
+console.log('닫기 전', wins()); console.log('닫기', ps("(Get-Process kkakkabatalk | Where-Object MainWindowHandle -ne 0).CloseMainWindow()")); await wait(2500); console.log('닫은 뒤', wins());
 ok('닫으면 창만 숨고 앱은 남음', !window() && count() === 1, `앱 ${count()}개`);
 ok('숨으면 화면도 앎(새 글을 윈도우 알림으로)', await p.evaluate(() => document.hidden));
 const t = await p.evaluate(async () => { const a = performance.now(); let n = 0; while (performance.now() - a < 5000) { await new Promise((r) => setTimeout(r, 250)); n++; } return n; });
