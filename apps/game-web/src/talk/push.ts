@@ -1,6 +1,7 @@
 import type { MatrixClient } from './matrix.ts';
 import { toast, tr } from '../ui/dom.ts';
 import { askApp, inApp } from '../ui/app-shell.ts';
+import { buzzOn, voiceOn } from './voice.ts';
 
 /** 앱을 닫아도 오는 알림. 알림에는 대화 내용과 보낸 사람을 싣지 않는다 (talk-api/push.php, public/sw.js) */
 const APP = 'com.kkakkabatalk.web', API = '/talk-api/push.php', KEY = 'kkb-push', MINE = 'kkb-push-key';
@@ -42,9 +43,12 @@ async function register(c: MatrixClient): Promise<boolean> {
 }
 /** 앱을 열 때마다 조용히 다시 맞춘다(로그인이 바뀌면 서버가 예전 등록을 지운다). 안드로이드 앱은 휴대폰 알림을 허용한 사람이면 끄기 전까지 켜 둔다 */
 export async function renewPush(c: MatrixClient) {
-  if (inApp()) await (await import('./app-notes.ts')).appNotes();
+  if (inApp()) { await (await import('./app-notes.ts')).appNotes(); tellApp(); }
   if (pushOn() || inApp() && allowed() && localStorage.getItem(KEY) !== '0') await register(c);
 }
+
+/** 앱을 닫은 동안의 음성과 진동. 그때는 화면이 없어 앱이 적어 둔 값을 쓴다 */
+export const tellApp = () => { if (inApp()) void askApp({ do: 'alert', voice: voiceOn(), buzz: buzzOn() }); };
 
 export async function togglePush(c: MatrixClient) {
   if (pushOn()) {

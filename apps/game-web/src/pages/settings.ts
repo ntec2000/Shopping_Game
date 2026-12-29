@@ -18,10 +18,10 @@ import { setFlag } from '../talk/kit/contacts.ts';
 import { icCall, icNewChat, icPeople, icSmile, menuRow } from '../talk/menu-ui.ts';
 import { askNicks, myId } from '../talk/nick.ts';
 import { openClose } from '../talk/people-more.ts';
-import { pushOn, togglePush } from '../talk/push.ts';
+import { pushOn, tellApp, togglePush } from '../talk/push.ts';
 import { actBtn, avatar, message, paint, shortId, talkPage } from '../talk/session.ts';
 import { SUMMON } from '../talk/summon-data.ts';
-import { playVoice, setVoice, voiceOn } from '../talk/voice.ts';
+import { buzz, buzzOn, canBuzz, canName, nameOn, playVoice, setBuzz, setNameOn, setVoice, voiceOn } from '../talk/voice.ts';
 import { lastSync, namesOn, setNames } from '../talk/own-data.ts';
 
 const icLock = icon('M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'), icCloud = icon('M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z'), icDisk = icon('M4 5h16v6H4z', 'M4 13h16v6H4z', 'M7 8h0', 'M7 16h0'),
@@ -72,7 +72,10 @@ export function settingsPage() {
       menuRow('보안 점검과 로그인한 기기', go('#/security')), menuRow('로그아웃', async () => (await import('../ui/withdraw.ts')).openLogout()), menuRow('탈퇴하기', async () => (await import('../ui/withdraw.ts')).openWithdraw(), 'is-danger'));
     const alarms = () => sheet('알림', flip('앱을 닫아도 알림 받기', '새 메시지를 휴대폰 알림으로 알려 드려요.', pushOn(), async (on) => { if (on !== pushOn()) await togglePush(c); if (on !== pushOn()) throw new Error('Notification' in window && Notification.permission === 'granted' ? '지금은 앱을 닫았을 때 알림을 켤 수 없어요. 앱이 켜져 있으면 알려 드려요.' : '휴대폰의 알림 허용을 확인해 주세요.'); }),
       menuRow('방해 금지 시간', async () => (await import('../talk/own-room.ts')).openQuiet(c)), menuRow('키워드 알림', async () => (await import('../talk/room-more.ts')).openKeywords(c)),
-      flip('까까바 음성 알림', '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); if (on) void playVoice(true); }), flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
+      flip('까까바 음성 알림', inApp() ? '새 메시지를 까까바 음성으로 알려요. 앱을 닫아도 음성이 나요.' : '앱을 쓰는 동안 새 메시지를 까까바 음성으로 알려요.', voiceOn(), (on) => { setVoice(on); tellApp(); if (on) void playVoice(true); }),
+      canName() ? flip('보낸 사람 이름 읽어 주기', '까까바 음성 대신 누가 보냈는지 말해 줘요. 메시지 내용은 읽지 않아요. 옆 사람에게 들릴 수 있어요.', nameOn(), (on) => { setNameOn(on); if (on) void playVoice(true, c.me.name); }) : null,
+      flip('새 메시지 진동', !canBuzz() ? '이 휴대폰의 브라우저는 진동을 울릴 수 없어요.' : inApp() ? '새 메시지가 오면 진동으로도 알려요.' : '앱을 쓰는 동안 진동으로도 알려요. 앱을 닫았을 때는 휴대폰의 알림 설정을 따라요.', canBuzz() && buzzOn(), (on) => { setBuzz(on); tellApp(); if (on) buzz(true); }, !canBuzz()),
+      flip('효과음', '단추와 게임의 소리예요.', sfxOn(), (on) => { setSfx(on); }),
       menuRow('소리 시험과 소리가 안 날 때', async () => (await import('../talk/sound-check.ts')).openSoundCheck()),
       flip('경매 긴급 호출 알림', '친구가 경매로 부르면 알려 드려요. 꺼도 카드는 대화방에 남아요.', c.account.get(SUMMON)?.off !== true, (on) => c.setAccount(SUMMON, { ...c.account.get(SUMMON), off: !on })));
     const chats = () => sheet('채팅', note('대화방 배경과 글자 크기, 알림, 잠금, 내보내기는 대화방 오른쪽 위 메뉴에서 방마다 정해요.'), menuRow('답장 조언과 개인정보 동의', go('#/my-info')), menuRow('달력과 약속', go('#/calendar')), featureOn('lineads') ? (() => { const sw = h('input', { type: 'checkbox', role: 'switch', class: 'k-switch', checked: !lineAdsOff(), 'aria-label': tr('내 메시지 아래 광고줄'), onchange: () => setLineAdsOff(!sw.checked) }) as HTMLInputElement; return h('label', { class: 'set-sw' }, h('span', {}, h('b', {}, '내 메시지 아래 광고줄'), h('small', {}, '광고를 보면 포인트가 쌓여요. 끄면 이 기기에서 보이지 않아요.')), sw); })() : null);
