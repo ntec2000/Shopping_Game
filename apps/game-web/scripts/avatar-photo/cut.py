@@ -200,7 +200,7 @@ dl = lambda m, r: cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 
 er = lambda m, r: cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2))
 L = lambda a: a.astype(np.float32) @ np.array([0.3, 0.59, 0.11], np.float32)
 for g in 'wm':
-    for i in range(1, 50):
+    for i in range(1, 200):
         k = f'{g}{i}'
         if k not in LM:
             continue
@@ -222,6 +222,20 @@ for g in 'wm':
         col = (a - (1 - al) * bg) / al
         rgb = np.where(person[..., None] > 0.05, col, a)
         G = lit(rgb, gn)
+        if i >= FROM > 0:
+            # 짙은 피부는 밝힌 만큼 그늘도 진해지므로 결을 부드럽게 줄이고, 머리에는 피부의 밝힘을 쓰지 않는다
+            up = float(np.clip(gn.mean() - 1.1, 0, 1.6))
+            soft_ = 1 / (1 + 0.42 * up)
+            hr = np.clip(soft(a, p[..., 1].astype(np.float32), 4) * 1.6 - 0.3, 0, 1)[..., None]
+            lum = np.maximum(L(G), 2)[..., None]
+            ref = float(L(TONE))
+            G = G * np.clip((lum / ref) ** (soft_ - 1), 0.5, 2.6)
+            G = np.clip(G * (1 - hr) + rgb * hr, 0, 255).astype(np.float32)
+            # 바탕의 잿빛이 섞인 가장자리는 바로 안쪽의 색으로 바꾼다
+            core = er((person > 0.97).astype(np.uint8), 3).astype(np.float32)
+            near = cv2.GaussianBlur(G * core[..., None], (0, 0), 4) / np.maximum(cv2.GaussianBlur(core, (0, 0), 4), 1e-3)[..., None]
+            rim = cv2.GaussianBlur(1 - core, (0, 0), 1)[..., None] * (cv2.GaussianBlur(core, (0, 0), 4) > 0.01)[..., None]
+            G = G * (1 - rim) + near * rim
         sk = np.clip((p[..., 3] + p[..., 2]) * 1.5 - 0.3, 0, 1).astype(np.float32)
         hole = np.zeros((S, S), np.uint8)
         for q in (EL, ER, LP):
@@ -234,6 +248,17 @@ for g in 'wm':
         G = G * (1 - sk) + W2 * sk  # 번들거리는 곳도 살빛을 띠게 해야 피부색을 바꿀 때 얼룩지지 않는다
         # 그을린 얼굴을 기준 피부색으로 밝히면 그늘과 입술에 보랏빛이 돌아, 더 밝힌 만큼 파란 기를 누른다
         if i >= FROM > 0:
+            # 짙은 피부에 맞춰 밝히면 눈 흰자가 청록이 되므로 눈 안쪽은 거의 무채색으로 되돌린다
+            eye = np.zeros((S, S), np.uint8)
+            for q in (EL, ER):
+                cv2.fillConvexPoly(eye, cv2.convexHull(l[q].astype(np.int32)), 1)
+            eye = cv2.GaussianBlur(eye.astype(np.float32), (0, 0), 1.5)[..., None] * min(1, up * 2.5)
+            G = G * (1 - eye) + np.clip(L(G)[..., None] * [0.96, 1.0, 1.05] * 1.08, 0, 255) * eye
+            # 아주 짙은 얼굴의 입술은 잿빛이 되므로 붉은 기를 돌려준다
+            lip = np.zeros((S, S), np.uint8)
+            cv2.fillConvexPoly(lip, cv2.convexHull(l[LP].astype(np.int32)), 1)
+            lip = cv2.GaussianBlur(lip.astype(np.float32), (0, 0), 3)[..., None] * min(1, up * 1.6) * 0.85
+            G = G * (1 - lip) + np.clip(L(G)[..., None] * [1.2, 0.92, 0.84], 0, 255) * lip
             tan = np.clip((gn[2] / gn[0] - 1.08) / 0.25, 0, 1) * 0.85
             top = G[..., 1] * 0.93
             G[..., 2] -= np.maximum(G[..., 2] - top, 0) * tan * np.clip((lg - 50) / 50, 0, 1)
@@ -261,7 +286,8 @@ for g in 'wm':
         if i == 1:
             NECK = under(G, person * np.clip(soft(a, (p[..., 2] + p[..., 3]).astype(np.float32), 5) * 2.4 - 0.8, 0, 1), jaw)
         lobe = (l[132][1] + l[361][1]) / 2 + 8
-        head = np.maximum(cv2.GaussianBlur(er(jaw, 1).astype(np.float32), (0, 0), 1.6), np.clip((lobe - y) / 14, 0, 1)) * person
+        # 턱 밑의 반사광이 잿빛 줄로 남아, 새 얼굴은 턱선을 조금 안쪽에서 부드럽게 자른다
+        head = np.maximum(cv2.GaussianBlur(er(jaw, 5 if i >= FROM > 0 else 1).astype(np.float32), (0, 0), 2.6 if i >= FROM > 0 else 1.6), np.clip((lobe - y) / 14, 0, 1)) * person
         nk = NECK[1] * (1 - head) * np.clip((y - lobe + 14) / 14, 0, 1)
         person = head + nk
         G = (G * head[..., None] + NECK[0] * nk[..., None]) / np.maximum(person, 1e-3)[..., None]

@@ -104,9 +104,9 @@ function specs(g: CanvasRenderingContext2D, f: Face, i: number, k: number) {
 const peak = (cv: HTMLCanvasElement) => { const s = board(8, cv.height); s.drawImage(cv, 0, 0, 8, cv.height); const a = s.getImageData(0, 0, 8, cv.height).data; for (let i = 3; i < a.length; i += 4) if (a[i]! > 60) return i >> 5; return cv.height; };
 const id = (m: Mix, k: string, n: number) => `${FOLDER(m)}${m.man ? 'm' : 'w'}${k}${n}`;
 
-/** 그림은 얼굴 너비를 맞춰 두었으니, 원래 갸름하거나 넓적했던 만큼 되돌리고 조금 더 뚜렷하게 한다 */
+/** 그림은 얼굴 너비를 맞춰 두었으니, 원래 갸름하거나 넓적했던 만큼 되돌리고 조금 더 뚜렷하게 한다. 평균은 처음 49명으로 고정한다. 얼굴을 더해도 전에 만든 아바타가 달라지지 않는다 */
 const lean = (m: Mix, f: Face): Partial<Record<Size, number>> => {
-  const list = facesOf(m.toon, m.man), off = (r: Ratio, k: number) => Math.max(-.8, Math.min(.8, (f.shape[r] - list.reduce((n, x) => n + x.shape[r], 0) / list.length) * k));
+  const list = facesOf(m.toon, m.man).slice(0, 49), off = (r: Ratio, k: number) => Math.max(-.8, Math.min(.8, (f.shape[r] - list.reduce((n, x) => n + x.shape[r], 0) / list.length) * k));
   return { faceW: off('faceW', 3), jaw: off('jaw', 2) };
 };
 const METAL = { gold: ['#8a6420', '#e9c670', '#fff3cf'], silver: ['#767b83', '#d3d7dc', '#ffffff'], pearl: ['#b9ab9b', '#f3ece2', '#ffffff'], stone: ['#8d99a6', '#eef6fb', '#ffffff'] } as const;
