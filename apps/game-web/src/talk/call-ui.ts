@@ -68,7 +68,7 @@ export function showIncoming(c: MatrixClient, call: Call, from: string) {
   call.onChange = () => { if (call.state !== 'ended') return; quiet(); if (call.why === 'missed') toast(`${tr(call.video ? '부재중 영상 통화' : '부재중 음성 통화')} · ${p?.name ?? from}`); };
   no.onclick = () => call.decline();
   const take = (b: HTMLButtonElement, look?: VideoLook) => () => void withBusy(b, async () => {
-    stop();
+    stop(); el.classList.add('is-taking');
     try {
       if (!await allowLink(c)) { call.decline(); return; }
       const m = await media(call.video, look); if (call.state !== 'ringing') { drop(m); return; }
@@ -131,17 +131,20 @@ function showCall(c: MatrixClient, call: Call) {
   // 큰 단추는 마이크, 끊기, 카메라 셋만 두고 나머지는 위쪽 점 세 개 안에 모은다
   const named = (b: HTMLButtonElement) => { b.append(h('span', { 'aria-hidden': 'true' }, b.getAttribute('aria-label')!)); return b; };
   const extra = h('div', { class: 'call-extra', hidden: true }, ...[looks, feel, screen, rec].map(named)), extraOn = h('button', { class: 'call-min', type: 'button', 'aria-label': '통화 기능 더 보기', 'aria-expanded': 'false', onclick: () => { extra.hidden = !extra.hidden; extraOn.setAttribute('aria-expanded', String(!extra.hidden)); } }, icMore()); flip.className = 'call-min';
-  const shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, icBack());
-  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces, flip, extraOn), unmute, tiles, mine, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, extra, h('div', { class: 'call-bar' }, again, refuse, mic, hang, cam));
+  const sound = h('div', { hidden: true }), shrink = h('button', { class: 'call-min', type: 'button', 'aria-label': '작게 보기' }, icBack());
+  const el = h('section', { class: 'call', 'aria-label': tr(call.video ? '영상 통화' : '음성 통화') }, h('header', {}, shrink, h('div', {}, h('b', {}, raw(roomTitle(r, c.session.userId))), info, hint), faces, flip, extraOn), unmute, tiles, mine, sound, h('p', { class: 'call-rec', role: 'status', hidden: true }, '녹음하고 있어요'), emotes, extra, h('div', { class: 'call-bar' }, again, refuse, mic, hang, cam));
   let off = () => {}; // 뒤로 가기는 끊지 않고 작게 줄인다
   const bar = h('button', { class: 'call-mini', type: 'button', hidden: true }), size = (s: boolean) => { off(); off = s ? () => {} : holdBack(() => size(true)); small = s; el.hidden = s; bar.hidden = !s; tick(); (s ? bar : hang).focus(); };
   shrink.onclick = () => size(true); bar.onclick = () => size(false);
-  const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement }>();
-  unmute.addEventListener('click', () => { unmute.hidden = true; for (const t of made.values()) void t.video?.play().catch(() => { unmute.hidden = false; }); });
+  const made = new Map<string, { el: HTMLElement; note: HTMLElement; video?: HTMLVideoElement; voice?: HTMLAudioElement }>();
+  unmute.addEventListener('click', () => { unmute.hidden = true; for (const t of made.values()) { void t.voice?.play().catch(() => { unmute.hidden = false; }); void t.video?.play().catch(() => {}); } });
   const tile = (s: Seat) => {
     let t = made.get(s.dev);
-    if (!t) { const video = h('video', { autoplay: true, playsinline: true }), note = h('small'); video.srcObject = s.stream; t = { video, note, el: h('figure', {}, avatar(name(s.user), r.members[s.user]?.avatar, s.user), video, h('figcaption', {}, raw(name(s.user)), note)) }; made.set(s.dev, t); }
-    if (t.video!.paused && s.stream.getTracks().length) void t.video!.play().catch(() => { unmute.hidden = false; });
+    if (!t) { const video = h('video', { autoplay: true, playsinline: true }), voice = h('audio', { autoplay: true }), note = h('small'); video.muted = true; video.srcObject = s.stream; sound.append(voice); t = { video, voice, note, el: h('figure', {}, avatar(name(s.user), r.members[s.user]?.avatar, s.user), video, h('figcaption', {}, raw(name(s.user)), note)) }; made.set(s.dev, t); }
+    // 소리는 따로 튼다: video는 그림이 한 장도 오지 않으면(음성 통화, 카메라 끔) 소리까지 시작하지 않는다
+    const a = s.stream.getAudioTracks()[0], v = t.voice!; if (a && (v.srcObject as MediaStream | null)?.getAudioTracks()[0] !== a) v.srcObject = new MediaStream([a]);
+    if (a && v.paused) void v.play().catch((e) => { if (e instanceof DOMException && e.name === 'NotAllowedError') unmute.hidden = false; });
+    if (t.video!.paused && s.stream.getVideoTracks().length) void t.video!.play().catch(() => {});
     t.el.classList.toggle('has-video', s.cam); t.note.textContent = s.state === 'disconnected' ? ` ${tr('연결이 불안정해요')}` : s.state !== 'connected' ? ` ${tr('연결 중')}` : s.mic ? '' : ` ${tr('마이크 꺼짐')}`; return t.el;
   };
   const empty = (u: string) => {

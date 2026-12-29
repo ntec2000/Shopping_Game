@@ -6565,7 +6565,7 @@ export const shopVi: Record<string, string> = {
   "서버를 거치지 않는 파일": "Tệp không qua máy chủ",
   "{0}분 {1}초": "{0} phút {1} giây",
   "받지 않았어요": "Không trả lời",
-  "부재중 통화": "Cuộc gọi nhỡ",
+  "전화를 걸었어요": "Đã gọi điện", "부재중 통화": "Cuộc gọi nhỡ",
   "다시 걸기": "Gọi lại",
   "🚨 긴급 호출": "🚨 Gọi gấp",
   "이미 시간이 지난 경매예요.": "Phiên đấu giá đã qua giờ.",

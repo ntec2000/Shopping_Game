@@ -35,6 +35,7 @@ final class LocalHttp
         $headers = ['Content-Type: application/json'];
         if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
         curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA, // php.ini에 인증서 목록이 없어도 윈도의 목록으로 확인한다
             CURLOPT_PROXY => '', CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
             CURLOPT_PROTOCOLS => str_starts_with($url, 'https://') ? CURLPROTO_HTTPS : CURLPROTO_HTTP, CURLOPT_HTTPHEADER => $headers,
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body): int {
