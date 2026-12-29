@@ -20,7 +20,7 @@ jobs:
         working-directory: apps/talk-android
         run: |
           say() { tail -60 "$1"; grep -vE '^(> Task|\s*$)' "$1" | grep -E "error|Error|wrong|warning: \[|^> " | head -9 | sed 's/^/::error::/'; exit 1; }
-          gradle --no-daemon lintDirectRelease lintPlayRelease assembleDirectRelease assemblePlayRelease > ../../gradle.log 2>&1 || say ../../gradle.log
+          gradle --no-daemon lintDirectRelease lintPlayRelease assembleDirectRelease assemblePlayRelease bundlePlayRelease > ../../gradle.log 2>&1 || say ../../gradle.log
           sdk=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
           "$sdk/aapt2" dump permissions app/build/outputs/apk/play/release/*.apk | grep -q REQUEST_INSTALL_PACKAGES && { echo '::error::플레이스토어 판에 설치 권한이 있음'; exit 1; }
           python3 release.py app/build/outputs/apk/direct/release ../../release
