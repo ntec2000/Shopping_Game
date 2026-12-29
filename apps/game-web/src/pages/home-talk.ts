@@ -1,6 +1,6 @@
 /**
  * 톡 앱의 홈. 위에서부터: 동네·가게 모두 보기·중고나눔 → 찾기 → 업종 줄 → 광고 한 칸 → 주문 다섯 칸 → 동네 인기 특가 → 매장 광고 영상
- * → 내 위젯·오늘의 미션 → 내 가게 등록하기 → 예전 홈의 나머지(home-more.ts) → 즐길거리(게임 전부) → 내 위젯. 차례와 자리는 docs/화면_기준_1228.md
+ * → 내 가게 등록하기 → 내 위젯·오늘의 미션 → 예전 홈의 나머지(home-more.ts) → 즐길거리(게임 전부) → 내 위젯. 차례와 자리는 docs/화면_기준_1228.md
  */
 import '../lay.css';
 import { api } from '../api/index.ts';
@@ -68,8 +68,8 @@ export function talkTop(auction: () => HTMLElement) {
     find, chips, ad, orders,
     h('div', { class: 'ly-h' }, dealsName, h('a', { href: '#/shops' }, '누르면 매장 상품이 열려요')), grid, none,
     routeOn('#/video-ads') ? h('a', { class: 'ly-video', href: '#/video-ads' }, h('span', { class: 'ly-video__p', 'aria-hidden': 'true' }, icPlay()), h('span', {}, h('b', {}, '매장 광고 영상 보기'), h('small', {}, '내 주변 제휴 매장 영상 보고 포인트 받기')), h('i', {}, '광고')) : null,
-    h('div', { class: 'ly-two' }, h('a', { class: 'btn btn--line', href: '#/widgets' }, '🧩 ', h('span', {}, '내 위젯')), mission), panel,
-    h('a', { class: 'btn ly-open', href: '#/shop-center', onclick: (e: Event) => void openShop(e) }, '🏪 ', h('span', {}, '내 가게 등록하기'), ' →'), more,
+    h('a', { class: 'btn ly-open', href: '#/shop-center', onclick: (e: Event) => void openShop(e) }, '🏪 ', h('span', {}, '내 가게 등록하기'), ' →'),
+    h('div', { class: 'ly-two' }, h('a', { class: 'btn btn--line', href: '#/widgets' }, '🧩 ', h('span', {}, '내 위젯')), mission), panel, more,
     fun.length ? h('div', { class: 'ly-h' }, h('h2', {}, '즐길거리 ', h('small', {}, '자투리 시간에 게임 즐기고 포인트 받기')), h('a', { href: '#/games' }, '전체 게임')) : null,
     fun.length ? h('nav', { class: 'ly-fun', 'aria-label': '즐길거리' }, ...fun.map((i) => h('a', { href: i.href }, emoji3d(i.em, 30), h('span', {}, NAMES[i.href] ?? i.name)))) : null, last);
   return { el, missions: (count: [number, number], rows: (HTMLElement | null)[]) => { set(panel, ...rows); done.textContent = tr('{0} 완료').replace('{0}', `${fmtNum(count[0])}/${fmtNum(count[1])}`); const all = count[0] === count[1]; mission.classList.toggle('is-all', all); if (!picked) fold(all); } };
