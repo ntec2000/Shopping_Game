@@ -107,6 +107,10 @@ func TestQuota(t *testing.T) {
 	if _, _, err := client(t, "minsu", secret, "udp", time.Hour); err == nil {
 		t.Error("한 사람 한도를 넘김")
 	}
+	// 열쇠를 다시 받으면 이름 앞의 끝나는 시각이 달라진다. 그래도 같은 회원으로 함께 센다
+	if _, _, err := client(t, "minsu", secret, "udp", 2*time.Hour); err == nil {
+		t.Error("열쇠를 두 번 받아 한 사람 한도를 넘김")
+	}
 	if _, _, err := client(t, "jiyu", secret, "udp", time.Hour); err != nil {
 		t.Errorf("다른 사람까지 막힘: %v", err)
 	}
