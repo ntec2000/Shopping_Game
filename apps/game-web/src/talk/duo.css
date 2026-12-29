@@ -12,7 +12,7 @@
   .duo .talk-room > header > a[href='#/talk'] { display: none; } /* 목록이 옆에 있어 돌아갈 단추가 필요 없다 */
   .duo .talk-room > header { padding-inline-start: 16px; }
   .duo .talk-rooms .talk-row[aria-current] { background: var(--surface-2); border-radius: 12px; }
-  html.kd .k .main .duo .talk-field .inp { outline: 0; background: none; box-shadow: none; } /* 휴대폰처럼 바깥 상자만 보이고, 초점도 그 상자의 선으로 보여 준다 */
+  html.kd .k .main .duo .talk-send .inp { outline: 0; background: none; box-shadow: none; } /* 휴대폰처럼 테두리 없이, 초점은 입력창 위쪽 선으로 보여 준다 */
   /* 줄에 마우스를 올리면 시각 자리에 '더 보기'가 나온다 */
   .k .duo .talk-list-entry > .icon-btn { inset-block: 0; inset-inline-end: 0; margin-block: auto; background: none; }
 }

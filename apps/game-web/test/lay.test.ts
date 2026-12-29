@@ -97,3 +97,11 @@ test('12-28 재배치에서 빠졌던 바로가기가 홈과 마이에 있다', 
 test('옆으로 넘기는 줄: 아랍어(오른쪽에서 시작)에서도 화살표가 맞는 쪽에 나온다', () => {
   assert.match(readFileSync(new URL('../src/ui/hscroll.ts', import.meta.url), 'utf8'), /direction === 'rtl' \? max \+ row\.scrollLeft/);
 });
+
+test('톡 입력창: 글 칸이 가로 전체, 단추는 그 아래 한 줄 (사용자 12-29, 둥근 칸 하나로 줄이지 않기)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const room = await readFile(new URL('../src/pages/talk-room.ts', import.meta.url), 'utf8'), css = await readFile(new URL('../src/talk.css', import.meta.url), 'utf8');
+  assert.match(room, /class: 'talk-send' \}, pick, input, tools\)/);
+  assert.match(css, /html\.kd \.talk-send \.inp \{[^}]*width: 100%[^}]*--room-h/);
+  assert.doesNotMatch(room + css, /talk-field/);
+});

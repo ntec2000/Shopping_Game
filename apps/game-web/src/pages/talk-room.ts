@@ -6,7 +6,7 @@ import { shrinkKeep } from '../ui/image.ts';
 import { lucide } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
 import { icBack, icClose } from '../ui/icons.ts';
-import { icCall, icMore, icPlus, icSearch, icSend, icSmile, icHash, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
+import { icCall, icMore, icPlus, icSearch, icSmile, icHash, iconBtn, menuGroup, menuRow } from '../talk/menu-ui.ts';
 import { actBtn, avatar, client, dataUrl, draftKeyOf, jpegBlob, message, paint, shortId, talkPage, txnId } from '../talk/session.ts';
 import { kindOf, MAX_FILE, others, readers, roomTitle, sideChats, stateOf, threadOf, twins, unreadBy, asking, canAnswer, MatrixError, noteText, type MatrixClient, type Msg, type Room } from '../talk/matrix.ts';
 import { cancelReplyKey, messageLengthHint, sendMessageKey } from '../talk/keyboard.ts';
@@ -76,7 +76,7 @@ const topicOf = (r: Room) => { const t = stateOf(r, 'm.room.topic').topic; retur
 export function roomPage(id: string): Page {
   const title = h('h1', {}, '채팅'), sub = h('small', {}), log = h('ol', { class: 'talk-log', 'aria-label': '대화 내용' });
   const input = h('textarea', { class: 'inp', rows: 1, maxlength: 4000, 'aria-label': '메시지', placeholder: '메시지 입력' });
-  const btn = h('button', { class: 'btn talk-go', type: 'submit', 'aria-label': '보내기' }, icSend());
+  const btn = h('button', { class: 'btn talk-go', type: 'submit' }, h('span', {}, '보내기'));
   const pick = h('input', { type: 'file', hidden: true, multiple: true });
   const clip = h('button', { class: 'btn btn--ghost talk-pic', type: 'button', 'aria-label': '사진·파일 보내기' }, '첨부');
   const smile = iconBtn(icSmile, '이모티콘', () => void plus?.stickers().catch((e) => toast(message(e), 'err')));
@@ -85,12 +85,13 @@ export function roomPage(id: string): Page {
   hash.classList.add('talk-hash');
   // 글 꾸미기: 스토리·게시판과 같은 글쓰기 도구를 열어 꾸민 글을 보낸다
   const lookBtn = h('button', { type: 'button', class: 'icon-btn talk-look-btn', 'aria-label': '글 꾸미기', onclick: () => { const c = client, r = c?.rooms.get(target(c)); if (!c || !r || noType(id)) return; void import('../talk/write-rich.ts').then((m) => m.writeRich(c, r, input.value, () => { input.value = ''; saveDraft(); updateLengthHint(); stick = true; toEnd(); })).catch((e: unknown) => toast(message(e), 'err')); } }, '가');
-  const form = h('form', { class: 'talk-send' }, clip, pick, h('div', { class: 'talk-field' }, input, lookBtn, smile, hash, btn)); // 더하기 단추 옆 한 칸. 글을 적으면 꾸미기와 보내기가 나온다
+  const tools = h('div', { class: 'talk-tools' }, clip, smile, hash, lookBtn, btn);
+  const form = h('form', { class: 'talk-send' }, pick, input, tools); // 카카오톡처럼 글 칸이 가로 전체, 단추는 그 아래 한 줄(사용자 12-29). 다시 둥근 칸 하나로 줄이지 말 것
   if (easyOn() && canListen()) { const mic = actBtn('🎤', 'btn--ghost talk-pic', async () => { const t = await listen(lang()); if (t) { input.value = `${input.value} ${t}`.trim().slice(0, 4000); input.dispatchEvent(new Event('input')); input.focus(); } }); mic.setAttribute('aria-label', tr('말하기')); btn.before(mic); }
   let plus: Awaited<ReturnType<typeof import('../talk/room-plus.ts').mountRoomPlus>> | undefined, disposed = false;
   const secret = () => !!client?.rooms.get(id)?.encrypted;
   const plusBtn = actBtn('', 'btn--ghost talk-pic', async () => { if (secret()) pick.click(); else if (plus) await plus.open(); }); plusBtn.append(icPlus());
-  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); form.insertBefore(plusBtn, clip);
+  plusBtn.disabled = true; plusBtn.setAttribute('aria-label', tr('더하기')); tools.prepend(plusBtn);
   void import('../talk/room-plus.ts').then((m) => m.mountRoomPlus({ get: () => { const c = client, r = c?.rooms.get(target(c!)); return c && r ? { c, r } : null; }, input, attach: () => pick.click(), sendFiles: (f) => sendFiles(f), capture: () => { picked = new Map(); deleting = false; paint(); toast('담을 말풍선을 고르고 사진으로 저장을 눌러 주세요.'); } })).then((p) => {
     if (disposed) { p.dispose(); return; } plus = p; plusBtn.disabled = smile.disabled = false; clip.hidden = true; paint();
   }).catch(() => { plusBtn.remove(); smile.remove(); });
