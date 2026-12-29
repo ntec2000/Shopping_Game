@@ -1,0 +1,54 @@
+diff --git a/apps/api-php/src/Services/Emoticons.php b/apps/api-php/src/Services/Emoticons.php
+index ad3442c..fe2f37a 100644
+--- a/apps/api-php/src/Services/Emoticons.php
++++ b/apps/api-php/src/Services/Emoticons.php
+@@ -10,9 +10,9 @@ use Kkb\Ledger;
+ /** 이모티콘 샵: 포인트로 세트를 받거나 친구에게 선물한다. 돈으로 사기·되팔기·포인트로 되돌리기는 없다. */
+ final class Emoticons
+ {
+-    /** 세트 번호는 '캐릭터-주제'. 앱 src/talk/emoticon-data.ts의 WHO, PRICE와 같아야 한다. 값은 관리자 설정(rules)의 이름이고, 여기 없는 주제는 무료. 무료로 바뀐 세트를 전에 받은 기록은 그대로 둔다 */
++    /** 세트 번호는 '캐릭터-주제'. 앱 src/talk/emoticon-data.ts의 WHO, PRICE와 같아야 한다. 값은 관리자 설정(rules)의 이름이고, 여기 없는 주제는 무료(12-29 사용자 결정: 움직이는 묶음만 포인트로 받는다). 무료로 바뀐 세트를 전에 받은 기록은 그대로 둔다 */
+     public const WHO = ['kabi', 'posil', 'mungge', 'kkumul', 'mallang', 'kokkok', 'nyang', 'tosun', 'gomgom', 'ppiyak'];
+-    public const PRICE = ['live' => 'emoSpecial', 'day' => 'emoBasic', 'hello' => 'emoBasic', 'cheer' => 'emoBasic'];
++    public const PRICE = ['live' => 'emoSpecial'];
+     /** 움직이는 이모티콘 묶음 번호 (앱 src/talk/emo-live-data.ts와 같아야 한다) */
+     public const LIVE = ['live-moka', 'live-cheez', 'live-seolgi', 'live-nuru', 'live-penggu', 'live-mandu', 'live-gaegul', 'live-hoya', 'live-kongal', 'live-salgu', 'live-gold', 'live-neon', 'live-bomi', 'live-bomitwo', 'live-sunja', 'live-sunjatwo', 'live-dalsu', 'live-dalsutwo', 'live-haru', 'live-harutwo', 'live-malrye', 'live-malryetwo', 'live-kong', 'live-kongtwo', 'live-baekgu', 'live-baekgutwo', 'live-neogul', 'live-neogultwo', 'live-hamzzi', 'live-hamzzitwo', 'live-gureum', 'live-gureumtwo', 'live-party', 'live-mood', 'live-picjoy', 'live-piclove', 'live-picmood', 'live-picwow', 'live-piccheer', 'live-picpals'];
+     /** 인기 목록에 넣는 가장 적은 수. 이보다 적으면 순위를 보여 주지 않는다 */
+diff --git a/apps/api-php/tests/SocialTest.php b/apps/api-php/tests/SocialTest.php
+index bb22bac..3193508 100644
+--- a/apps/api-php/tests/SocialTest.php
++++ b/apps/api-php/tests/SocialTest.php
+@@ -95,20 +95,21 @@ $bal = fn (array $u) => (int) $db->one('SELECT balance FROM kg_reward_wallets WH
+ $d = $user('다'); $f = $user('라'); $mx = "@emo$pid:t.test"; $mxd = "@emd$pid:t.test";
+ $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mx, $f['id']]);
+ $db->tx(fn () => $led->credit($d['id'], 5_000, '시험', 'admin:emo'));
+-foreach (['kabi-day', 'none-work', 'kabi-none'] as $x) $check($buy($d, $x)[0] === 404, "무료·없는 세트는 404: $x");
++foreach (['kabi-day', 'kabi-hello', 'kabi-cheer', 'kabi-live', 'kabi-work', 'live-none', 'none-moka'] as $x) $check($buy($d, $x)[0] === 404, "무료·없는 세트는 404: $x");
++$check($own($d)['paid'] === ['live'] && count(array_unique(Kkb\Services\Emoticons::LIVE)) === 40, '움직이는 묶음 40개만 포인트로 받는다');
+ $key = bin2hex(random_bytes(8));
+-$check($buy($d, 'kabi-work', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '서버 가격 300P로 받기');
+-$check($buy($d, 'kabi-work', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '같은 요청을 다시 보내도 한 번만 뺌');
+-$check($buy($d, 'kabi-work')[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_700 && $own($d)['owned'] === ['kabi-work'], '이미 가진 세트는 포인트를 빼지 않음');
+-$check($buy($f, 'kabi-work')[1]['code'] === 'INSUFFICIENT_POINTS' && $own($f)['owned'] === [], '포인트가 모자라면 받지 못함');
+-$check($buy($d, 'kabi-love', ['to' => $mx])[1]['code'] === 'VERIFY_FIRST', '톡에 연결해야 선물');
++$check($buy($d, 'live-moka', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '서버 가격 300P로 받기');
++$check($buy($d, 'live-moka', ['price' => 1, 'points' => 0], $key)[0] === 200 && $bal($d) === 4_700, '같은 요청을 다시 보내도 한 번만 뺌');
++$check($buy($d, 'live-moka')[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_700 && $own($d)['owned'] === ['live-moka'], '이미 가진 세트는 포인트를 빼지 않음');
++$check($buy($f, 'live-moka')[1]['code'] === 'INSUFFICIENT_POINTS' && $own($f)['owned'] === [], '포인트가 모자라면 받지 못함');
++$check($buy($d, 'live-cheez', ['to' => $mx])[1]['code'] === 'VERIFY_FIRST', '톡에 연결해야 선물');
+ $db->run('INSERT INTO kg_matrix_accounts (matrix_user_id, user_id) VALUES (?, ?)', [$mxd, $d['id']]);
+-$check($buy($d, 'kabi-love', ['to' => $mxd])[1]['code'] === 'SELF_GIFT' && $buy($d, 'kabi-love', ['to' => '@none:t.test'])[0] === 404 && $buy($d, 'kabi-love', ['to' => null])[1]['code'] === 'BAD_RECEIVER' && $bal($d) === 4_700, '나·없는 사람·빈 값에게 선물 못 함');
+-$check($buy($d, 'kabi-love', ['to' => $mx])[0] === 200 && $bal($d) === 4_400 && $own($f)['owned'] === ['kabi-love'] && $own($d)['owned'] === ['kabi-work'] && $bal($f) === 0, '선물: 내 포인트만 줄고 친구가 세트를 받음');
+-$check($buy($d, 'kabi-love', ['to' => $mx])[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_400, '친구가 가진 세트는 포인트를 빼지 않음');
+-$n = 0; foreach (Kkb\Services\Emoticons::WHO as $w) if ($w !== 'kabi' && $buy($d, "$w-love", ['to' => $mx])[0] === 200) $n++;
+-$check($n === 9 && $buy($d, 'kabi-trip', ['to' => $mx])[1]['code'] === 'GIFT_DAY_LIMIT' && $bal($d) === 1_700, '이모티콘 선물도 하루 3,000P 한도');
+-$check(!in_array('kabi-love', $own($d)['popular'], true), '받은 수가 적으면 인기 순위를 내지 않음');
++$check($buy($d, 'live-cheez', ['to' => $mxd])[1]['code'] === 'SELF_GIFT' && $buy($d, 'live-cheez', ['to' => '@none:t.test'])[0] === 404 && $buy($d, 'live-cheez', ['to' => null])[1]['code'] === 'BAD_RECEIVER' && $bal($d) === 4_700, '나·없는 사람·빈 값에게 선물 못 함');
++$check($buy($d, 'live-cheez', ['to' => $mx])[0] === 200 && $bal($d) === 4_400 && $own($f)['owned'] === ['live-cheez'] && $own($d)['owned'] === ['live-moka'] && $bal($f) === 0, '선물: 내 포인트만 줄고 친구가 세트를 받음');
++$check($buy($d, 'live-cheez', ['to' => $mx])[1]['code'] === 'ALREADY_OWNED' && $bal($d) === 4_400, '친구가 가진 세트는 포인트를 빼지 않음');
++$n = 0; foreach (array_slice(Kkb\Services\Emoticons::LIVE, 3, 9) as $w) if ($buy($d, $w, ['to' => $mx])[0] === 200) $n++;
++$check($n === 9 && $buy($d, 'live-seolgi', ['to' => $mx])[1]['code'] === 'GIFT_DAY_LIMIT' && $bal($d) === 1_700, '이모티콘 선물도 하루 3,000P 한도');
++$check(!in_array('live-cheez', $own($d)['popular'], true), '받은 수가 적으면 인기 순위를 내지 않음');
+ [, $st] = $req($d, 'GET', '/v1/rewards/stats', null, ['days' => '7']);
+ $check($st['spentBy']['item'] === 3_300, '포인트 현황: 이모티콘은 아이템');
+ 

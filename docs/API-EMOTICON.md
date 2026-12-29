@@ -2,7 +2,7 @@
 
 화면: `apps/game-web/src/pages/emoticons.ts`, `src/talk/emoticon.ts`. 세트 이름과 가격: `src/talk/emoticon-data.ts`의 `SETS`, 움직이는 묶음은 `src/talk/emo-live-data.ts`의 `PACKS`. 기능 이름 `emoticon`(처음에는 꺼짐).
 
-**12-29 사용자 결정: 움직이는 이모티콘 40묶음(`live-이름`)은 포인트로 받는다.** 값은 `rules.emoSpecial`(처음 300P, 관리자 '모든 설정'에서 바꿈). 직접 그린 캐릭터 묶음 140개와 이모지는 무료다. 스위치가 꺼져 있으면 값을 받을 서버가 없으므로 모두 무료로 보인다. 켜져 있는데 서버가 답하지 않으면 움직이는 묶음은 잠겨 있다.
+**12-29 사용자 결정: 움직이는 이모티콘 40묶음(`live-이름`)은 포인트로 받는다.** 값은 `rules.emoSpecial`(처음 300P, 관리자 '모든 설정'의 '이모티콘 특별 세트'에서 바꿈). 직접 그린 캐릭터 묶음 140개와 이모지는 무료다. 스위치가 꺼져 있으면 값을 받을 서버가 없으므로 모두 무료로 보인다. 켜져 있는데 서버가 답하지 않으면 움직이는 묶음은 잠겨 있다.
 
 | 요청 | 하는 일 | 돌려줄 것 |
 |---|---|---|
@@ -19,7 +19,7 @@
 6. 돈으로 사는 기능, 되팔기, 포인트로 되돌리기는 없다.
 
 ## 켜는 순서
-1. `deploy/server-patches/emoticon-live-c63916ee.patch`를 서버 가지에 넣고 시험한다. 새 SQL은 없다(`0079_emoticons.sql`이 들어 있어야 함). `App.php`가 아니라 `Services/Emoticons.php`, `Services/Settings.php` 두 파일만 바뀐다.
+1. `deploy/server-patches/emoticon-live-a947ef17.patch`를 운영과 같은 서버 코드(a947ef17)에 넣고 시험한다. 새 SQL은 없다(`0079_emoticons.sql`이 들어 있어야 함). `Services/Emoticons.php` 한 파일만 바뀐다: day, hello, cheer 캐릭터 묶음을 유료에서 뺀다. 서버 가지 c63916ee는 운영보다 옛 판이라 거기서 만든 파일로 덮으면 새 설정이 사라진다.
 2. 새 화면 묶음을 설치한다.
 3. 마지막에 `features.emoticon`을 1로 한다. 되돌릴 때는 0으로만 바꾸면 모두 무료로 돌아가고, 받은 묶음 기록은 남는다.
 
