@@ -1,6 +1,7 @@
 /** 내 스토리 앨범: 전체·사진·영상·글을 나눠 세 칸으로 보여 주고, 나머지는 모아 보기로. 마이 맨 위와 마이 스토리에서 쓴다 */
 import { h, raw, set, toast } from '../ui/dom.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
+import { bodyOf } from '../talk/kit/event.ts';
 import { avatar, message } from '../talk/session.ts';
 import { href } from './club.ts';
 import { compose, publicOf, secretOf } from './story.ts';
@@ -27,5 +28,5 @@ export function storyAlbum(c: MatrixClient, o: { face?: boolean; max?: number } 
 /** 화면을 다시 그릴 때마다 사진을 새로 받지 않게, 글과 얼굴이 그대로면 앞의 것을 다시 붙인다 */
 export function keepAlbum(o: { face?: boolean; max?: number }): (c: MatrixClient) => HTMLElement {
   let sig = '', el: HTMLElement | null = null;
-  return (c) => { const r = roomOf(c), now = JSON.stringify([r?.id, c.me.name, c.me.avatar, r && galleryPosts(c, r, c.session.userId).map((p) => [p.id, p.pinned, p.photos.length])]); if (!el || now !== sig) { sig = now; el = storyAlbum(c, o); } return el; };
+  return (c) => { const r = roomOf(c), now = JSON.stringify([r?.id, c.me.name, c.me.avatar, r && galleryPosts(c, r, c.session.userId).map((p) => [p.id, p.pinned, p.photos, bodyOf(p.e)])]); if (!el || now !== sig) { sig = now; el = storyAlbum(c, o); } return el; };
 }

@@ -9,7 +9,7 @@ import { goingCard, goings, KINDS, type Going } from '../ui/order-block.ts';
 import { town } from '../ui/deal-tile.ts';
 import { readCart } from '../mall/api.ts';
 import type { MatrixClient } from '../talk/matrix.ts';
-import { avatar, message, roomHref } from '../talk/session.ts';
+import { avatar, message, onTalk, roomHref } from '../talk/session.ts';
 import { allOrders, whenText } from '../talk/shop-order.ts';
 
 interface Row { em: string; name: string; tag?: string | Node; href?: string; run?: () => void }
@@ -19,7 +19,7 @@ const sheet = (title: string, ...body: (Node | null)[]) => { const card = h('div
 const none = (t: string, why: string) => h('div', { class: 'ly-order' }, h('b', {}, t), h('span', { class: 'ly-order__w' }, why));
 const more = (href: string, t: string) => h('a', { class: 'btn btn--line', href }, t);
 
-export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coupon[], badges: number | null, out: { logout: () => void; withdraw: () => void }): { top: HTMLElement[]; groups: (HTMLElement | null)[] } {
+export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coupon[], badges: number | null, out: { logout: () => void; withdraw: () => void; hold: (off: () => void) => void }): { top: HTMLElement[]; groups: (HTMLElement | null)[] } {
   const me = c.session.userId, mine = allOrders(c).filter((o) => o.who === me), cart = readCart().reduce((n, l) => n + l.qty, 0);
   const first = h('div', { class: 'ly' }), third = h('div', { class: 'ly' }); let list: Going[] | null = null;
   const cnt = (n: number) => tr('{0}건').replace('{0}', fmtNum(n)), key = (o: typeof mine[number]) => roomHref(o.r.id);
@@ -49,7 +49,7 @@ export function talkMe(c: MatrixClient, sum: RewardSummary | null, coupons: Coup
   };
   draw(); void goings(c).then((l) => { list = l; draw(); }, () => { list = []; draw(); });
   const home = () => void import('../talk/profile-home.ts').then((p) => p.openHome(c, me, c.me.name, c.me.avatar)), edit = () => void import('../talk/profile-home.ts').then((p) => p.editHome(c)).catch((e) => toast(message(e), 'err'));
-  const album = h('div', {}); void import('./story-album.ts').then((x) => album.append(x.storyAlbum(c)), () => {}); // 프로필 바로 아래의 내 스토리
+  const album = h('div', {}); void import('./story-album.ts').then((x) => { const mine = x.keepAlbum({}); out.hold(onTalk(() => { const a = mine(c); if (a.parentNode !== album) album.replaceChildren(a); })); }, () => {}); // 프로필 바로 아래의 내 스토리. 글을 올리거나 고치면 바로 바뀐다
   const kpi = (href: string, v: string, k: string) => h('a', { href }, h('b', { class: 'num' }, v), h('span', {}, k));
   return {
     top: [h('button', { class: 'ly-me', type: 'button', onclick: home }, avatar(c.me.name, c.me.avatar, me), h('span', {}, h('b', {}, raw(c.me.name)), h('small', {}, raw(me.split(':')[0]!), town() ? raw(` · ${town()}`) : null))),

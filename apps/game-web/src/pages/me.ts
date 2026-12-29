@@ -37,6 +37,7 @@ function leaveBtn() {
 interface Home { savedMonth: number; openOrders: number; giftsWaiting: number }
 export function mePage(): Page {
   const el = h('div', { class: 'me' }), widgets = h('div', {}); if (TALK) void import('../ui/widgets.ts').then((m) => widgets.append(m.widgetBoard('me')), () => {});
+  let off = () => {}, gone = false; const hold = (f: () => void) => { off(); if (gone) f(); else off = f; }; // 앨범이 톡 소식을 듣는 동안만
   async function load() {
     if (talkOnly()) { el.replaceChildren(quick(), grid(), links(), openOnPhone(), leaveBtn()); return; } // 쇼핑 서버의 포인트를 기다리지 않는다
     const c = TALK && routeOn('#/shops') ? client : null; if (c) await talkBody(c, null, [], []); else el.replaceChildren(loading(3));
@@ -50,7 +51,7 @@ export function mePage(): Page {
   /** 톡 앱의 마이(me-talk.ts). 링크 화면에 없는 기능은 맨 아래 '더 보기'에 모으되, 처음부터 펴 두어 바로 보이게 한다. 아바타와 계급은 맨 위 */
   const talkBody = async (c: NonNullable<typeof client>, sum: RewardSummary | null, coupons: Coupon[], extra: (Node | string)[], mine: Node[] = []) => {
     const { talkMe, setup, ownerFlip } = await import('./me-talk.ts'), way = (f: 'openLogout' | 'openWithdraw') => () => void import('../ui/withdraw.ts').then((m) => m[f]()), badges = sum ? await Promise.all([api.badges(), import('./badges-data.ts')]).then(([{ stats }, b]) => b.BADGES.filter((x) => b.badgeLevel(stats[x.key] ?? 0, x.tiers) > 0).length, () => 0) : null;
-    const m = talkMe(c, sum, coupons, badges, { logout: way('openLogout'), withdraw: way('openWithdraw') }), nudge = await import('../talk/profile-nudge.ts').then((x) => x.profileBanner(c), () => null);
+    const m = talkMe(c, sum, coupons, badges, { logout: way('openLogout'), withdraw: way('openWithdraw'), hold }), nudge = await import('../talk/profile-nudge.ts').then((x) => x.profileBanner(c), () => null);
     const owner = h('button', { class: 'd-sheet d-row d-avatar', type: 'button', onclick: () => void import('../talk/profile-home.ts').then((p) => p.makeSheet(c)) }, icUser(), h('span', {}, h('b', {}, '아바타 만들기'), h('small', {}, '얼굴 보정, 사진 꾸미기, 캐릭터')));
     const sets = h('div', {}), drawSets = () => { const s = setup(drawSets); sets.replaceChildren(...(s ? [s] : [])); }; drawSets();
     el.replaceChildren(...[...m.top, owner, ...mine, nudge, ...m.groups.slice(0, 3), sum ? couponBox(sum, coupons) : null, ...m.groups.slice(3, 5), sets, ownerFlip(mySummary(c).owner), ...m.groups.slice(5, -1), fold(h('h2', {}, '더 보기'), '위젯, 바로가기, 기록과 도구', [widgets, ...extra, links()], { id: 'me:more', open: true }), m.groups.at(-1)!].filter((x) => x !== null && x !== undefined));
@@ -115,6 +116,6 @@ export function mePage(): Page {
   void load();
   if (!TALK) return { el, title: '내 정보' };
   const code = () => void import('./talk.ts').then((x) => x.openMyCode()).catch(() => toast('QR을 열지 못했어요. 다시 눌러 주세요.', 'err'));
-  return { el, title: '마이페이지', tools: [ // 포인트는 이 화면의 '리워드·교환' 줄에 있어 머리줄에서는 뺀다(좁은 휴대폰에서 제목이 사라지지 않게)
+  return { el, title: '마이페이지', dispose: () => { gone = true; off(); }, tools: [ // 포인트는 이 화면의 '리워드·교환' 줄에 있어 머리줄에서는 뺀다(좁은 휴대폰에서 제목이 사라지지 않게)
     h('a', { class: 'icon-btn', href: '#/menu', 'aria-label': '전체 메뉴에서 찾기' }, icSearch()), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '내 친구 추가 QR', onclick: code }, icQrCode())] };
 }
