@@ -15,7 +15,8 @@ export function startRows() {
   const paint = () => {
     if (row && !row.isConnected) row = null;
     const b = row?.getBoundingClientRect(), max = row ? row.scrollWidth - row.clientWidth : 0;
-    prev.hidden = !row || Math.abs(row.scrollLeft) < 4; next.hidden = !row || Math.abs(row.scrollLeft) > max - 4; if (!b) return;
+    const at = !row ? 0 : getComputedStyle(row).direction === 'rtl' ? max + row.scrollLeft : row.scrollLeft; // 왼쪽 끝에서 잰 자리(아랍어는 scrollLeft가 0에서 음수로 간다)
+    prev.hidden = !row || at < 4; next.hidden = !row || at > max - 4; if (!b) return;
     const l = Math.max(0, b.left), r = Math.min(innerWidth, b.right), y = b.top + b.height / 2 - 18;
     for (const [el, x] of [[prev, l + 4], [next, r - 40]] as const) { el.style.left = `${x}px`; el.style.top = `${y}px`; }
   };

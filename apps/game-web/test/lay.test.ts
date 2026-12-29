@@ -93,3 +93,7 @@ test('12-28 재배치에서 빠졌던 바로가기가 홈과 마이에 있다', 
   const ways = WAYS.flatMap((g) => g[2]).map((w) => w[4]); assert.ok(ways.includes('#/goals') && ways.includes('#/game'));
   assert.match(me, /#\/fraud/); assert.match(me, /#\/gifts/); assert.match(read('me.ts'), /\[\.\.\.m\.top, owner,/);
 });
+
+test('옆으로 넘기는 줄: 아랍어(오른쪽에서 시작)에서도 화살표가 맞는 쪽에 나온다', () => {
+  assert.match(readFileSync(new URL('../src/ui/hscroll.ts', import.meta.url), 'utf8'), /direction === 'rtl' \? max \+ row\.scrollLeft/);
+});
