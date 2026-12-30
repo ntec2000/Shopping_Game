@@ -59,7 +59,8 @@ export function openNewChat(c: MatrixClient, group = false, into?: Room) {
   };
   q.addEventListener('input', () => { draw(); clearTimeout(wait); const v = q.value.trim().toLowerCase(); if (isNick(v.replace(/^@/, ''))) wait = window.setTimeout(() => void findId(c, v).then((id) => { found = { v, id }; if (q.value.trim().toLowerCase() === v) draw(); }), 400); });
   name.addEventListener('input', update);
-  const m = openModal(h('section', { class: `sheet talk-ask talk-pick${group ? ' grp' : ''}` }, ...(into ? [h('h2', {}, '친구 초대'), q, list, go] : group ? [h('p', { class: 'grp-eye' }, '친구와 함께하는 단체 대화'), h('h2', {}, '새 단톡방 만들기'), h('p', { class: 'grp-l' }, '단톡방 이름', h('i', {}, '선택')), name, h('p', { class: 'grp-l' }, '참여할 친구 선택', h('i', {}, '2명 이상'), count), q, list, h('p', { class: 'muted' }, '친구를 2명 이상 고르거나, 이름만 적고 만든 뒤 링크로 불러도 돼요.'), listRow, go, findRooms] : [h('h2', {}, '새 대화'), q, list, name, secretRow, go, findRooms])), { label: into ? '친구 초대' : group ? '단톡방 만들기' : '새 대화' });
+  // 마지막 단추는 창 아래에 붙어 따라다닌다(design.css). 그래서 '대화 시작'을 맨 끝에 둔다
+  const m = openModal(h('section', { class: `sheet talk-ask talk-pick${group ? ' grp' : ''}` }, ...(into ? [h('h2', {}, '친구 초대'), q, list, go] : group ? [h('p', { class: 'grp-eye' }, '친구와 함께하는 단체 대화'), h('h2', {}, '새 단톡방 만들기'), h('p', { class: 'grp-l' }, '단톡방 이름', h('i', {}, '선택')), name, h('p', { class: 'grp-l' }, '참여할 친구 선택', h('i', {}, '2명 이상'), count), q, list, h('p', { class: 'muted' }, '친구를 2명 이상 고르거나, 이름만 적고 만든 뒤 링크로 불러도 돼요.'), listRow, findRooms, go] : [h('h2', {}, '새 대화'), q, list, name, secretRow, findRooms, go])), { label: into ? '친구 초대' : group ? '단톡방 만들기' : '새 대화' });
   draw(); update();
 }
 

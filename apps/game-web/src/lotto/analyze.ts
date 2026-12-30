@@ -83,11 +83,17 @@ export function historyHits(rows: readonly DrawRow[], line: readonly number[]): 
   return out.sort((a, b) => a.rank - b.rank || b.round - a.round);
 }
 
-/** 저장한 뒤 처음 열린 추첨. 토요일 판매 마감(20시)을 넘겨 저장했으면 다음 회차와 맞춘다. 아직이면 null */
+/** 저장한 뒤 처음 열린 추첨. 토요일 판매 마감(20시)을 넘겨 저장했으면 다음 회차와 맞춘다. 아직이면 null.
+ *  추첨은 이레마다 있으므로, 이레보다 뒤의 회차가 나오면 그 앞 회차의 기록이 빠진 것이다. 엉뚱한 회차와 맞추지 않고 null */
+const WEEK = 7 * 86_400_000;
+const closeAt = (r: DrawRow) => Date.parse(`${r[1]}T20:00:00+09:00`);
 export function drawAfter(rows: readonly DrawRow[], savedAt: string): DrawRow | null {
   const t = Date.parse(savedAt);
-  return rows.reduce<DrawRow | null>((m, r) => (Date.parse(`${r[1]}T20:00:00+09:00`) > t && (!m || r[0] < m[0]) ? r : m), null);
+  const first = rows.reduce<DrawRow | null>((m, r) => (closeAt(r) > t && (!m || closeAt(r) < closeAt(m)) ? r : m), null);
+  return first && closeAt(first) - t <= WEEK ? first : null;
 }
+/** 저장한 뒤 추첨이 한 번은 지났는데 그 회차의 기록이 없는가 */
+export const drawMissing = (rows: readonly DrawRow[], savedAt: string, now = Date.now()) => now - Date.parse(savedAt) > WEEK && !drawAfter(rows, savedAt);
 
 /** 연속 번호가 limit쌍보다 많은지 */
 export const tooConsecutive = (l: readonly number[], limit: number) => { const s = [...l].sort((a, b) => a - b); return s.filter((n, i) => i && n - s[i - 1]! === 1).length > limit; };

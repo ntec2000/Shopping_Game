@@ -6,7 +6,7 @@ import { haptic } from '../bridge.ts';
 import type { Page } from '../ui/shell.ts';
 import { ballTone, draw, MAX, PICK, pickLine, pickSet, rank } from '../lotto/lotto.ts';
 import { MODES, balanced, stats, statLine, top, type DrawRow, type Mode, type Stats } from '../lotto/stats.ts';
-import { analyze, combos, companions, drawAfter, historyHits, numberInfo, tooConsecutive, parseHistoryLine, lineSummary, searchRounds } from '../lotto/analyze.ts';
+import { analyze, combos, companions, drawAfter, drawMissing, historyHits, numberInfo, tooConsecutive, parseHistoryLine, lineSummary, searchRounds } from '../lotto/analyze.ts';
 import { copyLine } from '../lotto/copy.ts';
 import { createDrum, drumCalm, setDrumCalm, type Drum } from '../lotto/drum.ts';
 import { features, filterBy, groupBy, KEYS, type DrawFeat, type Key } from '../lotto/classify.ts';
@@ -21,7 +21,7 @@ import '../lotto/more.css';
 
 type GenMode = 'random' | 'ai' | Mode;
 const GEN: [GenMode, string][] = [['ai', 'AI 추천'], ['random', '무작위'], ['hot', MODES.hot[0]], ['cold', MODES.cold[0]], ['mix', MODES.mix[0]]];
-const SAVE_KEY = 'kkb-lotto-saved';
+const SAVE_KEY = 'kkb-lotto-saved', FEW = '고른 조건에 모두 맞는 줄이 모자라 가까운 줄로 채웠어요';
 const readSaved = (): Saved[] | null => { try { return parseSaved(localStorage.getItem(SAVE_KEY)); } catch { return null; } };
 const writeSaved = (v: Saved[]): boolean => { try { if (readSaved() === null) return false; localStorage.setItem(SAVE_KEY, JSON.stringify(v.slice(0, 30))); return true; } catch { return false; } };
 
@@ -73,11 +73,15 @@ export function lottoPage(): Page {
   const out = h('ol', { class: 'lx-list', 'aria-label': '뽑은 번호' });
 
   const without = () => [...excl(), ...(optLast.checked && rows.length ? (rowsLatest()!.slice(2, 8) as number[]) : [])].filter((n) => !fixed().includes(n));
+  /** 고른 조건: 홀짝·합계 고르게, 연속 번호는 한 쌍까지 */
+  const fits = (l: readonly number[]) => (!optBal.checked || balanced(l)) && (!optCon.checked || !tooConsecutive(l, 1));
+  /** AI 추천도 위에서 고른 조건을 모두 따른다 */
+  const aiPicks = (m: Model, k: number, style: Style) => { const limit = Number(overlap.value); return recommend(m, k, style, { fixed: fixed(), excluded: without(), ok: fits, ...(limit < PICK && { overlap: limit }) }); };
   function makeLine(): number[] {
     const ex = without();
     for (let t = 0; ; t++) {
       const l = mode === 'random' || mode === 'ai' || !st ? pickLine(fixed(), ex) : statLine(st, mode as Mode, { fixed: fixed(), excluded: ex, balance: false });
-      if (t >= 80 || ((!optBal.checked || balanced(l)) && (!optCon.checked || !tooConsecutive(l, 1)))) return l;
+      if (t >= 80 || fits(l)) return l;
     }
   }
   const rowsLatest = () => rows.reduce<DrawRow | null>((m, r) => (!m || r[0] > m[0] ? r : m), null);
@@ -126,17 +130,16 @@ export function lottoPage(): Page {
 
   async function run() {
     if (busy) { drum.skip(); return; }
-    let even = true;
+    let even = true, met = true;
     try {
       if (mode === 'ai' && model) {
-        const limit = Number(overlap.value);
-        const picks = recommend(model, Number(count.value), 'balance', { fixed: fixed(), excluded: without(), ...(limit < PICK && { overlap: limit }) }); notes = picks; lines = picks.map((p) => p.nums);
-      } else { const set = pickSet(Number(count.value), makeLine, Number(overlap.value), fixed()); lines = set.lines; even = set.ok; notes = []; }
+        const picks = aiPicks(model, Number(count.value), 'balance'); notes = picks; lines = picks.map((p) => p.nums); met = picks.every((p) => p.met);
+      } else { const set = pickSet(Number(count.value), makeLine, Number(overlap.value), fixed()); lines = set.lines; even = set.ok; met = lines.every(fits); notes = []; }
     } catch (e) { toast((e as Error).message, 'err'); return; }
     out.replaceChildren(); mockSay.textContent = ''; result.hidden = true;
     if (!await onStage(lines[0]!)) return;
     lines.forEach((l, i) => out.append(lineRow(l, 'ABCDE'[i]!, notes[i]))); result.hidden = false;
-    play('win'); if (!even) toast('고정·제외가 많아 겹치는 번호를 다 줄이지 못했어요');
+    play('win'); if (!met) toast(FEW); else if (!even) toast('고정·제외가 많아 겹치는 번호를 다 줄이지 못했어요');
   }
   const goBtn = h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => void run() }, '행운 번호 뽑기');
   const mockBtn = h('button', { class: 'btn btn--block', type: 'button', onclick: () => void mock() }, '모의 추첨으로 맞춰 보기');
@@ -237,12 +240,12 @@ export function lottoPage(): Page {
   let aiStyle: Style = 'balance';
   function aiView() {
     if (!model) return h('p', { class: 'muted' }, '당첨 기록을 불러오는 중이에요…');
-    const m = model, list = h('ol', { class: 'lx-list', 'aria-live': 'polite' });
+    const m = model, list = h('ol', { class: 'lx-list', 'aria-live': 'polite' }), few = h('p', { class: 'lx-fine', role: 'status', hidden: true }, FEW);
     const styleBtns = STYLES.map(([k, label]) => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === aiStyle) }, label);
       b.addEventListener('click', () => { aiStyle = k; styleBtns.forEach((x, i) => x.setAttribute('aria-selected', String(STYLES[i]![0] === k))); make(); play('tap'); }); return b; });
     const make = () => {
-      try { const picks = recommend(m, 5, aiStyle, { fixed: fixed(), excluded: excl() }); list.replaceChildren(...picks.map((p, i) => lineRow(p.nums, 'ABCDE'[i]!, p))); }
-      catch (e) { list.replaceChildren(h('li', {}, h('span', { class: 'muted' }, (e as Error).message))); }
+      try { const picks = aiPicks(m, 5, aiStyle); few.hidden = picks.every((p) => p.met); list.replaceChildren(...picks.map((p, i) => lineRow(p.nums, 'ABCDE'[i]!, p))); }
+      catch (e) { few.hidden = true; list.replaceChildren(h('li', {}, h('span', { class: 'muted' }, (e as Error).message))); }
     };
     const again = h('button', { class: 'btn btn--block', type: 'button' }, 'AI 추천 다시 받기'); again.addEventListener('click', () => { make(); play('flip'); });
     make();
@@ -252,7 +255,8 @@ export function lottoPage(): Page {
       ...m.groups.map((g, i) => h('div', { class: 'lx-group' }, h('b', { class: `lx-g${i}` }, GROUPS[i]), h('span', { class: 'lx-balls' }, ...g.map((n) => xball(n, 'sm'))))),
       h('p', { class: 'lx-fine' }, `강세: 역대·최근 ${m.recentN}회에 자주 나온 번호 · 휴식: 오래 쉰 번호 · 보통: 그 사이. 번호마다 나온 비율과 쉰 기간을 재서 비슷한 번호끼리 묶었어요(k-평균).`),
       h('h3', { class: 'x-h' }, '통계 기반 추천 5줄'),
-      h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '추천 방식' }, ...styleBtns), list, again,
+      h('div', { class: 'lx-tabs', role: 'tablist', 'aria-label': '추천 방식' }, ...styleBtns), few, list, again,
+      h('p', { class: 'lx-fine' }, '추첨기 아래에서 고른 조건도 함께 따라요. 조건을 바꿨으면 다시 받아 주세요.'),
       h('p', { class: 'lx-fine' }, '후보 줄을 많이 만든 뒤 역대 당첨번호의 홀짝·고저·합계·번호대·연속·이월수 모양과 닮은 줄을 골라요. "패턴 일치"는 역대 회차와 견준 모양 점수일 뿐 당첨 확률이 아니에요. 고정·제외 탭에서 고른 번호도 반영돼요.'));
   }
 
@@ -299,7 +303,7 @@ export function lottoPage(): Page {
       copy.addEventListener('click', () => { void copyNumbers(s.nums); });
       del.addEventListener('click', () => { const nv = readSaved(); if (nv === null) { toast('저장된 번호를 읽을 수 없어 변경하지 않았어요.', 'err'); return; } nv.splice(i, 1); if (!writeSaved(nv)) toast('저장된 번호를 변경하지 못했어요.', 'err'); paintSaved(); });
       return h('li', {}, h('b', {}, new Date(s.at).toLocaleDateString(locale(), { month: 'numeric', day: 'numeric' })), h('span', { class: 'lx-balls' }, ...s.nums.map((n) => xball(n, 'sm'))),
-        h('span', { class: 'lx-res' }, d ? (r ? `${d[0]}회 ${r}등` : `${d[0]}회 낙첨`) : '추첨 전'), copy, del);
+        h('span', { class: 'lx-res' }, d ? (r ? `${d[0]}회 ${r}등` : `${d[0]}회 낙첨`) : rows.length && drawMissing(rows, s.at) ? '당첨 기록 없음' : '추첨 전'), copy, del);
     }) : [h('li', {}, h('span', { class: 'muted' }, '저장한 번호가 없어요. 뽑은 번호 옆 "저장"을 눌러 보세요.'))]));
   }
   const mineView = () => { paintSaved(); return h('div', { class: 'sheet' }, h('p', { class: 'muted' }, '이 기기에만 저장돼요 (최대 30줄). 저장한 뒤 처음 열린 회차와 저절로 맞춰 봐요.'), savedBox); };

@@ -22,7 +22,8 @@ export interface Model {
   /** 역대 실제 회차들의 패턴 점수 (줄 점수를 백분위로 바꿀 때 씀), 오름차순 */
   ref: number[];
 }
-export interface Pick { nums: number[]; fit: number; reasons: string[] }
+/** met: 고른 조건(ok)과 겹침 제한을 모두 지킨 줄인가 */
+export interface Pick { nums: number[]; fit: number; reasons: string[]; met: boolean }
 
 const PATTERNS: [string, (f: ReturnType<typeof lineFeat>) => string, string][] = [
   ['odd', (f) => `홀${f.odd}:짝${6 - f.odd}`, '홀짝'], ['high', (f) => `저${6 - f.high}:고${f.high}`, '고저'], ['sum', (f) => f.sumBand, '합계'],
@@ -88,25 +89,26 @@ export function reasons(m: Model, line: readonly number[]): string[] {
     `강세 ${g[0]}·보통 ${g[1]}·휴식 ${g[2]}`];
 }
 
-/** 추천 k줄. fixed는 꼭 넣고 excluded는 뺀다. 서로 3개 넘게 겹치지 않게 고른다 */
-export function recommend(m: Model, k: number, style: Style = 'balance', opt: { fixed?: number[]; excluded?: number[]; tries?: number; overlap?: number } = {}, rng: Rng = secureInt): Pick[] {
+/** 추천 k줄. fixed는 꼭 넣고 excluded는 뺀다. 서로 3개 넘게 겹치지 않게 고른다. ok는 홀짝·합계 같은 조건: 맞는 줄을 먼저 쓰고, 모자란 만큼만 다른 줄로 채워 met을 false로 둔다 */
+export function recommend(m: Model, k: number, style: Style = 'balance', opt: { fixed?: number[]; excluded?: number[]; tries?: number; overlap?: number; ok?: (line: readonly number[]) => boolean } = {}, rng: Rng = secureInt): Pick[] {
   const fixed = [...new Set(opt.fixed ?? [])].slice(0, PICK - 1), ex = new Set(opt.excluded ?? []);
   const pool = Array.from({ length: MAX }, (_, i) => i + 1).filter((n) => !ex.has(n) && !fixed.includes(n));
   if (pool.length < PICK - fixed.length) throw new Error('제외한 번호가 너무 많아요');
-  const w = weightOf(m, style), seen = new Set<string>(), cand: { nums: number[]; s: number }[] = [];
+  const w = weightOf(m, style), seen = new Set<string>(), cand: { nums: number[]; s: number; ok: boolean }[] = [];
   for (let i = 0; i < (opt.tries ?? 1200); i++) {
     const nums = [...fixed, ...weightedPick(pool, w, PICK - fixed.length, rng)].sort((a, b) => a - b), key = nums.join(',');
     if (seen.has(key)) continue; seen.add(key);
     const s = patternScore(m, nums) + nums.reduce((a, n) => a + Math.log(w(n)), 0) * 0.15;
-    cand.push({ nums, s });
+    cand.push({ nums, s, ok: opt.ok?.(nums) ?? true });
   }
-  cand.sort((a, b) => b.s - a.s);
+  cand.sort((a, b) => Number(b.ok) - Number(a.ok) || b.s - a.s);
+  const pick = (c: { nums: number[] }, met: boolean): Pick => ({ nums: c.nums, fit: fitOf(m, patternScore(m, c.nums)), reasons: reasons(m, c.nums), met });
   const out: Pick[] = [];
   for (const c of cand) {
-    if (out.length >= k) break;
+    if (out.length >= k || !c.ok) break;
     if (out.some((o) => o.nums.filter((n) => c.nums.includes(n)).length > (opt.overlap === undefined ? Math.max(3, fixed.length) : opt.overlap + fixed.length))) continue;
-    out.push({ nums: c.nums, fit: fitOf(m, patternScore(m, c.nums)), reasons: reasons(m, c.nums) });
+    out.push(pick(c, true));
   }
-  for (const c of cand) { if (out.length >= k) break; if (!out.some((o) => o.nums.join() === c.nums.join())) out.push({ nums: c.nums, fit: fitOf(m, patternScore(m, c.nums)), reasons: reasons(m, c.nums) }); }
+  for (const c of cand) { if (out.length >= k) break; if (!out.some((o) => o.nums.join() === c.nums.join())) out.push(pick(c, c.ok && opt.overlap === undefined)); }
   return out;
 }

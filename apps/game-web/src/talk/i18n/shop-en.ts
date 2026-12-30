@@ -15130,4 +15130,7 @@ export const shopEn: Record<string, string> = {
   "새 메시지 소리를 브라우저가 막았어요. 화면을 한 번 누른 뒤 다시 해 보세요.": "The browser blocked the new message sound. Tap the screen once and try again.",
   "앱을 닫아도 고른 소리와 진동으로 알려요. 휴대폰을 무음이나 진동으로 해 두면 그 설정을 따라요.": "You'll get your chosen sound and vibration even when the app is closed. If your phone is on silent or vibrate, that setting applies.",
   "앱을 닫았을 때는 휴대폰의 기본 알림 소리가 나요. 고른 알림 소리와 알람 소리는 앱이 열려 있을 때만 나요.": "When the app is closed, your phone's default notification sound plays. Your chosen alert sound and alarm sounds play only while the app is open.",
+  "고른 조건에 모두 맞는 줄이 모자라 가까운 줄로 채웠어요": "Not enough lines met every option, so the closest ones were added",
+  "추첨기 아래에서 고른 조건도 함께 따라요. 조건을 바꿨으면 다시 받아 주세요.": "The options under the draw machine apply here too. If you change them, get new picks.",
+  "당첨 기록 없음": "No draw record",
 };
