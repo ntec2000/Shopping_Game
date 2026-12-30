@@ -2,7 +2,7 @@
  * 내 관심사: 직접 고른 것만. 대화 글에서는 찾지 않는다.
  * 이 기기에만 두고 서버로 보내지 않는다. 카드 목록을 통째로 받아 여기서 고른다.
  */
-import type { CtxEntry, CtxPrefs } from './context-ads.ts';
+import { muteKey, type CtxEntry, type CtxPrefs } from './context-ads.ts';
 import type { AgeBand } from './safety.ts';
 
 type Hobby = readonly [id: string, icon: string, label: string, words: readonly string[]];
@@ -71,6 +71,26 @@ export function readLikes(raw: unknown): Likes {
 /** 고른 관심사에 맞는 카드. 카드 분류가 같거나, 광고주가 낸 키워드에 고른 관심사의 낱말이 들어 있으면 맞는 것('수제 돈가스'는 맛집·요리) */
 export function forMe(cards: readonly CtxEntry[], l: Likes, p: CtxPrefs, band: AgeBand, now: number, max = 3): CtxEntry[] {
   const mine = l.picked.map((id) => [id, ...HOBBIES.find((x) => x[0] === id)![3]]), rank = (e: CtxEntry) => mine.findIndex(([id, ...words]) => e.topic === id || e.words.some((w) => words.some((x) => w.includes(x))));
-  return cards.filter((e) => rank(e) >= 0 && !p.muted.includes(e.topic) && (e.kind === 'info' || p.ads) && (!e.adultOnly || band === 'adult') && (e.until === undefined || e.until > now))
+  return cards.filter((e) => rank(e) >= 0 && !p.muted.includes(muteKey(e)) && (e.kind === 'info' || p.ads) && (!e.adultOnly || band === 'adult') && (e.until === undefined || e.until > now))
     .sort((a, b) => rank(a) - rank(b) || (b.weight ?? 1) - (a.weight ?? 1)).slice(0, max);
+}
+/** 자리가 하나일 때 보일 카드: 광고 먼저, 맞는 것이 여럿이면 날마다 하나씩 돌아가며 */
+export function todayPick(cards: readonly CtxEntry[], now: number): CtxEntry | undefined {
+  const ads = cards.filter((e) => e.kind === 'ad'), list = ads.length ? ads : cards;
+  return list[Math.floor((now + 9 * 3_600_000) / 86_400_000) % (list.length || 1)];
+}
+const has = (words: readonly string[], name: string) => words.some((w) => name.includes(w));
+/** 왜 이 카드가 보이나: 맞은 관심사의 이름 */
+export const whyOf = (e: Pick<CtxEntry, 'topic' | 'words'>, l: Likes): string => HOBBIES.find((x) => l.picked.includes(x[0]) && (e.topic === x[0] || e.words.some((w) => has(x[3], w))))?.[2] ?? '';
+/** 관심사와 이어지는 쇼핑몰 분류. 뜻이 분명한 것만 적는다 */
+const SHELF: Record<string, readonly string[]> = {
+  '식품': ['food', 'homecook', 'baking', 'dessert', 'tea', 'cafe', 'bargain'], '패션': ['fashion', 'shoesbag', 'jewelry'], '뷰티': ['beauty', 'fragrance'], '주방': ['homecook', 'baking', 'tea'],
+  '가전·디지털': ['gadget', 'video'], '가구·인테리어': ['home'], '생활': ['tidy', 'eco'], '유아·아동': ['baby'], '반려동물': ['pet'], '꽃·선물': ['gifting', 'plants'], '굿즈': ['idol'],
+  '스포츠·레저': ['sports', 'hiking', 'running', 'cycling', 'swimming', 'golf', 'yoga', 'ballgame', 'racket', 'snow', 'camping', 'fishing'], '문구·취미': ['drawing', 'knitting', 'models', 'writing', 'boardgame', 'instrument'],
+};
+/** 고른 관심사에 맞는 상품: 이름이나 찾는 말에 관심사 낱말이 있거나 분류가 이어지는 것. 이 기기에서만 고른다 */
+export function goodsFor<T extends { name: string; category: string; keywords: readonly string[] }>(items: readonly T[], l: Likes, max = 10): T[] {
+  const words = HOBBIES.filter((x) => l.picked.includes(x[0])).flatMap((x) => x[3]);
+  const rank = (p: T) => has(words, `${p.name} ${p.keywords.join(' ')}`) ? 0 : SHELF[p.category]?.some((id) => l.picked.includes(id)) ? 1 : 2;
+  return items.filter((p) => rank(p) < 2).sort((a, b) => rank(a) - rank(b)).slice(0, max);
 }

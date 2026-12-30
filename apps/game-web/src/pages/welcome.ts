@@ -17,7 +17,9 @@ import { openModal } from '../ui/modal.ts';
 import { push } from '../ui/turn.ts';
 import { actBtn, client, end, message, talkPage } from '../talk/session.ts';
 import { likePicker } from '../talk/likes-ui.ts';
-import { likes, saveLikes } from '../talk/room-tools.ts';
+import { agreeCtx, ctxPrefs, likes, saveLikes } from '../talk/room-tools.ts';
+import { CTX_CONSENT_TEXT, ctxActive } from '../talk/app/context-ads.ts';
+import '../talk/pick-ad.css';
 import { CO, TITLES, type DocKind } from '../talk/legal.ts';
 import { SIGN, type SignKey } from '../company.ts';
 import { openDoc } from '../talk/legal-view.ts';
@@ -113,9 +115,10 @@ export function welcomePage(): Page {
     scrollTo(0, 0); head.focus(); }, by);
   };
   const survey = () => {
-    const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { saveLikes({ ...likes(), asked: true }); celebrate(go); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
+    const fit = ctxActive(ctxPrefs()) ? null : check('고른 관심사에 맞는 광고와 소식을 볼게요 (선택)'); // 관심사를 고른 것과 광고에 쓰는 동의는 따로 받는다. 미리 켜 두지 않는다
+    const go = actBtn('까까바톡 시작하기', 'btn--block', async () => { if (fit?.box.checked) agreeCtx(); saveLikes({ ...likes(), asked: true }); celebrate(go); await c.setAccount(CONSENT, { ...c.account.get(CONSENT), done: true }); }); // main.ts가 이 소식을 받아 원래 가려던 화면을 연다
     const sync = () => { go.disabled = !likes().picked.length; };
-    sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), acts(go, actBtn('내 연락처에서 친구 찾기 (선택)', 'btn--ghost btn--block', async () => (await import('../talk/phonebook.ts')).openPhonebook(c, true))));
+    sync(); show(4, '무엇을 좋아하세요?', h('p', { class: 'muted' }, '하나 이상 골라 주세요. 고른 것은 이 기기에만 저장하고 언제든 바꿀 수 있어요.'), likePicker(sync), fit && h('div', { class: 'wel-fit' }, fit.row, h('small', { class: 'muted' }, CTX_CONSENT_TEXT)), acts(go, actBtn('내 연락처에서 친구 찾기 (선택)', 'btn--ghost btn--block', async () => (await import('../talk/phonebook.ts')).openPhonebook(c, true))));
   };
   const info = () => show(3, '내 정보 입력', h('p', { class: 'muted' }, '여기까지 마치면 선호도 조사로 넘어가요. [마이]의 [개인정보와 약관]에서 언제든 고칠 수 있어요.'), ...infoForm(c, '다음', () => { if (at < 4) survey(); }));
   const profile = () => show(2, '내 프로필', h('p', { class: 'muted' }, '친구에게 보이는 사진과 이름이에요.'), social(c.session.userId) ? h('p', {}, '간편 로그인이 자동으로 붙인 아이디와 이름은 쓸 수 없어요. 친구가 알아볼 수 있게 직접 정해 주세요.') : null, ...profileForm(c, '다음', info));

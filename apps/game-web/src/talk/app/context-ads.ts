@@ -1,5 +1,5 @@
 /**
- * 받은 메시지 아래에 붙는 맞춤 소식·광고 카드. 회원이 '좋아하는 것'에서 직접 고른 관심사로만 고른다.
+ * 대화 목록, 쇼핑 추천 칸, 받은 메시지 아래에 붙는 맞춤 소식·광고 카드. 회원이 '좋아하는 것'에서 직접 고른 관심사로만 고른다.
  *
  * 개인정보 원칙 (바꾸면 안 됨, 2026-12-26 사용자 결정):
  * - 대화 글은 서버에서도 기기에서도 광고를 고르는 데 쓰지 않는다. 그래서 이 파일의 함수는 글을 받지 않는다.
@@ -12,16 +12,16 @@
  */
 import type { AgeBand } from './safety.ts';
 
-export const CTX_CONSENT_VERSION = 3; // 3: 대화 글을 읽지 않고 직접 고른 관심사로만 고른다. 옛 동의는 다시 묻는다
+export const CTX_CONSENT_VERSION = 4; // 4: 보이는 곳에 대화 목록과 쇼핑몰이 늘었다. 3: 대화 글을 읽지 않고 직접 고른 관심사로만 고른다. 옛 동의는 다시 묻는다
 export const CTX_CONSENT_TEXT =
-  '좋아하는 것에서 직접 고른 관심사에 맞는 매장·행사·상품 소식을 받은 메시지 아래에 보여 줘요. 대화 내용은 읽지 않아요. 고른 관심사는 이 기기에만 두고 서버로 보내지 않아요. 비밀 대화방과 숨긴 방에는 보이지 않아요. 언제든 끌 수 있어요.';
+  '좋아하는 것에서 직접 고른 관심사에 맞는 매장·행사·상품 소식과 광고를 대화 목록, 쇼핑몰, 받은 메시지 아래에 보여 줘요. 대화 내용은 읽지 않아요. 고른 관심사는 이 기기에만 두고 서버로 보내지 않아요. 비밀 대화방과 숨긴 방에는 보이지 않아요. 언제든 끌 수 있어요.';
 
 export interface CtxPrefs {
   on: boolean;
   consentVersion: number;
   consentAt: number;
   ads: boolean;                 // 광고 카드도 받기 (끄면 "관련 정보"만)
-  muted: string[];              // 그만 보기 한 카드 분류
+  muted: string[];              // 그만 보기 한 카드 분류. 가게 광고는 분류가 모두 'shop'이라 카드 번호로 적는다
 }
 export const CTX_DEFAULT: CtxPrefs = { on: false, consentVersion: 0, consentAt: 0, ads: true, muted: [] };
 
@@ -29,6 +29,8 @@ export const giveCtxConsent = (p: CtxPrefs, now: number): CtxPrefs => ({ ...p, o
 export const withdrawCtxConsent = (p: CtxPrefs): CtxPrefs => ({ ...p, on: false, consentVersion: 0, consentAt: 0 });
 export const muteTopic = (p: CtxPrefs, topic: string): CtxPrefs =>
   (p.muted.includes(topic) ? p : { ...p, muted: [...p.muted, topic].slice(-100) });
+/** 그만 보기에 적을 값: 가게 광고 하나를 닫았다고 다른 가게 광고까지 꺼지지 않게 */
+export const muteKey = (e: { id: string; topic: string }) => (e.topic === 'shop' ? e.id : e.topic);
 export const ctxActive = (p: CtxPrefs) => p.on && p.consentVersion === CTX_CONSENT_VERSION;
 
 /* ── 카드 목록 (서버에서 내려받음, 기기에서 검사) ── */
@@ -154,4 +156,7 @@ export const CTX_SAMPLE: CtxEntry[] = [
   { id: 'movie-week', kind: 'info', topic: 'movie', words: ['영화', '극장', '시사회', 'movie'], title: '이번 주 영화·공연', sub: '내 동네 상영·행사', emoji: '🎬', route: '#/events?q=영화' },
   { id: 'cafe-ad-1', kind: 'ad', topic: 'cafe', words: ['커피', '카페', '라떼', 'coffee'], title: '동네 카페 1+1', sub: '포인트로 할인권 받기', emoji: '☕', route: '#/perks' },
   { id: 'auction-live', kind: 'info', topic: 'auction', words: ['경매', '흥정', '싸게'], title: '지금 진행 중인 경매', emoji: '🔨', route: '#/live' },
+  { id: 'c-sample-jam', kind: 'ad', topic: 'shop', words: ['맛집', '빵집', '집밥'], title: '[예시] 아침 빵에 바르는 딸기잼', sub: '예시 잼가게 · 9,900원', emoji: '🍓', route: '#/mall?shop=ms1' },
+  { id: 'c-sample-pet', kind: 'ad', topic: 'shop', words: ['강아지', '고양이'], title: '[예시] 우리 강아지 산책 가방', sub: '예시 공방 · 동네에서 만들어요', emoji: '🐶', route: '#/mall?shop=ms2' },
+  { id: 'c-sample-wear', kind: 'ad', topic: 'shop', words: ['패션', '인테리어'], title: '[예시] 빨수록 부드러운 린넨 앞치마', sub: '예시 공방 · 27,000원', emoji: '👗', route: '#/mall?shop=ms2' },
 ];

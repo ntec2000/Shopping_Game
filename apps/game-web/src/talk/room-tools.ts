@@ -13,7 +13,7 @@ import { forwardContent } from './kit/extras.ts';
 import { drawer, type DrawerItem } from './kit/drawer.ts';
 import { suggest, type Member } from './kit/mention.ts';
 import { reportBody, type ReportReason } from './app/safety.ts';
-import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActive, giveCtxConsent, loadCatalog, muteTopic, withdrawCtxConsent, type CtxCard, type CtxPrefs, type ShownLog } from './app/context-ads.ts';
+import { cardBadge, cardFor, CTX_CONSENT_TEXT, CTX_DEFAULT, CTX_SAMPLE, ctxActive, giveCtxConsent, loadCatalog, muteKey, muteTopic, withdrawCtxConsent, type CtxCard, type CtxPrefs, type ShownLog } from './app/context-ads.ts';
 import { forMe, NO_LIKES, readLikes, type Likes } from './app/likes.ts';
 import { roomHidden } from './list-settings.ts';
 import { TTL } from './kit/secure.ts';
@@ -160,11 +160,14 @@ export function mentionBar(input: HTMLTextAreaElement, members: () => Member[]):
 let catalog = loadCatalog(CTX_SAMPLE, Date.now()).filter((e) => e.kind === 'info' || api.mode !== 'http'), asked = false;
 /** 광고 두 개를 비교할 때 이 기기에 어느 쪽을 보일지 정하는 값. 서버로 보내지 않는다 */
 function seed(): string { try { let s = localStorage.getItem('kkb-pair'); if (!s) localStorage.setItem('kkb-pair', s = crypto.randomUUID()); return s; } catch { return ''; } }
+const waiting: (() => void)[] = []; let got = false;
+/** 서버의 카드 목록이 오면 한 번 부른다(대화 화면이 아닌 곳은 paint로 다시 그려지지 않는다) */
+export const onCards = (f: () => void) => { if (api.mode === 'http' && !got) waiting.push(f); };
 /** 추천 카드를 켠 사람만 목록을 한 번 내려받는다. 서버가 없거나 비어 있으면 앱에 든 목록을 그대로 쓴다 */
 function loadCards() {
   if (asked || api.mode !== 'http') return;
   asked = true;
-  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { const list = pairOnly(loadCatalog(r.items, Date.now()), seed()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); }).catch(() => {}); // 받기 전에 정한 '카드 없음'은 다시 본다
+  void api.raw<{ items?: unknown }>('GET', '/v1/ctx/catalog').then((r) => { got = true; const list = pairOnly(loadCatalog(r.items, Date.now()), seed()); if (!list.length) return; catalog = list; for (const [k, v] of cards) if (!v) cards.delete(k); paint(); waiting.splice(0).forEach((f) => f()); }).catch(() => {}); // 받기 전에 정한 '카드 없음'은 다시 본다
 }
 const key = () => `kkb-ctx:${client?.session.userId ?? ''}`;
 export function ctxPrefs(): CtxPrefs { try { return { ...CTX_DEFAULT, ...JSON.parse(localStorage.getItem(key()) ?? '{}') as Partial<CtxPrefs> }; } catch { return CTX_DEFAULT; } }
@@ -177,6 +180,9 @@ export function likes(): Likes {
     return l;
   } catch { return NO_LIKES; }
 }
+/** 가입 화면에서 선택 동의를 고른 사람. 만 14세 이상인지는 가입 1단계에서 이미 확인했다 */
+export const agreeCtx = () => savePrefs(giveCtxConsent({ ...ctxPrefs(), ads: true }, Date.now()));
+export const muteCard = (e: { id: string; topic: string }) => savePrefs(muteTopic(ctxPrefs(), muteKey(e)));
 export function saveLikes(l: Likes) { try { localStorage.setItem(likeKey(), JSON.stringify(l)); } catch { toast('이 브라우저에는 설정을 저장할 수 없어요.', 'err'); } }
 export const mine = (max?: number) => { loadCards(); return forMe(catalog, likes(), ctxPrefs(), 'teen', Date.now(), max); };
 const cards = new Map<string, CtxCard | null>(); // 메시지마다 한 번만 정한다: 다시 그려도 카드가 바뀌지 않게
@@ -203,7 +209,7 @@ export function ctxCard(room: Room, m: Msg): HTMLElement | null {
     link.addEventListener('click', (e) => { e.preventDefault(); void import('./talk-points.ts').then((x) => x.openAdView(card)); });
   }
   return h('div', { class: 'talk-ctx' }, link,
-    h('button', { class: 'talk-dots', type: 'button', 'aria-label': t('ctx.mute'), onclick: () => savePrefs(muteTopic(ctxPrefs(), card.topic)) }, '✕'));
+    h('button', { class: 'talk-dots', type: 'button', 'aria-label': t('ctx.mute'), onclick: () => muteCard(card) }, '✕'));
 }
 export function openCtxSetting(after: () => void = () => {}) {
   const p = ctxPrefs(), age = h('input', { type: 'checkbox' }), ads = h('input', { type: 'checkbox' }); ads.checked = ctxActive(p) && p.ads;
