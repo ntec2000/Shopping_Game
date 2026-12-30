@@ -1,0 +1,15 @@
+/* 관심사 광고 한 장: 대화 줄과 헷갈리지 않게 옅은 면 위에 놓고 '광고' 표시를 맨 앞에 둔다 */
+.pick { position: relative; display: grid; min-width: 0; margin: 8px 0; padding: 12px 12px 0; border-radius: var(--r-ctl, 14px); background: var(--surface-2); color: var(--ink); }
+.pick-go { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding-inline-end: 36px; color: inherit; text-decoration: none; }
+.pick-pic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--surface); font-size: 1.75rem; }
+.pick-t { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.pick-t b { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; } .pick-t small { color: var(--ink-2); font-size: .8125rem; }
+.pick-tag { padding: 1px 6px; border: 1px solid var(--ink-3); border-radius: 6px; color: var(--ink-2); font-size: .75rem; }
+.pick-p { margin-top: 6px; padding: 4px 10px; border-radius: 99px; background: var(--lime); color: var(--on-lime); font-size: .8125rem; font-weight: 600; }
+.pick-x { position: absolute; top: 0; inset-inline-end: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); } .pick-x svg { width: 18px; height: 18px; }
+.pick-why { justify-self: start; min-height: 44px; padding: 0; margin-inline-start: 64px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: .8125rem; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.pick--ask { gap: 8px; padding-bottom: 12px; } .pick--ask .pick-t { padding-inline-end: 36px; } .pick--ask .btn { justify-self: start; background: var(--surface); }
+.talk-rooms > .pick-row { list-style: none; } .ml .pick { margin: 8px 0 12px; }
+.wel-fit { display: grid; gap: 2px; margin-top: 12px; } .wel-fit small { padding-inline-start: 36px; line-height: 1.5; }
+.ka-pick { display: flex; flex-wrap: wrap; gap: 8px; } .ka-pick button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; } .ka-pick button[aria-pressed=true] { border-color: var(--ink); background: var(--lime-wash); font-weight: 600; }
+.ka-see { display: grid; gap: 8px; } .ka-see .pick { margin: 0; padding-bottom: 12px; } .ka-see .pick-go { padding-inline-end: 0; }

@@ -5,9 +5,13 @@ import { inp } from './editor.ts';
 import { btn } from './ui.ts';
 import { risky } from './ad-words.ts';
 import { unproven } from './ad-copy.ts';
+import { HOBBIES } from '../talk/app/likes.ts';
+import '../talk/pick-ad.css';
 import { featureOn } from '../ui/features.ts';
 import { adHref, pairBox } from '../stats/shop-extra.ts';
 
+/** 가게가 자주 쓸 관심사만 먼저 보인다. 나머지는 키워드 칸에 직접 적는다 */
+const ADV_PICK = ['food', 'cafe', 'dessert', 'fashion', 'beauty', 'home', 'pet', 'baby', 'sports', 'travel', 'gifting', 'plants'];
 interface Campaign { id: string; title: string; keywords: string[]; cpc: number; dailyLimit: number; state: string }
 const STATE: Record<string, string> = { pending: '승인 기다림', active: '광고 중', paused: '멈춤', rejected: '거절됨' };
 /** 화면에서 먼저 거르는 말(서버가 다시 막는다) */
@@ -24,10 +28,29 @@ function report(): HTMLElement {
   }, () => box.remove());
   return box;
 }
+/** 견본: 관심사를 눌러 키워드를 넣고, 회원에게 어떻게 보이는지 바로 본다 */
+function pickWords(title: HTMLElement, words: HTMLElement) {
+  const box = (x: HTMLElement) => (x.matches('input') ? x : x.querySelector('input')) as HTMLInputElement, ti = box(title), wi = box(words);
+  const now = () => [...new Set(wi.value.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))];
+  const pick = h('div', { class: 'ka-pick', role: 'group', 'aria-label': '손님의 관심사로 고르기' }), see = h('div', { class: 'ka-see', 'aria-live': 'polite' });
+  const draw = () => {
+    const list = now(), who = HOBBIES.filter((x) => x[3].some((w) => list.some((k) => k.includes(w))));
+    set(pick, ...ADV_PICK.map((id) => HOBBIES.find((x) => x[0] === id)!).map(([, icon, label, ws]) => { const on = ws.slice(0, 2).every((w) => list.includes(w)); return h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => {
+      const next = on ? list.filter((w) => !ws.includes(w)) : [...new Set([...list, ...ws.slice(0, 2)])];
+      if (next.length > 10) { toast('키워드는 10개까지예요. 하나를 빼고 골라 주세요.', 'err'); return; }
+      const at = [...pick.children].indexOf(document.activeElement!); wi.value = next.join(', '); draw(); (pick.children[at] as HTMLElement | undefined)?.focus();
+    } }, `${icon} `, tr(label)); }));
+    set(see, h('b', {}, '회원에게 이렇게 보여요'), h('div', { class: 'pick' }, h('div', { class: 'pick-go' }, h('span', { class: 'pick-pic', 'aria-hidden': 'true' }, who[0]?.[1] ?? '✨'), h('span', { class: 'pick-t' }, h('span', { class: 'pick-tag' }, '광고'), h('b', {}, ti.value.trim() ? raw(ti.value.trim()) : '광고 글을 적으면 여기에 보여요'),
+      h('small', {}, who.length ? tr('이 관심사를 고른 회원: {0}').replace('{0}', who.map((x) => tr(x[2])).join(', ')) : '맞는 관심사가 아직 없어요')))));
+  };
+  ti.addEventListener('input', draw); wi.addEventListener('input', draw); draw();
+  return { pick, see, draw };
+}
 export function keywordAds(): HTMLElement {
   const box = h('div', {}, h('p', { class: 'muted' }, '불러오고 있어요.'));
   const title = inp('광고 글', '', { maxlength: 40, placeholder: '예: 골목 수제 돈가스, 점심 할인' }), words = inp('키워드 (쉼표로 나눠 10개까지)', '', { maxlength: 300, placeholder: '예: 돈가스, 점심, 혼밥' });
   const cpc = inp('검색에서 한 번 누를 때 (P)', '10', { type: 'number', min: 1, max: 100000 }), limit = inp('하루 최대 (P)', '1000', { type: 'number', min: 1, max: 100000000 });
+  const helper = api.mode === 'http' ? null : pickWords(title, words); // 견본: 연습용에서만 보인다. 진짜 신청 칸은 그대로
   const load = async () => {
     let list: Campaign[];
     try { list = (await api.raw<{ campaigns: Campaign[] }>('GET', '/v1/mall/ads/campaigns')).campaigns; }
@@ -38,9 +61,9 @@ export function keywordAds(): HTMLElement {
       if (risky(`${t}${k.join('')}`)) throw new Error('광고할 수 없는 말이 들어 있어요. 도박, 대출, 성인, 약물 같은 말은 쓸 수 없어요.');
       const u = unproven(t); if (u) throw new Error(u.rate ? '키워드 광고 글에는 할인율을 적을 수 없어요. 가격을 적어 주세요.' : `${tr(u.say)} (${u.word})`);
       const c = Number(cpc.value), d = Number(limit.value); if (!Number.isInteger(c) || c < 1 || !Number.isInteger(d) || d < c) throw new Error('포인트 값을 다시 확인해 주세요.');
-      await api.raw('POST', '/v1/mall/ads/campaigns', { title: t, url: '#/mall', keywords: k, cpc: c, dailyLimit: d }); title.value = words.value = ''; toast('신청했어요. 관리자가 확인하면 광고가 시작돼요.'); await load();
+      await api.raw('POST', '/v1/mall/ads/campaigns', { title: t, url: '#/mall', keywords: k, cpc: c, dailyLimit: d }); title.value = words.value = ''; helper?.draw(); toast(helper ? '견본이에요. 실제로 신청되거나 돈이 나가지 않아요.' : '신청했어요. 관리자가 확인하면 광고가 시작돼요.'); await load();
     });
-    set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '이 키워드에 맞는 관심사를 직접 고르고 광고를 받겠다고 한 회원에게 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 대화 내용은 읽지 않아요. 관리자가 확인한 뒤 시작돼요.'), title, words, cpc, limit, send),
+    set(box, h('section', { class: 'sheet' }, h('h3', {}, '키워드 광고 신청'), h('p', { class: 'muted' }, '이 키워드에 맞는 관심사를 직접 고르고 광고를 받겠다고 한 회원에게 가게 광고가 작게 보이고, 누르면 내 가게로 가요. 검색에서도 보여요. 대화 내용은 읽지 않아요. 관리자가 확인한 뒤 시작돼요.'), helper ? h('p', { class: 'notice' }, '견본이에요. 실제로 신청되거나 돈이 나가지 않아요.') : null, title, helper?.pick, words, helper?.see, cpc, limit, send),
       h('section', { class: 'sheet' }, h('h3', {}, '내 광고'), list.length ? h('ul', { class: 'ml-lines' }, ...list.map((c) => h('li', {}, h('div', {}, h('b', {}, raw(c.title)), h('small', {}, tr(STATE[c.state] ?? c.state), raw(` · ${c.keywords.join(', ')}`))),
         c.state === 'active' ? btn('멈추기', 'btn--ghost btn--sm', async () => { await api.raw('POST', `/v1/mall/ads/campaigns/${encodeURIComponent(c.id)}/pause`); toast('멈췄어요.'); await load(); }) : null, featureOn('stats') && ['active', 'paused'].includes(c.state) ? h('a', { class: 'btn btn--ghost btn--sm', href: adHref(`c-${c.id.slice(0, 30)}`) }, '통계') : null))) : h('p', { class: 'muted' }, '아직 신청한 광고가 없어요.')), list.length ? report() : null, featureOn('stats') && list.length > 1 ? pairBox() : null);
   };

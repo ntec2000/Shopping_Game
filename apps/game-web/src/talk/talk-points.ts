@@ -55,7 +55,7 @@ export function adShown(id: string) {
 }
 
 /** 광고 화면: 원이 도는 타이머가 다 차면 '완료'로 포인트. 화면이 가려지면 멈추고 돌아오면 이어 간다. 닫으면 포인트는 없다 */
-export function openAdView(ad: { id: string; title: string; sub?: string; emoji?: string; url: string }) {
+export function openAdView(ad: { id: string; title: string; sub?: string; emoji?: string; url: string }, onPaid?: () => void) {
   const R = 52, C = 2 * Math.PI * R, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const num = h('b', { class: 'adv-num num' }, '10'), say = h('p', { class: 'muted', 'aria-live': 'polite' }, '광고를 보는 중이에요.');
   const bar = h('progress', { class: 'adv-bar', max: 1, value: 0, 'aria-label': '남은 시간' });
@@ -83,7 +83,7 @@ export function openAdView(ad: { id: string; title: string; sub?: string; emoji?
   })();
   done.addEventListener('click', () => void (async () => {
     done.disabled = true;
-    try { paid(await api.raw<Paid>('POST', '/v1/activity/ad-done', { id: ad.id }), '광고 보기 포인트'); m.close(); }
+    try { paid(await api.raw<Paid>('POST', '/v1/activity/ad-done', { id: ad.id }), '광고 보기 포인트'); m.close(); onPaid?.(); }
     catch (e) { say.textContent = e instanceof Error ? e.message : tr('잠시 후 다시 시도해 주세요.'); done.disabled = false; }
   })());
 }

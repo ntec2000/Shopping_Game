@@ -9,7 +9,7 @@ import {
 
 const T0 = Date.UTC(2026, 11, 19, 3);
 const on = giveCtxConsent(CTX_DEFAULT, T0);
-const cat = loadCatalog(CTX_SAMPLE, T0);
+const cat = loadCatalog(CTX_SAMPLE, T0).filter((e) => e.topic !== 'shop'); // 분류 카드 하나씩만 두고 횟수를 센다
 const room = { encrypted: false, ttl: false, hidden: false };
 /** 고른 관심사로 추린 카드. 글은 어디에도 넣지 않는다 */
 const base = (picked: string[], extra: Partial<CtxInput> = {}): CtxInput => {

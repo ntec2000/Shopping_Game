@@ -23,6 +23,7 @@ import { icMore, icNewChat, icPeople, icSearch, icStory, icUserPlus, iconBtn, me
 import { icChat, icGift, icStore } from '../ui/icons.ts';
 import { lucide } from '../ui/lucide.ts';
 import { adTop } from '../ui/ads.ts';
+import { pickSlot } from '../talk/pick-ad.ts';
 import { openAddFriend, openNewChat } from '../talk/new-chat.ts';
 import { orderTag } from '../talk/app/shop.ts';
 import type { Order } from '../talk/shop-order.ts';
@@ -88,7 +89,7 @@ export function talkListPage(): Page {
   // shortcut: 불러온 글에서만 찾는다(방마다 최근 50개 + 더 본 대화). 오래된 글까지 찾아야 하면 서버 검색(/search)을 붙인다
   const find = h('input', { class: 'inp talk-find', type: 'search', 'aria-label': '대화방 이름·최근 대화 찾기', placeholder: '대화 찾기', autocomplete: 'off' });
   find.addEventListener('input', paint);
-  const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1);
+  const trade0 = routeOn('#/shops'), tools = [...(trade0 ? [pointPill] : [])] /* 새 대화는 아래 단추 하나: 친구를 여럿 고르면 단톡 */, ad = adTop(1), pick = pickSlot(paint);
   const friendsTab = h('a', { href: '#/friends' }, '친구');
   const box = h('div', {}), start = h('nav', { class: 'talk-start--top', 'aria-label': '톡 메뉴' }, h('a', { href: '#/talk', 'aria-current': 'page' }, '채팅'), friendsTab, h('a', { href: '#/story' }, '마이 스토리'), h('a', { href: '#/club' }, '커뮤니티'), iconBtn(icMore, '채팅 메뉴', () => { const c = client; if (c) void import('../talk/list-top.ts').then((x) => x.openTop(c)).catch((e) => toast(message(e), 'err')); }));
   const search = h('label', { class: 'talk-search' }, icSearch(), find), plus = h('button', { class: 'talk-new-btn', type: 'button', 'aria-label': '새 대화 (여럿 고르면 단톡)', onclick: () => { if (client) openNewChat(client); } }, icNewChat()), seek = h('div', { class: 'ly-seek' }, search, plus);
@@ -155,6 +156,7 @@ export function talkListPage(): Page {
         facePress(id, name, undefined, avatar(name, undefined, id)), h('span', { class: 'talk-row__t' }, h('b', {}, h('span', {}, raw(name)), ...sideOf(c, id), h('span', { class: 'talk-kind', 'data-k': 'one' }, '친구')), h('small', { class: 'muted' }, '아직 대화가 없어요. 눌러서 대화를 시작해요.')))));
     }
     const nw = selected === 'all' || selected === 'unread' ? newsRow(c, q, selected === 'unread', time) : null; if (nw) rows.unshift(nw);
+    const hit = selected === 'all' && !q && rows.length ? pick() : null; if (hit) rows.splice(3, 0, h('li', { class: 'pick-row' }, hit)); // 관심사 광고는 세 번째 줄 뒤에 하나. 맨 아래 까까바 광고는 그대로 둔다
     set(box, none && !noRoom.length ? nw ? h('div', {}, h('ul', { class: 'talk-list talk-rooms' }, nw), none) : none : (rows.length ? h('ul', { class: 'talk-list talk-rooms' }, ...rows) : blank(q ? icSearch : icChat, selected === 'unread' && !q ? '읽지 않은 대화가 없어요.' : selected === 'fav' && !q ? '즐겨찾기한 대화가 없어요. 대화를 길게 눌러 즐겨찾기를 고르면 여기에 모여요.' : selected === 'groups' && !q ? '단체 대화가 없어요.' : selected === 'shopchat' && !q ? '아직 매장 톡이 없어요. 가게 화면에서 문의하면 여기에 모여요.' : selected === 'deal' && !q ? '단골 가게가 없어요. 가게를 찾아 단골이 되면 특가가 여기에 보여요.' : selected === 'ask' && !q ? '진행 중인 견적이나 예약이 없어요.' : selected === 'team' && !q ? '단골 가게에서 연 공동구매가 없어요.' : '찾는 대화가 없어요.', '', selected === 'all' && !q ? null : clearBtn(() => { find.value = ''; selected = 'all'; paint(); }, '모두 보기'))),
       ['deal', 'ask', 'team'].includes(selected) ? h('div', { class: 'talk-start' }, h('a', { class: 'btn btn--sm', href: '#/shops' }, selected === 'ask' ? '견적 요청하기' : '가게 찾기'), h('a', { class: 'btn btn--sm btn--ghost', href: '#/bookings' }, '견적·예약 보기')) : null);
     return [noteBar(c), start, seek, filters, news, ...(trade ? [talkStrip(c, shops)] : []), noteRow(c), box, ad].filter((x) => x !== null);

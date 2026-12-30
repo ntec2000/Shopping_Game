@@ -8,6 +8,7 @@ interface Db { shops: Shop[]; products: Product[]; mine: string; coupons: string
 const KEY = 'kkb-mall-mock';
 const no = (message: string, code = 'BAD_REQUEST', status = 400): never => { throw Object.assign(new Error(message), { code, status }); };
 let db: Db | null = null;
+const ADS = [{ id: 'sample-1', title: '[예시] 아침 빵에 바르는 딸기잼', keywords: ['맛집', '빵집', '집밥'], cpc: 10, dailyLimit: 1000, state: 'active' }];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 사진이 많으면 이번 화면에서만 보인다 */ } };
 function picture(em: string, hue: number) {
   const c = document.createElement('canvas'); c.width = c.height = 480; const g = c.getContext('2d'); if (!g) return ''; g.fillStyle = `hsl(${hue} 45% 90%)`; g.fillRect(0, 0, 480, 480); g.font = '230px "Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(em, 240, 256); return c.toDataURL('image/webp', .8);
@@ -32,6 +33,10 @@ export function mallMock(method: string, path: string, body: Record<string, unkn
   let m = /^\/items\/([\w-]+)$/.exec(p);
   if (method === 'GET' && m) { const x = item(m[1]); return { product: { ...x, categoryPath: x.categoryPath ?? [x.category] }, shop: d.shops.find((s) => s.id === x.shopId), reviews: d.reviews.filter((r) => r.productId === x.id), asks: d.asks.filter((a) => a.productId === x.id), canReview: d.orders.some((o) => ['picked', 'delivered'].includes(o.status) && o.lines.some((l) => l.itemId === x.id)) && !d.reviews.some((r) => r.productId === x.id && r.id.startsWith('my')) }; }
   if (p === '/shop') { const old = d.shops.find((s) => s.id === d.mine), s = { ...body, id: old?.id ?? 'my-shop', status: 'APPROVED' } as unknown as Shop; if (!s.name?.trim()) no('매장 이름을 적어 주세요.'); d.mine = s.id; d.shops = [...d.shops.filter((x) => x !== old), s]; return done(s); }
+  if (p === '/ads/campaigns') { // 광고주 견본: 이 화면에서만 살아 있는 가짜 자료. 결제도 신청도 없다
+    if (method === 'GET') return { campaigns: ADS }; const c = { id: `sample-${ADS.length + 1}`, title: String(body.title ?? '').slice(0, 40), keywords: (body.keywords as string[]).slice(0, 10), cpc: Number(body.cpc), dailyLimit: Number(body.dailyLimit), state: 'pending' }; ADS.unshift(c); return c; }
+  m = /^\/ads\/campaigns\/([\w-]+)\/pause$/.exec(p); if (m) { const c = ADS.find((x) => x.id === m![1]) ?? no('없는 광고예요.'); c.state = 'paused'; return c; }
+  if (p === '/ads/report') return { rows: [] };
   if (p === '/photos') return { src: body.image };
   if (p === '/items') { if (!d.mine) no('매장을 먼저 만들어 주세요.'); const x = cleanProduct({ ...body, id: body.id || `my-${crypto.randomUUID()}`, shopId: d.mine, at: body.at || now }); if (x.status === 'open') { const bad = checkProduct(x); if (bad.length) no(bad[0]!); } d.products = [x, ...d.products.filter((y) => y.id !== x.id)]; return done(x); }
   m = /^\/items\/([\w-]+)\/(remove|ask|review)$/.exec(p);
