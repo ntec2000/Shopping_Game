@@ -12,18 +12,22 @@ return [
     'rendezvous' => ['dir' => 'C:/xampp/tmp/talk-rendezvous', 'origin' => 'https://kkakkabatalk.com', 'perMinute' => 30],
     'ai' => [
         'provider' => 'ollama',
-        'url' => 'http://127.0.0.1:11434/api/chat', // AI를 다른 서버로 옮기면 https://그서버/api/chat 와 아래 key(32자 이상, 그 서버 앞 문지기와 같은 값)
-        // 'key' => '',
-        'model' => 'qwen2.5:3b',
-        'timeout' => 60, // 초, 1~300. 웹 서버/PHP 제한 시간도 이보다 길게 설정
+        // 셋 중 하나. 고르는 법은 docs/카페24_이전_안내.md
+        //  1) 이 컴퓨터의 Ollama, 또는 사무실 AI를 터널로 이은 자리: http://127.0.0.1:11434/api/chat (key 필요 없음)
+        //  2) 사무실 AI의 주소(ai-gate): https://사무실주소/api/chat 와 아래 key(32자 이상, 사무실 PC의 ai-gate와 같은 값)
+        //  3) '' : 우리 AI 없이, 회원이 동의한 부탁만 아래 cloud 회사로 보낸다
+        'url' => 'http://127.0.0.1:11434/api/chat',
+        'key' => '', // 서버 담당자가 직접 넣는다. 저장소·대화에 적지 않는다
+        'model' => 'kkakkaba-ai', // Ollama에 받아 둔 모델 이름 (docs/AI_챗봇_켜는_순서.md)
+        'timeout' => 120, // 초, 1~300. 웹 서버/PHP 제한 시간도 이보다 길게 설정
         'dir' => 'C:/xampp/tmp/talk-ai', // 웹 루트 밖, PHP 실행 계정만 읽기·쓰기
         'perMinute' => 6, 'perDay' => 100, // 최근 60초 / UTC 날짜 기준
-        // 바깥 AI 회사의 API (선택, OpenAI와 같은 모양). key가 비어 있으면 꺼져 있다. 회원이 화면에서 동의한 부탁만 나간다.
+        // 바깥 AI 회사의 API (선택: 카페24 LLM Router, OpenAI, 클로드). key가 비어 있으면 꺼져 있다. 회원이 화면에서 동의한 부탁만 나간다.
         // 켜기 전에: 유료 API로 계약하고, 개인정보 처리방침에 회사 이름·보내는 내용·국외 이전을 적는다.
         'cloud' => [
             'name' => '', // 회원에게 보여 줄 회사 이름
             'key' => '',  // 서버 담당자가 직접 넣는다. 저장소·대화에 적지 않는다
-            'chatUrl' => '', 'chatModel' => '', // 예: https://회사주소/v1/chat/completions
+            'chatUrl' => '', 'chatModel' => '', // 예: https://회사주소/v1/chat/completions, 클로드는 https://api.anthropic.com/v1/messages
             'sttUrl' => '', 'sttModel' => '',   // 예: https://회사주소/v1/audio/transcriptions
             'perDay' => 500, // 모든 회원을 합친 하루 횟수
         ],
