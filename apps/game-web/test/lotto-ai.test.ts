@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bandShape, consecPairs, features, filterBy, groupBy, lineFeat } from '../src/lotto/classify.ts';
 import { buildModel, fitOf, kmeans, patternScore, recommend } from '../src/lotto/ai.ts';
-import { sampleRows, type DrawRow } from '../src/lotto/stats.ts';
+import { tooConsecutive } from '../src/lotto/analyze.ts';
+import { balanced, sampleRows, type DrawRow } from '../src/lotto/stats.ts';
 
 const seq = (seed: number) => { let x = seed >>> 0; return (n: number) => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x % n; }; };
 const rows: DrawRow[] = sampleRows(200, seq(7)).map((r, i) => { r[1] = `20${10 + Math.floor(i / 52)}-01-01`; return r; });
@@ -55,4 +56,20 @@ test('AI 추천: 같은 난수면 같은 결과, 기록이 비어도 동작', ()
   assert.deepEqual(recommend(m, 3, 'hot', {}, seq(9)).map((p) => p.nums), recommend(m, 3, 'hot', {}, seq(9)).map((p) => p.nums));
   const empty = buildModel([]);
   assert.equal(recommend(empty, 2, 'cold', {}, seq(1)).length, 2);
+});
+
+test('AI 추천: 고른 조건(홀짝·합계, 연속 번호)을 지킨다', () => {
+  const m = buildModel(rows), ok = (l: readonly number[]) => balanced(l) && !tooConsecutive(l, 1);
+  let broke = 0;
+  for (const style of ['balance', 'hot', 'cold'] as const) for (let s = 1; s <= 8; s++) {
+    const picks = recommend(m, 5, style, { fixed: [1, 3, 5], ok }, seq(s));
+    assert.equal(picks.length, 5); assert.ok(picks.every((p) => p.met && ok(p.nums)), `${style} ${s}`);
+    if (!recommend(m, 5, style, { fixed: [1, 3, 5] }, seq(s)).every((p) => ok(p.nums))) broke++;
+  }
+  assert.ok(broke > 0); // 조건을 넘기지 않으면 어기는 줄이 나온다: 시험이 헛돌지 않는지 확인
+});
+test('AI 추천: 맞출 수 없는 조건이면 줄 수를 채우고 met으로 알린다', () => {
+  const picks = recommend(buildModel(rows), 5, 'balance', { fixed: [1, 3, 5, 7, 9], ok: balanced }, seq(2)); // 홀수 다섯 개 고정
+  assert.equal(picks.length, 5); assert.ok(picks.every((p) => !p.met && p.nums.includes(9)));
+  assert.ok(recommend(buildModel(rows), 5, 'balance', {}, seq(2)).every((p) => p.met));
 });

@@ -2,7 +2,7 @@ import CSS from './ticker.css?inline';
 import CSS_URL from './ticker.css?url&no-inline';
 import { tr } from '../ui/dom.ts';
 /**
- * 한 줄 공지 티커 (의존성 없음). 리워드 앱과 다른 페이지 삽입용(news-ticker.js)이 같은 코드를 쓴다.
+ * 한 줄 공지 티커 (의존성 없음). 앱 안에서만 쓴다.
  * - 그림자 DOM + 생성형 스타일시트(adoptedStyleSheets): 바깥 페이지 CSS와 섞이지 않고, CSP style-src 'self'에서도 동작.
  * - 글자는 textContent로만 넣는다 (innerHTML 없음). 링크는 https·앱 경로(#/)만.
  * - 움직이는 내용이라 일시정지 버튼을 둔다 (WCAG 2.2.2). 마우스를 올리거나 포커스가 들어와도 멈춘다.

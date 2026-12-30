@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX, pickLine, pickSet, rank, secureInt } from '../src/lotto/lotto.ts';
-import { drawAfter, lineSummary } from '../src/lotto/analyze.ts';
+import { drawAfter, drawMissing, lineSummary } from '../src/lotto/analyze.ts';
 import { chance, checkLines, emptyTally, play, PRICE, PRIZE, spent, won } from '../src/lotto/sim.ts';
 import { scratchCard, SCRATCH_ODDS, tail, ticket, ticketRank } from '../src/lotto/mini.ts';
 import { hurryUp } from '../src/lotto/drum.ts';
@@ -55,6 +55,16 @@ test('저장한 번호는 저장한 뒤 처음 열린 추첨과 맞춘다', () =
   assert.equal(drawAfter(rows, '2026-12-12T11:01:00Z')?.[0], 3); // 토요일 20:01
   assert.equal(drawAfter(rows, '2026-12-25T00:00:00Z'), null);
   assert.equal(drawAfter([row(1, '')], '2026-12-01T00:00:00Z'), null);
+});
+test('저장한 번호: 처음 열린 회차의 기록이 없으면 다음 회차와 맞추지 않는다', () => {
+  const row = (r: number, d: string): DrawRow => [r, d, 1, 2, 3, 4, 5, 6, 7], saved = '2026-12-08T00:00:00Z';
+  assert.equal(drawAfter([row(1, '2026-12-05'), row(3, '2026-12-19')], saved), null); // 2회가 빠짐
+  assert.equal(drawAfter([row(2, ''), row(3, '2026-12-19')], saved), null); // 2회 날짜가 비어 있음
+  assert.equal(drawAfter([row(3, '2026-12-19'), row(2, '2026-12-12')], saved)?.[0], 2);
+  assert.equal(drawAfter([row(2, '2026-12-12'), row(3, '2026-12-19')], '2026-12-12T11:00:00Z')?.[0], 3); // 마감 시각 그대로
+  assert.equal(drawAfter([row(2, '2026-12-12')], '이상한 값'), null);
+  assert.equal(drawMissing([row(3, '2026-12-19')], saved, Date.parse('2026-12-20T00:00:00Z')), true);
+  assert.equal(drawMissing([row(1, '2026-12-05')], saved, Date.parse('2026-12-10T00:00:00Z')), false); // 아직 추첨 전
 });
 test('줄 정보: 저고와 연속 번호', () => {
   const s = lineSummary([1, 2, 22, 23, 40, 45]); assert.equal(s.low, 3); assert.equal(s.high, 3); assert.equal(s.consecutive, 2);
