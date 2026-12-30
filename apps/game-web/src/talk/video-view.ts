@@ -18,7 +18,7 @@ export function playVideos(c: MatrixClient, clips: readonly Clip[], start = 0, t
     at = (i + clips.length) % clips.length; const my = ++n, x = clips[at]!;
     count.textContent = clips.length > 1 ? `${at + 1} / ${clips.length}` : ''; talk.hidden = !(toPost && x.post);
     if (url) { URL.revokeObjectURL(url); url = ''; } v.removeAttribute('src'); v.classList.remove('is-tall');
-    void c.media(x.url).then((b) => { if (my !== n) return; url = URL.createObjectURL(new Blob([b], { type: x.type })); v.src = url; void playLoud(v, quiet).then(paint, () => {}); }, () => toast('영상을 불러오지 못했어요.', 'err'));
+    void c.media(x.url).then((b) => { if (my !== n) return; url = URL.createObjectURL(new Blob([b], { type: x.type })); v.src = url; void playLoud(v, quiet).then(() => { if (my === n) paint(v.muted); }, () => {}); }, () => toast('영상을 불러오지 못했어요.', 'err'));
   };
   v.addEventListener('loadedmetadata', () => v.classList.toggle('is-tall', v.videoHeight > v.videoWidth)); // 세로 영상은 화면을 채운다
   sound.onclick = () => { quiet = v.muted = !v.muted; paint(quiet); if (!quiet) void v.play().catch(() => {}); };

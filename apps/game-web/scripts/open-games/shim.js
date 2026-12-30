@@ -75,7 +75,7 @@
   const real = (d) => (d instanceof AudioDestinationNode && acs.has(d.context) ? desk(d.context) : d);
   AudioNode.prototype.connect = function (d, ...a) { const r = join.call(this, real(d), ...a); return real(d) === d ? r : d; };
   AudioNode.prototype.disconnect = function (d, ...a) { return d === undefined ? part.call(this) : part.call(this, real(d), ...a); };
-  for (const n of ['AudioContext', 'webkitAudioContext']) { const O = W[n]; if (O) W[n] = class extends O { constructor(...a) { super(...a); acs.set(this, null); } resume() { return mute || D.hidden ? Promise.resolve() : super.resume(); } }; }
+  for (const n of ['AudioContext', 'webkitAudioContext']) { const O = W[n]; if (O) W[n] = class extends O { constructor(...a) { super(...a); acs.set(this, null); if (mute || D.hidden) void super.suspend().catch(() => {}); } resume() { return mute || D.hidden ? Promise.resolve() : super.resume(); } }; }
   const mp = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (!media.has(this)) this.addEventListener('timeupdate', () => { if (!this.muted && this.volume > 0 && this.duration > 0.3) heard = Date.now(); }); media.add(this); this.muted = mute; const p = mp.call(this); p?.catch?.(() => {}); return p; };
   const sound = () => { const off = mute || D.hidden; acs.forEach((_, c) => { if (c.state !== 'closed') void (off ? c.suspend() : c.resume()).catch?.(() => {}); }); media.forEach((m) => { m.muted = off; }); };
   D.addEventListener('visibilitychange', sound);

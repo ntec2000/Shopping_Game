@@ -23,7 +23,7 @@ export function videosPage(first = '', onlyAds = false, open: Tab = 'all'): Page
 
   const step = (d: number) => reels[now + d]?.root.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   /** 소리와 함께 튼다. 자동 재생을 막는 기기에서는 재생 단추를 보인다 */
-  const run = (r: Reel) => playLoud(r.video, muted).then((m) => { if (gone || m === muted) return; muted = m; feed.dispatchEvent(new Event('vd-sound')); }, () => { if (reels[now] === r && r.video.paused) r.play.hidden = false; });
+  const run = (r: Reel, was = muted) => playLoud(r.video, was).then((m) => { if (gone || muted !== was || m === was) return; /* 기다리는 동안 회원이 바꾼 소리는 건드리지 않는다 */ muted = m; feed.dispatchEvent(new Event('vd-sound')); }, () => { if (reels[now] === r && r.video.paused) r.play.hidden = false; });
   function start(i: number) {
     if (i === now || gone) return; live?.stop(); reels[now]?.video.pause(); now = i; const r = reels[i]!; r.end.hidden = true;
     reels.forEach((n, k) => { if (Math.abs(k - i) > 2) drop(n); });
