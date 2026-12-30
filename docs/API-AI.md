@@ -2,16 +2,24 @@
 
 ## 톡 서버 AI (`POST /talk-api/ai.php`)
 
-로그인 토큰이 있어야 하고, 한 번에 한 사람씩, 사람마다 분당·하루 횟수를 센다. 글은 저장하지 않는다. Ollama는 `127.0.0.1`에만 연다.
+로그인 토큰이 있어야 하고, 한 번에 한 사람씩, 사람마다 분당·하루 횟수를 센다. 글은 저장하지 않는다. Ollama는 `127.0.0.1`에만 연다. 켜는 순서는 [AI_챗봇_켜는_순서.md](AI_챗봇_켜는_순서.md), 사무실 AI와 바깥 회사 연결은 [카페24_이전_안내.md](카페24_이전_안내.md).
 
 | kind | 보내는 값 | 답 |
 |---|---|---|
-| `chat` | `messages` 1~12개 `{role: user\|assistant, text}`, 모두 합쳐 6,000자, 마지막은 user | `text` |
+| `chat` | `messages` 1~12개 `{role: user\|assistant, text}`, 모두 합쳐 6,000자, 마지막은 user | `text`, 앱 안내를 찾았으면 `links: [{name, go}]` |
+| `reply` | `text` 받은 글 2,000자, `tone` | `text` 답장 초안 최대 세 줄 |
+| `info` | 없음 | `name`, `chat`, `stt`, 바깥 회사만 쓰는 서버면 `only: true` |
 | `polish` | `text` 2,000자, `tone` polite, soft, short, fix | `text` |
 | `translate` | `text`, `to` ko, en, ja, zh, vi, fil | `text` |
 | `note` | `lines` 3~80줄 (짧은 글과 회의록) | `text` 최대 세 줄 |
 | `draft` | `name`, `facts` | `text` |
 | `summary`, `assistant` | 그대로 | 그대로 |
+
+이어서 받기: `chat`에 `Accept: application/x-ndjson`을 붙이면 `{"delta":"글"}` 줄이 오고 마지막 줄은 `{"done":true,"text","links"}`이다. `done:true`가 없이 끝나면 버린다. 받는 쪽이 끊으면 AI도 멈춘다. 붙이지 않으면 예전처럼 JSON 한 번.
+
+`OUT_ONLY`(503): 이 서버에는 우리 AI가 없고 회원이 바깥 회사 AI를 켜지 않았다.
+
+앱 쓰는 법은 `AppGuide.php`에서 찾아 넣는다. 화면이나 규칙이 바뀌면 그 파일의 글도 고친다.
 
 2026-12-20 이 PC의 `qwen2.5-coder:3b`, `qwen2.5:1.5b`로 실제 실행: 요약은 쓸 만하고, **번역은 시각을 틀리고 말투 다듬기는 뜻을 바꾼다.** 공개 전에 더 큰 모델이 필요하다. `talk-api-config.php`의 `model`만 바꾸면 된다.
 

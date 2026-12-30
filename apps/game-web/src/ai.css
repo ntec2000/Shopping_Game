@@ -3,6 +3,8 @@
 .ai-say { display: grid; gap: 8px; justify-self: start; max-width: 88%; padding: 12px 16px; border: 1px solid var(--line); border-radius: 18px 18px 18px 4px; background: var(--surface); } .ai-say p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .ai-say .btn { justify-self: start; }
 .ai-say[data-role=user] { justify-self: end; border: 0; border-radius: 18px 18px 4px 18px; background: var(--surface-2); }
 .ai-out { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); } .ai-out[hidden] { display: none; } .ai-out input { flex: none; width: 22px; height: 22px; margin: 0; } .ai-out small { display: block; margin-top: 2px; color: var(--ink-3); }
+.ai-starts { display: grid; border-top: 1px solid var(--line); } .ai-starts[hidden] { display: none; } .ai-starts button { min-height: 48px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: start; }
+.ai-acts { display: flex; flex-wrap: wrap; gap: 8px; } .ai-acts [hidden] { display: none; }
 
 /* AI 답의 모양: 표, 이어지는 순서, 체크 목록, 결론 */
 .ai-say.is-wide { justify-self: stretch; max-width: none; } .ai-say > * { min-width: 0; }

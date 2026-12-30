@@ -233,10 +233,11 @@ export async function mountRoomPlus(opts: { get: () => { c: MatrixClient; r: Roo
   };
   const open = async () => {
     const { c, r } = current();
+    const { featureOn } = await import('../ui/features.ts');
     const me = c.session.userId, boss = powerOf(r, me) >= 50, live = (kind?: 'seminar' | 'broadcast') => async () => (await import('./live-ui.ts')).startLive(c, r, kind);
     const canRecord = typeof MediaRecorder !== 'undefined' && 'mediaDevices' in navigator, scored = roomEvents(r).filter((e) => SCORE in e.content && !('duel' in obj(e.content[SCORE])));
     const more = {
-      send: [tile('hourglass', '한 번 보기', async () => world.composeOnce(c, r)), tile('party-popper', '축하 카드', async () => (await import('./cheer.ts')).writeCard(c, { room: r })), tile('puzzle', '작은 앱', async () => world.shareMini(c, r)),
+      send: [r.encrypted || !featureOn('aichat') ? null : tile('sparkles', 'AI', async () => (await import('./room-ai.ts')).openRoomAi(c, r, opts.input)), tile('hourglass', '한 번 보기', async () => world.composeOnce(c, r)), tile('party-popper', '축하 카드', async () => (await import('./cheer.ts')).writeCard(c, { room: r })), tile('puzzle', '작은 앱', async () => world.shareMini(c, r)),
         tile('triangle-alert', '꼭 확인', async () => composeMode('urgent')), tile('moon', '조용히', async () => composeMode('silent')), tile('timer', '사라지는 글', async () => composeMode('ttl')),
         powerOf(r, me) >= 100 && mayState(r, me, SLOW) ? tile('turtle', '천천히', async () => sheet('천천히 모드', h('p', {}, '이 앱의 전송 간격을 제한해요. 다른 앱의 전송까지 막지는 못해요.'), ...SLOW_CHOICES.map((seconds) => button(seconds ? `${seconds}초 간격` : '끄기', async () => { current(); await c.setState(r.id, SLOW, { seconds }); toast('전송 간격을 바꿨어요.'); })))) : null],
       room: [tile('notebook-pen', '노트 쓰기', writeNote), tile('book-open', '노트 보기', async () => { const { richView } = await import('./rich-msg.ts'); sheet('방 노트', ...notesOf(roomEvents(r)).map((e) => h('article', { class: 'room-plus-card' }, readRich(e.content[RICH]).length ? h('h3', {}, raw(String(obj(e.content[NOTE]).title))) : null, readRich(e.content[RICH]).length ? richView(c, e.content[RICH]) : h('p', {}, raw(e.content.body as string))))); }), tile('images', '방 앨범', async () => album()), tile('calendar-days', '방 일정', async () => plans()),

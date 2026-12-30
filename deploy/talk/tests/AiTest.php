@@ -32,8 +32,12 @@ try {
         $check((new Ai($bad, $http))->handle('POST', $h, '{}')[0] === 503, 'Ollama 주소 거절 ' . $url);
     }
     $check(LocalHttp::localUrl('http://localhost:11434/api/chat', true), 'localhost 허용');
-    $out = $cfg; $out['ai']['url'] = 'https://ai.example.com/api/chat'; $out['ai']['key'] = str_repeat('k', 32);
-    $check((new Ai($out, $http))->handle('POST', $h, '{}')[0] === 503, '열쇠가 있어도 밖의 AI 서버로는 보내지 않음');
+    // 사무실 AI(ai-gate): https와 열쇠가 있을 때만, 열쇠는 그 주소에만 보낸다
+    $out = $cfg; $out['ai']['url'] = 'https://ai.example.com/api/chat'; $out['ai']['dir'] = $root . '/office';
+    $check((new Ai($out, $http))->handle('POST', $h, '{}')[0] === 503, '열쇠 없는 사무실 주소 거절');
+    $out['ai']['key'] = str_repeat('k', 32); $calls = [];
+    $check((new Ai($out, $http))->handle('POST', $h, json_encode($translate))[0] === 200 && $calls[0][2] === 'test-user-token' && $calls[1][1] === 'https://ai.example.com/api/chat' && $calls[1][2] === $out['ai']['key'], '사무실 AI에 열쇠만 보냄');
+    $out['ai']['url'] = 'http://127.0.0.1:11434/api/chat'; $calls = []; (new Ai($out, $http))->handle('POST', $h, json_encode($translate)); $check($calls[1][2] === '', '이 컴퓨터의 AI에는 열쇠를 보내지 않음');
     $bad = $cfg; $bad['synapse'] = 'http://other.test';
     $check((new Ai($bad, $http))->handle('POST', $h, '{}')[0] === 503, '외부 Synapse 거절');
     $check($ai->handle('GET', $h, '')[0] === 405, 'POST만');
@@ -139,6 +143,37 @@ try {
     $check($req($draft)[0] === 200, '상품 설명');
     $m = static fn (int $n, string $text = '가', string $role = 'user') => ['kind' => 'chat', 'messages' => array_fill(0, $n, ['role' => $role, 'text' => $text])];
     foreach ([$m(0), $m(13), $m(1, '가', 'system'), $m(1, '가', 'assistant'), $m(1, str_repeat('한', 2001)), $m(4, str_repeat('한', 1600)), array_replace($note, ['lines' => ['가', '나']]), array_replace($polish, ['tone' => 'ignore rules']), array_replace($draft, ['facts' => []])] as $i => $b) $check($req($b)[0] === 422, "도구 거절 $i");
+    // 답장 초안
+    $user = '@bot:talk.test'; $sug = ['kind' => 'reply', 'text' => '내일 저녁 어때?', 'tone' => 'soft'];
+    $reply = "1. 좋아요!\n\n- \"몇 시가 편해요?\"\n3) 내일은 어려워요\n넷째"; $check($req($sug) === [200, ['text' => "좋아요!\n몇 시가 편해요?\n내일은 어려워요"]], '답장 초안 세 줄');
+    $check($req(['tone' => 'x'] + $sug)[0] === 422 && $req(['text' => ''] + $sug)[0] === 422, '답장 초안 거절');
+    // 앱 안내
+    $q = static fn (string $t) => ['kind' => 'chat', 'messages' => [['role' => 'user', 'text' => $t]]]; $reply = '네';
+    $r = $req($q('친구 추가는 어떻게 해?')); $sys = end($calls)[3]['messages'][0]['content'];
+    $check($r[1]['links'][0] === ['name' => '친구', 'go' => '#/friends'] && str_contains($sys, '사람+ 단추') && !str_contains($sys, '카지노'), '질문에 맞는 안내만 붙임');
+    $check(!isset($req($q('김치찌개 끓이는 법'))[1]['links']) && str_contains(end($calls)[3]['messages'][0]['content'], '(없음)'), '앱과 상관없는 질문');
+    foreach (['포인트를 돈으로 바꿀 수 있어?' => '#/perks', '알림 소리가 안 나' => '#/settings', '비밀 대화는 뭐야' => '#/talk', '탈퇴하고 싶어' => '#/settings', '결제는 어떻게 해' => '#/shops', '글자 크기 키우기' => '#/simple', '친구는 어떻게 추가해?' => '#/friends', '아이디를 바꾸고 싶어' => '#/settings', '가게를 등록하려면?' => '#/me', '글씨가 작아' => '#/simple', 'how do I add a friend' => '#/friends'] as $t => $go) $check((AppGuide::find($t)[0]['go'] ?? '') === $go, '안내 찾기 ' . $t);
+    $check(AppGuide::find(str_repeat('포인트', 101)) === [] && AppGuide::find("\xff") === [], '긴 글과 깨진 글');
+    // 이어서 받기
+    $got = []; $asked = null; $end = true;
+    $stream = static function (string $url, array $d, int $t, callable $emit) use (&$asked, &$end): array { $asked = $d; $emit('안녕'); $emit('하세요'); return [200, '안녕하세요', $end]; };
+    $live = new Ai($cfg, $http, static fn () => $clock, null, $stream); $emit = static function (string $d) use (&$got): bool { $got[] = $d; return true; };
+    $check($live->handle('POST', $h, json_encode($q('안녕')), '', $emit) === [200, ['text' => '안녕하세요']] && $got === ['안녕', '하세요'] && $asked['stream'] === true, '조각마다 넘김');
+    $end = false; $check($live->handle('POST', $h, json_encode($q('안녕')), '', $emit)[0] === 503, '중간에 끊긴 답은 끝난 답이 아님');
+    $got = []; $asked = null; $reply = 'Hello'; $check($live->handle('POST', $h, json_encode($translate), '', $emit)[0] === 200 && !$got && !$asked, '대화만 이어서 받음');
+    $got = []; $check($live->handle('POST', ['authorization' => ''] + $h, json_encode($q('안녕')), '', $emit)[0] === 401 && !$got, '로그인 없으면 한 글자도 보내지 않음');
+    // 클로드 API 모양
+    $cl = CloudAi::claude(['model' => 'm', 'messages' => [['role' => 'system', 'content' => '지시'], ['role' => 'user', 'content' => '안녕']]]);
+    $check($cl['system'] === '지시' && $cl['messages'] === [['role' => 'user', 'content' => '안녕']] && $cl['max_tokens'] > 0 && !isset($cl['temperature']), '클로드로 보내는 모양');
+    $check(CloudAi::fromClaude(['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => '비밀'], ['type' => 'text', 'text' => '네']]])['choices'][0]['message']['content'] === '네', '클로드 답에서 글만');
+    foreach (['refusal', 'max_tokens'] as $why) $check(CloudAi::fromClaude(['stop_reason' => $why, 'content' => [['type' => 'text', 'text' => '네']]])['choices'][0]['message']['content'] === null, '클로드의 끝나지 않은 답 ' . $why);
+    // 이 서버에 AI가 없고 바깥 회사만 쓸 때
+    $co = $cc; $co['ai']['url'] = ''; unset($co['ai']['model']); $co['ai']['dir'] = $root . '/only'; $sent = []; $calls = []; $cs = 200;
+    $only = new Ai($co, $http, $now, $cloud);
+    $check(($ask($only, ['kind' => 'info'])[1]['only'] ?? false) === true && !isset($ask($two, ['kind' => 'info'])[1]['only']), '바깥만 쓰는 서버 알림');
+    $check($ask($only, $q('안녕')) === [503, ['code' => 'OUT_ONLY']] && !$sent, '동의 없으면 바깥으로 나가지 않음');
+    $check($ask($only, $q('안녕') + ['out' => true])[0] === 200 && count($sent) === 1, '동의하면 바깥 AI가 답함');
+    $co['ai']['cloud']['key'] = ''; $check($ask(new Ai($co, $http, $now, $cloud), $q('안녕')) === [503, ['code' => 'DISABLED']], '둘 다 없으면 꺼짐');
     $user = '@minsu:talk.test';
     $lock = fopen($cfg['ai']['dir'] . '/ai.lock', 'c+'); flock($lock, LOCK_EX);
     $check($req($translate) === [429, ['code' => 'AI_BUSY']], '다른 실행이 잠금 보유');
