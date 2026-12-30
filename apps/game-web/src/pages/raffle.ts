@@ -1,6 +1,6 @@
 import { api, type RaffleView } from '../api/index.ts';
 import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 

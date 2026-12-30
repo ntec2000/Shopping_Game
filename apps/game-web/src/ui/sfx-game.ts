@@ -1,8 +1,10 @@
-/** 게임 소리: 묵직한 북, 날카로운 타격, 잔향을 겹쳐 박진감 있게. 음원 파일 없이 Web Audio로 만든다. 화면 단추 소리(sfx.ts)는 그대로 가볍게 두고, 게임을 열 때만 내려받는다 */
-import { audio, sfxOn, type Sfx } from './sfx.ts';
+/** 게임 소리: 묵직한 북, 날카로운 타격, 잔향을 겹쳐 박진감 있게. Web Audio로 만든 소리에 진짜로 녹음한 효과음(public/sfx, CC0)을 얹는다. 화면 단추 소리(sfx.ts)는 그대로 가볍게 두고, 게임을 열 때만 내려받는다 */
+import { audio, awake, sfxOn, type Sfx } from './sfx.ts';
 
 /** 화투판 소리: slap 내려치기, take 쳐서 가져오기, shake 흔들기, bomb 폭탄, stuck 뻑, sweep 싹쓸이, go 고(셀수록 세게), gong 스톱 */
-export type GameSfx = Sfx | 'slap' | 'take' | 'shake' | 'bomb' | 'stuck' | 'sweep' | 'go' | 'gong';
+export type GameSfx = Sfx | 'slap' | 'take' | 'shake' | 'bomb' | 'stuck' | 'sweep' | 'go' | 'gong'
+  /** 나무·쇠·유리 부딪침, 주사위, 카드 놓기, 칩, 발소리, 광선, 뛰기, 힘 얻기 */
+  | 'wood' | 'metal' | 'glass' | 'dice' | 'deal' | 'chip' | 'step' | 'laser' | 'jump' | 'power';
 type Ctx = BaseAudioContext;
 
 /** 소리를 모아 눌러 주는 길(작은 휴대폰 스피커에서도 힘 있게)과 짧은 잔향 */
@@ -59,19 +61,55 @@ export function voice(b: Bus, kind: GameSfx, t: number, n = 1) {
     case 'sweep': for (let i = 0; i < 5; i++) slap(b, t + i * .055, .6 + i * .1); hiss(b, t + .2, .32, .6, 700, 6500, 'bandpass', 1, .4, .2); drum(b, t + .5, 1); run(b, t + .5, [784, 988, 1175, 1568], .05, .3, .26); break;
     case 'go': { const k = Math.min(5, Math.max(1, n)); for (let i = 0; i < k + 1; i++) drum(b, t + i * .15, .7 + i * .08); const at = t + (k + 1) * .15; drum(b, at, 1); chord(b, at, [196, 294, 392].map((f) => f * 2 ** ((k - 1) / 6)), .5, .7); hiss(b, at, .4, .3, 6000, 3000, 'highpass', .5, .4); break; }
     case 'gong': drum(b, t, 1); gong(b, t, .9); break;
+    case 'wood': hiss(b, t, .03, .8, 1500, 700); tone(b, t, 420, 190, .09, .6, 'triangle', .2, .04); break;
+    case 'metal': for (const k of [1, 2.76, 5.4]) tone(b, t, 620 * k, 600 * k, .3 / k, .35, 'sine', .4); hiss(b, t, .02, .6, 6000); break;
+    case 'glass': for (const k of [1, 1.7, 2.9]) tone(b, t, 1900 * k, 1880 * k, .22, .22, 'sine', .4); hiss(b, t, .09, .6, 7000, 5000, 'highpass'); break;
+    case 'dice': for (const d of [0, .07, .16, .22]) { hiss(b, t + d, .02, .7 - d, 2800); tone(b, t + d, 700 - d * 900, 300, .04, .3, 'triangle'); } break;
+    case 'deal': hiss(b, t, .09, .6, 1600, 5200, 'bandpass', 1, 0, .03); break;
+    case 'chip': for (const d of [0, .045]) tone(b, t + d, 2600, 2200, .05, .35, 'triangle', .2); break;
+    case 'step': hiss(b, t, .04, .6, 700, 300, 'lowpass'); break;
+    case 'laser': tone(b, t, 1800, 240, .16, .35, 'sawtooth', .2); break;
+    case 'jump': tone(b, t, 260, 720, .16, .35, 'triangle', .1); break;
+    case 'power': run(b, t, [392, 523, 784, 1047], .045, .18, .28, 'square'); break;
   }
 }
 
-let bus: Bus | null = null, last = 0;
+/** 녹음한 효과음(Kenney, CC0). 파일은 게임을 열 때 받고, 받기 전이나 받지 못했을 때는 위에서 만든 소리만 난다. over: 만든 소리 위에 겹친다 */
+const TAKES: Partial<Record<GameSfx, { of: string[]; vol: number; over?: true }>> = {
+  hit: { of: ['punch1', 'punch2'], vol: 1, over: true }, boom: { of: ['boom1', 'boom2'], vol: 1, over: true }, bid: { of: ['wood1', 'wood2'], vol: .7, over: true }, win: { of: ['bell'], vol: .45, over: true }, lose: { of: ['soft'], vol: .9, over: true },
+  combo: { of: ['glass1', 'glass2'], vol: .4, over: true }, coin: { of: ['coins'], vol: .55, over: true }, slap: { of: ['plank1', 'plank2'], vol: .6, over: true }, bomb: { of: ['boom2'], vol: 1, over: true }, gong: { of: ['bell'], vol: .5, over: true },
+  flip: { of: ['card1', 'card2'], vol: .7 }, deal: { of: ['slide1', 'slide2'], vol: .7 }, wood: { of: ['wood1', 'wood2'], vol: .9 }, metal: { of: ['metal1', 'metal2'], vol: .8 }, glass: { of: ['glass1', 'glass2'], vol: .8 },
+  dice: { of: ['dice1', 'dice2'], vol: .9 }, chip: { of: ['chip1', 'chip2', 'chips'], vol: .8 }, step: { of: ['step1', 'step2'], vol: .6 }, laser: { of: ['laser1', 'laser2'], vol: .4 }, jump: { of: ['jump'], vol: .8 }, power: { of: ['power'], vol: .9 },
+};
+const takes = new Map<string, AudioBuffer>(); let asked = false;
+/** 게임 화면을 열 때 녹음한 효과음을 미리 받는다(모두 142KB, 한 번만) */
+export function warm() {
+  const c = audio()?.c; if (asked || !c || !sfxOn()) return; asked = true;
+  for (const n of new Set(Object.values(TAKES).flatMap((x) => x.of))) void fetch(`sfx/${n}.mp3`).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((d) => c.decodeAudioData(d)).then((d) => { takes.set(n, d); }).catch(() => { /* 만든 소리로 대신한다 */ });
+}
+let bus: Bus | null = null, last = 0, big = -9999; const at: Partial<Record<GameSfx, number>> = {};
 const live = () => { if (!sfxOn() || document.hidden) return null; const a = audio(); if (!a || a.c.state !== 'running') return null; return bus?.c === a.c ? bus : bus = busOf(a.c, a.out); };
 /** 게임에서 쓰는 소리. 화면 소리 끄기(효과음)를 그대로 따른다 */
 export function play(kind: GameSfx, n = 1) {
-  const now = performance.now(); if ((kind === 'tick' || kind === 'spin') && now - last < 45) return; const b = live(); if (!b) return; last = now; voice(b, kind, b.c.currentTime + .004, n);
+  const now = performance.now(); if (now - (at[kind] ?? -99) < (kind === 'tick' || kind === 'spin' ? 45 : 25)) return;
+  at[kind] = last = now; if (kind === 'win' || kind === 'lose' || kind === 'boom' || kind === 'gong' || kind === 'bomb') big = now;
+  warm(); awake(() => {
+    const b = live(); if (!b) return; const t = b.c.currentTime + .004, x = TAKES[kind], d = x && takes.get(x.of[Math.floor(Math.random() * x.of.length)]!);
+    if (!d || x.over) voice(b, kind, t, n);
+    if (d) { const s = b.c.createBufferSource(), g = b.c.createGain(); s.buffer = d; s.playbackRate.value = .94 + Math.random() * .12; g.gain.value = x.vol; s.connect(g); out(b, g, .12); s.start(t); } // 같은 소리가 이어져도 조금씩 다르게
+  });
+}
+/** 한 판이 끝난 소리. 게임이 방금 이기고 지는 소리를 냈으면 겹치지 않는다 */
+export function finale(good: boolean) { if (performance.now() - big > 900) play(good ? 'win' : 'gong'); }
+/** 단추를 눌렀는데 게임이 소리를 내지 않았으면 가볍게 딸깍 소리를 낸다 */
+export function press(stage: HTMLElement): () => void {
+  const f = (e: Event) => { const t = e.timeStamp; if (e.target instanceof Element && e.target.closest(e.type === 'click' ? 'button, [role="button"], input, label' : 'canvas')) window.setTimeout(() => { if (last < t - 250) play('tap'); }, 30); };
+  stage.addEventListener('click', f); stage.addEventListener('pointerup', f); return () => { stage.removeEventListener('click', f); stage.removeEventListener('pointerup', f); }; // 그림판은 밀고 던질 때 click이 오지 않는다
 }
 
 /** 움직이는 게임 뒤에 낮게 깔리는 북장단. 처음 누를 때 시작하고, 오래 버틸수록 빨라진다. 한 판이 끝나거나 화면을 떠나면 멈춘다 */
-export function drive(stage: HTMLElement): () => void {
-  let timer = 0, step = 0, next = 0, off = false; const vol = .34;
+export function beat() {
+  let timer = 0, step = 0, next = 0; const vol = .34;
   const tickOn = () => {
     const b = live(); if (!b) { next = 0; return; } const c = b.c; if (next < c.currentTime) next = c.currentTime + .05;
     while (next < c.currentTime + .25) {
@@ -80,6 +118,9 @@ export function drive(stage: HTMLElement): () => void {
       step++; next += 60 / Math.min(152, 116 + bar * 1.5) / 4;
     }
   };
-  const start = () => { if (!off && !timer) timer = window.setInterval(tickOn, 90); }, stop = () => { off = true; clearInterval(timer); stage.removeEventListener('pointerdown', start); window.removeEventListener('keydown', start); };
-  stage.addEventListener('pointerdown', start); window.addEventListener('keydown', start); return stop;
+  return { start: () => { if (!timer) timer = window.setInterval(tickOn, 90); }, stop: () => { clearInterval(timer); timer = step = next = 0; } };
+}
+export function drive(stage: HTMLElement): () => void {
+  const b = beat(); stage.addEventListener('pointerdown', b.start); window.addEventListener('keydown', b.start);
+  return () => { b.stop(); stage.removeEventListener('pointerdown', b.start); window.removeEventListener('keydown', b.start); };
 }

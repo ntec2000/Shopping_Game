@@ -1,7 +1,7 @@
 /** 그림 맞히기: 한 사람이 그려 올리면 방 사람들이 채팅으로 답을 쓴다. 새 서버 없이 톡 메시지 하나로 오간다 */
 import { h, raw, set, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { actBtn, txnId } from './session.ts';
 import type { MatrixClient, Msg, Room } from './matrix.ts';
 import { DRAW, encode, firstRight, hashOf, readDraw, WORDS, type Pt } from './kit/draw.ts';

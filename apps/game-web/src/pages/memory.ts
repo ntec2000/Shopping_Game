@@ -1,4 +1,4 @@
-import { play as sfx } from '../ui/sfx.ts';
+import { play as sfx } from '../ui/sfx-game.ts';
 import { api, type CardItem, type MemoryGame, type MiniStatus } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { acts, fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy, tr } from '../ui/dom.ts';

@@ -84,12 +84,12 @@ const blackjack = G('blackjack', '블랙잭', '21에 가깝게, 넘으면 져요
   let d: Card[] = [], dh: Card[] = [], mh: Card[] = [], bet = 0, live = false;
   const paint = (show = false) => { dealerEl.replaceChildren(h('small', {}, `딜러 ${show ? bjVal(dh) : '?'}`), ...dh.map((x, i) => cardEl(i === 1 && !show ? null : x))); meEl.replaceChildren(h('small', {}, `나 ${bjVal(mh)}`), ...mh.map((x) => cardEl(x))); };
   const finish = (txt: string, mult: number) => { live = false; paint(true); if (mult) bar.give(bet * mult); m.textContent = tr(txt + (mult ? ` · ${Math.round(bet * mult)}칩` : '')); c.sfx(mult > 1 ? 'win' : mult === 1 ? 'tap' : 'lose'); ctl(); };
-  const dealerPlay = async () => { if (!live) return; live = false; ctls.replaceChildren(); paint(true); while (bjVal(dh) < 17) { await sleep(450, c); dh.push(d.pop()!); c.sfx('flip'); paint(true); }
+  const dealerPlay = async () => { if (!live) return; live = false; ctls.replaceChildren(); paint(true); while (bjVal(dh) < 17) { await sleep(450, c); dh.push(d.pop()!); c.sfx('deal'); paint(true); }
     const a = bjVal(mh), b = bjVal(dh); finish(b > 21 || a > b ? '이겼어요' : a === b ? '비겼어요' : '졌어요', b > 21 || a > b ? 2 : a === b ? 1 : 0); };
   const ctls = h('div', { class: 'lx-ctl' });
-  const ctl = () => ctls.replaceChildren(...(live ? [btn('한 장 더', 'btn', () => { mh.push(d.pop()!); c.sfx('flip'); paint(); if (bjVal(mh) > 21) finish('21을 넘었어요', 0); }), btn('그만', 'btn btn--line', () => void dealerPlay()),
-    btn('두 배', 'btn btn--ghost', () => { if (!bar.take(bet)) return; bet *= 2; mh.push(d.pop()!); c.sfx('flip'); paint(); if (bjVal(mh) > 21) finish('21을 넘었어요', 0); else void dealerPlay(); })]
-    : [btn('카드 받기', 'btn btn--block', () => { bet = bar.bet; if (!bar.take(bet)) return; d = deck(); dh = [d.pop()!, d.pop()!]; mh = [d.pop()!, d.pop()!]; live = true; c.sfx('flip'); paint(); m.textContent = tr('한 장 더 받을까요?'); ctl();
+  const ctl = () => ctls.replaceChildren(...(live ? [btn('한 장 더', 'btn', () => { mh.push(d.pop()!); c.sfx('deal'); paint(); if (bjVal(mh) > 21) finish('21을 넘었어요', 0); }), btn('그만', 'btn btn--line', () => void dealerPlay()),
+    btn('두 배', 'btn btn--ghost', () => { if (!bar.take(bet)) return; bet *= 2; mh.push(d.pop()!); c.sfx('deal'); paint(); if (bjVal(mh) > 21) finish('21을 넘었어요', 0); else void dealerPlay(); })]
+    : [btn('카드 받기', 'btn btn--block', () => { bet = bar.bet; if (!bar.take(bet)) return; d = deck(); dh = [d.pop()!, d.pop()!]; mh = [d.pop()!, d.pop()!]; live = true; c.sfx('deal'); paint(); m.textContent = tr('한 장 더 받을까요?'); ctl();
       if (bjVal(mh) === 21) finish('블랙잭!', 2.5); }), h('span')]));
   paint(); ctl(); c.stage.replaceChildren(bar.el, h('div', { class: 'gx-felt' }, dealerEl, meEl), ctls, m, note(FUN_NOTE));
 });
@@ -103,7 +103,7 @@ const baccarat = G('baccarat', '바카라', '플레이어·뱅커 중 9에 가�
   const go = btn('카드 돌리기', 'btn btn--block btn--lg', async () => {
     const b = bar.bet; if (!bar.take(b)) return; go.disabled = true;
     const d = deck(), p = [d.pop()!, d.pop()!], k = [d.pop()!, d.pop()!];
-    const show = () => { pEl.replaceChildren(h('small', {}, `플레이어 ${bcVal(p)}`), ...p.map((x) => cardEl(x))); bEl.replaceChildren(h('small', {}, `뱅커 ${bcVal(k)}`), ...k.map((x) => cardEl(x))); c.sfx('flip'); };
+    const show = () => { pEl.replaceChildren(h('small', {}, `플레이어 ${bcVal(p)}`), ...p.map((x) => cardEl(x))); bEl.replaceChildren(h('small', {}, `뱅커 ${bcVal(k)}`), ...k.map((x) => cardEl(x))); c.sfx('deal'); };
     show(); await sleep(600, c);
     if (bcVal(p) < 8 && bcVal(k) < 8) {
       let p3: Card | null = null;
@@ -138,7 +138,7 @@ const vpoker = G('vpoker', '비디오 포커', '남길 카드를 골라 족보 �
   const paint = () => row.replaceChildren(...hand.map((x, i) => { const b = h('button', { type: 'button', class: `gx-hold${hold[i] ? ' is-on' : ''}`, 'aria-pressed': String(hold[i]) }, cardEl(x), h('small', {}, hold[i] ? '남김' : ''));
     b.addEventListener('click', () => { if (stage !== 'draw') return; hold[i] = !hold[i]; c.sfx('tap'); paint(); }); return b; }));
   const go = btn('카드 받기', 'btn btn--block btn--lg', () => {
-    if (stage === 'bet') { bet = bar.bet; if (!bar.take(bet)) return; d = deck(); hand = Array.from({ length: 5 }, () => d.pop()!); hold = hold.map(() => false); stage = 'draw'; go.textContent = tr('바꾸기'); m.textContent = tr(`${pokerRank(hand)[1]} · 남길 카드를 누르세요`); c.sfx('flip'); paint(); return; }
+    if (stage === 'bet') { bet = bar.bet; if (!bar.take(bet)) return; d = deck(); hand = Array.from({ length: 5 }, () => d.pop()!); hold = hold.map(() => false); stage = 'draw'; go.textContent = tr('바꾸기'); m.textContent = tr(`${pokerRank(hand)[1]} · 남길 카드를 누르세요`); c.sfx('deal'); paint(); return; }
     hand = hand.map((x, i) => (hold[i] ? x : d.pop()!)); const [mult, name] = pokerRank(hand); if (mult) bar.give(bet * mult);
     m.textContent = tr(`${name}${mult ? ` · ${bet * mult}칩` : ''}`); c.sfx(mult >= 6 ? 'combo' : mult ? 'win' : 'lose'); stage = 'bet'; go.textContent = tr('카드 받기'); hold = hold.map(() => false); paint();
   });
@@ -152,7 +152,7 @@ const hilo = G('hilo', '하이로우', '다음 카드가 높을까 낮을까', '
   const paint = () => table.replaceChildren(cardEl(cur), h('div', { class: 'gx-pot' }, h('small', {}, '쌓인 칩'), h('b', { class: 'num' }, String(pot)), h('small', {}, `연속 ${streak}`)));
   const guess = (up: boolean) => {
     if (!pot) { const b = bar.bet; if (!bar.take(b)) return; pot = b; }
-    if (d.length < 5) d = deck(); const nx = d.pop()!; c.sfx('flip');
+    if (d.length < 5) d = deck(); const nx = d.pop()!; c.sfx('deal');
     const ok = nx.r === cur.r ? false : up ? nx.r > cur.r : nx.r < cur.r; cur = nx;
     if (ok) { streak++; pot = Math.round(pot * 1.8); m.textContent = tr('맞았어요! 더 갈까요, 받을까요?'); c.sfx('correct'); }
     else { m.textContent = tr(`틀렸어요 · ${pot}칩을 잃었어요`); pot = 0; streak = 0; c.sfx('wrong'); }
@@ -171,7 +171,7 @@ const dice = G('dice', '주사위 대소', '세 주사위 합이 클까 작을�
   const sel = h('div', { class: 'gx-opts' }, ...([['small', '소 4~10 ×2'], ['big', '대 11~17 ×2'], ['triple', '같은 셋 ×30']] as const).map(([k, t]) => { const b = btn(t, 'gx-opt', () => { pick = k; sel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }); b.setAttribute('aria-pressed', String(k === pick)); return b; }));
   const go = btn('흔들기', 'btn btn--block btn--lg', async () => {
     const b = bar.bet; if (!bar.take(b)) return; go.disabled = true; const v = [rand(6), rand(6), rand(6)];
-    ds.forEach((x) => x.classList.add('is-roll')); for (let t = 0; t < 12; t++) { ds.forEach((x) => setDie(x, rand(6) + 1)); c.sfx('hit'); await sleep(80, c); }
+    ds.forEach((x) => x.classList.add('is-roll')); for (let t = 0; t < 12; t++) { ds.forEach((x) => setDie(x, rand(6) + 1)); if (!(t % 4)) c.sfx('dice'); await sleep(80, c); }
     ds.forEach((x, i) => { setDie(x, v[i]! + 1); x.classList.remove('is-roll'); });
     const sum = v[0]! + v[1]! + v[2]! + 3, tri = v[0] === v[1] && v[1] === v[2];
     const w = pick === 'triple' ? tri : !tri && (pick === 'big' ? sum >= 11 : sum <= 10), pay = w ? b * (pick === 'triple' ? 30 : 2) : 0;

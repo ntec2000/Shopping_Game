@@ -91,7 +91,7 @@ function inline(g, base, file) {
     if (done.has(f) || /^(package|tsconfig|manifest|vercel)/.test(n) || (g.skip || []).some((r) => new RegExp(r).test(rel))) continue;
     assets[path.relative(dir, f).split(path.sep).join('/').replace(/^(\.\.\/)+/, '')] = data(f);
   }
-  const conf = { assets, dpr: g.dpr, pad: g.pad, look: !!(g.pad?.look || g.look), ko: g.ko, koRe: g.koRe, save: g.save, target: g.target, lang: g.lang, debug: process.env.OPEN_DEBUG ? 1 : undefined };
+  const conf = { assets, dpr: g.dpr, pad: g.pad, look: !!(g.pad?.look || g.look), ko: g.ko, koRe: g.koRe, save: g.save, target: g.target, lang: g.lang, cue: g.cue, debug: process.env.OPEN_DEBUG ? 1 : undefined };
   const csp = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'${g.eval ? " 'unsafe-eval'" : ''} blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob: data:; base-uri 'none'; form-action 'none'`;
   const js = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
   const lic = `<!-- ${g.name} · 원작 https://github.com/${g.repo} (${g.commit?.slice(0, 7) || ''}) · ${g.license}${g.copyright ? ` · ${g.copyright}` : ''} · 까까바톡에 맞게 묶음. 라이선스 전문: open-games/${g.id}.txt -->`;

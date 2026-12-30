@@ -43,13 +43,13 @@ export function lineAdRow(msgId: string, mine = true): HTMLElement | null {
 
 /** 영상이 든 팝업: 같은 타이머가 영상 길이만큼 돌고, 끝까지 보면 영상 광고 포인트를 받는다 */
 async function openClip(adView: typeof import('./ad-pages.ts').adView, page: import('./ad-pages.ts').AdPage, v: VideoItem, points: number) {
-  const { srcOf, watch } = await import('../ui/ad-watch.ts');
-  const video = h('video', { src: srcOf(v), playsinline: true, preload: 'auto' }), status = h('p', { class: 'adp-now', role: 'status' }, tr('영상을 끝까지 보면 {0}P가 쌓여요.').replace('{0}', String(points))); video.muted = true;
-  const sound = h('button', { type: 'button', class: 'adp-sound' }, '소리 켜기'); sound.onclick = () => { video.muted = !video.muted; set(sound, video.muted ? '소리 켜기' : '소리 끄기'); };
+  const [{ srcOf, watch }, { playLoud, startMuted }] = await Promise.all([import('../ui/ad-watch.ts'), import('../ui/loud.ts')]);
+  const video = h('video', { src: srcOf(v), playsinline: true, preload: 'auto' }), status = h('p', { class: 'adp-now', role: 'status' }, tr('영상을 끝까지 보면 {0}P가 쌓여요.').replace('{0}', String(points))); video.muted = startMuted();
+  const sound = h('button', { type: 'button', class: 'adp-sound' }), paint = () => set(sound, video.muted ? '소리 켜기' : '소리 끄기'); paint(); sound.onclick = () => { video.muted = !video.muted; paint(); };
   video.onclick = () => { if (video.paused) void video.play().catch(() => {}); else video.pause(); };
   const w = watch(v, video, points, { end: (say) => { set(status, say); if (v.rewarded) rows.clear(); } });
   openModal(adView(page, w.ring, status, true, [video, sound]), { label: tr('광고'), onClose: () => w.stop() });
-  void video.play().catch(() => set(status, '영상을 누르면 시작해요.'));
+  void playLoud(video, video.muted).then(paint, () => set(status, '영상을 누르면 시작해요.'));
 }
 
 /** 광고 페이지: 왼쪽 위 작은 10초 타이머(화면을 벗어나면 멈춤) → 서버 확인 → 받았을 때만 '포인트가 적립됐어요' */

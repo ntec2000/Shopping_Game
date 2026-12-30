@@ -18,9 +18,17 @@ function ac(): AudioContext | null {
 /** 게임 소리(sfx-game.ts)가 같은 소리 장치를 쓰게 */
 export const audio = () => { const c = ac(); return c && master ? { c, out: master } : null; };
 if (typeof window !== 'undefined') {
-  const wake = () => { const c = ac(); if (c?.state === 'suspended') void c.resume(); };
-  window.addEventListener('pointerdown', wake, { passive: true });
-  window.addEventListener('keydown', wake);
+  // 휴대폰은 손가락을 떼는 때(pointerup·touchend·click)에야 소리를 허락하고, 아이폰은 전화·다른 앱 뒤에 'interrupted'로 멈춘다
+  const wake = () => { const c = ac(); if (c && c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {}); };
+  for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) wake(); });
+}
+/** 소리 장치가 켜져 있으면 바로, 막 깨어나는 중이면 깨어난 뒤에 낸다(첫 소리가 사라지지 않게). 늦게 깨어나면 버린다 */
+export function awake(run: () => void) {
+  if (!sfxOn() || document.hidden) return;
+  const c = ac(); if (!c) return;
+  if (c.state === 'running') { run(); return; }
+  const at = performance.now(); void c.resume().then(() => { if (c.state === 'running' && performance.now() - at < 400) run(); }).catch(() => {});
 }
 
 /** 짧은 음 하나: 주파수(시작→끝), 길이, 파형, 크기, 시작 지연 */
@@ -44,9 +52,10 @@ const notes = (fs: number[], gap: number, dur: number, type: OscillatorType = 't
 
 let last = 0;
 export function play(kind: Sfx) {
-  if (!sfxOn() || document.hidden) return;
-  const c = ac(); if (!c || c.state !== 'running') return;
   const now = performance.now(); if (kind === 'tick' && now - last < 60) return; last = now;
+  awake(() => sound(kind));
+}
+function sound(kind: Sfx) {
   switch (kind) {
     case 'tap': tone(900, 600, 0.05, 'triangle', 0.12); break;
     case 'flip': tone(500, 900, 0.07, 'triangle', 0.15); break;

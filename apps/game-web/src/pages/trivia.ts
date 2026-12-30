@@ -1,4 +1,4 @@
-import { play as sfx } from '../ui/sfx.ts';
+import { play as sfx } from '../ui/sfx-game.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';

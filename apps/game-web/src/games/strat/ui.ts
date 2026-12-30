@@ -232,7 +232,7 @@ export function openBoard(id: string, c: GameCtx) {
       const by = s.turn, was = s, t = play(r, s, m); if (!t) { c.sfx('wrong'); return false; }
       s = t; last = m; g.log.push(m); store(id, g);
       if (by !== g.me) say.textContent = tr(k.tell(was, m, by)); else say.textContent = '';
-      c.sfx(by === g.me ? 'tap' : 'flip');
+      c.sfx(by === g.me ? 'wood' : 'flip');
       if (s.win !== -1) { over = true; store(id, null); finish(); }
       return true;
     };

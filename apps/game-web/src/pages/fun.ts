@@ -1,4 +1,4 @@
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { api, type FunStatus, type Store } from '../api/index.ts';
 import { openModal } from '../ui/modal.ts';
 import { storePromoCard } from '../ui/storecard.ts';

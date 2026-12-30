@@ -1,6 +1,6 @@
 /** 흔들어 던지는 윷놀이: 컴퓨터와 한 판. 휴대폰을 흔들거나 단추로 던진다. 결과는 이 기기에서만 정하니 포인트·상품을 걸지 않는다 */
 import { acts, h, set, tr } from '../ui/dom.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import type { Page } from '../ui/shell.ts';
 import { again, choices, DONE, HOME, landAt, move, newGame, pick, THROW_NAME, throwOf, won, type State, type Throw } from '../games/yut-rules.ts';
 
@@ -31,7 +31,7 @@ export function yutPage(): Page {
     tally.textContent = `${tr('나')} ${tr('대기 {0} · 난 말 {1}').replace('{0}', String(homeOf(0))).replace('{1}', String(doneOf(0)))}   ${tr('컴퓨터')} ${tr('대기 {0} · 난 말 {1}').replace('{0}', String(homeOf(1))).replace('{1}', String(doneOf(1)))}`;
   }
   async function toss(): Promise<Throw> {
-    const flats = [0, 1, 2, 3].map(() => rand() < 0.5); play('flip');
+    const flats = [0, 1, 2, 3].map(() => rand() < 0.5); play('wood');
     sticks.childNodes.forEach((n, i) => { const e = n as HTMLElement; e.classList.remove('is-flat', 'is-toss'); void e.offsetWidth; e.classList.add('is-toss'); e.style.animationDelay = `${i * 60}ms`; setTimeout(() => e.classList.toggle('is-flat', flats[i]!), 600); });
     await wait(800); const t = throwOf(flats.filter(Boolean).length); play(again(t) ? 'win' : 'tap'); return t;
   }

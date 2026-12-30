@@ -1,7 +1,7 @@
 /** 표정 놀이방: 웃음 참기, 눈싸움, 표정 따라 하기. 카메라는 한 판 동안만 켜고, 얼굴은 이 기기 안에서만 읽는다(저장·전송 없음) */
 import { mediaGate } from '../ui/media-gate.ts';
 import { acts, h, set, toast, tr } from '../ui/dom.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import type { Page } from '../ui/shell.ts';
 
 type Mode = 'smile' | 'stare' | 'copy';

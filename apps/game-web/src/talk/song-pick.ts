@@ -46,6 +46,7 @@ export async function openCredits() {
     sec('서버에서 쓰는 공개 소프트웨어', ['패스키 서명 확인: passkeys-php v2.0.1 (Lukas Buchs, Report URI) · MIT License · ', link('GitHub', 'https://github.com/report-uri/passkeys-php')]),
     h('section', {}, h('h3', {}, '공개 소프트웨어 허락 글'), h('p', { class: 'muted' }, ...LICENSES.flatMap(([n, f], i) => [raw(i ? ' · ' : ''), link(n, `./oss/${f}.txt`)]))),
     sec('화면 구성을 참고한 디자인 (CC BY 4.0, 색과 배치를 새로 그림)', ...DESIGNS.map(([n, id]) => [`${n} · `, link('Figma', `https://www.figma.com/community/file/${id}`)])),
+    sec('게임 효과음', ['Kenney · CC0 1.0 · ', link('kenney.nl', 'https://kenney.nl')]),
     sec('배경 사진', ...bg.map((x) => [`${x.title || '제목 없음'} · ${x.by || '작가 미상'} · ${x.license === 'pdm' ? '퍼블릭 도메인' : x.license === 'cc0' ? 'CC0' : x.license} · `, link('원본', x.page)])),
     sec('음악 (앞부분 90초 안팎으로 다듬고 소리 크기를 맞췄어요)', ...Object.values(SONGS).map((s) => [`${s.n} · ${s.by} · `, link(licName(s), licUrl(s)), ' · ', link('출처', s.src), ` · ${s.at} 받음`]))), { label: '그림·음악 출처' });
 }

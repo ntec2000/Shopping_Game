@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head><!-- 3D 큐브 맞추기 · 원작 https://github.com/mr-snow2005/Rubiks-Game (eb9f540) · MIT · Copyright (c) 2026 Rubiks-Game Developers · 까까바톡에 맞게 묶음. 라이선스 전문: open-games/ogcube.txt --><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob: data:; base-uri 'none'; form-action 'none'"><script>window.__KKB={"assets":{},"look":false,"ko":{"Rubik's":"큐브","Game":"맞추기","3x3":"3단","2x2":"2단","4x4":"4단","5x5":"5단","3×3":"3단","2×2":"2단","4×4":"4단","5×5":"5단","Pyraminx":"피라미드","🌙 Dark":"🌙 어둡게","☀️ Light":"☀️ 밝게","🎨 Classic":"🎨 기본","⚡ Neon":"⚡ 네온","🌃 Cyberpunk":"🌃 밤거리","💎 Glass":"💎 유리","Loading scramble...":"섞는 중…","Moves:":"돌린 수","Best:":"최고","Ao5:":"5번 평균","⚡ Scramble (R)":"⚡ 섞기","↺ Reset (Shift+R)":"↺ 처음부터","↶ Undo":"↶ 되돌리기","↷ Redo":"↷ 다시","Share & State Utilities":"저장과 불러오기","Shareable Scramble Link":"섞은 모양 주소","Copy Link":"복사","Copied!":"복사했어요","Scramble String":"섞는 순서","Apply Scramble":"이대로 섞기","Save Cube State":"지금 모양 저장","Load Saved State":"저장한 모양 불러오기","Solve Statistics":"내 기록","Total Solves":"맞춘 횟수","Personal Best":"최고 기록","Average of 5":"5번 평균","Average of 12":"12번 평균","Solve History":"지난 기록","No solve logs recorded yet.":"아직 기록이 없어요.","Clear History":"기록 지우기","Settings":"설정","WCA 15s Inspection Mode":"시작 전 15초 살펴보기","On-Screen Touch Controls":"화면 단추 보기","Animation Speed":"도는 속도","Keyboard & Controls Reference":"단추 설명","Key / Action":"단추","Function":"하는 일","Clockwise Face Turns":"오른쪽으로 돌리기","Counter-Clockwise Turns (')":"왼쪽으로 돌리기","Double Face Turns (2)":"두 번 돌리기","Wide Layer Turns (Rw, Lw...)":"두 줄 함께 돌리기","Orbit Camera":"둘러보기","Roll Camera":"기울이기","Zoom In / Out":"크게·작게","Reset Camera View":"처음 시점","Switch Puzzles (2x2 to Pyraminx)":"퍼즐 바꾸기","Scramble Puzzle":"섞기","Reset Puzzle":"처음부터","Undo / Redo Move":"되돌리기·다시"},"koRe":[["^Inspection: (\\d+)s$","살펴보기 $1초"]]};/* 공개 게임 한 판을 앱과 떨어진 칸(sandbox iframe)에서 돌리기 위한 보조 코드. 게임 코드보다 먼저 실행된다.
+  <head><!-- 3D 큐브 맞추기 · 원작 https://github.com/mr-snow2005/Rubiks-Game (eb9f540) · MIT · Copyright (c) 2026 Rubiks-Game Developers · 까까바톡에 맞게 묶음. 라이선스 전문: open-games/ogcube.txt --><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob: data:; base-uri 'none'; form-action 'none'"><script>window.__KKB={"assets":{},"look":false,"ko":{"Rubik's":"큐브","Game":"맞추기","3x3":"3단","2x2":"2단","4x4":"4단","5x5":"5단","3×3":"3단","2×2":"2단","4×4":"4단","5×5":"5단","Pyraminx":"피라미드","🌙 Dark":"🌙 어둡게","☀️ Light":"☀️ 밝게","🎨 Classic":"🎨 기본","⚡ Neon":"⚡ 네온","🌃 Cyberpunk":"🌃 밤거리","💎 Glass":"💎 유리","Loading scramble...":"섞는 중…","Moves:":"돌린 수","Best:":"최고","Ao5:":"5번 평균","⚡ Scramble (R)":"⚡ 섞기","↺ Reset (Shift+R)":"↺ 처음부터","↶ Undo":"↶ 되돌리기","↷ Redo":"↷ 다시","Share & State Utilities":"저장과 불러오기","Shareable Scramble Link":"섞은 모양 주소","Copy Link":"복사","Copied!":"복사했어요","Scramble String":"섞는 순서","Apply Scramble":"이대로 섞기","Save Cube State":"지금 모양 저장","Load Saved State":"저장한 모양 불러오기","Solve Statistics":"내 기록","Total Solves":"맞춘 횟수","Personal Best":"최고 기록","Average of 5":"5번 평균","Average of 12":"12번 평균","Solve History":"지난 기록","No solve logs recorded yet.":"아직 기록이 없어요.","Clear History":"기록 지우기","Settings":"설정","WCA 15s Inspection Mode":"시작 전 15초 살펴보기","On-Screen Touch Controls":"화면 단추 보기","Animation Speed":"도는 속도","Keyboard & Controls Reference":"단추 설명","Key / Action":"단추","Function":"하는 일","Clockwise Face Turns":"오른쪽으로 돌리기","Counter-Clockwise Turns (')":"왼쪽으로 돌리기","Double Face Turns (2)":"두 번 돌리기","Wide Layer Turns (Rw, Lw...)":"두 줄 함께 돌리기","Orbit Camera":"둘러보기","Roll Camera":"기울이기","Zoom In / Out":"크게·작게","Reset Camera View":"처음 시점","Switch Puzzles (2x2 to Pyraminx)":"퍼즐 바꾸기","Scramble Puzzle":"섞기","Reset Puzzle":"처음부터","Undo / Redo Move":"되돌리기·다시"},"koRe":[["^Inspection: (\\d+)s$","살펴보기 $1초"]],"cue":{"on":[["#move-count","up","wood"],["#scramble-display","text","whoosh"],["#best-time","text","win"]]}};/* 공개 게임 한 판을 앱과 떨어진 칸(sandbox iframe)에서 돌리기 위한 보조 코드. 게임 코드보다 먼저 실행된다.
    하는 일: 파일을 묶음 안에서 찾기, 기록 저장 대신하기, 화면 단추를 키보드로 바꾸기, 바깥 연결·새 창 막기, 글 우리말로 바꾸기 */
 (() => {
   'use strict';
@@ -61,13 +61,36 @@
 
   if (W.Worker) { const K = W.Worker; W.Worker = class extends K { constructor(u, o) { const k = find(u); super(k ? blobUrl(k) : u, o); } }; }
 
-  // ── 소리: 화면을 벗어나면 멈추고, 앱의 소리 단추를 따른다
-  const acs = new Set(), media = new Set(); let mute = false;
-  for (const n of ['AudioContext', 'webkitAudioContext']) { const O = W[n]; if (O) W[n] = class extends O { constructor(...a) { super(...a); acs.add(this); } resume() { return mute || D.hidden ? Promise.resolve() : super.resume(); } }; }
-  const mp = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { media.add(this); this.muted = mute; const p = mp.call(this); p?.catch?.(() => {}); return p; };
-  const sound = () => { const off = mute || D.hidden; acs.forEach((c) => { if (c.state !== 'closed') void (off ? c.suspend() : c.resume()).catch?.(() => {}); }); media.forEach((m) => { m.muted = off; }); };
+  // ── 소리: 화면을 벗어나면 멈추고, 앱의 소리 단추를 따른다. 작게 만든 게임은 들릴 만큼 키우고, 너무 크면 누른다
+  const acs = new Map(), media = new Set(); let mute = false, heard = 0; try { mute = JSON.parse(W.name || '{}').mute === true; } catch { /* 켜진 채로 시작 */ }
+  const join = AudioNode.prototype.connect, part = AudioNode.prototype.disconnect;
+  const desk = (c) => {
+    if (acs.get(c)) return acs.get(c); const inp = c.createGain(), ear = c.createAnalyser(), up = c.createGain(), top = c.createDynamicsCompressor(), v = new Float32Array(ear.fftSize = 8192); let most = 0;
+    top.threshold.value = -4; top.knee.value = 3; top.ratio.value = 20; top.attack.value = 0.002; top.release.value = 0.12; join.call(inp, ear); join.call(inp, up); join.call(up, top); join.call(top, c.destination);
+    setInterval(() => { if (c.state !== 'running') return; ear.getFloatTimeDomainData(v); let p = 0; for (const x of v) p = Math.max(p, Math.abs(x)); if (p > 0.02) heard = Date.now(); most = Math.max(p, most * 0.985); if (most > 0.004) up.gain.setTargetAtTime(Math.min(8, Math.max(1, 0.55 / most)), c.currentTime, 0.15); }, 150);
+    acs.set(c, inp); return inp;
+  };
+  const real = (d) => (d instanceof AudioDestinationNode && acs.has(d.context) ? desk(d.context) : d);
+  AudioNode.prototype.connect = function (d, ...a) { const r = join.call(this, real(d), ...a); return real(d) === d ? r : d; };
+  AudioNode.prototype.disconnect = function (d, ...a) { return d === undefined ? part.call(this) : part.call(this, real(d), ...a); };
+  for (const n of ['AudioContext', 'webkitAudioContext']) { const O = W[n]; if (O) W[n] = class extends O { constructor(...a) { super(...a); acs.set(this, null); } resume() { return mute || D.hidden ? Promise.resolve() : super.resume(); } }; }
+  const mp = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (!media.has(this)) this.addEventListener('timeupdate', () => { if (!this.muted && this.volume > 0 && this.duration > 0.3) heard = Date.now(); }); media.add(this); this.muted = mute; const p = mp.call(this); p?.catch?.(() => {}); return p; };
+  const sound = () => { const off = mute || D.hidden; acs.forEach((_, c) => { if (c.state !== 'closed') void (off ? c.suspend() : c.resume()).catch?.(() => {}); }); media.forEach((m) => { m.muted = off; }); };
   D.addEventListener('visibilitychange', sound);
-  addEventListener('pointerup', () => { if (!mute) acs.forEach((c) => { if (c.state === 'suspended') void c.resume().catch(() => {}); }); }, true);
+  const wake = () => { if (!mute) acs.forEach((_, c) => { if (c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {}); }); };
+  for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, wake, true);
+  // 소리를 만들지 않은 게임: 점수·목숨·끝 화면이 바뀌는 때를 보고 앱에게 효과음을 부탁한다(cue는 games.json)
+  const Q = C.cue || {}, was = [], ask = (k) => { if (!mute && !D.hidden) up({ t: 'sfx', k }); }, shown = (n) => !!n && n.checkVisibility({ opacityProperty: true, visibilityProperty: true }); let beat = false, touched = false;
+  if (Q.on || Q.beat) setInterval(() => {
+    (Q.on || []).forEach(([sel, when, k], i) => {
+      const n = D.querySelector(sel), v = when === 'show' ? shown(n) : when === 'text' ? (n?.textContent ?? '') : Number(/-?\d+(\.\d+)?/.exec((n?.textContent || '').replaceAll(',', ''))?.[0] ?? 0), old = was[i]; was[i] = v;
+      if (old !== undefined && old !== v && (when === 'text' || (when === 'show' ? v : when === 'up' ? v > old : v < old))) ask(k);
+    });
+    if (Q.beat) { const on = touched && !mute && ![...D.querySelectorAll(Q.beat)].some(shown); if (on !== beat) { beat = on; up({ t: 'beat', on }); } }
+  }, 90);
+  // 누르는 소리: 게임이 스스로 소리를 낸 적이 있으면 보태지 않는다
+  addEventListener('pointerdown', () => { touched = true; if (Q.tap) ask(Q.tap); else setTimeout(() => { if (!heard) ask('tap'); }, 200); }, true);
+  addEventListener('keydown', (e) => { touched = true; if (!e.repeat && Q.keys?.[e.code]) ask(Q.keys[e.code]); }, true);
 
   // ── 글: 정해 둔 말만 우리말로
   const T = C.ko || {}, keys = Object.keys(T), low = Object.fromEntries(keys.map((k) => [k.toLowerCase(), T[k]]));

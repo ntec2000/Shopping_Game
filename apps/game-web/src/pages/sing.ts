@@ -2,7 +2,7 @@
 import { mediaGate } from '../ui/media-gate.ts';
 import { acts, h, set, toast, tr } from '../ui/dom.ts';
 import { burst } from '../ui/fx.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import type { Page } from '../ui/shell.ts';
 import { freeScore, midiOf, noteHit, noteName, pitchOf, SONGS, titleOf, type Song } from '../games/sing-rules.ts';
 

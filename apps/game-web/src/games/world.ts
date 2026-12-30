@@ -111,7 +111,7 @@ const yacht = G('yacht', '요트 주사위', '주사위 5개를 세 번까지 �
   const table = h('div', { class: 'wx-yt' });
   const total = () => sc.reduce<number>((a, b) => a + (b ?? 0), 0) + yachtBonus(sc);
   const roll = btn('굴리기', 'btn btn--lg', async () => {
-    if (rolls >= 3) return; rolls++; roll.disabled = true; c.sfx('spin');
+    if (rolls >= 3) return; rolls++; roll.disabled = true; c.sfx('dice');
     for (let k = 0; k < 6; k++) { dice = dice.map((v, i) => hold[i] ? v : 1 + rand(6)); dEls.forEach((b, i) => setDie(b.firstElementChild as HTMLElement, dice[i]!)); await sleep(60, c); }
     roll.disabled = rolls >= 3; m.textContent = tr(rolls >= 3 ? '칸을 골라 점수를 적으세요' : `${3 - rolls}번 더 굴릴 수 있어요 · 남길 주사위를 누르세요`); paint();
   });
