@@ -1,0 +1,20 @@
+# 바깥에서 보는 고장 알림: 서버 PC가 통째로 꺼져도 여기서는 보인다. 안에서 보는 것은 톡 서버의 KKB-Watch.
+# 이 저장소는 공개라 여는 이슈도 공개다. 열쇠, 회원, 대화는 다루지 않고 누구나 여는 주소의 답 번호만 본다.
+# 예약 실행은 기본 가지(main)에서만 돌고, GitHub이 바쁘면 늦거나 빠질 수 있다.
+name: uptime
+on:
+  schedule: [{ cron: '7-59/10 * * * *' }]
+  workflow_dispatch:
+  pull_request: { paths: ['scripts/uptime*', '.github/workflows/uptime.yml'] } # 고칠 때는 보기만 하고 이슈는 열지 않는다
+permissions: { contents: read, issues: write }
+concurrency: { group: uptime, cancel-in-progress: false }
+jobs:
+  look:
+    if: github.event.repository.fork != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: node --test scripts/uptime.test.mjs && node scripts/uptime.mjs
+        env: { UPTIME_TOKEN: "${{ github.event_name != 'pull_request' && github.token || '' }}" }
