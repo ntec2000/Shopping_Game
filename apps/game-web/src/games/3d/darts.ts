@@ -74,7 +74,7 @@ export function run(c: GameCtx) {
       const p = f.from.clone().lerp(f.to, f.k); p.y += Math.sin(f.k * Math.PI) * .12; f.d.position.copy(p); f.d.lookAt(p.x - (f.to.x - f.from.x) * .1, p.y + Math.cos(f.k * Math.PI) * .05, p.z + 1); // +z가 뒤(날개), 촉은 -z
       if (f.k >= 1) {
         const r = dartScore(f.x / BOARD_R, f.y / BOARD_R); f.d.position.z = .115; f.d.rotation.set(-.12, 0, 0); zoom = .75; lookTo.set(f.x * .6, board.position.y + f.y * .6, 0); w.shake(.12); if (r.score >= 25) w.burst(f.d.position, { n: r.score >= 50 ? 50 : 22, colors: [0xffd23d, 0xd8f34e, 0xffffff], speed: .9, size: .022, life: .7, gravity: 2 }); stuck.push(f.d); flying = null;
-        total += r.score; roundScore += r.score; shot++; w.msg(r.score ? `${r.label} · ${r.score}점` : '빗나감'); c.sfx('wood'); c.sfx(r.score >= 50 ? 'combo' : r.score >= 30 ? 'correct' : r.score ? 'hit' : 'wrong');
+        total += r.score; roundScore += r.score; shot++; w.msg(r.score ? `${r.label} · ${r.score}점` : '빗나감'); c.sfx('wood'); if (r.score >= 50) c.sfx('cheer'); c.sfx(r.score >= 50 ? 'combo' : r.score >= 30 ? 'correct' : r.score ? 'hit' : 'wrong');
         if (shot === 3) {
           if (round === ROUNDS) { paint(); c.end(total, `${total}점`); return false; }
           window.setTimeout(() => { stuck.splice(0).forEach((x) => w.scene.remove(x)); }, 700); round++; shot = 0; roundScore = 0;

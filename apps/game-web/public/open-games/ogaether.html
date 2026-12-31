@@ -68,10 +68,13 @@
   // ── 소리: 화면을 벗어나면 멈추고, 앱의 소리 단추를 따른다. 작게 만든 게임은 들릴 만큼 키우고, 너무 크면 누른다
   const acs = new Map(), media = new Set(); let mute = false, heard = 0; try { mute = JSON.parse(W.name || '{}').mute === true; } catch { /* 켜진 채로 시작 */ }
   const join = AudioNode.prototype.connect, part = AudioNode.prototype.disconnect;
+  // 앱이 깔아 주는 장단에게: 놀고 있다(hot이면 큰 소리가 났다)
+  let felt = 0, used = 0; const feel = (hot) => { const now = Date.now(); if (mute || D.hidden || now - felt < 400 || (hot && now - used > 14000)) return; felt = now; up({ t: 'touch', hot, own: !!(C.cue || {}).beat }); };
+  for (const n of ['pointerdown', 'pointermove', 'keydown']) addEventListener(n, () => { if (n === 'pointermove' && !used) return; used = Date.now(); feel(false); }, true);
   const desk = (c) => {
     if (acs.get(c)) return acs.get(c); const inp = c.createGain(), ear = c.createAnalyser(), up = c.createGain(), top = c.createDynamicsCompressor(), v = new Float32Array(ear.fftSize = 8192); let most = 0;
     top.threshold.value = -4; top.knee.value = 3; top.ratio.value = 20; top.attack.value = 0.002; top.release.value = 0.12; join.call(inp, ear); join.call(inp, up); join.call(up, top); join.call(top, c.destination);
-    setInterval(() => { if (c.state !== 'running') return; ear.getFloatTimeDomainData(v); let p = 0; for (const x of v) p = Math.max(p, Math.abs(x)); if (p > 0.02) heard = Date.now(); most = Math.max(p, most * 0.985); if (most > 0.004) up.gain.setTargetAtTime(Math.min(8, Math.max(1, 0.55 / most)), c.currentTime, 0.15); }, 150);
+    setInterval(() => { if (c.state !== 'running') return; ear.getFloatTimeDomainData(v); let p = 0; for (const x of v) p = Math.max(p, Math.abs(x)); if (p > 0.02) heard = Date.now(); if (p > most * 0.8 && p > 0.03) feel(true); most = Math.max(p, most * 0.985); if (most > 0.004) up.gain.setTargetAtTime(Math.min(8, Math.max(1, 0.55 / most)), c.currentTime, 0.15); }, 150);
     acs.set(c, inp); return inp;
   };
   const real = (d) => (d instanceof AudioDestinationNode && acs.has(d.context) ? desk(d.context) : d);

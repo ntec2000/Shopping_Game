@@ -87,7 +87,7 @@ export function run(c: GameCtx) {
       if (!met && !gutter && sim.pins.some((p) => !p.gone && p.body.velocity.lengthSquared() > .5)) { met = true; w.shake(.5); if (!still && before === 10) slow = .9; } // 부딪히는 순간만 천천히
       if (over) {
         const left = sim.standing(), hit = before - left; rolls.push(hit); paintHud();
-        const strike = hit === 10 && before === 10; w.msg(strike ? '스트라이크!' : left === 0 ? '스페어!' : `${hit}개 넘어뜨림`); c.sfx(strike ? 'power' : left === 0 ? 'combo' : hit ? 'correct' : 'tap');
+        const strike = hit === 10 && before === 10; w.msg(strike ? '스트라이크!' : left === 0 ? '스페어!' : `${hit}개 넘어뜨림`); c.sfx(strike ? 'boom' : left === 0 ? 'combo' : hit ? 'correct' : 'wrong'); if (strike || left === 0) c.sfx('cheer');
         if (left === 0) w.burst(P.set(0, .5, -LEN + .3), { n: strike ? 90 : 45, colors: [0xffb63d, 0xff6a3d, 0xd8f34e, 0xffffff], speed: 2.6, size: .06, up: 1.6, life: 1.5, gravity: 3 });
         mode = 'show'; show = left === 0 ? 1.5 : .7;
       }

@@ -9,7 +9,8 @@ import { holdBack } from '../ui/back.ts';
 import type { GameCtx, GameDef } from './kit.ts';
 import { LIST, type OpenGame } from './open-list.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
-import { beat, play, type GameSfx } from '../ui/sfx-game.ts';
+import { play, type GameSfx } from '../ui/sfx-game.ts';
+import { beat, type Style } from '../ui/sfx-beat.ts';
 import { cleanSave, parseSave } from './open-save.ts';
 
 /** 공개 게임은 끝나는 신호가 없어, 1분 넘게 놀고 닫으면 한 판으로 센다 */
@@ -18,6 +19,10 @@ const key = (id: string) => `kkb-og-${id}`;
 const load = (id: string) => { try { return parseSave(localStorage.getItem(key(id))); } catch { return {}; } };
 /** 소리를 만들지 않은 게임이 부탁할 수 있는 효과음(games.json의 cue) */
 const ASK = new Set<GameSfx>(['tap', 'coin', 'win', 'lose', 'popup', 'hit', 'boom', 'combo', 'whoosh', 'go', 'wood', 'metal', 'glass', 'laser', 'jump', 'power']);
+/** 원작에 음악이 있거나 소리가 끊이지 않아 장단을 얹지 않는 게임(소리를 재서 고름) */
+const OWN = new Set(['ogstardust', 'ogafterglow', 'ogtank', 'ogglasshouse', 'oggems', 'ogfishing', 'ogblockychum', 'ogsaltroad', 'ogsunny', 'ogclimber', 'ogmoth', 'oglastspark']);
+const TAG_BEAT: Record<string, Style> = { 레이싱: 'race', 스포츠: 'sport', 액션: 'chase', 모험: 'chase', 전략: 'fight', 퍼즐: 'bounce' };
+const BEAT: Record<string, Style> = { ognova: 'fight', ogcrown: 'fight', ogaether: 'fight', ogcurverun: 'race', ogsurf: 'race', ogskyline: 'race', ogpinball: 'fight', ogcatapult: 'fight', ogcozyroom: 'think', ogvantage: 'think', ogsanctuary: 'think', ogcube: 'think' };
 /** 그림은 휴대폰에 오래 저장되니, 바뀌면 새로 받도록 판 번호(v)를 붙인다 */
 const pic = (g: OpenGame) => `open-games/${g.id}.webp?v=${g.v}`;
 const how = (g: OpenGame) => h('ul', { class: 'og-how' }, ...g.how.map((t) => h('li', {}, h('span', {}, t))));
@@ -29,7 +34,7 @@ function openGame(g: OpenGame, c: GameCtx) {
   const wait = h('p', { class: 'og-wait', role: 'status' }, h('img', { src: pic(g), alt: '' }), h('span', {}, `불러오는 중… (${g.mb}MB)`));
   const help = h('div', { class: 'og-help', role: 'dialog', 'aria-label': '게임 방법', hidden: true }, h('h2', {}, g.name), how(g), h('button', { class: 'btn btn--block btn--lg', type: 'button', onclick: () => { help.hidden = true; frame.focus(); } }, '계속하기'));
   let mute = !sfxOn(), closed = false, timer = 0, on = 0, since = performance.now();
-  const drum = beat(), soundText = () => (mute ? '소리 켜기' : '소리 끄기');
+  const drum = beat(BEAT[g.id] ?? TAG_BEAT[g.tag]), soundText = () => (mute ? '소리 켜기' : '소리 끄기');
   const sound = h('button', { type: 'button', 'aria-pressed': String(mute), onclick: () => { mute = !mute; if (mute) drum.stop(); else if (!sfxOn()) { setSfx(true); document.dispatchEvent(new Event('kkb-sfx')); } sound.textContent = tr(soundText()); sound.setAttribute('aria-pressed', String(mute)); frame.contentWindow?.postMessage({ kkb: 1, t: 'mute', on: mute }, '*'); } }, soundText());
   const end = h('button', { class: 'og-bar__end', type: 'button', onclick: () => history.back() }, '끝내기');
   const box = h('div', { class: `og-play${g.land ? ' is-land' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': g.name },
@@ -47,6 +52,7 @@ function openGame(g: OpenGame, c: GameCtx) {
     else if (e.data.t === 'say' && typeof e.data.text === 'string') toast(e.data.text.slice(0, 80));
     else if (mute) return;
     else if (e.data.t === 'sfx' && ASK.has(e.data.k)) play(e.data.k);
+    else if (e.data.t === 'touch') { if (e.data.own || OWN.has(g.id)) drum.touch(); else drum.start(); if (e.data.hot === true) drum.heat(.06); }
     else if (e.data.t === 'beat') { if (e.data.on === true) drum.start(); else drum.stop(); }
   };
   const vis = () => { if (document.hidden) { on += performance.now() - since; since = Infinity; } else since = performance.now(); };

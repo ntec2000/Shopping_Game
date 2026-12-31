@@ -8,7 +8,8 @@ import { icSearch } from '../ui/icons.ts';
 import { featureOn } from '../ui/features.ts';
 import { h } from '../ui/dom.ts';
 import { art, type ArtKey } from '../ui/art.ts';
-import { drive, finale, play, press, warm } from '../ui/sfx-game.ts';
+import { finale, play, press, warm } from '../ui/sfx-game.ts';
+import { drive, type Style } from '../ui/sfx-beat.ts';
 import { setSfx, sfxOn } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { ADV } from '../games/adv.ts';
@@ -126,6 +127,10 @@ export function loungePage(): Page {
   return { el, title: '게임', dispose: () => { disposed = true; turn++; inner?.dispose?.(); } };
 }
 
+/** 게임마다 어울리는 장단. 따로 적지 않은 게임은 갈래의 장단을 쓴다 */
+const CAT_BEAT: Partial<Record<GameDef['cat'], Style>> = { '3d': 'sport', adv: 'chase', mini: 'bounce', world: 'luck', casino: 'luck', board: 'think', strat: 'fight' };
+const BEAT: Record<string, Style> = { race3d: 'race', maze3d: 'chase', runner: 'race', flyer: 'race', shooter: 'fight', gems: 'bounce', flood: 'bounce', sudoku: 'think', mines: 'think', nonogram: 'think', 2048: 'bounce', navy: 'fight', cardduel: 'fight', matgo: 'luck', koikoi: 'luck', bgmarket: 'luck', bgland: 'think', arcrane: 'fight', arcfish: 'sport', arccook: 'bounce', arcramen: 'bounce', arcquiz: 'bounce' };
+
 export function gamePage(id: string): Page {
   const g = ALL.find((x) => x.id === id);
   if (!g && HIDDEN_GAMES.has(id)) { queueMicrotask(() => { location.replace('#/play'); }); return { title: '게임', el: h('section', { class: 'empty-state' }, h('p', {}, '이 게임은 이제 없어요. 다른 게임을 골라 주세요.')) }; }
@@ -153,7 +158,7 @@ export function gamePage(id: string): Page {
         stage.append(over); again.focus();
       }, play);
     stop = session.dispose;
-    session.ctx.onDispose(g.cat === '3d' || g.cat === 'adv' || g.cat === 'mini' || g.cat === 'world' ? drive(stage) : () => {});
+    if (g.cat !== 'open') session.ctx.onDispose(drive(stage, BEAT[g.id] ?? CAT_BEAT[g.cat])); // 공개 게임의 장단은 games/open.ts가 맡는다
     session.ctx.onDispose(press(stage));
     try { g.run(session.ctx); } catch (e) { stop(); throw e; }
   };

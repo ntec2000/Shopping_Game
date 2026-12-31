@@ -1,4 +1,5 @@
 import { play } from '../ui/sfx-game.ts';
+import { beat } from '../ui/sfx-beat.ts';
 import { api, type CardItem, type ShootGame, type ShootHit, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { acts, fmtNum, fmtWon, h, prefersReducedMotion, set } from '../ui/dom.ts';
@@ -19,7 +20,8 @@ export function shootPage(storeParam: string | null): Page {
   let mode: 'rain' | 'boss' | 'swarm' = 'rain';
   let raf = 0, alive = true;
   let onModal: ((e: Event) => void) | null = null;
-  const stop = () => { cancelAnimationFrame(raf); if (onModal) document.removeEventListener('kkb-modal', onModal); onModal = null; };
+  const drum = beat('fight');
+  const stop = () => { drum.stop(); cancelAnimationFrame(raf); if (onModal) document.removeEventListener('kkb-modal', onModal); onModal = null; };
 
   async function pick() {
     stop();
@@ -62,7 +64,7 @@ export function shootPage(storeParam: string | null): Page {
       if (d === 'close' && pausedAt !== null) { t0 += performance.now() - pausedAt; pausedAt = null; arena.classList.remove('is-paused'); }
     };
     document.addEventListener('kkb-modal', onModal);
-    const hits: ShootHit[] = [];
+    const hits: ShootHit[] = []; let warned = 99; drum.start();
     let chain = 0;
     let won = 0;
     const statHits = h('b', { class: 'num' }, '0');
@@ -85,7 +87,7 @@ export function shootPage(storeParam: string | null): Page {
       const price = items.get(g.targets[t]!.itemId)!.price;
       won += price;
       statHits.textContent = fmtNum(hits.length); statWon.textContent = fmtWon(won);
-      haptic('light', false); play(chain >= 2 ? 'combo' : 'hit');
+      haptic('light', false); play('hit', chain); if (chain >= 2) play('combo'); if (chain === 5) play('boom');
       const r = arena.getBoundingClientRect();
       const x = ev.clientX - r.left, y = ev.clientY - r.top;
       if (!reduce) {
@@ -126,6 +128,7 @@ export function shootPage(storeParam: string | null): Page {
         const y = (age / tg.lifeMs) * (H + 72) - 72;
         n.style.transform = `translate(${x}px, ${y}px)`;
       }
+      const rest = Math.ceil((g.durationMs - now) / 1000); if (rest < warned && rest > 0 && rest <= 8) play(rest <= 4 ? 'heart' : 'tick'); warned = rest; // 막판 초읽기
       statTime.textContent = String(Math.max(0, Math.ceil((g.durationMs - now) / 1000)));
       if (now >= g.durationMs) return void finish();
       raf = requestAnimationFrame(frame);

@@ -1,6 +1,7 @@
 /** 흔들어 던지는 윷놀이: 컴퓨터와 한 판. 휴대폰을 흔들거나 단추로 던진다. 결과는 이 기기에서만 정하니 포인트·상품을 걸지 않는다 */
 import { acts, h, set, tr } from '../ui/dom.ts';
 import { play } from '../ui/sfx-game.ts';
+import { drive } from '../ui/sfx-beat.ts';
 import type { Page } from '../ui/shell.ts';
 import { again, choices, DONE, HOME, landAt, move, newGame, pick, THROW_NAME, throwOf, won, type State, type Throw } from '../games/yut-rules.ts';
 
@@ -33,7 +34,7 @@ export function yutPage(): Page {
   async function toss(): Promise<Throw> {
     const flats = [0, 1, 2, 3].map(() => rand() < 0.5); play('wood');
     sticks.childNodes.forEach((n, i) => { const e = n as HTMLElement; e.classList.remove('is-flat', 'is-toss'); void e.offsetWidth; e.classList.add('is-toss'); e.style.animationDelay = `${i * 60}ms`; setTimeout(() => e.classList.toggle('is-flat', flats[i]!), 600); });
-    await wait(800); const t = throwOf(flats.filter(Boolean).length); play(again(t) ? 'win' : 'tap'); return t;
+    await wait(800); const t = throwOf(flats.filter(Boolean).length); play(again(t) ? 'combo' : 'wood'); if (again(t)) play('cheer'); return t;
   }
   async function myThrow() {
     if (busy || done) return; busy = true; throwBtn.disabled = true;
@@ -46,7 +47,7 @@ export function yutPage(): Page {
     set(pickBox, ...opts.map((i) => { const from = s.pieces[0][i]!, to = landAt(from, t), n = from === HOME ? 1 : s.pieces[0].filter((p) => p === from).length;
       const b = h('button', { type: 'button', class: 'btn btn--line btn--sm' }, from === HOME ? tr('새 말 놓기') : n > 1 ? tr('업힌 말 {0}개').replace('{0}', String(n)) : tr('판 위의 말'), to === DONE ? ` → ${tr('남')}` : '');
       b.addEventListener('pointerenter', () => drawBoard(to)); b.addEventListener('focus', () => drawBoard(to));
-      b.addEventListener('click', () => { queue.shift(); const r = move(s, 0, i, t); s = r.s; drawBoard(); if (r.caught) { play('hit'); say.textContent = tr('잡았어요! 한 번 더 던져요'); set(pickBox); throwBtn.disabled = false; return; } if (finish()) return; offerMoves(); });
+      b.addEventListener('click', () => { queue.shift(); const r = move(s, 0, i, t); s = r.s; drawBoard(); if (r.caught) { play('boom'); say.textContent = tr('잡았어요! 한 번 더 던져요'); set(pickBox); throwBtn.disabled = false; return; } if (finish()) return; offerMoves(); });
       return b; }));
   }
   function finish() {
@@ -75,5 +76,6 @@ export function yutPage(): Page {
   say.textContent = tr('휴대폰을 흔들거나 단추를 눌러 던지세요'); drawBoard();
   set(el, h('section', { class: 'sheet yt-stage' }, h('h2', {}, '윷놀이'), board, tally, sticks, say, acts(throwBtn, typeof DeviceMotionEvent === 'undefined' ? null : shakeBtn), pickBox,
     h('p', { class: 'muted' }, '컴퓨터와 하는 한 판이에요. 모서리와 가운데에 멈추면 지름길로 가고, 상대 말을 잡거나 윷·모가 나오면 한 번 더 던져요.')));
-  return { el, title: '윷놀이', dispose: () => off() };
+  const quiet = drive(el, 'luck');
+  return { el, title: '윷놀이', dispose: () => { off(); quiet(); } };
 }

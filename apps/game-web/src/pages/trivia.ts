@@ -1,4 +1,5 @@
 import { play as sfx } from '../ui/sfx-game.ts';
+import { beat } from '../ui/sfx-beat.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { quizMedia } from '../ui/quizmedia.ts';
 import { api, type TriviaBank, type TriviaReportReason, type TriviaRun } from '../api/index.ts';
@@ -54,7 +55,7 @@ function reportQuestion(runId: string, n: number, q: string, btn: HTMLButtonElem
 
 /** 한 판 풀기: 4지선다, 고르면 바로 정답·오답을 보여 주고 끝나면 통계 */
 export function triviaPlayPage(category: string): Page {
-  const el = h('div', { class: 'qz' });
+  const el = h('div', { class: 'qz' }), drum = beat('bounce');
   async function start() {
     set(el, loading(2));
     try { play(await api.triviaStart(category)); } catch (e) { showError(e); set(el, retryView(start)); }
@@ -69,7 +70,7 @@ export function triviaPlayPage(category: string): Page {
     const hud = h('div', { class: 'qz__hud' }, h('div', { class: 'qz__steps', 'aria-hidden': 'true' }, ...steps),
       h('p', { class: 'num' }, '맞힘 ', scoreEl, ' · ', earnEl));
     const stage = h('section', { class: 'sheet qz__stage', 'aria-live': 'polite' });
-    set(el, hud, stage);
+    set(el, hud, stage); drum.start();
     let earned = 0;
     const show = () => {
       const qq = run.questions[q]!;
@@ -95,6 +96,7 @@ export function triviaPlayPage(category: string): Page {
       set(stage, h('p', { class: 'qz__no num' }, `${q + 1} / ${run.questions.length}`), qq.media ? quizMedia(qq.media) : null, h('h2', { class: 'qz__q' }, qq.q), h('div', { class: 'choices' }, ...buttons));
     };
     const done = (r: NonNullable<Awaited<ReturnType<typeof api.triviaAnswer>>['result']>) => {
+      drum.stop();
       if (r.earned > 0) void refreshPoints();
       const again = h('button', { class: 'btn btn--mint btn--block', type: 'button' }, '한 판 더');
       again.addEventListener('click', () => withBusy(again, start));
@@ -121,5 +123,5 @@ export function triviaPlayPage(category: string): Page {
     show();
   }
   void start();
-  return { el, title: '상식 퀴즈' };
+  return { el, title: '상식 퀴즈', dispose: drum.stop };
 }

@@ -3,7 +3,8 @@
 import { h, set, tr } from '../ui/dom.ts';
 import { emoji3d } from '../ui/emoji3d.ts';
 import { readGameNumber } from '../games/storage.ts';
-import { play } from '../ui/sfx-game.ts';
+import { finale, play } from '../ui/sfx-game.ts';
+import { drive, type Style } from '../ui/sfx-beat.ts';
 import type { Page } from '../ui/shell.ts';
 import { TALK } from '../talk/flag.ts';
 import { todayBadge } from '../ui/today.ts';
@@ -321,6 +322,8 @@ export function arcadeListPage(): Page {
   return { el, title: '무료 게임' };
 }
 
+/** 빠른 게임은 빠른 장단, 생각하는 게임은 두근거리는 장단. '정확히 5초'는 박자를 세면 쉬워져서 장단을 넣지 않는다 */
+const BEAT: Record<string, Style> = { mole: 'fight', reaction: 'think', simon: 'think', slide: 'think', ttt: 'think', maze: 'chase', catch: 'chase', stack: 'sport', rps: 'sport' };
 /** 게임 한 판 */
 export function arcadePlayPage(id: string): Page {
   const g = ARCADE.find((x) => x.id === id) ?? ARCADE[0]!;
@@ -331,9 +334,10 @@ export function arcadePlayPage(id: string): Page {
     const stage = h('div', { class: 'arc-stage' });
     set(el, h('section', { class: 'sheet arc-sheet' },
       h('div', { class: 'sheet__head' }, h('h2', {}, `${g.icon} ${g.name}`), h('span', { class: 'muted num' }, best(g.id) ? `최고 ${best(g.id)}${g.rec.unit}` : g.desc), todayBadge(`game:${g.id}`)), stage));
-    stop = g.run(stage, (score) => {
+    const quiet = id === 'stop5' ? () => {} : drive(stage, BEAT[id] ?? 'bounce'); let quit = () => {}; stop = () => { quiet(); quit(); };
+    quit = g.run(stage, (score) => {
       stop(); const nb = saveBest(g, score); void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {});
-      if (nb) play('win');
+      finale(nb);
       const again = btn('다시 하기', 'btn btn--mint btn--block'); again.addEventListener('click', start);
       stage.replaceChildren(h('div', { class: 'arc-done' }, h('p', { class: 'arc-word num' }, `${score}${g.rec.unit}`), h('p', { class: 'arc-sub' }, nb ? '새 최고 기록이에요!' : `최고 기록 ${best(g.id)}${g.rec.unit}`),
         again, h('a', { class: 'btn btn--line btn--block', href: '#/arcade', role: 'button' }, '다른 게임')));
