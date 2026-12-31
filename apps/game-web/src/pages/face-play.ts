@@ -1,7 +1,8 @@
 /** 표정 놀이방: 웃음 참기, 눈싸움, 표정 따라 하기. 카메라는 한 판 동안만 켜고, 얼굴은 이 기기 안에서만 읽는다(저장·전송 없음) */
 import { mediaGate } from '../ui/media-gate.ts';
 import { acts, h, set, toast, tr } from '../ui/dom.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
+import { beat } from '../ui/sfx-beat.ts';
 import type { Page } from '../ui/shell.ts';
 
 type Mode = 'smile' | 'stare' | 'copy';
@@ -32,18 +33,18 @@ export function facePlayPage(): Page {
   async function run(mode: Mode) {
     let got: MediaStream | null; try { got = await gate.open(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false })); } catch { toast('카메라를 켜지 못했어요. 브라우저에서 카메라를 허락해 주세요.', 'err'); return; }
     if (!got) return; const stream = got;
-    let stopped = false; const stop = () => { stopped = true; stream.getTracks().forEach((t) => t.stop()); }; stopNow = stop;
+    let stopped = false; const drum = beat(mode === 'copy' ? 'bounce' : 'think'); const stop = () => { stopped = true; drum.stop(); stream.getTracks().forEach((t) => t.stop()); }; stopNow = stop;
     const v = h('video', { class: 'fp-video', playsinline: true, muted: true, autoplay: true }) as HTMLVideoElement; v.srcObject = stream;
     const say = h('p', { class: 'fp-say', 'aria-live': 'polite' }, '평소 표정으로 2초만 있어 주세요'), big = h('p', { class: 'fp-big' });
     set(el, h('section', { class: 'sheet fp-stage' }, v, big, say, h('button', { type: 'button', class: 'btn btn--line', onclick: () => { stop(); menu(); } }, '그만하기')));
     try { await v.play(); } catch { /* 자동 재생이 막혀도 프레임은 읽힌다 */ }
     const { faceScores } = await import('../talk/video-fx.ts');
-    const read = async (): Promise<S | null> => { try { return await faceScores(v); } catch { return null; } };
+    const read = async (): Promise<S | null> => { drum.touch(); try { return await faceScores(v); } catch { return null; } };
     const base: S = {}; let n = 0; const t0 = performance.now(); // 2초 동안 평소 표정을 재서 기준으로 삼는다
     while (!stopped && performance.now() - t0 < 2000) { const s = await read(); if (s) { n++; for (const [k, x] of Object.entries(s)) base[k] = (base[k] ?? 0) + x; } await wait(80); }
     if (stopped) return; if (!n) { stop(); toast('얼굴을 찾지 못했어요. 밝은 곳에서 다시 해 주세요.', 'err'); menu(); return; }
     for (const k of Object.keys(base)) base[k] = base[k]! / n;
-    let score = 0, lost = false, miss = 0; const start = performance.now();
+    let score = 0, lost = false, miss = 0; drum.start(); const start = performance.now();
     if (mode === 'copy') {
       for (let round = 0; round < 8 && !stopped; round++) {
         const p = POSES[Math.floor(Math.random() * POSES.length)]!; big.textContent = p[0]; say.textContent = tr(p[1]); const until = performance.now() + 3000; let ok = false;

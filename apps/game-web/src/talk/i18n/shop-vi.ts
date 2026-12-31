@@ -9800,6 +9800,8 @@ export const shopVi: Record<string, string> = {
   "☆를 누르면 여기에 모여요.": "Nhấn ☆ để gom bài vào đây.",
   "찾는 곡이 없어요.": "Không tìm thấy bài.",
   "DiceBear (코드 MIT) ·": "DiceBear (mã MIT) ·",
+  "게임 효과음": "Hiệu ứng âm thanh trò chơi",
+  "소리가 꺼져 있어요. 눌러서 켜기": "Âm thanh đang tắt. Chạm để bật",
   "배경 사진": "Ảnh nền",
   "바흐 골드베르크 변주곡 아리아": "Bach Goldberg Variations Aria",
   "클래식": "Cổ điển",

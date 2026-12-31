@@ -1,5 +1,5 @@
 import { fmtNum, fmtWon, h, prefersReducedMotion, tr } from '../ui/dom.ts';
-import { play as sfx } from '../ui/sfx.ts';
+import { play as sfx } from '../ui/sfx-game.ts';
 import { haptic } from '../bridge.ts';
 import { pickSet, pickLine } from '../lotto/lotto.ts';
 import { chance, emptyTally, play, PRIZE, spent, won, type Tally } from '../lotto/sim.ts';

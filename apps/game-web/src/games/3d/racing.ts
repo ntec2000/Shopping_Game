@@ -6,6 +6,7 @@
 import { THREE, world, mat, canvasTex, drag, keys, models, scatter, calm } from './core.ts';
 import kitUrl from './models/racing.glb?url';
 import type { GameCtx } from '../kit.ts';
+import { engine } from '../../ui/sfx-beat.ts';
 
 const HALF = 4.2, LAPS = 3, N = 600, GROUND = -2;
 const SUN = new THREE.Vector3(-16, 22, 20), FAR = new THREE.Vector3(-170, 26, 205); // 해가 있는 쪽
@@ -15,7 +16,7 @@ export async function run(c: GameCtx) {
   let gone = false; c.onDispose(() => { gone = true; });
   const kit = await models(kitUrl); if (gone) return;
   const w = world(c, '3D 네온 레이싱 트랙', { aspect: 3 / 4, bg: 0xf7b48c, fog: [60, 230], fov: 62, sky: ['#4b3270', '#5f3b7d', '#a9567f', '#f08a72', '#ffcf9c'], env: .75 });
-  const key = keys(c);
+  const key = keys(c), motor = engine(); c.onDispose(motor.stop); let slip = 0;
   const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z], i) => new THREE.Vector3(x!, Math.sin(i * 1.7) * 3 + 2, z!)), true, 'centripetal');
   const L = curve.getLength();
   const P: THREE.Vector3[] = [], T: THREE.Vector3[] = [], Sd: THREE.Vector3[] = [], K: number[] = [];
@@ -100,7 +101,7 @@ export async function run(c: GameCtx) {
   w.run((dt) => {
     t += dt;
     if (t < 0) { const n = Math.ceil(-t); if (n !== lastCount) { lastCount = n; w.msg(String(n)); c.sfx('tick'); } }
-    else if (lastCount > 0) { lastCount = 0; w.msg('출발!'); c.sfx('whoosh'); }
+    else if (lastCount > 0) { lastCount = 0; w.msg('출발!'); c.sfx('go', 2); c.sfx('whoosh'); }
     const go = t >= 0 && !finished;
     // 내 차
     const input = (key('arrowleft', 'a') ? -1 : 0) + (key('arrowright', 'd') ? 1 : 0) || hold;
@@ -111,8 +112,9 @@ export async function run(c: GameCtx) {
     if (Math.abs(me.d) > HALF - .9) { me.d = Math.sign(me.d) * (HALF - .9); if (me.v > 30) { me.v *= Math.pow(.25, dt); if ((sparkT -= dt) < 0) { sparkT = .09; sparkAt.copy(q.p).addScaledVector(q.side, Math.sign(me.d) * HALF); sparkAt.y += .5; w.burst(sparkAt, { n: 8, colors: [0xffe08a, 0xff9a3d], speed: 5, size: .16, life: .45 }); w.shake(.35); if (Math.random() < .4) c.sfx('hit'); } } }
     const prev = me.s; me.s += me.v * dt / L;
     if (Math.floor(me.s) > Math.floor(prev) && me.s > .5) { me.lap++; if (me.lap >= LAPS) { finished = true; const ft = t; const rank = 1 + bots.filter((b) => b.s > me.s).length; c.sfx(rank === 1 ? 'win' : 'correct'); w.burst(me.m.g.position.clone().addScaledVector(q.t, 9), { n: 120, colors: [0xffd23d, 0xff5fa8, 0x35e0d0, 0xffffff], speed: 7, size: .28, up: 1.4, life: 1.6, gravity: 6 }); w.msg(`${rank}등으로 들어왔어요`); window.setTimeout(() => c.end(Math.round(ft * 10) / 10, `${rank}등 · ${fmt(ft)}`), 900); } else { w.msg(`${me.lap + 1}바퀴째`); c.sfx('coin'); } }
-    for (const b of BOOST) { const ds = ((me.s - b.s) % 1 + 1) % 1 * L; if (ds < 3 && Math.abs(me.d - b.d) < 1.3 && me.boost < 1.2) { me.boost = 1.5; me.v = Math.max(me.v, 62); c.sfx('combo'); w.msg('가속!'); w.shake(.3); } }
+    for (const b of BOOST) { const ds = ((me.s - b.s) % 1 + 1) % 1 * L; if (ds < 3 && Math.abs(me.d - b.d) < 1.3 && me.boost < 1.2) { me.boost = 1.5; me.v = Math.max(me.v, 62); c.sfx('power'); c.sfx('whoosh'); w.msg('가속!'); w.shake(.3); } }
     place(me, dt, steer);
+    motor.set(finished ? me.v / 110 : t < 0 ? .12 : me.v / 72, me.boost > 0); if ((slip -= dt) < 0 && go && Math.abs(steer) > .85 && me.v > 45 && Math.abs(q.kurv) * me.v * me.v > 6) { slip = .3; c.sfx('skid'); } // 굽은 길에서 세게 꺾으면 바퀴가 미끄러지는 소리
     for (const f of flames) { f.visible = me.boost > 0; f.scale.setScalar(.8 + Math.random() * .5); }
     // 컴퓨터 차
     for (const b of bots) {
@@ -120,7 +122,7 @@ export async function run(c: GameCtx) {
       b.d += (Math.sin(t * .5 + b.ph) * 2.4 - b.d) * dt * .8; b.s += b.v * dt / L; place(b, dt, Math.cos(t * .5 + b.ph) * .4);
       // 부딪힘: 앞뒤 2.6m, 옆 1.5m 안이면 밀어냄
       const ds = (b.s - me.s) * L;
-      if (Math.abs(ds) < 2.8 && Math.abs(b.d - me.d) < 1.5) { me.d += Math.sign(me.d - b.d || 1) * 3 * dt * 10; if (ds > 0) me.v *= .97; w.shake(.25); if (Math.random() < .25) c.sfx('hit'); }
+      if (Math.abs(ds) < 2.8 && Math.abs(b.d - me.d) < 1.5) { me.d += Math.sign(me.d - b.d || 1) * 3 * dt * 10; if (ds > 0) me.v *= .97; w.shake(.25); if (Math.random() < .25) { c.sfx('hit'); c.sfx('metal'); } }
     }
     // 카메라: 뒤에서 따라감
     const camQ = sample(me.s - 7 / L), camP = camQ.p.clone().addScaledVector(camQ.side, me.d * .8); camP.lerp(me.m.g.position.clone().addScaledVector(q.t, -7), .6); camP.y += 2.9;

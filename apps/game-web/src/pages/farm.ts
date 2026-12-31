@@ -1,7 +1,7 @@
 import { api, type FarmView } from '../api/index.ts';
 import { fmtNum, h, toast, withBusy } from '../ui/dom.ts';
 import { haptic } from '../bridge.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { refreshPoints, type Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
 import { CROPS, MISSION_DROPS, STAGES, kstDay, progress } from '../farm/farm.ts';

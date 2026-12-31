@@ -214,6 +214,7 @@ body { background: var(--bg); color: var(--ink); }
 .gx-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .gx-head { display: flex; gap: 12px; align-items: center; }
 .gx-head > div { flex: 1; min-width: 0; }
+.gx-quiet { width: 100%; min-height: 44px; margin-top: 10px; }
 .gx-head .gx-tile__art { width: 48px; height: 48px; border-radius: 12px; }
 .gx-best { font-size: .8125rem; color: var(--lime-ink); font-weight: 600; }
 .gx-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: stretch; padding: 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); min-height: 320px; }

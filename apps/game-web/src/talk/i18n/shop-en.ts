@@ -8965,6 +8965,8 @@ export const shopEn: Record<string, string> = {
   "☆를 누르면 여기에 모여요.": "Tap ☆ to collect songs here.",
   "찾는 곡이 없어요.": "No songs found.",
   "DiceBear (코드 MIT) ·": "DiceBear (code MIT) ·",
+  "게임 효과음": "Game sound effects",
+  "소리가 꺼져 있어요. 눌러서 켜기": "Sound is off. Tap to turn it on",
   "배경 사진": "Background photos",
   "바흐 골드베르크 변주곡 아리아": "Bach Goldberg Variations Aria",
   "클래식": "Classical",

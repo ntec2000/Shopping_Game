@@ -1,4 +1,5 @@
 /** 영상: 위로 밀어 넘기는 세로 화면. 추천에는 포인트 영상과 회원 영상이 번갈아 나오고, 친구와 커뮤니티에는 회원 영상만 나온다. 끝까지 보면 포인트(판정은 서버). 반복해서 틀지 않고 끝에서 받은 포인트와 다음 할 일을 보여 준다 */
+import { playLoud, startMuted } from '../ui/loud.ts';
 import { api, type VideoItem } from '../api/index.ts';
 import { closeOrBack } from '../bridge.ts';
 import { h, prefersReducedMotion, raw, set, toast, tr } from '../ui/dom.ts';
@@ -17,23 +18,25 @@ interface Reel { id: string; v?: VideoItem; x?: MemberClip; root: HTMLElement; v
 /** first: 이 영상부터(영상 광고 보기에서 고른 영상) */
 export function videosPage(first = '', onlyAds = false, open: Tab = 'all'): Page {
   const el = h('div', {}), feed = h('div', { class: 'vd', tabindex: '-1' });
-  let all: VideoItem[] = [], clips: MemberClip[] = [], member: typeof import('./video-member.ts') | null = null, talk: import('../talk/matrix.ts').MatrixClient | null = null, deaf = () => {}, kind: Tab = onlyAds ? 'ad' : open, muted = true, now = -1, live: Watch | null = null, io: IntersectionObserver | null = null, gone = false, pay = { points: 0, adPoints: 0 };
+  let all: VideoItem[] = [], clips: MemberClip[] = [], member: typeof import('./video-member.ts') | null = null, talk: import('../talk/matrix.ts').MatrixClient | null = null, deaf = () => {}, kind: Tab = onlyAds ? 'ad' : open, muted = startMuted(), now = -1, live: Watch | null = null, io: IntersectionObserver | null = null, gone = false, pay = { points: 0, adPoints: 0 };
   let reels: Reel[] = [];
 
   const step = (d: number) => reels[now + d]?.root.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  /** 소리와 함께 튼다. 자동 재생을 막는 기기에서는 재생 단추를 보인다 */
+  const run = (r: Reel, was = muted) => playLoud(r.video, was).then((m) => { if (gone || muted !== was || m === was) return; /* 기다리는 동안 회원이 바꾼 소리는 건드리지 않는다 */ muted = m; feed.dispatchEvent(new Event('vd-sound')); }, () => { if (reels[now] === r && r.video.paused) r.play.hidden = false; });
   function start(i: number) {
     if (i === now || gone) return; live?.stop(); reels[now]?.video.pause(); now = i; const r = reels[i]!; r.end.hidden = true;
     reels.forEach((n, k) => { if (Math.abs(k - i) > 2) drop(n); });
     for (const n of [r, reels[i + 1]]) if (n) fill(n); // 지금 것과 다음 것만 받는다
     r.video.currentTime = 0; r.video.muted = muted; live = null;
     if (r.v) live = watch(r.v, r.video, r.v.ad ? pay.adPoints : pay.points, { end: (say) => finish(r, i, say) }); if (live) r.slot.replaceChildren(live.ring);
-    if (r.video.src) void r.video.play().catch(() => { r.play.hidden = false; }); // 자동 재생을 막는 기기에서는 재생 단추를 보인다
+    if (r.video.src) void run(r);
   }
   /** 영상 받기. 회원 영상은 로그인한 톡 연결로 받아 이 기기 안에서만 튼다 */
   function fill(n: Reel) {
     if (n.v) { if (!n.video.src) n.video.src = srcOf(n.v); return; }
     if (n.url !== undefined || !n.x || !talk) return; n.url = '';
-    void talk.media(n.x.file.url).then((b) => { if (gone || n.url === undefined) return; n.url = URL.createObjectURL(new Blob([b], { type: n.x!.file.type })); n.video.src = n.url; if (reels[now] === n) void n.video.play().catch(() => { n.play.hidden = false; }); },
+    void talk.media(n.x.file.url).then((b) => { if (gone || n.url === undefined) return; n.url = URL.createObjectURL(new Blob([b], { type: n.x!.file.type })); n.video.src = n.url; if (reels[now] === n) void run(n); },
       () => { if (gone) return; n.url = undefined; set(n.end, h('b', { role: 'status' }, '영상을 불러오지 못했어요.')); n.end.hidden = false; });
   }
   /** 멀어진 회원 영상은 내려놓는다(메모리) */
@@ -46,7 +49,7 @@ export function videosPage(first = '', onlyAds = false, open: Tab = 'all'): Page
   function reel(it: VideoItem | MemberClip, i: number, n: number): Reel {
     const x = 'room' in it ? it : undefined, v = 'room' in it ? undefined : it;
     const video = h('video', { playsinline: true, preload: 'auto' }), bar = h('i', {}), slot = h('div', { class: 'vd-ring' }), end = h('div', { class: 'vd-end', hidden: true }), play = h('button', { type: 'button', class: 'vd-play', 'aria-label': '재생', hidden: true }, icPlay());
-    video.muted = true; video.loop = !!x; const flip = () => { if (video.ended) return; if (video.paused) void video.play().catch(() => {}); else video.pause(); };
+    video.muted = muted; video.loop = !!x; const flip = () => { if (video.ended) return; if (video.paused) void video.play().catch(() => {}); else video.pause(); };
     video.addEventListener('timeupdate', () => { bar.style.transform = `scaleX(${video.duration ? video.currentTime / video.duration : 0})`; }); video.addEventListener('play', () => { play.hidden = true; end.hidden = true; }); video.addEventListener('pause', () => { play.hidden = video.ended; });
     video.addEventListener('error', () => { if (video.src) { set(end, h('b', { role: 'status' }, '영상을 불러오지 못했어요.')); end.hidden = false; } });
     video.onclick = flip; play.onclick = flip;

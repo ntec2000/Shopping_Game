@@ -1,4 +1,5 @@
-import { play as sfx } from '../ui/sfx.ts';
+import { play as sfx } from '../ui/sfx-game.ts';
+import { beat } from '../ui/sfx-beat.ts';
 import { api, type CardItem, type MemoryGame, type MiniStatus } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { acts, fmtClock, fmtWon, h, prefersReducedMotion, set, withBusy, tr } from '../ui/dom.ts';
@@ -76,7 +77,7 @@ export function memoryPage(storeParam: string | null): Page {
           [i, r.other.index].forEach((k) => cards[k]!.btn.classList.add('is-matched'));
           haptic('success', false); sfx('combo');
         } else if (r.result === 'miss' && r.other) {
-          haptic('error');
+          haptic('error'); sfx('wrong');
           await new Promise((res) => setTimeout(res, prefersReducedMotion() ? 500 : 800));
           hide(i); hide(r.other.index);
         }
@@ -86,7 +87,7 @@ export function memoryPage(storeParam: string | null): Page {
     }
 
     function finish(reward: number, limit: boolean, ms: number, n: number, expired = false) {
-      if (reward > 0) void refreshPoints();
+      if (reward > 0) void refreshPoints(); sfx(expired ? 'lose' : 'win');
       const msg = expired ? '시간이 다 됐어요' : reward > 0 ? `${reward}P 받았어요` : limit ? '모두 찾았어요' : '모두 찾았어요';
       const sub = expired ? '다음엔 3분 안에 찾아 보세요.' : limit ? `오늘 보상 ${st.memory.dailyLimit}회를 다 받았어요. 내일 다시 받을 수 있어요.` : reward > 0 ? `${fmtClock(ms)} 동안 ${n}번 뒤집었어요.` : '너무 빨리 끝나서 이번 판은 보상이 없어요.';
       el.append(h('div', { class: 'result', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rt' },
@@ -101,8 +102,8 @@ export function memoryPage(storeParam: string | null): Page {
       h('div', { class: 'hud' },
         h('p', {}, '찾은 쌍', statPairs), h('p', {}, '뒤집기', statFlips), h('p', {}, '남은 시간', statTime)),
       h('div', { class: `board board--${g.cards}` }, ...cards.map((c) => c.btn)));
-    const tick = () => { const left = end - Date.now(); statTime.textContent = fmtClock(left); statTime.classList.toggle('is-low', left < 30_000); };
-    stop = everySecond(tick);
+    const tick = () => { const left = end - Date.now(); statTime.textContent = fmtClock(left); statTime.classList.toggle('is-low', left < 30_000); if (left > 0 && left < 11_000) sfx('heart'); };
+    const drum = beat('think'), off = everySecond(tick); drum.start(); stop = () => { off(); drum.stop(); };
   }
 
   void setup();

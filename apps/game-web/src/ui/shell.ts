@@ -60,7 +60,7 @@ import { LIVE_PERIOD_MS, nextAuctionMs } from './live-time.ts';
 export { LIVE_PERIOD_MS, nextAuctionMs };
 const soundBtn = h('button', { class: 'icon-btn sound-btn', type: 'button' });
 function paintSound() { const on = sfxOn(); soundBtn.replaceChildren(on ? icSound() : icMute()); soundBtn.setAttribute('aria-label', tr(on ? '효과음 끄기' : '효과음 켜기')); soundBtn.setAttribute('aria-pressed', String(on)); }
-soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); paintSound();
+soundBtn.addEventListener('click', () => { setSfx(!sfxOn()); paintSound(); }); document.addEventListener('kkb-sfx', paintSound); paintSound();
 const liveClock = h('span', { class: 'tab-live__clock num' });
 function paintClock() {
   if (Date.now() % LIVE_PERIOD_MS < 600_000) { liveClock.textContent = 'LIVE'; liveClock.classList.add('is-live'); return; } // 진행 중 (10분)

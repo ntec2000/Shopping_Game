@@ -50,7 +50,7 @@ export function run(c: GameCtx) {
       if (!wall(cx + dx, cz + dz)) continue;
       const nx = Math.max(cx + dx - .5, Math.min(p.x, cx + dx + .5)), nz = Math.max(cz + dz - .5, Math.min(p.z, cz + dz + .5));
       const ox = p.x - nx, oz = p.z - nz, d = Math.hypot(ox, oz);
-      if (d < R && d > 1e-6) { const k = (R - d) / d; p.x += ox * k; p.z += oz * k; const vn = (vel.x * ox + vel.y * oz) / d; if (vn < 0) { vel.x -= 1.5 * vn * ox / d; vel.y -= 1.5 * vn * oz / d; if (vn < -1.2) c.sfx('hit'); } }
+      if (d < R && d > 1e-6) { const k = (R - d) / d; p.x += ox * k; p.z += oz * k; const vn = (vel.x * ox + vel.y * oz) / d; if (vn < 0) { vel.x -= 1.5 * vn * ox / d; vel.y -= 1.5 * vn * oz / d; if (vn < -.7) c.sfx('wood'); } }
     }
   }
   // 끌기 = 기울이기 (끈 방향으로 공이 굴러감)

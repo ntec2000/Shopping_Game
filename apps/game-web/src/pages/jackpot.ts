@@ -1,4 +1,4 @@
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { api, type FunStatus, type Store } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { fmtNum, h, prefersReducedMotion, toast, withBusy, tr } from '../ui/dom.ts';

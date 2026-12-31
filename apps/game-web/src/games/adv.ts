@@ -21,13 +21,13 @@ const blocks = G('blocks', '블록 낙하', '줄을 채우면 사라져요. 갈�
   const spawn = () => { piece = { m: SHAPES[next]!, k: next, x: 3, y: -1 }; next = rand(7); if (!fits(piece.m, piece.x, 0)) { over = true; c.end(score); } };
   const lock = () => { piece.m.forEach((r, i) => r.forEach((v, j) => { if (v && piece.y + i >= 0) board[piece.y + i]![piece.x + j] = piece.k; }));
     let n = 0; for (let y = CH - 1; y >= 0; y--) if (board[y]!.every((v) => v >= 0)) { board.splice(y, 1); board.unshift(new Array<number>(CW).fill(-1)); n++; y++; }
-    if (n) { lines += n; score += [0, 100, 300, 500, 800][n]! * (1 + Math.floor(lines / 10)); c.sfx(n >= 2 ? 'combo' : 'correct'); } else c.sfx('hit'); spawn(); };
+    if (n) { lines += n; score += [0, 100, 300, 500, 800][n]! * (1 + Math.floor(lines / 10)); c.sfx(n >= 2 ? 'combo' : 'correct'); if (n >= 4) { c.sfx('boom'); c.sfx('cheer'); } } else c.sfx('wood'); spawn(); };
   const rot = (m: number[][]) => m[0]!.map((_, j) => m.map((r) => r[j]!).reverse());
   const act = (d: string) => { if (over) return;
-    if (d === 'left' && fits(piece.m, piece.x - 1, piece.y)) piece.x--; else if (d === 'right' && fits(piece.m, piece.x + 1, piece.y)) piece.x++;
+    if (d === 'left' && fits(piece.m, piece.x - 1, piece.y)) { piece.x--; c.sfx('step'); } else if (d === 'right' && fits(piece.m, piece.x + 1, piece.y)) { piece.x++; c.sfx('step'); }
     else if (d === 'down') { if (fits(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 1; } }
-    else if (d === 'up' || d === 'act') { const r = rot(piece.m); for (const k of [0, -1, 1, -2, 2]) if (fits(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; c.sfx('flip'); break; } } };
-  const drop = () => { while (fits(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 2; } lock(); };
+    else if (d === 'up' || d === 'act') { const r = rot(piece.m); for (const k of [0, -1, 1, -2, 2]) if (fits(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; c.sfx('tap'); break; } } };
+  const drop = () => { while (fits(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 2; } c.sfx('hit'); lock(); };
   dirs(c, cv, act);
   loop(c, (dt) => {
     if (over) return false; t += dt; const speed = Math.max(.08, .7 - Math.floor(lines / 10) * .07);
@@ -77,8 +77,8 @@ const breakout = G('breakout', '벽돌 깨기', '공을 튕겨 벽돌을 모두 
   loop(c, (dt) => {
     if (stuck) { bx = px; by = H - 40; } else { bx += vx * dt; by += vy * dt; }
     if (bx < 6 || bx > W - 6) { vx = -vx; bx = Math.max(6, Math.min(W - 6, bx)); c.sfx('tick'); } if (by < 6) { vy = Math.abs(vy); c.sfx('tick'); }
-    if (by > H - 36 && by < H - 26 && Math.abs(bx - px) < 34 && vy > 0) { vy = -Math.abs(vy); vx = (bx - px) * 7; c.sfx('tap'); }
-    if (by > H) { lives--; stuck = true; c.sfx('wrong'); if (!lives) { c.end(score); return false; } }
+    if (by > H - 36 && by < H - 26 && Math.abs(bx - px) < 34 && vy > 0) { vy = -Math.abs(vy); vx = (bx - px) * 7; c.sfx('wood'); }
+    if (by > H) { lives--; stuck = true; c.sfx('wrong'); if (lives === 1) c.sfx('heart'); if (!lives) { c.end(score); return false; } }
     for (const b of bricks) if (b.hp > 0 && bx > b.x && bx < b.x + 34 && by > b.y && by < b.y + 14) { b.hp--; vy = -vy; score += 10; c.sfx('hit'); break; }
     if (bricks.every((b) => b.hp <= 0)) { void loungeReward('breakout', level, performance.now() - t0b); t0b = performance.now(); level++; vy *= 1.08; vx *= 1.08; stuck = true; build(); c.sfx('win'); }
     g.fillStyle = BG; g.fillRect(0, 0, W, H);
@@ -138,7 +138,7 @@ const sudoku = G('sudoku', '스도쿠', '가로·세로·3×3에 1~9를 한 번�
 const flyer = G('flyer', '날갯짓 비행', '눌러서 날아올라 기둥 사이를 지나요', 'game', '점', 'high', (c) => {
   const W = 320, H = 440, { cv, g } = canvas(W, H, '비행 게임'), hd = hud();
   let y = H / 2, v = 0, score = 0, started = false, over = false, t = 0; const pipes: { x: number; gap: number; passed: boolean }[] = [];
-  const flap = () => { if (over) return; started = true; v = -290; c.sfx('flip'); };
+  const flap = () => { if (over) return; started = true; v = -290; c.sfx('jump'); };
   cv.addEventListener('pointerdown', flap); dirs(c, h('div'), (d) => { if (d === 'act' || d === 'up') flap(); });
   loop(c, (dt) => {
     if (started) { v += 900 * dt; y += v * dt; t += dt; if (t > 1.5) { t = 0; pipes.push({ x: W, gap: 90 + rand(H - 260), passed: false }); } }
@@ -166,7 +166,7 @@ const shooter = G('shooter', '우주 방어', '움직이며 쏘아 몰려오는 
   dirs(c, h('div'), (d) => { if (d === 'left') x = Math.max(16, x - 24); if (d === 'right') x = Math.min(W - 16, x + 24); });
   loop(c, (dt) => {
     t += dt; ft += dt; wave = 1 + Math.floor(score / 300);
-    if (ft > .22) { ft = 0; shots.push({ x, y: H - 50 }); c.sfx('tick'); }
+    if (ft > .22) { ft = 0; shots.push({ x, y: H - 50 }); c.sfx('laser'); }
     if (t > Math.max(.3, 1.1 - wave * .1)) { t = 0; foes.push({ x: 20 + rand(W - 40), y: -20, v: 60 + wave * 15 + rand(40), hp: wave > 3 && !rand(3) ? 2 : 1 }); }
     g.fillStyle = '#07070b'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff55'; for (const s of stars) { s.y = (s.y + s.s * 40 * dt) % H; g.fillRect(s.x, s.y, s.s, s.s); }
     for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]!; s.y -= 420 * dt; g.fillStyle = LIME; g.fillRect(s.x - 2, s.y, 4, 12); if (s.y < -10) shots.splice(i, 1); }
@@ -191,13 +191,13 @@ const gems = G('gems', '보석 맞추기', '이웃 보석을 바꿔 3개 이상 
   while (runs().size) b = b.map(() => rand(6));
   const paint = () => box.replaceChildren(...b.map((v, i) => { const e = h('button', { type: 'button', class: `gx-gem${i === sel ? ' is-sel' : ''}`, 'aria-label': `보석 ${i + 1}` }, h('i', {})); (e.firstChild as HTMLElement).style.background = v >= 0 ? GEM[v]! : 'transparent';
     e.addEventListener('click', () => tap(i)); return e; }));
-  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise<void>((r) => later(c, r, 180));
+  const settle = async () => { busy = true; combo = 0; for (;;) { const m = runs(); if (!m.size) break; combo++; score += m.size * 10 * combo; c.sfx(combo > 1 ? 'combo' : 'correct'); if (combo > 2) c.sfx('boom'); m.forEach((k) => (b[k] = -1)); paint(); await new Promise<void>((r) => later(c, r, 180));
       for (let x = 0; x < N; x++) { const col = [] as number[]; for (let y = N - 1; y >= 0; y--) if (b[y * N + x]! >= 0) col.push(b[y * N + x]!); for (let y = N - 1, k = 0; y >= 0; y--, k++) b[y * N + x] = col[k] ?? rand(6); } paint(); await new Promise<void>((r) => later(c, r, 140)); } busy = false; };
   const tap = (i: number) => { if (busy || left <= 0) return; if (sel < 0) { sel = i; c.sfx('tap'); paint(); return; }
     const a = sel; sel = -1; const adj = Math.abs(a - i) === N || (Math.abs(a - i) === 1 && Math.floor(a / N) === Math.floor(i / N));
     if (!adj) { sel = i; paint(); return; } [b[a], b[i]] = [b[i]!, b[a]!];
     if (!runs().size) { [b[a], b[i]] = [b[i]!, b[a]!]; c.sfx('wrong'); paint(); return; } void settle(); };
-  const tm = setInterval(() => { left--; hd.set(['점수', score], ['남은 시간', `${left}초`]); if (left <= 0) { clearInterval(tm); c.end(score); } }, 1000);
+  const tm = setInterval(() => { left--; if (left > 0 && left <= 10) c.sfx(left <= 5 ? 'heart' : 'tick'); hd.set(['점수', score], ['남은 시간', `${left}초`]); if (left <= 0) { clearInterval(tm); c.end(score); } }, 1000);
   c.onDispose(() => clearInterval(tm)); hd.set(['점수', 0], ['남은 시간', '60초']); paint(); c.stage.replaceChildren(hd.el, box);
 });
 
@@ -205,7 +205,7 @@ const gems = G('gems', '보석 맞추기', '이웃 보석을 바꿔 3개 이상 
 const runner = G('runner', '점프 러너', '눌러서 장애물을 뛰어넘어요. 점점 빨라져요', 'game', 'm', 'high', (c) => {
   const W = 340, H = 220, { cv, g } = canvas(W, H, '점프 러너'), hd = hud(); const GY = H - 40;
   let y = GY, v = 0, dist = 0, speed = 220, t = 0, over = false, go = false; const obs: { x: number; w: number; h: number; fly: boolean }[] = [];
-  const jump = () => { go = true; if (y >= GY - 1) { v = -470; c.sfx('flip'); } };
+  const jump = () => { go = true; if (y >= GY - 1) { v = -470; c.sfx('jump'); } };
   cv.addEventListener('pointerdown', jump); dirs(c, h('div'), (d) => { if (d === 'act' || d === 'up') jump(); });
   loop(c, (dt) => {
     if (over) return false; if (!go) { g.fillStyle = '#121216'; g.fillRect(0, 0, W, H); g.fillStyle = LIME; g.beginPath(); g.roundRect(46, GY - 30, 28, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = `800 16px ${APP_FONT}`; g.textAlign = 'center'; g.fillText('점프를 누르면 시작', W / 2, H / 2); return; } speed += dt * 6; dist += speed * dt / 10; v += 1300 * dt; y = Math.min(GY, y + v * dt); t += dt;

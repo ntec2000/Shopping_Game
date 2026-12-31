@@ -99,7 +99,7 @@ export async function run(c: GameCtx) {
         const dc = pos.distanceTo(cup);
         if (dc < .12 && vel.length() < 3.2) { // 구멍 안으로
           vel.set(0, 0); pos.copy(cup); w.burst(boom.set(cup.x, .1, cup.y), { n: strokes <= par ? 70 : 24, colors: [0xffd23d, 0xff5f55, 0xd8f34e, 0xffffff], speed: 3, size: .12, up: 1.6, life: 1.3, gravity: 6 }); total += strokes; const diff = strokes - par;
-          w.msg(strokes === 1 ? '홀인원!' : diff <= -1 ? '버디!' : diff === 0 ? '파' : `+${diff}`); c.sfx(strokes === 1 || diff < 0 ? 'win' : 'correct');
+          w.msg(strokes === 1 ? '홀인원!' : diff <= -1 ? '버디!' : diff === 0 ? '파' : `+${diff}`); c.sfx(strokes === 1 || diff < 0 ? 'win' : 'correct'); if (strokes > 1 && diff === 0) c.sfx('cheer');
           if (hole === HOLES.length - 1) { paint(); c.end(total, `${total}타 (기준 ${HOLES.reduce((a, x) => a + x.par, 0)}타)`); return false; }
           busy = true; window.setTimeout(load, 900); break;
         }

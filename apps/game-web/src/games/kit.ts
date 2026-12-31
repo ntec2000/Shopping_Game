@@ -93,7 +93,7 @@ export function betBar(c: GameCtx, opts: number[] = [10, 50, 100]) {
   const paint = () => { num.textContent = chips().toLocaleString('ko-KR'); };
   const sel = h('div', { class: 'gx-bets', role: 'radiogroup', 'aria-label': '걸 칩' }, ...opts.map((v) => {
     const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === bet), class: 'gx-chip' }, String(v));
-    b.addEventListener('click', () => { bet = v; sel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); play('tap'); });
+    b.addEventListener('click', () => { bet = v; sel.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); play('chip'); });
     return b;
   }));
   const refill = btn('칩 다시 받기', 'btn btn--ghost', () => { setChips(1000); play('coin'); });

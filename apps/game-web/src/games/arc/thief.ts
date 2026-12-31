@@ -34,7 +34,7 @@ function patrol(c: GameCtx) {
   loop(c, (dt) => {
     s.step(dt);
     for (const e of s.events) {
-      if (e.type === 'caught') { c.sfx(s.combo > 4 ? 'combo' : 'hit'); const p = h('span', { class: 'ark-gain num', 'aria-hidden': 'true' }, `+${e.gain}`); wins[e.at]!.el.append(p); setTimeout(() => p.remove(), 700); }
+      if (e.type === 'caught') { c.sfx('hit', s.combo); if (s.combo > 4) c.sfx('combo'); const p = h('span', { class: 'ark-gain num', 'aria-hidden': 'true' }, `+${e.gain}`); wins[e.at]!.el.append(p); setTimeout(() => p.remove(), 700); }
       else if (e.type === 'knock') c.sfx('tick'); else if (e.type === 'fled') c.sfx('wrong'); else if (e.type === 'sorry') { c.sfx('wrong'); say('이웃이 놀랐어요'); }
       else if (e.type === 'dark') { c.sfx('whoosh'); say('불이 꺼졌어요. 뾰족한 귀를 찾아요'); } else c.sfx('popup');
     }

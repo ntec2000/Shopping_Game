@@ -4,7 +4,7 @@ import '../life.css';
 import { h, prefersReducedMotion, raw, set, toast, tr } from '../ui/dom.ts';
 import { lucide, type LucideName } from '../ui/lucide.ts';
 import { openModal } from '../ui/modal.ts';
-import { play as sound } from '../ui/sfx.ts';
+import { play as sound } from '../ui/sfx-game.ts';
 import { client, talkPage } from '../talk/session.ts';
 import type { Page } from '../ui/shell.ts';
 import { action, confirmAction, field } from './club.ts';

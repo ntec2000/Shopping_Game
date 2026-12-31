@@ -1,4 +1,5 @@
-import { play as sfx } from '../ui/sfx.ts';
+import { play as sfx } from '../ui/sfx-game.ts';
+import { beat } from '../ui/sfx-beat.ts';
 import { api, type CardItem, type PublicItem, type QuizGame, type QuizKind } from '../api/index.ts';
 import { haptic } from '../bridge.ts';
 import { acts, fmtWon, h, prefersReducedMotion, set, withBusy } from '../ui/dom.ts';
@@ -21,9 +22,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function quizPage(kind: QuizKind = 'quiz'): Page {
   const el = h('div', { class: 'qz' });
-  const meta = QUIZ_GAMES[kind];
+  const meta = QUIZ_GAMES[kind], drum = beat('bounce');
 
   async function intro() {
+    drum.stop();
     set(el, loading(2));
     try {
       const all = await api.miniStatus();
@@ -53,7 +55,7 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
     const scoreEl = h('b', { class: 'num' }, '0');
     const hud = h('div', { class: 'qz__hud' }, h('div', { class: 'qz__steps', 'aria-hidden': 'true' }, ...steps), h('p', { class: 'num' }, '맞힌 수 ', scoreEl), timeBar);
     const stage = h('section', { class: 'sheet qz__stage', 'aria-live': 'polite' });
-    set(el, hud, stage);
+    set(el, hud, stage); drum.start();
 
     const show = async () => {
       const qq = g.questions[q]!;
@@ -95,6 +97,7 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
     const tile = (it: PublicItem) => h('div', { class: 'qz__tile' }, productArt(asCard(it), it.hue, 'qz__pickart'), h('span', { class: 'qz__pickname' }, it.name));
 
     const done = (reward: number, limit: boolean) => {
+      drum.stop();
       if (reward > 0) void refreshPoints();
       const card = h('div', { class: `result__card${reward > 0 ? ' is-win' : ''}` },
         h('div', { class: 'result__ring num', style: `--p:${score / g.questions.length}` }, h('b', {}, String(score)), h('small', {}, `/ ${g.questions.length}`)),
@@ -110,5 +113,5 @@ export function quizPage(kind: QuizKind = 'quiz'): Page {
   }
 
   void intro();
-  return { el, title: meta.name };
+  return { el, title: meta.name, dispose: drum.stop };
 }

@@ -8,7 +8,9 @@ import { icSearch } from '../ui/icons.ts';
 import { featureOn } from '../ui/features.ts';
 import { h } from '../ui/dom.ts';
 import { art, type ArtKey } from '../ui/art.ts';
-import { drive, play } from '../ui/sfx-game.ts';
+import { finale, play, press, warm } from '../ui/sfx-game.ts';
+import { drive, type Style } from '../ui/sfx-beat.ts';
+import { setSfx, sfxOn } from '../ui/sfx.ts';
 import type { Page } from '../ui/shell.ts';
 import { ADV } from '../games/adv.ts';
 import { ARCADE } from '../games/arc.ts';
@@ -125,23 +127,29 @@ export function loungePage(): Page {
   return { el, title: '게임', dispose: () => { disposed = true; turn++; inner?.dispose?.(); } };
 }
 
+/** 게임마다 어울리는 장단. 따로 적지 않은 게임은 갈래의 장단을 쓴다 */
+const CAT_BEAT: Partial<Record<GameDef['cat'], Style>> = { '3d': 'sport', adv: 'chase', mini: 'bounce', world: 'luck', casino: 'luck', board: 'think', strat: 'fight' };
+const BEAT: Record<string, Style> = { race3d: 'race', maze3d: 'chase', runner: 'race', flyer: 'race', shooter: 'fight', gems: 'bounce', flood: 'bounce', sudoku: 'think', mines: 'think', nonogram: 'think', 2048: 'bounce', navy: 'fight', cardduel: 'fight', matgo: 'luck', koikoi: 'luck', bgmarket: 'luck', bgland: 'think', arcrane: 'fight', arcfish: 'sport', arccook: 'bounce', arcramen: 'bounce', arcquiz: 'bounce' };
+
 export function gamePage(id: string): Page {
   const g = ALL.find((x) => x.id === id);
   if (!g && HIDDEN_GAMES.has(id)) { queueMicrotask(() => { location.replace('#/play'); }); return { title: '게임', el: h('section', { class: 'empty-state' }, h('p', {}, '이 게임은 이제 없어요. 다른 게임을 골라 주세요.')) }; }
   if (!g) return { title: '게임', el: h('section', { class: 'empty-state' }, h('p', { class: 'empty-state__title' }, '게임을 찾을 수 없어요'), h('p', {}, '목록에서 다른 게임을 골라 주세요.'), h('a', { class: 'btn', href: '#/play' }, '게임 목록 보기')) };
-  rememberGame(g.id);
+  rememberGame(g.id); warm();
   const el = h('div', { class: 'gx-play' });
   let stop = () => {};
+  // 소리는 처음부터 켜져 있다. 예전에 꺼 둔 회원에게만 바로 켜는 단추를 보인다
+  const quiet = sfxOn() ? null : h('button', { class: 'btn btn--line gx-quiet', type: 'button', onclick: () => { setSfx(true); warm(); quiet?.remove(); document.dispatchEvent(new Event('kkb-sfx')); } }, '소리가 꺼져 있어요. 눌러서 켜기');
   const start = () => {
     stop();
     const stage = h('div', { class: 'gx-stage' });
     el.replaceChildren(h('header', { class: 'gx-head' }, h('span', { class: `gx-tile__art gx-tile--${g.cat}` }, gameArt(g, 34)), h('div', {}, h('h2', { class: 'x-card__t' }, g.name), h('small', { class: 'muted' }, g.desc)),
-      pays(g) ? todayBadge(`game:${g.id}`) : null, g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), stage,
+      pays(g) ? todayBadge(`game:${g.id}`) : null, g.cat === 'casino' ? null : h('span', { class: 'gx-best num' }, best(g.id) ? `최고 ${best(g.id)}${g.unit}` : '')), ...(quiet && !sfxOn() ? [quiet] : []), stage,
       ...(g.credit ? [h('p', { class: 'lx-fine' }, `오픈 소스: ${g.credit}`)] : []));
     const session = gameSession(stage, (score, text, judged) => {
         const board = g.cat === 'board' || g.cat === 'strat';
         if (pays(g) && !judged) void import('../ui/earn.ts').then((e) => e.earn('game', undefined, g.id)).catch(() => {}); // 끝까지 한 판에만. 카지노 모양 게임과 화투는 적립하지 않는다
-        const nb = !board && score > 0 && saveBest(g, score); if (nb) play('win');
+        const nb = !board && score > 0 && saveBest(g, score); finale(nb);
         const again = h('button', { class: 'btn btn--block btn--lg', type: 'button' }, '다시 하기'); again.addEventListener('click', start);
         const over = h('div', { class: 'gx-over', role: 'dialog', 'aria-label': '게임 결과' },
           h('p', { class: 'x-hero__k' }, 'GAME OVER'), h('p', { class: 'gx-over__score num' }, board ? text?.split('\n')[0] ?? '' : g.better === 'low' && !score ? '아쉬워요' : `${score}${g.unit}`),
@@ -150,7 +158,8 @@ export function gamePage(id: string): Page {
         stage.append(over); again.focus();
       }, play);
     stop = session.dispose;
-    session.ctx.onDispose(g.cat === '3d' || g.cat === 'adv' || g.cat === 'mini' || g.cat === 'world' ? drive(stage) : () => {});
+    if (g.cat !== 'open') session.ctx.onDispose(drive(stage, BEAT[g.id] ?? CAT_BEAT[g.cat])); // 공개 게임의 장단은 games/open.ts가 맡는다
+    session.ctx.onDispose(press(stage));
     try { g.run(session.ctx); } catch (e) { stop(); throw e; }
   };
   start();

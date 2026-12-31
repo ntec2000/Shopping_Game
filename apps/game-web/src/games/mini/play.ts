@@ -46,12 +46,13 @@ async function run(c: GameCtx, id: MiniId, dead: () => boolean) {
     const wasStage = sim instanceof Tiles ? sim.shuffled : 0;
     if (!sim.act(t, a)) return false;
     log.push([t, a]); view.done(a);
-    c.sfx(sim instanceof Cross || sim instanceof Candle ? 'tap' : sim instanceof Juice ? 'flip' : 'correct');
+    c.sfx(sim instanceof Cross ? 'jump' : sim instanceof Candle ? 'wood' : sim instanceof Juice ? 'flip' : 'correct');
     if (sim instanceof Tiles && sim.shuffled !== wasStage) toast('이을 짝이 없어서 그림을 섞었어요');
     return true;
   };
-  let shown = '';
+  let shown = '', warned = 99;
   const paint = () => {
+    if (sim instanceof Tiles && !ended) { const left = Math.ceil((sim.max - t) / 60); if (left < warned && left > 0 && left <= 10) c.sfx(left <= 5 ? 'heart' : 'tick'); warned = left; } // 막판 10초는 두근두근
     const s = sim, kv: [string, string | number][] = s instanceof Cross ? [['간 줄', s.score], ['가게까지', CROSS.goal - s.y]] : s instanceof Candle ? [['꽂은 초', s.score], ['케이크', `${s.stage + 1}/${CANDLE.stages}`]]
       : s instanceof Pop ? [['점수', s.score], ['목표', POP.pass]] : s instanceof Juice ? [['옮긴 횟수', s.score]] : s instanceof Tiles ? [['남은 그림', s.left], ['남은 시간', `${Math.max(0, Math.ceil((s.max - t) / 60))}초`]] : [];
     const key = kv.join(); if (key === shown) return; shown = key; hud.replaceChildren(...kv.map(([k, v]) => h('span', {}, k, ' ', h('b', {}, String(v)))));

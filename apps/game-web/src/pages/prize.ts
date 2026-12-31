@@ -9,7 +9,7 @@ import { h, toast, tr } from '../ui/dom.ts';
 import { openModal } from '../ui/modal.ts';
 import { prizeWheel } from '../ui/prizewheel.ts';
 import { qrImg } from '../ui/qr.ts';
-import { play } from '../ui/sfx.ts';
+import { play } from '../ui/sfx-game.ts';
 import { storePromoCard } from '../ui/storecard.ts';
 import type { Page } from '../ui/shell.ts';
 import { loading, retryView, showError } from './common.ts';
