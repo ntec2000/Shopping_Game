@@ -78,11 +78,9 @@ jobs_list() { cat <<J
 backup|*-*-* 03:00:00|$HERE/kkb backup|on
 restore-test|Sun *-*-* 04:30:00|$HERE/kkb restore-test|on
 health|*:0/5|$HERE/kkb health|on
-auto-worker|*:*:00|docker exec -u www-data kkb-php-1 php /kkb/job.php /srv/kkb/kg-api/bin/auto-worker.php|off
-db-tidy|*-*-* 04:10:00|docker exec -u www-data kkb-php-1 php /srv/kkb/kg-api/bin/db-tidy.php /srv/kkb/kg-api/config.php|off
-pay-sweep|*:*:30|docker exec -u www-data kkb-php-1 php /srv/kkb/kg-api/bin/pay-sweep.php /srv/kkb/kg-api/config.php|off
-nudge|*-*-* 13:00:00|docker exec -u www-data kkb-php-1 php /srv/kkb/htdocs/$(conf host)/talk-api/my-admin.php nudge|off
 J
+    # 앱의 예약 작업은 비공개 묶음에 든 jobs.txt에 있다 (같은 모양)
+    [ -f "$HERE/jobs.txt" ] && sed "s/HOST/$(conf host)/g" "$HERE/jobs.txt" || true
 }
 timers() {
     local n when run on; while IFS='|' read -r n when run on; do

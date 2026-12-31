@@ -5,12 +5,13 @@
   final   옮기는 날: Apache와 톡 서버를 멈춘 뒤 모은다. 멈춘 채로 둔다 (회원의 새 글이 갈라지지 않게)
   resume  되돌리기: 멈춘 톡 서버와 Apache를 다시 켠다
   -Seal <age 공개 열쇠 파일>  다 모은 뒤 파일 하나로 잠그고 잠그지 않은 폴더는 지운다 (PC 밖에 둘 백업용. trial에서만)
+  -Distro <이름>  도커가 든 WSL 배포판.  -NoAsk  DB 비밀번호가 필요하면 묻지 않고 멈춘다
 비밀값(열쇠, 비밀번호)은 화면에 내보내지 않는다. 모은 폴더는 관리자만 읽는다. 옮긴 뒤 14일이 지나면 지운다.
 #>
 param(
     [ValidateSet('', 'check', 'trial', 'final', 'resume')][string]$Mode = 'check',
     [string]$Root = 'C:\xampp', [string]$Site = 'kkakkabatalk.com', [string]$Container = 'kkakkabatalk-synapse-test',
-    [string]$Out = 'C:\kkb-move', [string]$Docker = '', [string]$DbUser = 'root', [int]$DbPort = 3306, [string]$Seal = '', [string]$TestStop = ''
+    [string]$Out = 'C:\kkb-move', [string]$Docker = '', [string]$DbUser = 'root', [int]$DbPort = 3306, [string]$Seal = '', [string]$Distro = 'Ubuntu-24.04', [switch]$NoAsk, [string]$TestStop = ''
 )
 if ($Mode -eq '') { $Mode = 'check' }
 if ($Seal -and -not (Test-Path $Seal)) { Write-Host "[멈춤] 잠그는 열쇠 파일이 없습니다: $Seal" -ForegroundColor Red; exit 1 }
@@ -28,9 +29,10 @@ if ($Win -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.Win
 # 도커: 윈도우에 바로 있거나 WSL 안에 있다
 $viaWsl = $false
 if ($Docker -eq '') { if (Get-Command docker -ErrorAction SilentlyContinue) { $Docker = 'docker' } elseif (Get-Command wsl -ErrorAction SilentlyContinue) { $Docker = 'wsl'; $viaWsl = $true } else { Stop-Here '도커를 찾지 못했습니다' } }
-function Dk([string[]]$a) { if ($viaWsl) { Run 'wsl' (@('-u', 'root', '--', 'docker') + $a) } else { Run $Docker $a } }
-function DkPath([string]$p) { if ($viaWsl) { (Run 'wsl' @('wslpath', '-a', ($p -replace '\\', '/'))).Trim() } else { $p } }
+function Dk([string[]]$a) { if ($viaWsl) { Run 'wsl' (@('-d', $Distro, '-u', 'root', '-e', 'docker') + $a) } else { Run $Docker $a } }
+function DkPath([string]$p) { if ($viaWsl) { (Run 'wsl' @('-d', $Distro, '-e', 'wslpath', '-a', ($p -replace '\\', '/'))).Trim() } else { $p } }
 
+$side = "kkb-move-side-$PID"; $sideOn = $false; $done = $false
 $stateFile = Join $Out 'stopped.json'
 function Apache-Service { if ($Win) { Get-CimInstance Win32_Service | Where-Object { $_.PathName -like '*httpd.exe*' -and $_.StartMode -ne 'Disabled' } | Select-Object -First 1 } }
 
@@ -47,13 +49,14 @@ $web = Join $Root "htdocs/$Site"; $talkCfg = Join $Root 'talk-api-config.php'; $
 foreach ($f in $web, $talkCfg, $shopCfg) { if (-not (Test-Path $f)) { Stop-Here "없습니다: $f" } }
 
 # 옮길 것: 앱 화면, 설정 두 개, 그리고 뿌리에 있는 kg-*, kkb-*, talk-* 폴더 (새 기능이 폴더를 더해도 따라간다). 백업 폴더는 뺀다
-$skip = 'backup|백업|rollback|\.bak|trial|연습|kg-guard$'
+# 윈도우 PowerShell 5.1은 바깥 프로그램에 넘기는 글 속의 큰따옴표를 지운다. php -r에는 홑따옴표만 쓴다
+$skip = 'dbtest|backup|백업|rollback|\.bak|trial|연습|kg-guard$'
 $items = @("htdocs/$Site", 'talk-api-config.php') + @(Get-ChildItem $Root -Directory | Where-Object { $_.Name -match '^(kg|kkb|talk)-' -and $_.Name -notmatch $skip } | ForEach-Object Name | Sort-Object)
 foreach ($m in 'kg-api', 'talk-handles', 'talk-push', 'kkb-uploads') { if ($items -notcontains $m) { Write-Host "확인 필요: $m 폴더가 없습니다" -ForegroundColor Yellow } }
 $left = @(Get-ChildItem $Root -Directory | Where-Object { $_.Name -match '^(kg|kkb|talk)-' -and $items -notcontains $_.Name } | ForEach-Object Name)
 
 # DB 이름과 접속. root 비밀번호가 있으면 한 번 묻고, 임시 파일은 끝나면 지운다
-$db = Run $php @('-r', 'preg_match("/dbname=(\w+)/", (require $argv[1])["KG_DB_DSN"], $m); echo $m[1] ?? "";', $shopCfg)
+$db = Run $php @('-r', 'preg_match(''/dbname=(\w+)/'', (require $argv[1])[''KG_DB_DSN''], $m); echo $m[1] ?? '''';', $shopCfg)
 if ($db -notmatch '^\w+$') { Stop-Here '쇼핑 설정에서 DB 이름을 읽지 못했습니다' }
 $tmp = Join ([IO.Path]::GetTempPath()) ('kkb' + [Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 if ($Win) { [void](Run 'icacls' @($tmp, '/inheritance:r', '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F')) }
@@ -62,10 +65,11 @@ function Try-Db([string]$pw) { [IO.File]::WriteAllText($cnf, "[client]`nhost=127
 function Sql([string]$q) { Run $my @("--defaults-extra-file=$cnf", '--default-character-set=utf8mb4', '-N', '-e', $q, $db) }
 try {
     if (-not (Try-Db ([string]$env:MALL_DB_ROOT_PASS))) {
+        if ($NoAsk) { Stop-Here "MariaDB $DbUser 비밀번호가 필요합니다. 묻지 않기로 해서 멈춥니다. 바꾼 것은 없습니다." }
         $sec = Read-Host "MariaDB $DbUser 비밀번호" -AsSecureString
         if (-not (Try-Db ([Net.NetworkCredential]::new('', $sec).Password))) { Stop-Here 'MariaDB에 들어가지 못했습니다. 바꾼 것은 없습니다.' }
     }
-    $ins = (Dk @('inspect', $Container)) | ConvertFrom-Json | Select-Object -First 1
+    $ins = (Dk @('inspect', $Container)) | ConvertFrom-Json; if ($ins -is [array]) { $ins = $ins[0] }
     $image = $ins.Image; # 이름(latest)은 다른 판을 가리킬 수 있어 지금 도는 그 판의 번호를 쓴다
     $pyPath = @($ins.Config.Env | Where-Object { $_ -like 'PYTHONPATH=*' } | ForEach-Object { $_.Substring(11) })[0]; $mounts = @($ins.Mounts | ForEach-Object Destination)
     if ($mounts -notcontains '/data') { Stop-Here "톡 서버의 자료 자리가 /data가 아닙니다: $($mounts -join ', ')" }
@@ -96,10 +100,10 @@ with tarfile.open("/tmp/synapse.tar", "w") as t:
 '@
     [IO.File]::WriteAllText((Join $tmp 'move.py'), $py.Replace("`r`n", "`n"), $utf8)
     function Side([string[]]$a, [string]$get) {
-        $n = 'kkb-move-side'; $ErrorActionPreference = 'Continue'; if ($viaWsl) { wsl -u root -- docker rm -f $n 2>&1 | Out-Null } else { & $Docker rm -f $n 2>&1 | Out-Null }; $ErrorActionPreference = 'Stop'
-        [void](Dk (@('create', '--name', $n, '--network', 'none', '--user', '0:0', '--volumes-from', $Container, '--entrypoint', 'python', $image, '/tmp/move.py') + $a))
+        $n = $side; $from = if ($Mode -eq 'final') { $Container } else { "${Container}:ro" } # 도는 동안에는 읽기만 되게 붙인다
+        $script:sideOn = $true; [void](Dk (@('create', '--name', $n, '--network', 'none', '--user', '0:0', '--volumes-from', $from, '--entrypoint', 'python', $image, '/tmp/move.py') + $a))
         [void](Dk @('cp', (DkPath (Join $tmp 'move.py')), "${n}:/tmp/move.py")); $r = Dk @('start', '-a', $n)
-        if ($get) { [void](Dk @('cp', "${n}:/tmp/synapse.tar", (DkPath $get))) }; [void](Dk @('rm', '-f', $n)); $r
+        if ($get) { [void](Dk @('cp', "${n}:/tmp/synapse.tar", (DkPath $get))) }; [void](Dk @('rm', '-f', $n)); $script:sideOn = $false; $r
     }
     $syn = (Side @('size') '') | ConvertFrom-Json
     if (-not $syn.key -or -not $syn.keyIn) { Stop-Here '톡 서버의 서명 열쇠를 /data 안에서 찾지 못했습니다. 이 열쇠 없이는 옮길 수 없습니다.' }
@@ -146,7 +150,7 @@ with tarfile.open("/tmp/synapse.tar", "w") as t:
     $ini = Join $Root 'php/php.ini'; $phpArgs = if (Test-Path $ini) { @('-c', $ini) } else { @() }
     $info = [ordered]@{ made = (Get-Date -Format s); mode = $Mode; root = ($Root -replace '\\', '/'); site = $Site; synapseImage = $image; pythonpath = "$pyPath"; tables = $tables.Count
         sql_mode = (Sql 'SELECT @@GLOBAL.sql_mode').Trim(); db = (Sql 'SELECT VERSION()').Trim()
-        php = (Run $php ($phpArgs + @('-r', '$o=[]; foreach (["memory_limit","post_max_size","upload_max_filesize","max_execution_time","date.timezone","allow_url_fopen","disable_functions"] as $k) $o[$k]=(string) ini_get($k); $o["version"]=PHP_VERSION; echo json_encode($o);')) | ConvertFrom-Json)
+        php = (Run $php ($phpArgs + @('-r', '$o=[]; foreach ([''memory_limit'',''post_max_size'',''upload_max_filesize'',''max_execution_time'',''date.timezone'',''allow_url_fopen'',''disable_functions''] as $k) $o[$k]=(string) ini_get($k); $o[''version'']=PHP_VERSION; echo json_encode($o);')) | ConvertFrom-Json)
         tasks = @(if ($Win) { Get-ScheduledTask | Where-Object { $_.TaskName -match 'KKB|kkb|까까바|synapse' } | ForEach-Object { "$($_.TaskName): $($_.State)" } }) }
     [IO.File]::WriteAllText((Join $to 'info.json'), ($info | ConvertTo-Json -Depth 4), $utf8)
     $sum = Get-ChildItem $to -File | Where-Object Name -ne 'SHA256SUMS' | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + '  ' + $_.Name }
@@ -159,6 +163,11 @@ with tarfile.open("/tmp/synapse.tar", "w") as t:
         Remove-Item "$to.tar"; Remove-Item $to -Recurse -Force; Say "잠근 백업: $to.tar.age"; exit 0
     }
     Write-Host "보내기:  scp -r `"$to`" root@새서버주소:/root/"
+    $done = $true
     if ($Mode -eq 'final') { Write-Host '옛 서버는 멈춘 채입니다. 되돌리려면: collect.cmd resume' -ForegroundColor Yellow }
 }
-finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+finally {
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($sideOn) { $ErrorActionPreference = 'Continue'; if ($viaWsl) { wsl -d $Distro -u root -e docker rm -f $side 2>&1 | Out-Null } else { & $Docker rm -f $side 2>&1 | Out-Null } }
+    if ($Mode -eq 'final' -and -not $done -and (Test-Path $stateFile)) { Write-Host "`n끝까지 모으지 못했고 옛 서버는 멈춘 채입니다. 앱을 다시 열려면: collect.cmd resume" -ForegroundColor Yellow }
+}
