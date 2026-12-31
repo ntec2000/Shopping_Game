@@ -90,6 +90,7 @@ timers() {
         [ "$on" = on ] && systemctl enable -q kkb-$n.timer 2>/dev/null || true
     done < <(jobs_list); systemctl daemon-reload
 }
+start_timers() { systemctl start kkb-backup.timer kkb-health.timer kkb-restore-test.timer || say "알림: 백업과 점검 예약을 켜지 못했습니다. ./kkb job 으로 확인하세요"; }
 cmd_job() {
     [ $# = 2 ] || { jobs_list | while IFS='|' read -r n when _; do printf '%-13s %-20s %s\n' "$n" "$when" "$(systemctl is-active kkb-$n.timer 2>/dev/null || true)"; done; return; }
     grep -q "^$1|" <<<"$(jobs_list)" || die "그런 예약 작업이 없습니다: $1"
@@ -129,7 +130,10 @@ cmd_restore() {
     # 옛 인증서에 든 다른 이름(.net 등)도 본 주소로 보낸다
     openssl x509 -noout -ext subjectAltName -in $ETC/web/fullchain.pem | grep -oP 'DNS:\K[A-Za-z0-9.-]+' | grep -vxF -e "$host" -e "www.$host" > $ETC/aliases || true
     alias_conf
-    (umask 022; printf 'PYTHONPATH=%s\n' "$(jq -r '.pythonpath // empty' "$src/info.json" | grep -xE '[A-Za-z0-9_/.:-]+' || echo /data/modules:/data/synapse-modules)" > $ETC/synapse.env)
+    # /data 밖에 이어 두었던 모듈 폴더는 모을 때 /data/modules나 /data/extra 아래로 들어왔다. 찾는 길도 맞춘다
+    local py p out=; py=$(jq -r '.pythonpath // empty' "$src/info.json" | grep -xE '[A-Za-z0-9_/.:-]+' || true)
+    for p in ${py//:/ }; do case $p in /data|/data/*) out+=:$p;; /*) out+=:/data/extra$p:/data/modules;; esac; done
+    (umask 022; printf 'PYTHONPATH=%s\n' "${out#:}" > $ETC/synapse.env); [ -n "$out" ] || printf 'PYTHONPATH=/data/modules:/data/synapse-modules\n' > $ETC/synapse.env
     chmod 755 $ETC/web; chmod 644 $ETC/web/fullchain.pem $ETC/web/alias.conf $ETC/web/names.conf; chmod 600 $ETC/web/key.pem
     if [ -s $ETC/live ]; then (umask 077; sed "s/^  node_ip: .*/  node_ip: $(conf public_ip)/" "$HERE/conf/livekit.yaml" > $ETC/livekit.yaml; printf 'keys:\n  %s\n' "$(cat $ETC/live)" >> $ETC/livekit.yaml); else : > $ETC/livekit.yaml; fi; rm -f $ETC/live
     chown 65534 $ETC/relay
@@ -157,7 +161,7 @@ cmd_restore() {
     dc up -d --wait >/dev/null 2>&1 || { dc ps -a --format '{{.Service}} {{.Status}}'; dc logs --tail 3 synapse web php 2>&1 | cut -c1-240; die "켜지지 않은 것이 있습니다: ./kkb logs"; }
     local i; for i in $(seq 60); do [ "$(pgq -c 'select count(*) from background_updates')" = 0 ] && break; sleep 2; done
     [ "$(pgq -c 'select count(*) from background_updates')" = 0 ] && say "    회원 찾기 목록 $(pgq -c 'select count(*) from user_directory')명 다시 만듦" || say "알림: 회원 찾기 목록을 아직 만드는 중입니다. 저절로 끝납니다."
-    systemctl start kkb-backup.timer kkb-health.timer kkb-restore-test.timer 2>/dev/null || true
+    start_timers
     say "7/7 점검"; cmd_check || true
     say "넣기 끝: $(( (SECONDS-t0)/60 ))분 $(( (SECONDS-t0)%60 ))초. 아직 회원은 옛 서버로 갑니다."
 }
@@ -212,6 +216,7 @@ cmd_check() {
     ok "인증서 이름" 0 "$(grep -q 'does match' <<<"$(openssl x509 -noout -checkhost "$H" -in $ETC/web/fullchain.pem)" && echo 0 || echo 1)"
     s=$(docker exec kkb-php-1 php -m | tr 'A-Z' 'a-z' | sort); for d in gd pdo_mysql pdo_sqlite curl mbstring openssl sodium fileinfo exif; do grep -qx $d <<< "$s" || ok "PHP $d" 있음 없음; done
     ok "PHP 한글 찾기(FTS5)" ok "$(docker exec kkb-php-1 php -r '(new PDO("sqlite::memory:"))->exec("create virtual table t using fts5(a, tokenize=\"trigram\")"); echo "ok";' 2>/dev/null || echo 없음)"
+    ok "쇼핑에서 톡 관리로 가는 길" 405 "$(docker exec kkb-php-1 php -r '$c = require "/srv/kkb/kg-api/config.php"; $u = $c["KG_TALK_ADMIN_URL"] ?? ""; if ($u === "") exit("405"); $h = curl_init($u); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 10, CURLOPT_PROXY => ""]); curl_exec($h); echo curl_getinfo($h, CURLINFO_HTTP_CODE);' 2>/dev/null)"
     [ $BAD = 0 ] && echo "모두 통과" || { echo "실패 ${BAD}개"; return 1; }
 }
 open_ports() { ss -Hlntu | awk '{print $1, $5}' | grep -vE ' (127\.|\[::1\]|\[?::ffff:127)' | grep -vE ':(22|53|68)$' | sed -E 's/^(tcp|udp) .*:([0-9]+)$/\1\/\2/' | grep -v "/$(ss -Hltnp | awk '/sshd/{n=split($4,a,":"); print a[n]; exit}')$" | sort -u | sort -t/ -k1,1 -k2,2 | awk '{o[$0]=1} END{n=split("tcp/443 tcp/7881 tcp/80 tcp/3478 udp/3478 udp/7882",w," "); s=""; for(i=1;i<=n;i++) if(w[i] in o){s=s (s?" ":"") w[i]; delete o[w[i]]}; for(k in o) s=s " " k; print s}'; }
@@ -262,7 +267,7 @@ cmd_recover() {
     docker exec -i kkb-pg-1 pg_restore -h127.0.0.1 -Usynapse -d synapse --no-owner < "$s/talk.dump"
     sql < $ETC/db_user.sql; rm -f $ETC/db_user.sql
     dc up -d --wait >/dev/null 2>&1 || die "켜지지 않은 것이 있습니다: ./kkb logs"
-    cmd_check || true; say "되살리기 끝: ${s##*/} 때의 모습입니다. 주소(DNS)가 이 서버를 가리키는지 확인하세요."
+    start_timers; cmd_check || true; say "되살리기 끝: ${s##*/} 때의 모습입니다. 주소(DNS)가 이 서버를 가리키는지 확인하세요."
 }
 cmd_restore_test() {
     local s; s=$(find "$(backup_dir)" -maxdepth 1 -name '20*' ! -name '*.part' | sort | tail -1); [ -n "$s" ] || die "백업이 없습니다"

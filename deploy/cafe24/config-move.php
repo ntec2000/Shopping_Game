@@ -26,6 +26,8 @@ $load = static function (string $f): array {
 };
 $talk = $move($load($talkFile), 'talk'); $shop = $move($load($shopFile), 'shop');
 $talk['synapse'] = $shop['KG_MATRIX_URL'] = 'http://127.0.0.1:18008';
+// 새 서버의 http 자리는 이름 없는 요청을 막는다. 안쪽 주소(127.0.0.1)로 적힌 톡 관리 길은 본 주소로 바꾼다 (이 서버의 hosts가 자기에게 돌린다)
+if (preg_match('~^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(/.*)$~', (string) ($shop['KG_TALK_ADMIN_URL'] ?? ''), $m)) $shop['KG_TALK_ADMIN_URL'] = rtrim((string) ($talk['origin'] ?? ''), '/') . $m[1];
 $dsn = (string) ($shop['KG_DB_DSN'] ?? ''); $db = preg_match('/dbname=([A-Za-z0-9_]+)/', $dsn, $m) ? $m[1] : ''; $user = (string) ($shop['KG_DB_USER'] ?? ''); $pw = (string) ($shop['KG_DB_PASS'] ?? '');
 if ($db === '' || !preg_match('/^\w+$/', $user) || $pw === '' || preg_match("/['\\\\\r\n]/", $pw)) { fwrite(STDERR, "쇼핑 설정의 DB 이름, 계정, 비밀번호 모양이 예상과 다릅니다\n"); exit(1); }
 $shop['KG_DB_DSN'] = "mysql:host=127.0.0.1;port=3306;dbname=$db;charset=utf8mb4";
