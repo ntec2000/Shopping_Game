@@ -1,0 +1,304 @@
+#!/usr/bin/env bash
+# 까까바톡 새 서버(우분투 22.04, 24.04) 한 곳에서 쓰는 명령. root로 실행한다.
+#   ./kkb install                 빈 서버 준비: 도커, 방화벽, 자동 보안 업데이트, 앱 그릇
+#   ./kkb restore <옮긴 폴더>      지금 서버에서 모은 자료를 넣고 켠다 (여러 번 해도 된다)
+#   ./kkb check                   전체 점검 (바꾸지 않음)
+#   ./kkb cert <메일>             주소를 새 서버로 돌린 뒤 인증서를 새로 받고 저절로 갱신
+#   ./kkb backup | restore-test   지금 백업 | 백업이 되살아나는지 확인
+#   ./kkb recover <백업 폴더>      서버가 망가졌을 때, 새 서버에서 백업 하나로 되살리기
+#   ./kkb job <이름> on|off       예약 작업 켜고 끄기 (목록은 ./kkb job)
+#   ./kkb shop-sql                쇼핑 서버의 새 SQL 넣기 (kg-api/setup.php)
+#   ./kkb lock-ssh                열쇠로만 들어오게 (열쇠로 들어와 본 뒤에만)
+#   ./kkb stop | start | logs     멈추기, 켜기, 기록 보기
+set -Eeuo pipefail
+umask 027
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); ROOT=/srv/kkb; ETC=/etc/kkb; KEEP=${KKB_KEEP_DAYS:-14}
+say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
+die() { printf '\n[멈춤] %s\n' "$*" >&2; exit 1; }
+trap 'printf "\n[멈춤] %s번째 줄에서 실패했습니다.\n" "$LINENO" >&2' ERR
+[ "$(id -u)" = 0 ] || die "root로 실행해 주세요 (sudo ./kkb ...)"
+conf() { [ -s "$ETC/$1" ] && cat "$ETC/$1" || true; }
+profiles() { local p=(); [ -s $ETC/relay ] && p+=(--profile relay); [ -s $ETC/livekit.yaml ] && p+=(--profile live); echo "${p[@]}"; }
+# 메모리에 맞춰 DB와 PHP가 쥐는 크기를 정한다 (4GB, 8GB, 16GB 서버)
+mem_gb() { awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo; }
+if [ "$(mem_gb)" -ge 14 ]; then export KKB_DB=2G KKB_PG=1GB KKB_PHP=60; elif [ "$(mem_gb)" -ge 7 ]; then export KKB_DB=1G KKB_PG=512MB KKB_PHP=40; else export KKB_DB=256M KKB_PG=256MB KKB_PHP=20; fi
+dc() { local p; p=$(profiles); docker compose -f "$HERE/compose.yaml" $p "$@"; }
+self_ip() { ip -4 route get 1.1.1.1 | grep -oP 'src \K\S+'; }
+sql() { docker exec -i -e MYSQL_PWD="$(cat $ETC/db_root)" kkb-db-1 mariadb -uroot -h127.0.0.1 --default-character-set=utf8mb4 "$@"; }
+pgq() { docker exec -i kkb-pg-1 psql -h127.0.0.1 -Usynapse -At "$@"; }
+is_private() { [[ "$1" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; }
+# 밖에서 보이는 주소. 서버가 안쪽 주소를 쓰는 회사(AWS, 네이버, 오라클 등)에서는 물어서 알아낸다. 직접 적으려면 /etc/kkb/public_ip
+public_ip() { local ip; ip=$(conf public_ip); [ -n "$ip" ] || ip=$(self_ip); if is_private "$ip"; then ip=$(curl -4 -fsS -m 10 https://checkip.amazonaws.com 2>/dev/null || echo "$ip"); fi; echo "$ip"; }
+backup_dir() { conf backup_dir | grep . || echo /var/backups/kkb; }
+
+cmd_install() {
+    . /etc/os-release
+    [ "$ID" = ubuntu ] && [[ "$VERSION_ID" =~ ^(22|24)\.04$ ]] || die "우분투 22.04나 24.04가 아닙니다 ($PRETTY_NAME). 서버 회사 화면에서 우분투 24.04로 다시 깔아 주세요."
+    [ "$(uname -m)" = x86_64 ] || die "이 서버의 CPU는 x86_64가 아닙니다(ARM). 준비한 묶음은 x86_64 서버에서만 됩니다."
+    local mem disk; mem=$(mem_gb); disk=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+    say "메모리 ${mem}GB, 남은 디스크 ${disk}GB, CPU $(nproc)개"
+    [ "$mem" -ge 3 ] || die "메모리가 4GB는 되어야 합니다"
+    [ "$mem" -ge 7 ] || say "알림: 메모리가 8GB보다 작습니다. 지금 회원 수에는 되지만 늘면 큰 서버로 올려 주세요."
+    [ "$disk" -ge 15 ] || die "디스크가 15GB는 남아 있어야 합니다"
+    if [ -z "$(swapon --show --noheadings)" ] && [ ! -e /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile 2>/dev/null && echo '/swapfile none swap sw 0 0' >> /etc/fstab || { rm -f /swapfile; say "알림: 비상 메모리(스왑)는 만들지 못했습니다"; }; fi
+    # 호스팅 회사가 미리 깔아 둔 웹 서버와 DB는 끈다 (같은 자리 80, 3306을 쓴다. 지우지는 않는다)
+    local s; for s in apache2 httpd nginx mysql mariadb postgresql php8.1-fpm php8.3-fpm; do
+        if systemctl is-active --quiet "$s" 2>/dev/null; then systemctl disable --now "$s" >/dev/null 2>&1; say "미리 깔린 $s 를 껐습니다"; fi; done
+    export DEBIAN_FRONTEND=noninteractive
+    say "프로그램 설치"; apt-get update -q >/dev/null; apt-get install -y -q ca-certificates curl gnupg jq rsync ufw fail2ban unattended-upgrades certbot openssl age docker.io docker-compose-v2 docker-buildx >/dev/null
+    timedatectl set-timezone Asia/Seoul 2>/dev/null || ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime
+    printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+    mkdir -p $ETC/web $ROOT/acme/.well-known/acme-challenge /var/log/kkb "$(backup_dir)"; chmod 700 $ETC "$(backup_dir)"; chmod 755 $ETC/web $ROOT/acme $ROOT/acme/.well-known $ROOT/acme/.well-known/acme-challenge
+    chmod 711 $ETC
+    local f; for f in db_root pg; do [ -s $ETC/$f ] || (umask 077; openssl rand -hex 24 > $ETC/$f); done
+    systemctl enable --now docker >/dev/null 2>&1 || true
+    # 어떤 회사의 서버는 켜질 때마다 /etc/hosts를 처음 것으로 되돌린다. 넣어 둔 줄이 남게 한다
+    [ -d /etc/cloud/cloud.cfg.d ] && echo 'manage_etc_hosts: false' > /etc/cloud/cloud.cfg.d/99-kkb.cfg || true
+    say "방화벽: SSH, 웹(80, 443), 통화(3478), 방송(7881, 7882)만 연다"
+    local port; port=$(ss -Hltnp 2>/dev/null | awk '/sshd/{n=split($4,a,":"); print a[n]; exit}')
+    ufw default deny incoming >/dev/null; ufw default allow outgoing >/dev/null
+    ufw limit "${port:-22}/tcp" >/dev/null; for f in 80/tcp 443/tcp 3478/tcp 3478/udp 7881/tcp 7882/udp; do ufw allow $f >/dev/null; done
+    ufw --force enable >/dev/null || die "방화벽을 켜지 못했습니다"
+    # 방송과 통화의 UDP가 끊기지 않게
+    printf 'net.core.rmem_max=5000000\nnet.core.wmem_max=5000000\nnet.core.somaxconn=4096\nvm.swappiness=10\n' > /etc/sysctl.d/60-kkb.conf; sysctl -q --system 2>/dev/null || true
+    say "앱 그릇 받기와 만들기 (몇 분)"
+    if ls "$HERE"/images/*.tar.gz >/dev/null 2>&1; then for f in "$HERE"/images/*.tar.gz; do gunzip -c "$f" | docker load -q; done; fi
+    cd "$HERE"; touch $ETC/php-old.ini $ETC/relay $ETC/livekit.yaml $ETC/synapse.env
+    [ -f kkb-relay ] || die "kkb-relay 파일이 이 폴더에 없습니다"
+    for f in kkb-php:8.5 kkb-relay:1; do docker image inspect $f >/dev/null 2>&1 || docker compose --profile relay build -q; done
+    for f in httpd:2.4 mariadb:10.11 postgres:16 matrixdotorg/synapse:v1.167.0 livekit/livekit-server:v1.14.1; do docker image inspect $f >/dev/null 2>&1 || docker pull -q $f; done
+    for f in kkb-php:8.5 kkb-relay:1 httpd:2.4 mariadb:10.11 postgres:16 matrixdotorg/synapse:v1.167.0 livekit/livekit-server:v1.14.1; do docker rm -v "$(docker create $f)" >/dev/null || die "$f 그릇이 온전하지 않습니다. 디스크를 확인하고 다시 하세요."; done
+    ln -sf "$HERE/kkb" /usr/local/sbin/kkb
+    timers
+    say "준비 끝. 다음: 지금 서버에서 모은 자료를 받은 뒤 ./kkb restore <폴더>"
+}
+
+# 이름|언제|명령|처음에 켜는지
+jobs_list() { cat <<J
+backup|*-*-* 03:00:00|$HERE/kkb backup|on
+restore-test|Sun *-*-* 04:30:00|$HERE/kkb restore-test|on
+health|*:0/5|$HERE/kkb health|on
+auto-worker|*:*:00|docker exec -u www-data kkb-php-1 php /kkb/job.php /srv/kkb/kg-api/bin/auto-worker.php|off
+db-tidy|*-*-* 04:10:00|docker exec -u www-data kkb-php-1 php /srv/kkb/kg-api/bin/db-tidy.php /srv/kkb/kg-api/config.php|off
+pay-sweep|*:*:30|docker exec -u www-data kkb-php-1 php /srv/kkb/kg-api/bin/pay-sweep.php /srv/kkb/kg-api/config.php|off
+nudge|*-*-* 13:00:00|docker exec -u www-data kkb-php-1 php /srv/kkb/htdocs/$(conf host)/talk-api/my-admin.php nudge|off
+J
+}
+timers() {
+    local n when run on; while IFS='|' read -r n when run on; do
+        mkdir -p $ETC/jobs; printf '#!/bin/sh\n%s\n' "$run" > $ETC/jobs/$n; chmod 700 $ETC/jobs/$n
+        printf '[Unit]\nDescription=까까바톡 %s\nAfter=docker.service\n[Service]\nType=oneshot\nExecStart=%s\nTimeoutStartSec=3h\nNice=10\n' "$n" "$ETC/jobs/$n" > /etc/systemd/system/kkb-$n.service
+        printf '[Unit]\nDescription=까까바톡 %s\n[Timer]\nOnCalendar=%s\nPersistent=%s\nAccuracySec=1s\n[Install]\nWantedBy=timers.target\n' "$n" "$when" "$([ $n = backup ] && echo true || echo false)" > /etc/systemd/system/kkb-$n.timer
+        [ "$on" = on ] && systemctl enable -q kkb-$n.timer 2>/dev/null || true
+    done < <(jobs_list); systemctl daemon-reload
+}
+cmd_job() {
+    [ $# = 2 ] || { jobs_list | while IFS='|' read -r n when _; do printf '%-13s %-20s %s\n' "$n" "$when" "$(systemctl is-active kkb-$n.timer 2>/dev/null || true)"; done; return; }
+    grep -q "^$1|" <<<"$(jobs_list)" || die "그런 예약 작업이 없습니다: $1"
+    timers
+    case $2 in on) systemctl enable -q --now "kkb-$1.timer";; off) systemctl disable -q --now "kkb-$1.timer";; *) die "on 이나 off";; esac; say "$1 $2"
+}
+
+cmd_restore() {
+    local src; src=$(readlink -f "${1:?옮긴 폴더를 적어 주세요}") || die "폴더가 없습니다: $1"
+    local t0=$SECONDS f
+    for f in SHA256SUMS xampp.tar db.sql counts.tsv synapse.tar info.json; do [ -f "$src/$f" ] || die "$f 가 없습니다. 모으기가 끝까지 되지 않은 폴더입니다."; done
+    say "1/7 파일이 그대로 왔는지 확인"; (cd "$src" && sha256sum -c --quiet SHA256SUMS) || die "파일이 옮기는 중에 달라졌습니다. 다시 보내 주세요. 바꾼 것은 없습니다."
+    grep -q 'signing\.key$' <<<"$(tar -tf "$src/synapse.tar")" || die "톡 서버의 서명 열쇠가 자료에 없습니다. 이 열쇠 없이는 옮기지 않습니다. 바꾼 것은 없습니다."
+    local need; need=$(( $(du -sm "$src" | cut -f1) * 3 + 2000 )); [ "$(df -BM --output=avail /srv | tail -1 | tr -dc 0-9)" -gt $need ] || die "디스크가 모자랍니다 (필요 ${need}MB). 바꾼 것은 없습니다."
+    [ -f $ETC/opened ] && [ "${2:-}" != --again ] && die "이 서버는 이미 회원에게 연 서버입니다. 다시 넣으면 그 뒤의 글이 사라집니다. 정말이면 뒤에 --again 을 붙이세요."
+
+    say "2/7 앞서 넣은 것을 옆으로 치우고 자리 만들기"
+    dc down --remove-orphans >/dev/null 2>&1 || true
+    if [ -d $ROOT/htdocs ]; then
+        rm -rf $ROOT.before; mv $ROOT $ROOT.before; mkdir -p $ROOT; cp -a $ROOT.before/acme $ROOT/acme
+        docker volume rm kkb_db kkb_pg >/dev/null 2>&1 || true
+    fi
+    chmod 755 $ROOT; tar -xf "$src/xampp.tar" -C $ROOT --no-same-owner; mkdir -p $ROOT/synapse; tar -xf "$src/synapse.tar" -C $ROOT/synapse --no-same-owner
+    mkdir -p $ROOT/tmp $ROOT/kkb-uploads $ROOT/kkb-videos
+
+    say "3/7 설정의 주소를 새 서버로 바꾸기"
+    local old; old=$(jq -r .root "$src/info.json")
+    docker run --rm --network none -v $ROOT:$ROOT -v $ETC:$ETC -v "$HERE/config-move.php:/m.php:ro" kkb-php:8.5 php /m.php "$old" $ROOT/talk-api-config.php $ROOT/kg-api/config.php $ETC || die "설정 바꾸기 실패"
+    jq -r '.php | to_entries[] | select(.value != "" and (.key | IN("memory_limit","post_max_size","upload_max_filesize","date.timezone","allow_url_fopen"))) | "\(.key) = \"\(.value)\""' "$src/info.json" > $ETC/php-old.ini; chmod 644 $ETC/php-old.ini
+    local host ip; host=$(conf host); [ -n "$host" ] && [ -d "$ROOT/htdocs/$host" ] || die "앱 화면 폴더(htdocs/$host)가 없습니다"
+    ip=$(self_ip); public_ip > $ETC/public_ip.new; mv $ETC/public_ip.new $ETC/public_ip; is_private "$(conf public_ip)" && say "알림: 바깥 주소를 알아내지 못했습니다. $ETC/public_ip 에 적고 다시 넣으세요. 적지 않으면 방송이 안 될 수 있습니다."
+    echo "Define HOST $host" > $ETC/web/names.conf
+    # 서버가 스스로를 부를 때는 주소를 돌리기 전에도 뒤에도 이 서버로 온다
+    hosts_line "$ip" "$host"
+    cp "$src/fullchain.pem" "$src/key.pem" $ETC/web/ 2>/dev/null || { say "알림: 지금 서버의 인증서가 없어 임시 인증서를 만듭니다. 주소를 돌리면 바로 ./kkb cert 를 하세요."
+        openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=$host" -addext "subjectAltName=DNS:$host,DNS:www.$host" -keyout $ETC/web/key.pem -out $ETC/web/fullchain.pem 2>/dev/null; }
+    # 옛 인증서에 든 다른 이름(.net 등)도 본 주소로 보낸다
+    openssl x509 -noout -ext subjectAltName -in $ETC/web/fullchain.pem | grep -oP 'DNS:\K[A-Za-z0-9.-]+' | grep -vxF -e "$host" -e "www.$host" > $ETC/aliases || true
+    alias_conf
+    (umask 022; printf 'PYTHONPATH=%s\n' "$(jq -r '.pythonpath // empty' "$src/info.json" | grep -xE '[A-Za-z0-9_/.:-]+' || echo /data/modules:/data/synapse-modules)" > $ETC/synapse.env)
+    chmod 755 $ETC/web; chmod 644 $ETC/web/fullchain.pem $ETC/web/alias.conf $ETC/web/names.conf; chmod 600 $ETC/web/key.pem
+    if [ -s $ETC/live ]; then (umask 077; sed "s/^  node_ip: .*/  node_ip: $(conf public_ip)/" "$HERE/conf/livekit.yaml" > $ETC/livekit.yaml; printf 'keys:\n  %s\n' "$(cat $ETC/live)" >> $ETC/livekit.yaml); else : > $ETC/livekit.yaml; fi; rm -f $ETC/live
+    chown 65534 $ETC/relay
+    owners
+
+    say "4/7 쇼핑 자료 넣기"
+    jq -r '.sql_mode // empty' "$src/info.json" > $ETC/sql_mode; sql_mode
+    dc up -d --wait db pg >/dev/null 2>&1 || die "DB가 켜지지 않습니다: ./kkb logs db pg"
+    local db; db=$(conf db_name); sql -e "CREATE DATABASE $db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; sql "$db" < "$src/db.sql"; sql < $ETC/db_user.sql; rm -f $ETC/db_user.sql
+    counts "$db" > $ETC/counts.now; if diff <(tr -d '\r' < "$src/counts.tsv" | sort) $ETC/counts.now > $ETC/counts.diff; then say "    표 $(wc -l < $ETC/counts.now)개의 줄 수가 모두 같습니다"; elif [ "$(jq -r .mode "$src/info.json")" = trial ]; then say "    알림: 옛 서버가 도는 중에 모은 연습 자료라 표 $(grep -c '^>' $ETC/counts.diff)개의 줄 수가 조금 다릅니다"
+    else die "표의 줄 수가 다릅니다 ($ETC/counts.diff). 회원에게 열지 마세요."; fi
+
+    say "5/7 톡 자료를 PostgreSQL로 옮기기"
+    local syn=(docker run --rm --network host -v $ROOT/synapse:/data -v $ETC/pg:/pg:ro -v "$HERE/homeserver-move.py:/m.py:ro" --user 991:991 --entrypoint python --env-file $ETC/synapse.env matrixdotorg/synapse:v1.167.0)
+    install -m 0400 -o 991 -g 991 $ETC/pg $ROOT/synapse/.pg; "${syn[@]}" /m.py /data/homeserver.yaml /data/.pg "$ip"; rm -f $ROOT/synapse/.pg
+    [ "$(docker run --rm -v $ROOT/synapse:/data --entrypoint python matrixdotorg/synapse:v1.167.0 -c 'import yaml;print(yaml.safe_load(open("/data/homeserver.yaml"))["server_name"])')" = "$(conf server_name)" ] || die "톡 서버 이름과 앱 설정의 이름이 다릅니다"
+    "${syn[@]/python/synapse_port_db}" --sqlite-database /data/homeserver.db --postgres-config /data/homeserver.yaml > /var/log/kkb/port.log 2>&1 || { tail -5 /var/log/kkb/port.log; die "톡 자료 옮기기 실패 (/var/log/kkb/port.log)"; }
+    talk_counts
+    # 회원 찾기 목록은 옮겨지지 않는다. 톡 서버의 관리 기능(regenerate_directory)과 같은 일을 맡겨 켜지면서 다시 만들게 한다
+    pgq -q -c "INSERT INTO background_updates (update_name, progress_json, depends_on) VALUES ('populate_user_directory_createtables','{}',''),('populate_user_directory_process_rooms','{}','populate_user_directory_createtables'),('populate_user_directory_process_users','{}','populate_user_directory_process_rooms'),('populate_user_directory_cleanup','{}','populate_user_directory_process_users')"
+    # 옮긴 직후에는 차례 번호가 '다음 번호'를 이미 쓴 것처럼 읽혀, 처음 생기는 글 하나를 접속해 있던 사람이 놓친다. 번호를 하나씩 넘겨 둔다
+    pgq -q -c "DO \$\$ DECLARE r record; c boolean; BEGIN FOR r IN SELECT schemaname s, sequencename n FROM pg_sequences LOOP EXECUTE format('SELECT is_called FROM %I.%I', r.s, r.n) INTO c; IF NOT c THEN PERFORM nextval(format('%I.%I', r.s, r.n)); END IF; END LOOP; END \$\$"
+
+    say "6/7 켜기"
+    dc up -d --wait >/dev/null 2>&1 || { dc ps -a --format '{{.Service}} {{.Status}}'; dc logs --tail 3 synapse web php 2>&1 | cut -c1-240; die "켜지지 않은 것이 있습니다: ./kkb logs"; }
+    local i; for i in $(seq 60); do [ "$(pgq -c 'select count(*) from background_updates')" = 0 ] && break; sleep 2; done
+    [ "$(pgq -c 'select count(*) from background_updates')" = 0 ] && say "    회원 찾기 목록 $(pgq -c 'select count(*) from user_directory')명 다시 만듦" || say "알림: 회원 찾기 목록을 아직 만드는 중입니다. 저절로 끝납니다."
+    systemctl start kkb-backup.timer kkb-health.timer kkb-restore-test.timer 2>/dev/null || true
+    say "7/7 점검"; cmd_check || true
+    say "넣기 끝: $(( (SECONDS-t0)/60 ))분 $(( (SECONDS-t0)%60 ))초. 아직 회원은 옛 서버로 갑니다."
+}
+hosts_line() { local h; h=$(sed '/# kkb$/d' /etc/hosts); echo "$h" > /etc/hosts; echo "$1 $2 www.$2 # kkb" >> /etc/hosts; }
+sql_mode() { local m; m=$(conf sql_mode); [ -n "$m" ] && [[ "$m" =~ ^[A-Z_,]+$ ]] && sed -i "s/^sql_mode = .*/sql_mode = \"$m\"/" "$HERE/conf/my.cnf" || true; }
+alias_conf() {
+    local a H; a=$(tr '\n' ' ' < $ETC/aliases); H=$(conf host); : > $ETC/web/alias.conf; [ -n "${a// /}" ] || return 0
+    printf '<VirtualHost *:80>\n ServerName kkb-alias.invalid\n ServerAlias %s\n Alias /.well-known/acme-challenge/ /srv/kkb/acme/.well-known/acme-challenge/\n RedirectMatch 301 ^/(?!\\.well-known/acme-challenge/)(.*)$ https://%s/$1\n</VirtualHost>\n<VirtualHost *:443>\n ServerName kkb-alias.invalid\n ServerAlias %s\n SSLEngine on\n SSLCertificateFile /etc/kkb/web/fullchain.pem\n SSLCertificateKeyFile /etc/kkb/web/key.pem\n RedirectMatch 301 ^/(.*)$ https://%s/$1\n</VirtualHost>\n' "$a" "$H" "$a" "$H" > $ETC/web/alias.conf
+}
+owners() {
+    local w; w=$(conf host)
+    chown -R root:root $ROOT/htdocs $ROOT/kg-api; chmod -R u=rwX,go=rX $ROOT/htdocs $ROOT/kg-api
+    chown root:33 $ROOT/talk-api-config.php $ROOT/kg-api/config.php; chmod 640 $ROOT/talk-api-config.php $ROOT/kg-api/config.php
+    find $ROOT/kg-api -maxdepth 1 -name 'config.php.*' -exec chmod 600 {} +
+    local d; for d in $ROOT/*/; do d=${d%/}; case ${d##*/} in htdocs|kg-api|acme) ;; synapse) chown -R 991:991 $d; chmod 700 $d;; *) chown -R 33:33 $d; chmod -R u=rwX,g=rX,o= $d;; esac; done
+    chmod -R o+rX $ROOT/kkb-uploads
+}
+counts() { local t; for t in $(sql -N "$1" -e "SELECT table_name FROM information_schema.tables WHERE table_schema='$1' AND table_type='BASE TABLE'"); do printf "SELECT '%s', COUNT(*) FROM \`%s\`;\n" "$t" "$t"; done | sql -N "$1" | sort; }
+# SQLite와 PostgreSQL의 줄 수를 견준다 (찾기 색인처럼 모양이 다른 표는 뺀다)
+talk_counts() {
+    docker run --rm -v $ROOT/synapse:/data:ro --user 991:991 --entrypoint python matrixdotorg/synapse:v1.167.0 -c '
+import sqlite3
+c = sqlite3.connect("file:/data/homeserver.db?mode=ro&immutable=1", uri=True)
+for (t,) in c.execute("select name from sqlite_master where type=\"table\" and name not like \"sqlite_%\" and name not like \"%search%\" order by 1").fetchall():
+    print(t, c.execute(f"select count(*) from \"{t}\"").fetchone()[0], sep="|")' > $ETC/talk.old
+    local t n bad=0 all=0; while IFS='|' read -r t n; do
+        case $t in schema_version|schema_compat_version|applied_schema_deltas|applied_module_schemas|background_updates|port_from_sqlite3|sent_transactions|user_ips|user_directory|user_directory_stream_pos|users_who_share_private_rooms|users_in_public_rooms|ui_auth_sessions*|worker_read_write_locks*) continue;; esac
+        printf "SELECT '%s', (SELECT count(*) FROM \"%s\"), %s;\n" "$t" "$t" "$n"; done < $ETC/talk.old | pgq 2>/dev/null > $ETC/talk.now || true
+    all=$(wc -l < $ETC/talk.now); bad=$(awk -F'|' '$2!=$3' $ETC/talk.now | tee $ETC/talk.diff | wc -l)
+    [ "$all" -gt 100 ] || die "톡 표를 세지 못했습니다"
+    [ "$bad" = 0 ] && say "    톡 표 ${all}개의 줄 수가 모두 같습니다 (글 $(pgq -c "select count(*) from events where type in ('m.room.message','m.room.encrypted')")개, 회원 $(pgq -c 'select count(*) from users')명)" || { head -5 $ETC/talk.diff; die "톡 표의 줄 수가 다릅니다. 회원에게 열지 마세요."; }
+}
+
+BAD=0
+ok() { if [ "$2" = "$3" ]; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s (기대 %s, 결과 %s)\n' "$1" "$2" "$3"; BAD=$((BAD+1)); fi; }
+code() { local u=$1; shift; curl -s -o /dev/null -w '%{http_code}' --noproxy "$H" --max-time 20 --cacert $ETC/web/fullchain.pem -k --resolve "$H:443:127.0.0.1" --resolve "$H:80:127.0.0.1" "$@" "$u" || true; }
+cmd_check() {
+    H=$(conf host); [ -n "$H" ] || die "아직 자료를 넣지 않았습니다"; local U=https://$H s; BAD=0
+    echo "프로그램"; for s in web php db pg synapse $([ -s $ETC/relay ] && echo relay) $([ -s $ETC/livekit.yaml ] && echo live); do ok "$s 켜짐" running "$(docker inspect -f '{{.State.Status}}' kkb-$s-1 2>/dev/null || echo 없음)"; done
+    echo "앱"; ok "첫 화면" 200 "$(code $U/)"; ok "앱 파일" 200 "$(code "$U/$(curl -s -k --noproxy "$H" --resolve "$H:443:127.0.0.1" $U/ | grep -oE 'assets/main-[^"]+\.js' | head -1)")"
+    ok "http는 https로" 301 "$(code http://$H/)"; ok "앱 정보" 200 "$(code $U/talk-api/app-info.php)"
+    ok "톡" 200 "$(code $U/_matrix/client/versions)"; ok "톡 로그인 확인 길" 401 "$(code "$U/_matrix/federation/v1/openid/userinfo?access_token=x")"
+    ok "알림 받는 길" 400 "$(code $U/_matrix/push/v1/notify)"; ok "쇼핑(로그인 전)" 401 "$(code $U/api/v1/features)"
+    [ -s $ETC/relay ] && ok "통화 열쇠(가짜 로그인)" 401 "$(code $U/talk-api/call-relay.php -X POST -H "Origin: $U" -H 'Authorization: Bearer check-not-a-login' -d '{}')"
+    [ -s $ETC/livekit.yaml ] && { ok "방송(입장권 없음)" 401 "$(code $U/live-ws/rtc/v1 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==')"; ok "방송 관리 막힘" 403 "$(code $U/live-ws/twirp/x)"; }
+    echo "막아 둔 곳"; for s in /_synapse/admin/v1/server_version:403 /_matrix/key/v2/server:403 /api/v1/admin/x:403 /admin/:404 /.htaccess:403 /talk-api/vendor/:404 /uploads/:403; do ok "${s%:*}" "${s##*:}" "$(code "$U${s%:*}")"; done
+    ok "모르는 이름" 403 "$(curl -s -k -o /dev/null -w '%{http_code}' --noproxy 127.0.0.1 --max-time 10 https://127.0.0.1/ || true)"
+    ok "바깥에 연 자리" "tcp/443 tcp/7881 tcp/80 tcp/3478 udp/3478 udp/7882" "$(open_ports)"
+    ok "방화벽" active "$(ufw status 2>/dev/null | awk '/^Status/{print $2}')"
+    ok "톡 서버가 새 메시지 알림 길에 닿음" 400 "$(docker exec kkb-synapse-1 curl -s -k --noproxy "$H" -o /dev/null -w '%{http_code}' --max-time 10 $U/_matrix/push/v1/notify || true)"
+    echo "상태"; local d; d=$(df --output=pcent / | tail -1 | tr -dc 0-9); ok "디스크 85% 아래(${d}%)" 0 $((d >= 85)); ok "인증서 14일 넘게 남음" 0 "$(openssl x509 -checkend 1209600 -noout -in $ETC/web/fullchain.pem >/dev/null && echo 0 || echo 1)"
+    ok "인증서 이름" 0 "$(grep -q 'does match' <<<"$(openssl x509 -noout -checkhost "$H" -in $ETC/web/fullchain.pem)" && echo 0 || echo 1)"
+    s=$(docker exec kkb-php-1 php -m | tr 'A-Z' 'a-z' | sort); for d in gd pdo_mysql pdo_sqlite curl mbstring openssl sodium fileinfo exif; do grep -qx $d <<< "$s" || ok "PHP $d" 있음 없음; done
+    ok "PHP 한글 찾기(FTS5)" ok "$(docker exec kkb-php-1 php -r '(new PDO("sqlite::memory:"))->exec("create virtual table t using fts5(a, tokenize=\"trigram\")"); echo "ok";' 2>/dev/null || echo 없음)"
+    [ $BAD = 0 ] && echo "모두 통과" || { echo "실패 ${BAD}개"; return 1; }
+}
+open_ports() { ss -Hlntu | awk '{print $1, $5}' | grep -vE ' (127\.|\[::1\]|\[?::ffff:127)' | grep -vE ':(22|53|68)$' | sed -E 's/^(tcp|udp) .*:([0-9]+)$/\1\/\2/' | grep -v "/$(ss -Hltnp | awk '/sshd/{n=split($4,a,":"); print a[n]; exit}')$" | sort -u | sort -t/ -k1,1 -k2,2 | awk '{o[$0]=1} END{n=split("tcp/443 tcp/7881 tcp/80 tcp/3478 udp/3478 udp/7882",w," "); s=""; for(i=1;i<=n;i++) if(w[i] in o){s=s (s?" ":"") w[i]; delete o[w[i]]}; for(k in o) s=s " " k; print s}'; }
+
+# 5분마다: 멈춘 것을 적고, 디스크와 인증서를 본다. 알릴 주소(웹훅)가 있으면 상태가 바뀔 때만 보낸다
+cmd_health() {
+    local bad=() s d H; H=$(conf host); [ -n "$H" ] || exit 0
+    [ "$(code https://$H/_matrix/client/versions)" = 200 ] || bad+=("톡 멈춤"); [ "$(code https://$H/api/v1/features)" = 401 ] || bad+=("쇼핑 멈춤")
+    d=$(df --output=pcent / | tail -1 | tr -dc 0-9); [ "$d" -lt 85 ] || bad+=("디스크 ${d}%")
+    openssl x509 -checkend 1209600 -noout -in $ETC/web/fullchain.pem >/dev/null || bad+=("인증서 14일 안에 끝남")
+    [ -z "$(find "$(backup_dir)" -maxdepth 1 -name '20*' 2>/dev/null)" ] || [ -n "$(find "$(backup_dir)" -maxdepth 1 -name '20*' -mmin -1560)" ] || bad+=("백업이 하루 넘게 없음")
+    s=$(IFS=,; echo "${bad[*]:-정상}"); if [ "$s" != "$(conf health)" ]; then echo "$s" > $ETC/health; echo "$(date '+%F %T') $s" >> /var/log/kkb/health.log
+        [ -s $ETC/alert_url ] && curl -s -m 10 -H 'Content-Type: application/json' -d "$(jq -nc --arg t "까까바톡 서버: $s" '{text:$t}')" "$(cat $ETC/alert_url)" >/dev/null || true; fi
+    [ ${#bad[@]} = 0 ]
+}
+
+cmd_backup() {
+    exec 9>/run/kkb-backup.lock; flock -n 9 || die "다른 백업이 돌고 있습니다"
+    local b s; b=$(backup_dir); s=$b/$(date +%Y%m%d-%H%M%S); umask 077; mkdir -p "$s.part"
+    # DB를 먼저, 사진을 나중에: 글이 가리키는 사진이 백업에 꼭 있게
+    docker exec -e MYSQL_PWD="$(cat $ETC/db_root)" kkb-db-1 mariadb-dump -uroot -h127.0.0.1 --single-transaction --quick --routines --triggers --events --hex-blob --default-character-set=utf8mb4 "$(conf db_name)" | gzip -1 > "$s.part/shop.sql.gz"
+    docker exec kkb-pg-1 pg_dump -h127.0.0.1 -Usynapse -Fc -Z1 synapse > "$s.part/talk.dump"
+    local last; last=$(find "$b" -maxdepth 1 -name '20*' ! -name '*.part' | sort | tail -1)
+    rsync -a --delete ${last:+--link-dest="$last/files"} --exclude=/tmp --exclude=/synapse/homeserver.db --exclude='/synapse/homeserver.db-*' $ROOT/ "$s.part/files/"
+    rsync -a --exclude=/jobs $ETC/ "$s.part/etc/"
+    (cd "$s.part" && sha256sum shop.sql.gz talk.dump > SHA256SUMS); mv "$s.part" "$s"
+    find "$b" -maxdepth 1 -name '20*' -mtime +"$KEEP" -exec rm -rf {} +
+    # 밖에 둘 한 벌: 잠그는 열쇠(공개 열쇠)만 이 서버에 있다. 푸는 열쇠는 다른 곳에 두므로 이 서버가 뚫려도 열 수 없다
+    if [ -s $ETC/backup.pub ]; then mkdir -p "$b/sealed"; tar -C "$b" -cf - "${s##*/}" | age -R $ETC/backup.pub -o "$b/sealed/new.part"; mv "$b/sealed/new.part" "$b/sealed/kkb-${s##*/}.tar.age"
+        find "$b/sealed" -name '*.age' | sort | head -n -2 | xargs -r rm -f; say "잠근 사본: $b/sealed/kkb-${s##*/}.tar.age"; fi
+    say "백업 끝: $s ($(du -sh "$s" | cut -f1))"
+}
+# 서버가 망가졌을 때: 새 서버에서 install 한 뒤, 이 도구가 만든 백업 폴더 하나로 되살린다
+cmd_recover() {
+    local s; s=$(readlink -f "${1:?백업 폴더를 적어 주세요}") || die "폴더가 없습니다: $1"; [ -f "$s/shop.sql.gz" ] && [ -f "$s/talk.dump" ] && [ -d "$s/files/htdocs" ] && [ -f "$s/etc/host" ] || die "이 도구가 만든 백업 폴더가 아닙니다"
+    (cd "$s" && sha256sum -c --quiet SHA256SUMS) || die "백업 파일이 상했습니다. 바꾼 것은 없습니다."
+    [ -f $ETC/opened ] && [ "${2:-}" != --again ] && die "이 서버는 이미 회원에게 연 서버입니다. 백업 뒤에 쓴 글이 사라집니다. 정말이면 뒤에 --again 을 붙이세요."
+    dc down --remove-orphans >/dev/null 2>&1 || true; docker volume rm kkb_db kkb_pg >/dev/null 2>&1 || true
+    if [ -d $ROOT/htdocs ]; then rm -rf $ROOT.before; mv $ROOT $ROOT.before; fi
+    mkdir -p $ROOT; rsync -a "$s/files/" $ROOT/; mkdir -p $ROOT/tmp $ROOT/acme/.well-known/acme-challenge; rsync -a --exclude=/public_ip "$s/etc/" $ETC/; [ -s $ETC/public_ip ] || public_ip > $ETC/public_ip
+    local H ip db; H=$(conf host); ip=$(self_ip); db=$(conf db_name); owners
+    hosts_line "$ip" "$H"
+    [ -s $ETC/livekit.yaml ] && sed -i "s/^  node_ip: .*/  node_ip: $(conf public_ip)/" $ETC/livekit.yaml
+    # 같은 설정을 한 번 더 읽어 DB 계정만 다시 만든다
+    docker run --rm --network none -v $ROOT:$ROOT -v $ETC:$ETC -v "$HERE/config-move.php:/m.php:ro" kkb-php:8.5 php /m.php C:/xampp $ROOT/talk-api-config.php $ROOT/kg-api/config.php $ETC >/dev/null || die "설정을 읽지 못했습니다"; rm -f $ETC/live; chown 65534 $ETC/relay; owners
+    sql_mode; dc up -d --wait db pg >/dev/null 2>&1 || die "DB가 켜지지 않습니다: ./kkb logs db pg"
+    sql -e "CREATE DATABASE $db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; gunzip -c "$s/shop.sql.gz" | sql "$db"
+    docker exec -i kkb-pg-1 pg_restore -h127.0.0.1 -Usynapse -d synapse --no-owner < "$s/talk.dump"
+    sql < $ETC/db_user.sql; rm -f $ETC/db_user.sql
+    dc up -d --wait >/dev/null 2>&1 || die "켜지지 않은 것이 있습니다: ./kkb logs"
+    cmd_check || true; say "되살리기 끝: ${s##*/} 때의 모습입니다. 주소(DNS)가 이 서버를 가리키는지 확인하세요."
+}
+cmd_restore_test() {
+    local s; s=$(find "$(backup_dir)" -maxdepth 1 -name '20*' ! -name '*.part' | sort | tail -1); [ -n "$s" ] || die "백업이 없습니다"
+    (cd "$s" && sha256sum -c --quiet SHA256SUMS) || die "백업 파일이 상했습니다: $s"
+    docker rm -f kkb-try-db kkb-try-pg >/dev/null 2>&1 || true; trap 'docker rm -fv kkb-try-db kkb-try-pg >/dev/null 2>&1 || true' EXIT
+    docker run -d --name kkb-try-db --network none -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=try mariadb:10.11 --lower-case-table-names=1 --sql-mode=NO_ENGINE_SUBSTITUTION >/dev/null
+    docker run -d --name kkb-try-pg --network none -e POSTGRES_USER=synapse -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --lc-collate=C --lc-ctype=C" postgres:16 >/dev/null
+    local i; for i in $(seq 60); do docker exec kkb-try-db healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && docker exec kkb-try-pg pg_isready -h 127.0.0.1 -Usynapse >/dev/null 2>&1 && break; sleep 2; done
+    gunzip -c "$s/shop.sql.gz" | docker exec -i kkb-try-db mariadb -uroot try; docker exec -i kkb-try-pg pg_restore -Usynapse -d synapse --no-owner < "$s/talk.dump"
+    local a b c; a=$(docker exec kkb-try-db mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='try'"); b=$(docker exec kkb-try-pg psql -Usynapse -At -c 'select count(*) from events'); c=$(docker exec kkb-try-pg psql -Usynapse -At -c 'select count(*) from users')
+    [ "$a" -gt 100 ] && [ "$b" -gt 0 ] || die "백업이 되살아나지 않습니다"
+    [ -s "$s/files/synapse/homeserver.yaml" ] && ls "$s"/files/synapse/*.signing.key >/dev/null || die "백업에 톡 서버 열쇠가 없습니다"
+    say "되살리기 확인: ${s##*/} 쇼핑 표 ${a}개, 톡 기록 ${b}개, 회원 ${c}명, 톡 열쇠 있음"
+}
+
+cmd_cert() {
+    local mail=${1:?갱신 안내를 받을 메일을 적어 주세요} H; H=$(conf host)
+    local names=(-d "$H") n; for n in "www.$H" $(cat $ETC/aliases 2>/dev/null); do   # 이 서버로 돌아온 이름만 넣는다. 나중에 돌린 이름은 이 명령을 다시 하면 더해진다
+        if curl -s -m 10 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$n&type=A" | jq -r '.Answer[]?.data' 2>/dev/null | grep -qxF "$(conf public_ip)"; then names+=(-d "$n"); else say "알림: $n 은 아직 이 서버로 오지 않아 뺍니다"; fi; done
+    certbot certonly --webroot -w $ROOT/acme "${names[@]}" -m "$mail" --agree-tos --no-eff-email -n --cert-name kkb --renew-with-new-domains || die "인증서를 받지 못했습니다. 주소(DNS)가 이 서버로 돌아왔는지 확인하세요. 지금 인증서는 그대로입니다."
+    mkdir -p /etc/letsencrypt/renewal-hooks/deploy; printf '#!/bin/sh\nset -e\ncp -L /etc/letsencrypt/live/kkb/fullchain.pem %s/web/fullchain.pem\ncp -L /etc/letsencrypt/live/kkb/privkey.pem %s/web/key.pem\nchmod 600 %s/web/key.pem\nchmod 644 %s/web/fullchain.pem\ndocker exec kkb-web-1 httpd -k graceful\n' $ETC $ETC $ETC $ETC > /etc/letsencrypt/renewal-hooks/deploy/kkb; chmod 700 /etc/letsencrypt/renewal-hooks/deploy/kkb
+    /etc/letsencrypt/renewal-hooks/deploy/kkb; systemctl enable -q --now certbot.timer; say "새 인증서를 넣었습니다. 끝나기 전에 저절로 갱신됩니다."
+}
+cmd_shop_sql() { cmd_backup; docker exec -e MALL_DB_ROOT_PASS="$(cat $ETC/db_root)" -e TALK_API_CONFIG=$ROOT/talk-api-config.php kkb-php-1 php $ROOT/kg-api/setup.php; owners; }
+cmd_lock_ssh() {
+    [ -s /root/.ssh/authorized_keys ] || die "열쇠가 아직 없습니다. 먼저 ssh-copy-id 로 열쇠를 넣고, 열쇠로 들어와 본 뒤 하세요."
+    printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/01-kkb.conf; sshd -t || { rm /etc/ssh/sshd_config.d/01-kkb.conf; die "SSH 설정이 맞지 않아 되돌렸습니다"; }
+    systemctl reload ssh; say "이제 열쇠로만 들어옵니다. 이 창을 닫기 전에 새 창으로 한 번 들어와 보세요."
+}
+c=${1:-}; shift || true
+case $c in
+    install) cmd_install;; restore) cmd_restore "$@";; check) cmd_check;; health) cmd_health;; backup) cmd_backup;; restore-test) cmd_restore_test;; recover) cmd_recover "$@";;
+    cert) cmd_cert "$@";; job) cmd_job "$@";; shop-sql) cmd_shop_sql;; lock-ssh) cmd_lock_ssh;;
+    opened) date '+%F %T' > $ETC/opened; say "회원에게 연 서버로 적었습니다";;
+    stop) dc stop;; start) dc up -d --wait;; logs) dc logs --tail 80 "$@";;
+    *) sed -n '2,14p' "$0" | sed 's/^# \{0,3\}//'; exit 1;;
+esac

@@ -1,0 +1,79 @@
+# 까까바톡 새 서버. 모든 칸이 서버의 주소를 그대로 쓴다(network_mode: host): 설정 속 127.0.0.1이 지금 서버와 똑같이 맞고,
+# 도커가 방화벽(ufw)을 건너뛰어 문을 여는 일도 없다. 밖에 듣는 것은 web(80, 443), relay(3478), live(7881, 7882)뿐이다.
+name: kkb
+x-base: &base
+  network_mode: host
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  environment: &env { TZ: Asia/Seoul }
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+services:
+  web:
+    <<: *base
+    image: httpd:2.4
+    volumes:
+      - ./conf/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - /etc/kkb/web:/etc/kkb/web:ro
+      - /srv/kkb/htdocs:/srv/kkb/htdocs:ro
+      - /srv/kkb/kg-api/public:/srv/kkb/kg-api/public:ro
+      - /srv/kkb/kkb-uploads:/srv/kkb/kkb-uploads:ro
+      - /srv/kkb/acme:/srv/kkb/acme:ro
+      - /var/log/kkb:/var/log/kkb
+    depends_on: [php]
+  php:
+    <<: *base
+    environment: { <<: *env, KKB_PHP: "${KKB_PHP:-20}" }
+    image: kkb-php:8.5
+    build: { context: ., dockerfile: Dockerfile.php }
+    volumes:
+      - ./conf/fpm.conf:/etc/php/8.5/fpm/pool.d/kkb.conf:ro
+      - ./conf/php.ini:/etc/php/8.5/fpm/conf.d/90-kkb.ini:ro
+      - ./conf/php.ini:/etc/php/8.5/cli/conf.d/90-kkb.ini:ro
+      - /etc/kkb/php-old.ini:/etc/php/8.5/fpm/conf.d/99-old.ini:ro
+      - /srv/kkb:/srv/kkb
+      - ./job.php:/kkb/job.php:ro
+    depends_on: { db: { condition: service_healthy } }
+  db:
+    <<: *base
+    image: mariadb:10.11
+    command: ["--innodb-buffer-pool-size=${KKB_DB:-256M}"]
+    environment: { <<: *env, MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root, MARIADB_AUTO_UPGRADE: "1" }
+    secrets: [db_root]
+    volumes: [ "./conf/my.cnf:/etc/mysql/conf.d/kkb.cnf:ro", "db:/var/lib/mysql" ]
+    healthcheck: { test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"], interval: 5s, timeout: 5s, retries: 40 }
+  pg:
+    <<: *base
+    image: postgres:16
+    shm_size: 512m
+    environment: { <<: *env, POSTGRES_USER: synapse, POSTGRES_DB: synapse, POSTGRES_PASSWORD_FILE: /run/secrets/pg, POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C" }
+    secrets: [pg]
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "shared_buffers=${KKB_PG:-256MB}", "-c", "effective_cache_size=2GB", "-c", "random_page_cost=1.1", "-c", "max_connections=60"]
+    volumes: [ "pg:/var/lib/postgresql/data" ]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse"], interval: 5s, timeout: 5s, retries: 40 }
+  synapse:
+    <<: *base
+    image: matrixdotorg/synapse:v1.167.0   # 지금 서버와 같은 판. 옮기는 날에는 판을 올리지 않는다
+    environment: { <<: *env, SYNAPSE_CONFIG_PATH: /data/homeserver.yaml }
+    env_file: [ /etc/kkb/synapse.env ]
+    volumes: [ "/srv/kkb/synapse:/data" ]
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18008/health"], interval: 10s, timeout: 5s, retries: 30 }
+    depends_on: { pg: { condition: service_healthy } }
+  relay:
+    <<: *base
+    image: kkb-relay:1
+    build: { context: ., dockerfile: Dockerfile.relay }
+    secrets: [relay]
+    stop_signal: SIGINT
+    profiles: [relay]
+  live:
+    <<: *base
+    image: livekit/livekit-server:v1.14.1
+    command: ["--config", "/run/secrets/live"]
+    secrets: [live]
+    profiles: [live]
+secrets:
+  db_root: { file: /etc/kkb/db_root }
+  pg: { file: /etc/kkb/pg }
+  relay: { file: /etc/kkb/relay }
+  live: { file: /etc/kkb/livekit.yaml }
+volumes: { db: {}, pg: {} }
