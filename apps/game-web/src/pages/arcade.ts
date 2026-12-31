@@ -44,7 +44,7 @@ const order: Game = { id: 'order', icon: '🔢', name: '숫자 순서', desc: '1
     let next = 1; const t0 = performance.now();
     const grid = h('div', { class: 'arc-grid arc-grid--5' }, ...shuffle(Array.from({ length: 25 }, (_, i) => i + 1)).map((n) => {
       const b = btn(String(n), 'arc-cell num');
-      b.addEventListener('click', () => { if (n !== next) { play('wrong'); return; } b.disabled = true; play('tap'); if (++next > 25) done(Math.round((performance.now() - t0) / 100) / 10); });
+      b.addEventListener('click', () => { if (n !== next) { play('wrong'); return; } b.disabled = true; play('popup'); if (++next > 25) done(Math.round((performance.now() - t0) / 100) / 10); });
       return b;
     }));
     set(stage, grid); return () => {};
@@ -220,7 +220,7 @@ const stack: Game = { id: 'stack', icon: '📦', name: '상자 쌓기', desc: '�
     const drop = () => {
       const l = Math.max(x, left), r = Math.min(x + width, left + width);
       if (r - l < 4) { play('lose'); return done(floors); }
-      left = l; width = r - l; floors++; speed = Math.min(6, speed + 0.25); put(left, width); play('tap');
+      left = l; width = r - l; floors++; speed = Math.min(6, speed + 0.25); put(left, width); play('wood'); if (floors % 5 === 0) play('combo');
       while (tower.children.length > 8) tower.lastElementChild!.remove();
     };
     const go = btn('멈추기', 'btn btn--mint btn--block'); go.addEventListener('click', drop);
@@ -238,13 +238,13 @@ const merge: Game = { id: 'merge', icon: '➕', name: '숫자 합치기', desc: 
     const line = (a: number[]) => { const n = a.filter(Boolean); for (let i = 0; i < n.length - 1; i++) if (n[i] === n[i + 1]) { n[i]! *= 2; score += n[i]!; n.splice(i + 1, 1); } while (n.length < 4) n.push(0); return n; };
     const move = (d: 'l' | 'r' | 'u' | 'd') => {
       if (performance.now() > end) return done(score);
-      const before = b.join();
+      const before = b.join(), had = score;
       for (let k = 0; k < 4; k++) {
         const idx = [0, 1, 2, 3].map((j) => (d === 'l' || d === 'r' ? k * 4 + j : j * 4 + k));
         if (d === 'r' || d === 'd') idx.reverse();
         line(idx.map((i) => b[i]!)).forEach((v, j) => { b[idx[j]!] = v; });
       }
-      if (b.join() !== before) { add(); play('tap'); }
+      if (b.join() !== before) { add(); play(score - had >= 64 ? 'combo' : score > had ? 'coin' : 'whoosh'); }
       draw();
       const stuck = !b.includes(0) && b.every((v, i) => (i % 4 === 3 || v !== b[i + 1]) && (i >= 12 || v !== b[i + 4]));
       if (stuck) done(score);

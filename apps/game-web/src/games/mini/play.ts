@@ -46,7 +46,7 @@ async function run(c: GameCtx, id: MiniId, dead: () => boolean) {
     const wasStage = sim instanceof Tiles ? sim.shuffled : 0;
     if (!sim.act(t, a)) return false;
     log.push([t, a]); view.done(a);
-    c.sfx(sim instanceof Cross || sim instanceof Candle ? 'tap' : sim instanceof Juice ? 'flip' : 'correct');
+    c.sfx(sim instanceof Cross ? 'jump' : sim instanceof Candle ? 'wood' : sim instanceof Juice ? 'flip' : 'correct');
     if (sim instanceof Tiles && sim.shuffled !== wasStage) toast('이을 짝이 없어서 그림을 섞었어요');
     return true;
   };
