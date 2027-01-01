@@ -1,0 +1,20 @@
+# 라이브 방송 서버. 열쇠는 kkb restore가 /etc/kkb/livekit.yaml에만 쓴다
+port: 7880
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: 0.0.0.0
+  allow_tcp_fallback: true
+room:
+  auto_create: false
+  enable_remote_unmute: false
+token_revocation:
+  enabled: true
+  ttl: 15m
+limit:
+  bytes_per_sec: 6000000
+logging:
+  level: warn
+  pion_level: error

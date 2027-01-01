@@ -1,0 +1,5 @@
+# 통화 중계. kkb-relay는 deploy/talk/relay 소스를 CGO_ENABLED=0으로 만든 리눅스 파일
+FROM scratch
+COPY kkb-relay /kkb-relay
+USER 65534
+ENTRYPOINT ["/kkb-relay", "/run/secrets/relay"]
