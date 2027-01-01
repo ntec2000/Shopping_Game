@@ -1,0 +1,24 @@
+# 다른 PC에 두는 백업 도구를 진짜 윈도우(PowerShell 5.1)에서 시험한다. 지어낸 자료만 쓴다
+name: backup-copy
+on:
+  push:
+    paths: ['deploy/backup-copy/**', '.github/workflows/backup-copy.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: 공식 age 1.2.1 받기
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory C:\t\kit | Out-Null
+          Invoke-WebRequest -UseBasicParsing https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-windows-amd64.zip -OutFile C:\t\age.zip
+          Expand-Archive C:\t\age.zip C:\t; Copy-Item C:\t\age\age.exe, C:\t\age\age-keygen.exe, deploy\backup-copy\*.ps1 C:\t\kit
+          Get-FileHash C:\t\age.zip, C:\t\kit\*.exe -Algorithm SHA256 | Format-List Hash, Path
+      - name: 처음부터 끝까지
+        shell: powershell
+        run: C:\t\kit\test-win.ps1
