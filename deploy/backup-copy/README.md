@@ -44,7 +44,7 @@
 | 끄기 | `off` | `off` (보관한 백업은 남긴다) |
 | 기록 | `C:\kkb-copy\log.txt` | `C:\kkb-vault\log.txt` |
 
-`age.exe`와 `age-keygen.exe`(1.2.1, BSD-3)를 이 폴더에 함께 둔다. `collect.ps1`도 `deploy/cafe24`에서 복사해 둔다.
+`age.exe`와 `age-keygen.exe`(1.2.1, BSD-3)를 이 폴더에 함께 둔다. 묶음에는 깃허브 FiloSottile/age의 공식 윈도우 파일을 넣었다(`age.exe` SHA-256 `5729bd8f90d5cdf0a69ccd10408f000877ad4ab4bec8e49f80fbd8bd15539cc7`, `age-keygen.exe` `2c3ac6c083ee68458c39f1a61feaff8c4d754c44e236eaca54a026066a968cd4`). `collect.ps1`도 `deploy/cafe24`에서 복사해 둔다.
 
 새 서버로 옮긴 뒤에는 서버가 사무실 밖에 있으므로 이 길을 쓸 수 없다. 같은 열쇠의 공개 열쇠를 새 서버의 `/etc/kkb/backup.pub`에 넣으면 그쪽에서 잠근 파일이 생기고, 그것을 다른 PC가 가져오는 일은 옮길 때 잇는다.
 

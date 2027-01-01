@@ -69,7 +69,7 @@ try {
             if ($Win) {
                 foreach ($f in 'age.exe', 'age-keygen.exe') { Copy-Item -LiteralPath (Join $PSScriptRoot $f) $app -Force }
                 $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $pass = [Convert]::ToBase64String($b) + 'aA1!'; $sec = ConvertTo-SecureString $pass -AsPlainText -Force
-                # 받는 폴더에만 쓰는 계정. 어느 그룹에도 넣지 않아 이 PC에 로그인할 수 없다
+                # 받는 폴더에만 쓰는 계정. 어느 그룹에도 넣지 않아 보관 폴더와 C$는 열지 못한다
                 if (Get-LocalUser $acct -ErrorAction SilentlyContinue) { Set-LocalUser $acct -Password $sec } else { [void](New-LocalUser $acct -Password $sec -PasswordNeverExpires -UserMayNotChangePassword -Description 'kkb backup inbox') }
                 Lock-Dir $Inbox @("${acct}:(OI)(CI)M")
                 Get-SmbShare $share -ErrorAction SilentlyContinue | Remove-SmbShare -Force; [void](New-SmbShare -Name $share -Path $Inbox -ChangeAccess "$env:COMPUTERNAME\$acct" -EncryptData $true)
